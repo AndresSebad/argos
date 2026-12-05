@@ -72,8 +72,10 @@ class Settings:
         self.r2_bucket: str = _optional("R2_BUCKET")
         self.upload_token: str = _optional("UPLOAD_TOKEN")
 
-        # treg.to (opcional): fuentes de redes sociales (TikTok, Instagram, Facebook)
+        # treg.to (opcional): fuentes de redes sociales (X, TikTok, Instagram, Facebook)
         self.treg_token: str = _optional("TREG_TOKEN")
+        # Clave que exige /api/social/search: cada búsqueda gasta saldo de treg
+        self.search_token: str = _optional("SEARCH_TOKEN")
 
     @property
     def uploads_enabled(self) -> bool:
@@ -90,6 +92,10 @@ class Settings:
     @property
     def treg_enabled(self) -> bool:
         return bool(self.treg_token)
+
+    @property
+    def social_search_enabled(self) -> bool:
+        return bool(self.treg_token and self.search_token)
 
     @property
     def is_local(self) -> bool:
