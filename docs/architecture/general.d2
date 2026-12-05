@@ -1,0 +1,37 @@
+...@_styles
+
+direction: right
+title: Arquitectura general { near: top-center; shape: text; style.font-size: 32 }
+
+user: Usuario { class: person }
+dev: Desarrollador { class: person }
+
+github: GitHub {
+  class: boundary
+  repo: Repositorio { class: service; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/github/github-original.svg }
+  actions: GitHub Actions { class: service; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/githubactions/githubactions-original.svg }
+  repo -> actions: workflow manual
+}
+
+cloudflare: Cloudflare {
+  class: cloud
+  icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflare/cloudflare-original.svg
+  web: "hack-web\nNext.js (OpenNext)" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
+  api: "hack-api\nFastAPI (Python Worker)" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/fastapi/fastapi-original.svg }
+  web -> api: "/api/*\nservice binding"
+  r2: "R2\nhack-files" { shape: cylinder; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflare/cloudflare-original.svg ; height: 150; width: 150 }
+  api -> r2: "API S3\nfirmada"
+}
+
+local: Local {
+  class: boundary
+  next: "next dev :3000" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/bun/bun-original.svg }
+  granian: "Granian :8080" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
+  next -> granian: "rewrite /api/*"
+}
+
+user -> cloudflare.web: HTTPS
+dev -> github.repo: git push
+dev -> local.next: make dev
+github.actions -> cloudflare: wrangler deploy
+local.granian -> cloudflare.r2: "bucket preview"

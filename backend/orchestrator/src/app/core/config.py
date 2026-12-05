@@ -14,6 +14,10 @@ def _require(name: str) -> str:
     return value.strip()
 
 
+def _optional(name: str) -> str:
+    return os.getenv(name, "").strip()
+
+
 def _require_int(name: str) -> int:
     value = _require(name)
     try:
@@ -60,6 +64,25 @@ class Settings:
 
         # HTTP client
         self.http_timeout: float = _require_float("HTTP_TIMEOUT")
+
+        # Cloudflare R2 (opcional: sin estas variables la subida queda desactivada)
+        self.r2_endpoint: str = _optional("R2_ENDPOINT").rstrip("/")
+        self.r2_access_key_id: str = _optional("R2_ACCESS_KEY_ID")
+        self.r2_secret_access_key: str = _optional("R2_SECRET_ACCESS_KEY")
+        self.r2_bucket: str = _optional("R2_BUCKET")
+        self.upload_token: str = _optional("UPLOAD_TOKEN")
+
+    @property
+    def uploads_enabled(self) -> bool:
+        return all(
+            (
+                self.r2_endpoint,
+                self.r2_access_key_id,
+                self.r2_secret_access_key,
+                self.r2_bucket,
+                self.upload_token,
+            )
+        )
 
     @property
     def is_local(self) -> bool:

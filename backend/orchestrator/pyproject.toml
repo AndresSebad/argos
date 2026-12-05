@@ -8,6 +8,7 @@ dependencies = [
     "fastapi>=0.115.0",
     "pydantic>=2.9.0",
     "python-dotenv>=1.0.1",
+    "python-multipart>=0.0.20",
     # Fijado: con 0.29.0 las llamadas HTTPS fallan en el Python Worker
     "httpx==0.28.1",
 ]
