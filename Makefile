@@ -3,7 +3,7 @@ SHELL := /bin/bash
 WEB := frontend/web
 API := backend/orchestrator
 
-.PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview
+.PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview diagrams
 
 help: ## Mostrar comandos disponibles
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -47,3 +47,6 @@ deploy: ## Desplegar a producción (API y luego web)
 deploy-preview: ## Desplegar al entorno preview
 	cd $(API) && uv run poe deploy --env=preview
 	cd $(WEB) && bun run deploy --env=preview
+
+diagrams: ## Regenerar los diagramas de arquitectura (requiere d2)
+	@for f in docs/architecture/[!_]*.d2; do d2 $$f $${f%.d2}.svg; done

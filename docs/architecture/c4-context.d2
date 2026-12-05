@@ -1,0 +1,16 @@
+...@_styles
+
+direction: right
+title: "C4 nivel 1 · Contexto" { near: top-center; shape: text; style.font-size: 32 }
+
+user: "Usuario\n[Persona]" { class: person }
+dev: "Desarrollador\n[Persona]" { class: person }
+system: "hack-infra-future-26\n[Sistema]\nMuestra el estado del backend\ny guarda archivos" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflare/cloudflare-original.svg }
+github: "GitHub y Actions\n[Sistema externo]\nCódigo y despliegue" { class: external; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/github/github-original.svg }
+
+client: "Cliente de la API\n[Persona o script]\nSube archivos" { class: person }
+
+client -> system: "POST /api/files\n[HTTPS + token]"
+user -> system: "Usa desde el navegador\n[HTTPS]"
+dev -> github: "Sube código y lanza el deploy"
+github -> system: "Despliega\n[Wrangler]"

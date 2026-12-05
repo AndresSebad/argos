@@ -7,22 +7,26 @@ de Cloudflare bajo el mismo dominio.
 
 | Parte | Tecnología |
 |---|---|
-| `frontend/web` | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Bun |
+| `frontend/web` | Next.js 16, React 19, TypeScript, Tailwind CSS 4, SWR, Bun |
 | `backend/orchestrator` | FastAPI, Pydantic, uv, Python 3.14 (Granian en local) |
 | Deploy | Cloudflare Workers (OpenNext + Python Workers) |
 
 ## Arquitectura
 
-```
-Producción
-  navegador → Worker hack-web (Next) ── /api/* ──→ Worker hack-api (FastAPI)
-                                        service binding
-
-Local
-  navegador → next dev :3000 ── rewrite /api/* ──→ Granian :8080
-```
+![Arquitectura general](docs/architecture/general.svg)
 
 El frontend siempre llama a rutas relativas (`/api/...`), sin CORS.
+
+### C4 nivel 1: contexto
+
+![C4 nivel 1: contexto](docs/architecture/c4-context.svg)
+
+### C4 nivel 2: contenedores
+
+![C4 nivel 2: contenedores](docs/architecture/c4-containers.svg)
+
+Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagrams`
+(requiere [D2](https://d2lang.com/) y conexión para descargar los logos).
 
 ## Estructura
 
@@ -30,6 +34,9 @@ El frontend siempre llama a rutas relativas (`/api/...`), sin CORS.
 .
 ├── frontend/web/               # Next.js
 │   ├── src/app/                # páginas
+│   ├── src/api/                # llamadas al backend
+│   ├── src/hooks/              # datos con SWR
+│   ├── src/components/         # componentes
 │   ├── worker.ts               # entrada en Cloudflare: reparte /api/* y Next
 │   └── wrangler.jsonc
 ├── backend/orchestrator/       # API (FastAPI)
@@ -37,6 +44,7 @@ El frontend siempre llama a rutas relativas (`/api/...`), sin CORS.
 │   ├── src/worker.py           # entrada del Python Worker
 │   ├── tests/
 │   └── wrangler.jsonc
+├── docs/architecture/          # diagramas D2
 ├── Makefile
 └── hack-infra-future.code-workspace
 ```
@@ -84,6 +92,15 @@ Workers con `make cf-preview` (http://localhost:3000).
 | `make cf-login` | `wrangler login` |
 | `make deploy` | Deploy a producción |
 | `make deploy-preview` | Deploy a preview |
+| `make diagrams` | Regenera los diagramas |
+
+### Llamar al backend desde el frontend
+
+1. Define el tipo y la función en `src/api/<recurso>.ts` usando `apiFetch`.
+2. Crea el hook en `src/hooks/use-<recurso>.ts`.
+3. Úsalo en un componente con `"use client"`; las páginas siguen siendo Server Components.
+
+No crees `src/app/api/`: en Cloudflare `/api/*` va al backend FastAPI.
 
 ## Variables de entorno
 

@@ -1,0 +1,25 @@
+...@_styles
+
+direction: down
+title: "C4 nivel 2 · Contenedores" { near: top-center; shape: text; style.font-size: 32 }
+
+user: "Usuario\n[Persona]" { class: person }
+browser: "Navegador\n[React 19 + SWR]\nInterfaz" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/chrome/chrome-original.svg }
+
+system: "hack-infra-future-26 [Sistema en Cloudflare]" {
+  class: boundary
+  label.near: bottom-center
+  assets: "Static Assets\n[Workers Assets]\nJS, CSS, fuentes" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflareworkers/cloudflareworkers-original.svg }
+  web: "hack-web\n[Worker · Next.js 16]\nPáginas y reparto de /api/*" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
+  api: "hack-api\n[Python Worker · FastAPI]\nAPI sin URL pública" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/fastapi/fastapi-original.svg }
+  r2: "R2 hack-files\n[Object Storage]\nPNG, JPEG, PDF" { shape: cylinder; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflare/cloudflare-original.svg; width: 220; height: 200 }
+}
+
+user -> browser: Usa
+browser -> system.assets: "Archivos estáticos [HTTPS]"
+browser -> system.web: "Páginas y /api/* [HTTPS]"
+system.web -> system.api: "/api/* [service binding]"
+system.api -> system.r2: "Guarda objetos [API S3, SigV4]"
+
+client: "Cliente de la API\n[Persona o script]" { class: person }
+client -> system.web: "POST /api/files [HTTPS + token]"
