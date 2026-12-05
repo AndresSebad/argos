@@ -1,0 +1,61 @@
+{
+  "_fixture": {
+    "tool": "treg.x.search.posts",
+    "served_by": "anyapi.x.search.posts",
+    "recorded": "2026-12-06",
+    "note": "forma real del proveedor; valores ficticios"
+  },
+  "output": {
+    "posts": [
+      {
+        "id": "2000000000000000001",
+        "url": "https://x.com/emergencias_demo/status/2000000000000000001",
+        "text": "#Ñuñoa: portonazo en Av. Grecia, huyen en auto patente GXKT21",
+        "authorId": "1",
+        "authorName": "Emergencias Demo",
+        "authorUsername": "emergencias_demo",
+        "authorImage": "https://cdn.example/a.jpg",
+        "authorFollowers": 9363,
+        "authorVerified": false,
+        "createdUtc": 1796507880,
+        "conversationId": "2000000000000000001",
+        "inReplyToId": null,
+        "isReply": false,
+        "lang": "es",
+        "likeCount": 5,
+        "retweetCount": 2,
+        "replyCount": 0,
+        "quoteCount": 0,
+        "bookmarkCount": 0,
+        "viewCount": 354,
+        "media": [
+          {
+            "type": "photo",
+            "url": "https://cdn.example/x1.jpg",
+            "width": 1536,
+            "height": 2048
+          }
+        ]
+      },
+      {
+        "id": "2000000000000000002",
+        "url": "https://x.com/vecino_demo/status/2000000000000000002",
+        "text": "Yo escuché los disparos",
+        "authorId": "2",
+        "authorName": "Vecino",
+        "authorUsername": "vecino_demo",
+        "createdUtc": 1796507880,
+        "conversationId": "2000000000000000001",
+        "inReplyToId": "2000000000000000001",
+        "isReply": true,
+        "lang": "es",
+        "likeCount": 0,
+        "retweetCount": 0,
+        "replyCount": 0,
+        "viewCount": 12,
+        "media": []
+      }
+    ],
+    "next_cursor": "trg1.x"
+  }
+}

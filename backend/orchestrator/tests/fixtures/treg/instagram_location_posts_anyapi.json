@@ -1,0 +1,60 @@
+{
+  "_fixture": {
+    "tool": "anyapi.instagram.location_posts",
+    "served_by": "directo",
+    "recorded": "2026-12-06",
+    "note": "herramienta directa: lista en output.data.posts; sort=recent"
+  },
+  "output": {
+    "found": true,
+    "data": {
+      "nextCursor": null,
+      "posts": [
+        {
+          "author": "cuenta_demo",
+          "authorId": "3",
+          "authorPrivate": false,
+          "caption": "Feria en la plaza",
+          "comments": 0,
+          "createdUtc": 1796248680,
+          "hashtags": [],
+          "id": "400000000000000011",
+          "image": "https://cdn.example/l1.jpg",
+          "likes": 8,
+          "locationId": "900000001",
+          "locationLat": -33.45555556,
+          "locationLng": -70.59361111,
+          "locationName": "Plaza Demo",
+          "mediaType": "image",
+          "productType": "feed",
+          "shortcode": "DgLoc1",
+          "url": "https://www.instagram.com/p/DgLoc1/",
+          "videoUrl": null
+        },
+        {
+          "author": "cuenta_demo",
+          "authorId": "3",
+          "authorPrivate": false,
+          "caption": "Grabé esto recién, auto blanco patente BBCD12 arrancando",
+          "comments": 0,
+          "createdUtc": 1796507880,
+          "hashtags": [],
+          "id": "400000000000000012",
+          "image": "https://cdn.example/l2.jpg",
+          "likes": 8,
+          "locationId": "900000001",
+          "locationLat": -33.45555556,
+          "locationLng": -70.59361111,
+          "locationName": "Plaza Demo",
+          "mediaType": "video",
+          "productType": "clips",
+          "shortcode": "DgLoc2",
+          "url": "https://www.instagram.com/p/DgLoc2/",
+          "videoUrl": "https://cdn.example/l2.mp4"
+        }
+      ]
+    }
+  },
+  "provider": "anyapi",
+  "source": "live"
+}

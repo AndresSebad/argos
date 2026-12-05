@@ -73,8 +73,11 @@ def strip_query(url: str | None) -> str | None:
 
 
 def find_list(payload: dict[str, Any], *keys: str) -> list[dict[str, Any]]:
-    """Lista de objetos en la respuesta, venga en output.<key>, data.<key> o en la raíz."""
-    for root in (payload.get("output"), payload.get("data"), payload):
+    """Lista de objetos en la respuesta, venga en output.<key>, output.data.<key>,
+    data.<key> o en la raíz."""
+    output = payload.get("output")
+    nested = output.get("data") if isinstance(output, dict) else None
+    for root in (output, nested, payload.get("data"), payload):
         if isinstance(root, list):
             return [item for item in root if isinstance(item, dict)]
         if isinstance(root, dict):
@@ -98,7 +101,11 @@ def to_datetime(value: Any) -> datetime | None:
         try:
             parsed = datetime.fromisoformat(value)
         except ValueError:
-            return None
+            try:
+                # Formato de la API clásica de Twitter: "Wed Oct 10 20:19:24 +0000 2018"
+                parsed = datetime.strptime(value, "%a %b %d %H:%M:%S %z %Y")
+            except ValueError:
+                return None
         return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
     return None
 

@@ -1,0 +1,35 @@
+{
+  "_fixture": {
+    "tool": "anyapi.instagram.search_locations",
+    "served_by": "directo",
+    "recorded": "2026-12-06",
+    "note": "herramienta directa: lista en output.data.locations"
+  },
+  "output": {
+    "found": true,
+    "data": {
+      "locations": [
+        {
+          "address": "Providencia",
+          "city": "",
+          "id": "900000002",
+          "latitude": -33.43,
+          "longitude": -70.61,
+          "name": "Plaza Demo Providencia",
+          "shortName": "Plaza Demo"
+        },
+        {
+          "address": "Ñuñoa",
+          "city": "",
+          "id": "900000001",
+          "latitude": -33.4551,
+          "longitude": -70.5938,
+          "name": "Plaza Demo",
+          "shortName": "Plaza Demo"
+        }
+      ]
+    }
+  },
+  "provider": "anyapi",
+  "source": "live"
+}

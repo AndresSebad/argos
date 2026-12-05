@@ -13,8 +13,14 @@ from typing import Any
 
 from app.sources.base import SourceInput
 from app.sources.facebook import SEARCH_TOOL, FacebookSource
-from app.sources.instagram import InstagramSource
+from app.sources.instagram import (
+    LOCATION_POSTS_TOOL,
+    LOCATIONS_TOOL,
+    InstagramPlaceSource,
+    InstagramSource,
+)
 from app.sources.tiktok import TikTokSource
+from app.sources.x import XSource
 
 FIXTURES = Path(__file__).parent / "fixtures" / "treg"
 PUBLISHED = datetime(2026, 12, 5, 21, 58, tzinfo=UTC)
@@ -29,10 +35,10 @@ def fixture(name: str) -> dict[str, Any]:
 class FakeTreg:
     def __init__(self, responses: dict[str, Any]) -> None:
         self.responses = responses
-        self.calls: list[str] = []
+        self.calls: list[tuple[str, dict[str, Any]]] = []
 
     async def call(self, tool_id: str, **kwargs: Any) -> dict[str, Any]:
-        self.calls.append(tool_id)
+        self.calls.append((tool_id, kwargs.get("body") or kwargs.get("params") or {}))
         return self.responses[tool_id]
 
 
@@ -173,3 +179,116 @@ def test_facebook_user_posts_crawl4ai() -> None:
     assert post.metadata["reactions"] == 10
     assert post.metadata["comments"] == 1
     assert post.metadata["shares"] == 1
+
+
+def test_x_search_anyapi() -> None:
+    treg = FakeTreg({"treg.x.search.posts": fixture("x_search_anyapi")})
+    post, reply = search(XSource(treg), SourceInput(query="portonazo", commune="Ñuñoa"))
+
+    assert treg.calls == [("treg.x.search.posts", {"q": "portonazo Ñuñoa"})]
+    assert post.source == "x"
+    assert post.category == "post"
+    assert post.external_id == "2000000000000000001"
+    assert post.author == "emergencias_demo"
+    assert post.published_at == PUBLISHED
+    assert post.plates == ["GXKT21"]
+    assert post.media_urls == ["https://cdn.example/x1.jpg"]
+    assert post.metadata["views"] == 354
+    assert post.metadata["author_name"] == "Emergencias Demo"
+    assert reply.category == "respuesta"
+    assert reply.metadata["conversation_id"] == "2000000000000000001"
+
+
+def test_x_user_posts_and_dates() -> None:
+    old = fixture("x_search_anyapi")
+    old["output"]["posts"][1]["createdUtc"] = 1700000000  # 2023
+    treg = FakeTreg({"treg.x.user.posts": old})
+    since = datetime(2026, 12, 1, tzinfo=UTC)
+    results = search(XSource(treg), SourceInput(username="@emergencias_demo", since=since))
+
+    assert treg.calls == [("treg.x.user.posts", {"username": "emergencias_demo"})]
+    assert [post.external_id for post in results] == ["2000000000000000001"]
+
+
+def test_x_legacy_twitter_shape() -> None:
+    legacy = {
+        "output": {
+            "tweets": [
+                {
+                    "id_str": "77",
+                    "full_text": "Choque en Irarrázaval",
+                    "created_at": "Sat Dec 05 21:58:00 +0000 2026",
+                    "user": {"screen_name": "medio_demo", "name": "Medio"},
+                    "favorite_count": 3,
+                }
+            ]
+        }
+    }
+    (post,) = search(XSource(FakeTreg({"treg.x.search.posts": legacy})), SourceInput(query="x"))
+
+    assert post.url == "https://x.com/medio_demo/status/77"
+    assert post.published_at == PUBLISHED
+    assert post.metadata["likes"] == 3
+
+
+def test_instagram_place_prefers_commune_and_sorts_recent() -> None:
+    treg = FakeTreg(
+        {
+            LOCATIONS_TOOL: fixture("instagram_locations_anyapi"),
+            LOCATION_POSTS_TOOL: fixture("instagram_location_posts_anyapi"),
+        }
+    )
+    results = search(
+        InstagramPlaceSource(treg), SourceInput(query="Plaza Demo", commune="Ñuñoa")
+    )
+
+    # De los dos lugares encontrados solo "Plaza Demo" (Ñuñoa) calza con la comuna
+    assert treg.calls == [
+        (LOCATIONS_TOOL, {"query": "Plaza Demo Ñuñoa"}),
+        (LOCATION_POSTS_TOOL, {"locationId": "900000001", "sort": "recent"}),
+    ]
+    newest, older = results
+    assert newest.published_at == PUBLISHED
+    assert newest.category == "reel"
+    assert newest.author == "cuenta_demo"
+    assert newest.plates == ["BBCD12"]
+    assert (newest.latitude, newest.longitude) == (-33.45555556, -70.59361111)
+    assert newest.address == "Plaza Demo"
+    assert newest.metadata["location_id"] == "900000001"
+    assert older.category == "post"
+
+
+def test_instagram_place_prefers_exact_name() -> None:
+    locations = {
+        "output": {
+            "data": {
+                "locations": [
+                    {"id": "1", "name": "Ñuñoa, RM", "address": ""},
+                    {"id": "2", "name": "Plaza Ñuñoa", "address": "Ñuñoa"},
+                ]
+            }
+        }
+    }
+    treg = FakeTreg({LOCATIONS_TOOL: locations, LOCATION_POSTS_TOOL: {"output": {}}})
+    search(
+        InstagramPlaceSource(treg, max_places=1),
+        SourceInput(query="Plaza Ñuñoa", commune="Ñuñoa"),
+    )
+
+    assert treg.calls[1] == (LOCATION_POSTS_TOOL, {"locationId": "2", "sort": "recent"})
+
+
+def test_instagram_place_filters_dates() -> None:
+    treg = FakeTreg(
+        {
+            LOCATIONS_TOOL: fixture("instagram_locations_anyapi"),
+            LOCATION_POSTS_TOOL: fixture("instagram_location_posts_anyapi"),
+        }
+    )
+    since = datetime(2026, 12, 5, tzinfo=UTC)
+    results = search(
+        InstagramPlaceSource(treg), SourceInput(query="Plaza Demo", commune="nunoa", since=since)
+    )
+
+    assert [post.external_id for post in results] == ["400000000000000012"]
+
