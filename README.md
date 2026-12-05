@@ -49,6 +49,16 @@ Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagram
 └── hack-infra-future.code-workspace
 ```
 
+## Capa de datos (fuentes)
+
+Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contrato de
+[`app/sources/base.py`](backend/orchestrator/src/app/sources/base.py):
+
+- Crea un archivo por fuente en `backend/orchestrator/src/app/sources/` (ej. `pdi.py`).
+- Hereda de `DataSource` e implementa `async search(data: SourceInput) -> list[SourceOutput]`.
+- Solo lectura de datos: sin lógica de API, worker ni MCP.
+- No cambies `base.py` sin acordarlo con el equipo.
+
 ## Requisitos
 
 - [Bun](https://bun.sh/) ≥ 1.4
