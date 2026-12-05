@@ -13,6 +13,9 @@ Cada decisión tiene un dueño y una fecha límite. Cuando se cierre, se mueve a
 | D5 | ¿Se incluye un resumen con LLM? | Sí, en el MVP · Solo si sobra tiempo · No | [03](03-propuesta-de-valor.md), [04](04-alcance-mvp.md) | | |
 | D6 | ¿Cuál es la métrica principal? | Tiempo para tener la ficha · Fuentes por búsqueda · Conexiones nuevas | [01](01-problema.md) | | |
 | D7 | ¿Qué pide el hackathon? | Pegar aquí el enunciado y los criterios de evaluación | Todos | | |
+| D8 | ¿Qué caso real se usa en cada fase de la demo? | Ver "Casos candidatos" en el archivo 05 | [05](05-flujo-demo.md) | | |
+| D9 | ¿Se muestran las tres fases o se profundiza en una? | Las tres (3 min) · Solo "Después" con más detalle | [04](04-alcance-mvp.md), [05](05-flujo-demo.md) | | |
+| D10 | ¿La demo principal es el caso de los guardias o el caso ciudad? | Guardias (campus) · Ciudad (fuentes abiertas) · Guardias como prueba + ciudad como visión | [05](05-flujo-demo.md), [09](09-caso-guardias-universidad.md) | | |
 
 ## Decisiones tomadas
 

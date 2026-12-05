@@ -12,6 +12,7 @@ Esta carpeta reúne las definiciones de producto de hack-infra-future-26. Cada a
 | 6 | [06-fuentes-de-datos.md](06-fuentes-de-datos.md) | De dónde salen los datos y en qué orden se integran |
 | 7 | [07-legal-y-privacidad.md](07-legal-y-privacidad.md) | Límites legales y éticos (Ley 21.719) |
 | 8 | [08-decisiones-abiertas.md](08-decisiones-abiertas.md) | Lo que falta decidir, con dueño y fecha |
+| 9 | [09-caso-guardias-universidad.md](09-caso-guardias-universidad.md) | Caso simple con los guardias del campus y teléfonos como cámaras |
 
 ## Cómo mantener estos documentos
 
