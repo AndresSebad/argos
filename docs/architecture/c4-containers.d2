@@ -1,6 +1,6 @@
 ...@_styles
 
-direction: down
+direction: right
 title: "C4 nivel 2 · Contenedores" { near: top-center; shape: text; style.font-size: 32 }
 
 user: "Usuario\n[Persona]" { class: person }
@@ -8,7 +8,8 @@ browser: "Navegador\n[React 19 + SWR]\nInterfaz" { class: box; icon: https://cdn
 
 system: "hack-infra-future-26 [Sistema en Cloudflare]" {
   class: boundary
-  label.near: bottom-center
+  direction: right
+  label.near: top-center
   assets: "Static Assets\n[Workers Assets]\nJS, CSS, fuentes" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflareworkers/cloudflareworkers-original.svg }
   web: "hack-web\n[Worker · Next.js 16]\nPáginas y reparto de /api/*" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
   api: "hack-api\n[Python Worker · FastAPI]\nAPI sin URL pública" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/fastapi/fastapi-original.svg }
