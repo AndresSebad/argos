@@ -13,6 +13,9 @@ from app.sources._social import (
     in_range,
     keyword,
     pick,
+    pick_int,
+    pick_str,
+    strip_query,
     title_from,
     to_datetime,
     to_float,
@@ -65,15 +68,27 @@ class TikTokSource(DataSource):
         return [self._video(row, response) for row in find_list(response, "videos")]
 
     def _video(self, row: dict[str, Any], response: dict[str, Any]) -> SourceOutput:
-        video_id = str(pick(row, "aweme_id", "id", "video_id", "item_id") or "")
-        author = pick(row, "author.unique_id", "author.uniqueId", "author.username", "unique_id")
-        text = pick(row, "desc", "description", "title", "text") or ""
-        url = pick(row, "share_url", "url", "web_url") or (
-            f"https://www.tiktok.com/@{author}/video/{video_id}" if author and video_id else None
+        # tikhub envuelve cada resultado de búsqueda en {"aweme_info": {...}}
+        row = row["aweme_info"] if isinstance(row.get("aweme_info"), dict) else row
+        video_id = str(pick(row, "aweme_id", "post_id", "id", "video_id", "item_id") or "")
+        author = pick_str(
+            row, "author.unique_id", "author.uniqueId", "author.username", "unique_id"
+        )
+        text = pick_str(row, "desc", "description", "title", "text") or ""
+        url = (
+            f"https://www.tiktok.com/@{author}/video/{video_id}"
+            if author and video_id
+            else strip_query(pick_str(row, "url", "share_url", "web_url"))
         )
         media = [
             pick(row, "video.play_addr.url_list.0", "video.playAddr", "play_url", "download_url"),
-            pick(row, "video.cover.url_list.0", "video.origin_cover.url_list.0", "video.cover"),
+            pick(
+                row,
+                "video.cover.url_list.0",
+                "video.origin_cover.url_list.0",
+                "video.cover",
+                "cover",
+            ),
         ]
         stats = pick(row, "statistics", "stats") or {}
         return SourceOutput(
@@ -94,11 +109,11 @@ class TikTokSource(DataSource):
             media_urls=[link for link in media if isinstance(link, str)],
             **entities(text, author),
             metadata={
-                "views": pick(stats, "play_count", "playCount"),
-                "likes": pick(stats, "digg_count", "diggCount"),
-                "comments": pick(stats, "comment_count", "commentCount"),
-                "shares": pick(stats, "share_count", "shareCount"),
-                "author_name": pick(row, "author.nickname"),
+                "views": pick_int(stats, "play_count", "playCount", "plays"),
+                "likes": pick_int(stats, "digg_count", "diggCount", "likes"),
+                "comments": pick_int(stats, "comment_count", "commentCount", "comments"),
+                "shares": pick_int(stats, "share_count", "shareCount", "shares"),
+                "author_name": pick_str(row, "author.nickname", "author.name"),
                 "served_by": response.get("_served_by"),
             },
         )
@@ -116,8 +131,15 @@ class TikTokSource(DataSource):
             return []
         comments = []
         for row in find_list(response, "comments"):
-            text = pick(row, "text", "comment", "content") or ""
-            author = pick(row, "user.unique_id", "user.uniqueId", "user.username", "username")
+            text = pick_str(row, "text", "comment", "content") or ""
+            author = pick_str(
+                row,
+                "user.unique_id",
+                "user.uniqueId",
+                "user.username",
+                "author.username",
+                "username",
+            )
             comments.append(
                 SourceOutput(
                     source=SOURCE,
@@ -128,11 +150,11 @@ class TikTokSource(DataSource):
                     url=video.url,
                     author=author,
                     category="comentario",
-                    published_at=to_datetime(pick(row, "create_time", "createTime")),
+                    published_at=to_datetime(pick(row, "create_time", "createTime", "created_at")),
                     **entities(text, author),
                     metadata={
                         "parent_id": video.external_id,
-                        "likes": pick(row, "digg_count", "diggCount"),
+                        "likes": pick_int(row, "digg_count", "diggCount", "likes"),
                         "served_by": response.get("_served_by"),
                     },
                 )

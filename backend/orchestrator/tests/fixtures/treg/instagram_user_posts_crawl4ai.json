@@ -1,0 +1,24 @@
+{
+  "_fixture": {
+    "tool": "treg.instagram.user.posts",
+    "served_by": "crawl4ai.instagram.user.posts",
+    "recorded": "2026-12-06",
+    "note": "owner llega como texto, no como objeto"
+  },
+  "output": {
+    "posts": [
+      {
+        "caption": null,
+        "code": "DgDemo3",
+        "comments": 0,
+        "image": "https://cdn.example/u.jpg",
+        "kind": "photo",
+        "likes": 21,
+        "owner": "medio_demo",
+        "taken_at": "2026-12-05T21:58:00Z",
+        "url": "https://www.instagram.com/p/DgDemo3/",
+        "video_url": null
+      }
+    ]
+  }
+}

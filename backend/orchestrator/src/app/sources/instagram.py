@@ -15,6 +15,8 @@ from app.sources._social import (
     in_range,
     keyword,
     pick,
+    pick_int,
+    pick_str,
     title_from,
     to_datetime,
     to_float,
@@ -61,20 +63,35 @@ class InstagramSource(DataSource):
 
     def _post(self, row: dict[str, Any], response: dict[str, Any]) -> SourceOutput:
         row = row.get("media", row) if isinstance(row.get("media"), dict) else row
-        code = pick(row, "code", "shortcode")
-        author = pick(row, "user.username", "owner.username", "username")
+        code = pick_str(row, "code", "shortcode")
+        # `owner` es un objeto en unos proveedores y el nombre de usuario en otros
+        author = pick_str(row, "user.username", "owner.username", "username", "owner")
         text = (
-            pick(row, "caption.text", "edge_media_to_caption.edges.0.node.text", "text")
-            or (row.get("caption") if isinstance(row.get("caption"), str) else "")
+            pick_str(
+                row, "caption.text", "edge_media_to_caption.edges.0.node.text", "caption", "text"
+            )
             or ""
         )
-        is_video = bool(pick(row, "video_url", "is_video", "video_versions"))
-        url = pick(row, "permalink", "url", "link") or (
+        video_url = pick_str(row, "video_url", "videoUrl", "video_versions.0.url")
+        is_video = bool(
+            video_url
+            or pick(row, "is_video", "video_versions")
+            or pick(row, "kind", "productType", "product_type") in ("video", "clips", "reel")
+        )
+        url = pick_str(row, "permalink", "url", "link") or (
             f"https://www.instagram.com/{'reel' if is_video else 'p'}/{code}/" if code else None
         )
         media = [
-            pick(row, "video_url", "video_versions.0.url"),
-            pick(row, "display_url", "image_versions2.candidates.0.url", "thumbnail_url"),
+            video_url,
+            pick_str(
+                row,
+                "display_url",
+                "image_versions2.candidates.0.url",
+                "thumbnail_url",
+                "thumbnail_src",
+                "thumbnail",
+                "image",
+            ),
         ]
         return SourceOutput(
             source=SOURCE,
@@ -85,7 +102,9 @@ class InstagramSource(DataSource):
             url=url,
             author=author,
             category="reel" if is_video else "post",
-            published_at=to_datetime(pick(row, "taken_at", "taken_at_timestamp", "timestamp")),
+            published_at=to_datetime(
+                pick(row, "taken_at", "taken_at_timestamp", "createdUtc", "timestamp")
+            ),
             address=pick(row, "location.name", "location.address"),
             latitude=to_float(pick(row, "location.lat", "lat")),
             longitude=to_float(pick(row, "location.lng", "lng")),
@@ -93,9 +112,11 @@ class InstagramSource(DataSource):
             **entities(text, author),
             metadata={
                 "shortcode": code,
-                "likes": pick(row, "like_count", "edge_liked_by.count"),
-                "comments": pick(row, "comment_count", "edge_media_to_comment.count"),
-                "views": pick(row, "play_count", "video_view_count", "view_count"),
+                "likes": pick_int(row, "like_count", "edge_liked_by.count", "likes"),
+                "comments": pick_int(
+                    row, "comment_count", "edge_media_to_comment.count", "comments"
+                ),
+                "views": pick_int(row, "play_count", "video_view_count", "view_count", "views"),
                 "served_by": response.get("_served_by"),
             },
         )

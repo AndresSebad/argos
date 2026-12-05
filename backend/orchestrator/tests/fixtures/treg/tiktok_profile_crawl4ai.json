@@ -1,0 +1,20 @@
+{
+  "_fixture": {
+    "tool": "treg.tiktok.user.profile",
+    "served_by": "crawl4ai.tiktok.user.profile",
+    "recorded": "2026-12-06",
+    "note": "forma real del proveedor; valores ficticios"
+  },
+  "output": {
+    "username": "medio_demo",
+    "user_id": "1",
+    "sec_uid": "MS4demo",
+    "nickname": "Medio Demo",
+    "followers": 10,
+    "following": 1,
+    "likes": 0,
+    "videos_count": 1,
+    "is_verified": true,
+    "biography": ""
+  }
+}

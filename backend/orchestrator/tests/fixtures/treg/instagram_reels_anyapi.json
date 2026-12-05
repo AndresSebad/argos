@@ -1,0 +1,36 @@
+{
+  "_fixture": {
+    "tool": "treg.instagram.search.reels",
+    "served_by": "anyapi.instagram.search.reels",
+    "recorded": "2026-12-06",
+    "note": "forma real del proveedor; valores ficticios"
+  },
+  "output": {
+    "reels": [
+      {
+        "id": "4000000000000000001",
+        "shortcode": "DgDemo1",
+        "caption": "Turbazo en Providencia, buscan auto patente GXKT21",
+        "comments": 127,
+        "createdUtc": 1796507880,
+        "displayName": "Cuenta Demo",
+        "durationSeconds": 57.3,
+        "hashtags": [
+          "#providencia"
+        ],
+        "likes": 458,
+        "mentions": [],
+        "productType": "clips",
+        "reshares": 53,
+        "thumbnail": "https://cdn.example/t.jpg",
+        "url": "https://www.instagram.com/reel/DgDemo1/",
+        "userId": "3",
+        "username": "cuenta_demo",
+        "verified": false,
+        "videoUrl": "https://cdn.example/r.mp4",
+        "views": 17212
+      }
+    ],
+    "next_cursor": null
+  }
+}

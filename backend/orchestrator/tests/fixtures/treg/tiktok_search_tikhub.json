@@ -1,0 +1,49 @@
+{
+  "_fixture": {
+    "tool": "treg.tiktok.search.videos",
+    "served_by": "tikhub.tiktok.search.videos",
+    "recorded": "2026-12-06",
+    "note": "aweme_info de tikhub, recortado (el original trae ~150 campos)"
+  },
+  "output": {
+    "videos": [
+      {
+        "aweme_info": {
+          "aweme_id": "7600000000000000001",
+          "desc": "Encerrona en Av. Grecia, se llevaron un auto gris patente GXKT21 #ñuñoa",
+          "create_time": 1796507880,
+          "share_url": "https://www.tiktok.com/@medio_demo/video/7600000000000000001?_r=1&u_code=abc",
+          "author": {
+            "unique_id": "medio_demo",
+            "nickname": "Medio Demo",
+            "uid": "1",
+            "sec_uid": "MS4demo"
+          },
+          "statistics": {
+            "play_count": 1601864,
+            "digg_count": 65550,
+            "comment_count": 777,
+            "share_count": 3828,
+            "collect_count": 3239
+          },
+          "video": {
+            "play_addr": {
+              "url_list": [
+                "https://cdn.example/v.mp4"
+              ]
+            },
+            "cover": {
+              "url_list": [
+                "https://cdn.example/c.jpg"
+              ]
+            }
+          },
+          "poi_info": null
+        },
+        "search_aweme_info": {}
+      }
+    ],
+    "next_cursor": "trg1.x",
+    "has_more": 1
+  }
+}

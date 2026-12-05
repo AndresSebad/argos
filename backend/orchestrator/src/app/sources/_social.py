@@ -43,6 +43,35 @@ def pick(obj: Any, *paths: str) -> Any:
     return None
 
 
+def pick_str(obj: Any, *paths: str) -> str | None:
+    """Como `pick`, pero solo acepta texto: el mismo campo puede ser texto en un proveedor
+    y objeto en otro (p. ej. `owner` o `image`)."""
+    for path in paths:
+        value = pick(obj, path)
+        if isinstance(value, str):
+            return value
+    return None
+
+
+def pick_int(obj: Any, *paths: str) -> int | None:
+    """Como `pick`, pero solo acepta números (o texto numérico); `comments` puede ser un
+    conteo en un proveedor y la lista de comentarios en otro."""
+    for path in paths:
+        value = pick(obj, path)
+        if isinstance(value, bool):
+            continue
+        if isinstance(value, int):
+            return value
+        if isinstance(value, str) and value.strip().isdigit():
+            return int(value)
+    return None
+
+
+def strip_query(url: str | None) -> str | None:
+    """Quita parámetros de seguimiento (`?_r=1&u_code=...`) de un enlace compartido."""
+    return url.split("?", 1)[0] if url else url
+
+
 def find_list(payload: dict[str, Any], *keys: str) -> list[dict[str, Any]]:
     """Lista de objetos en la respuesta, venga en output.<key>, data.<key> o en la raíz."""
     for root in (payload.get("output"), payload.get("data"), payload):

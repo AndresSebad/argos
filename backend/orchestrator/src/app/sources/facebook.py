@@ -11,6 +11,8 @@ from app.sources._social import (
     in_range,
     keyword,
     pick,
+    pick_int,
+    pick_str,
     title_from,
     to_datetime,
 )
@@ -50,30 +52,41 @@ class FacebookSource(DataSource):
         return [post for post in dedupe(posts) if in_range(post, data)][: data.limit]
 
     def _post(self, row: dict[str, Any], response: dict[str, Any]) -> SourceOutput:
-        text = pick(row, "message", "text", "content", "post_text", "description") or ""
-        author = pick(
+        text = pick_str(row, "message", "text", "content", "post_text", "description") or ""
+        author = pick_str(
             row, "author.name", "user.name", "author_name", "page_name", "owner.name", "name"
         )
         media = list(pick(row, "images", "image_urls", "media_urls") or [])
-        media.append(pick(row, "image", "full_picture", "video_url", "thumbnail"))
+        # Just One API entrega la imagen como {"uri": ...}; otros, como texto
+        media.append(pick_str(row, "image.uri", "image", "full_picture", "video_url", "thumbnail"))
         return SourceOutput(
             source=SOURCE,
             title=title_from(text, f"Post de Facebook de {author}" if author else "Post"),
             content=text,
             retrieved_at=utc_now(),
             external_id=str(pick(row, "post_id", "id", "postId") or "") or None,
-            url=pick(row, "url", "post_url", "permalink_url", "link"),
+            url=pick_str(row, "url", "post_url", "permalink_url", "link"),
             author=author,
             category="post",
             published_at=to_datetime(
-                pick(row, "creation_time", "created_time", "timestamp", "publish_time", "time")
+                pick(
+                    row,
+                    "creation_time",
+                    "created_time",
+                    "timestamp",
+                    "publish_time",
+                    "posted",
+                    "time",
+                )
             ),
             media_urls=[link for link in media if isinstance(link, str)],
             **entities(text),
             metadata={
-                "reactions": pick(row, "reactions_count", "reactions.total", "likes"),
-                "comments": pick(row, "comments_count", "comments.total"),
-                "shares": pick(row, "reshare_count", "shares_count", "shares"),
+                "reactions": pick_int(
+                    row, "reactions_count", "reactions.total", "reactions", "likes"
+                ),
+                "comments": pick_int(row, "comments_count", "comments.total", "comments"),
+                "shares": pick_int(row, "reshare_count", "shares_count", "shares"),
                 "served_by": response.get("_served_by"),
             },
         )

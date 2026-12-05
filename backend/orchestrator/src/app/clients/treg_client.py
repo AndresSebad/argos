@@ -56,8 +56,11 @@ class TregClient:
             logger.error("treg %s -> %s: %s", tool_id, response.status_code, response.text[:300])
             raise ExternalServiceError(f"treg rechazó {tool_id} ({response.status_code})")
 
+        # Las herramientas directas (p. ej. justoneapi.x.*) no mandan X-Treg-Served-By:
+        # el proveedor es la propia herramienta
+        served_by = response.headers.get("X-Treg-Served-By") or tool_id
         payload = response.json()
         if isinstance(payload, dict):
-            payload.setdefault("_served_by", response.headers.get("X-Treg-Served-By"))
+            payload.setdefault("_served_by", served_by)
             return payload
-        return {"output": payload, "_served_by": response.headers.get("X-Treg-Served-By")}
+        return {"output": payload, "_served_by": served_by}
