@@ -59,6 +59,25 @@ Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contr
 - Solo lectura de datos: sin lógica de API, worker ni MCP.
 - No cambies `base.py` sin acordarlo con el equipo.
 
+### Redes sociales (TikTok, Instagram, Facebook)
+
+`tiktok.py`, `instagram.py` y `facebook.py` buscan contenido público a través de
+[treg.to](https://treg.to) (`clients/treg_client.py`). Requieren `TREG_TOKEN`
+(en `.env` y con `bunx wrangler secret put TREG_TOKEN --name hack-api`).
+
+| `SourceInput` | Qué hace |
+|---|---|
+| `query` (+ `commune`) | Búsqueda por palabra clave. La comuna se agrega al texto: las redes no buscan por lugar. En Instagram, cada `#hashtag` se busca aparte |
+| `plate` (sin `query`) | Busca la patente como texto |
+| `username` | Publicaciones de esa cuenta (en Facebook, página o perfil) |
+| `since` / `until` | Facebook filtra en el proveedor; TikTok e Instagram, por fecha de publicación |
+
+- Los comentarios de los primeros videos/posts salen como `SourceOutput` propios con
+  `category="comentario"` y `metadata.parent_id`.
+- `occurred_at` queda vacío: la hora de publicación no es la del hecho.
+- Se extraen patentes, teléfonos, RUT y @usuarios del texto.
+- Cada llamada tiene un tope de USD 0,05 (`X-Treg-Route-Max-Cost`).
+
 ## Requisitos
 
 - [Bun](https://bun.sh/) ≥ 1.4

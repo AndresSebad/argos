@@ -72,6 +72,9 @@ class Settings:
         self.r2_bucket: str = _optional("R2_BUCKET")
         self.upload_token: str = _optional("UPLOAD_TOKEN")
 
+        # treg.to (opcional): fuentes de redes sociales (TikTok, Instagram, Facebook)
+        self.treg_token: str = _optional("TREG_TOKEN")
+
     @property
     def uploads_enabled(self) -> bool:
         return all(
@@ -83,6 +86,10 @@ class Settings:
                 self.upload_token,
             )
         )
+
+    @property
+    def treg_enabled(self) -> bool:
+        return bool(self.treg_token)
 
     @property
     def is_local(self) -> bool:
