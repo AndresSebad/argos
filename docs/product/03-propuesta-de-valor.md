@@ -38,7 +38,7 @@ Cuando ocurre un incidente:
 2. **Entiende:** extrae qué pasó, dónde, hacia dónde va, el vehículo y si hay armas.
 3. **Propone:** qué unidad de qué fuerza está más cerca, quién corta la ruta de escape y qué central vecina sumar al incidente si cruza a otra comuna.
 4. **Avisa:** manda la alerta a cada fuerza involucrada, al mismo tiempo y con la misma información.
-5. **La persona decide:** el operador confirma o cambia la propuesta. El agente nunca despacha solo.
+5. **La persona supervisa:** el sistema despacha y corta rutas solo, tras una ventana de veto corta en la que el operador puede frenar o cambiar la acción (D32). Cerrar el caso es del operador.
 
 También sirve para coordinar tareas que no son delitos, como dirigir el tránsito a la salida de un colegio entre un carabinero y un inspector municipal.
 

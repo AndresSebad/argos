@@ -5,7 +5,7 @@ El motor es la máquina que alimenta las dos fases de la demo (antes y durante).
 ## Principios
 
 - **Un motor, dos caras.** La base (fuentes → consolidación → clasificación → hechos) es común; las dos partes son dos modos de uso del mismo motor.
-- **El motor nunca actúa solo.** Propone, y una persona decide. El operador confirma o cambia la propuesta.
+- **El motor coordina solo, con veto.** Despachar y cortar una ruta se ejecutan tras una ventana de veto corta; el operador puede frenar o cambiar la acción. Cerrar el caso es del operador (D32).
 - **Trazabilidad.** Cada dato muestra su fuente original.
 - **Cifra negra.** Lo no denunciado se suma a lo denunciado: la base ve ambos.
 - **Demo determinística.** El motor corre en modo replay con datos guardados, para que la demo funcione sin conexión y sin que algo ocurra en vivo.

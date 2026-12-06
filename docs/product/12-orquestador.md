@@ -7,7 +7,7 @@ Este documento describe el orquestador a nivel de producto y fija el contrato de
 ## Principios
 
 - **Un incidente, un expediente.** Cuando un hecho cruza de una comuna a otra, el expediente es el mismo: el mismo ID y la misma evidencia, compartidos en vivo con todas las centrales involucradas.
-- **El sistema propone y una persona decide.** Mover una unidad siempre tiene un responsable humano. La única excepción son los avisos (ver [Niveles de autonomía](#niveles-de-autonomía)).
+- **El sistema coordina solo; una persona supervisa** (D32). Despachar y cortar una ruta se ejecutan tras una ventana de veto corta en la que el operador puede frenar o cambiar la acción. Cerrar el incidente sigue siendo de una persona (ver [Niveles de autonomía](#niveles-de-autonomía)).
 - **Cada dato tiene su procedencia.** Cada afirmación del incidente muestra la señal y la fuente que la respaldan.
 - **Todo queda registrado.** Cada acción, de un agente o de una persona, queda en una bitácora que se puede auditar.
 
@@ -106,11 +106,14 @@ Cuando el investigador quiere saber si alguien vio un auto gris en una comuna, l
 | Investigar, verificar, crear y actualizar un incidente, descartar ruido evidente | El sistema, solo |
 | Sumar a la central vecina al incidente ("un incidente puede entrar a tu comuna") | El sistema, sin pedir permiso, con la marca **no confirmado** |
 | Avisar a Carabineros si hay un arma | El sistema, sin pedir permiso, con la marca **no confirmado** |
-| Enviar una unidad, cortar una ruta, cerrar el incidente | Solo una persona, en su propia central |
+| Enviar una unidad, cortar una ruta | El sistema, tras una ventana de veto corta (D32). El operador puede frenarla o cambiarla |
+| Cerrar el incidente | Solo una persona, en su propia central |
 
 Un aviso automático solo ocurre si el incidente viene de una llamada o tiene al menos dos fuentes independientes, y si Jev da 0,8 o más. Entre 0,5 y 0,8 la señal queda sin aviso automático; bajo 0,5 pasa a revisión humana (D16). Avisar es informar, no ordenar.
 
 ### Mundo vivo: qué hace solo y qué espera al operador
+
+> **D32 (pendiente de implementar, [#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)):** despachar y re-objetivo pasan a ser del sistema con ventana de veto. La tabla de abajo es el estado actual del código.
 
 Los móviles simulados del mundo vivo (#37) siguen la misma regla. Esta tabla también está como dato en `AUTONOMIA_MUNDO` (`backend/agents/src/autonomia.ts`), y una prueba revisa cada fila contra el código.
 
