@@ -6,6 +6,7 @@
 //                                                         → hack-agents GET /api/incidentes/:id/alternativas
 //   GET  /api/argos/centrales/:c/bandeja                  → hack-agents GET /api/centrales/:c/bandeja
 //   POST /api/argos/centrales/:c/propuestas/:p/decision   → hack-agents POST .../decision
+//   POST /api/argos/centrales/:c/moviles/:u/liberar       → hack-agents POST .../liberar (vuelve a su ronda)
 //   GET  /api/argos/ciudad                                → hack-agents GET /api/ciudad (vigías y alertas)
 //   GET  /api/argos/sosafe?desde=<ms>                     → D1 `sosafe` (reportes ciudadanos, no verificados)
 //   GET  /api/argos/yo                                    → { operador, central, modo } (identidad de Cloudflare Access)
@@ -116,6 +117,7 @@ const CASO = new RegExp(`^${PREFIJO}/incidentes/(${ID})/caso$`);
 const ALTERNATIVAS = new RegExp(`^${PREFIJO}/incidentes/(${ID})/alternativas$`);
 const BANDEJA = new RegExp(`^${PREFIJO}/centrales/(${ID})/bandeja$`);
 const DECISION = new RegExp(`^${PREFIJO}/centrales/(${ID})/propuestas/(${ID})/decision$`);
+const LIBERAR = new RegExp(`^${PREFIJO}/centrales/(${ID})/moviles/(${ID})/liberar$`);
 
 /** Claves que nunca salen de hack-web (verdad del criminal y patentes). */
 export const CLAVES_PROHIBIDAS: ReadonlySet<string> = new Set([
@@ -188,6 +190,20 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
   const ruta = url.pathname.replace(/\/+$/, "");
   if (ruta !== PREFIJO && !ruta.startsWith(`${PREFIJO}/`)) return null;
   const get = request.method === "GET" || request.method === "HEAD";
+
+  // Liberar la unidad que quedó en la escena (#42): solo con el clic del operador de su central.
+  const liberar = LIBERAR.exec(ruta);
+  if (liberar) {
+    if (request.method !== "POST") return error("Usa POST para liberar una unidad.", 405);
+    const operador = operadorDe(request, env);
+    if (!operador) return error(SIN_ACCESS, 401);
+    const cuenta = centralDe(operador, env);
+    if (cuenta.modo === "sin_asignar") return error("Tu cuenta no tiene central asignada: no libera unidades.", 403);
+    if (cuenta.modo === "asignada" && cuenta.central !== liberar[1]) {
+      return error(`Tu cuenta opera ${cuenta.central}: solo ${liberar[1]} libera sus unidades.`, 403);
+    }
+    return reenviar(env, `/api/centrales/${liberar[1]}/moviles/${liberar[2]}/liberar`, { metodo: "POST", cuerpo: { operador } });
+  }
 
   const decision = DECISION.exec(ruta);
   if (decision) {

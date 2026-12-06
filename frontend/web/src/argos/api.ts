@@ -110,3 +110,12 @@ export function decidir(central: CentralId, propuesta: string, datos: CuerpoDeci
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos) },
   );
 }
+
+/** Solo con el clic del operador: la unidad que quedó en la escena vuelve a su ronda (#42). */
+export function liberarUnidad(central: CentralId, unidad: string) {
+  return pedir<{ id: string; estado: string }>(`/centrales/${encodeURIComponent(central)}/moviles/${encodeURIComponent(unidad)}/liberar`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+}

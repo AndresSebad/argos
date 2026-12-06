@@ -144,6 +144,10 @@ body { margin: 0; color: var(--tx); }
 .centrales .cuadro { align-self: center; }
 .centrales .nombre { color: var(--tx); flex: none; }
 .centrales .cifra { margin-left: auto; text-align: right; color: var(--tx3); font-size: 12px; }
+.centrales.en-escena { margin-top: 4px; padding-top: 6px; border-top: 0.5px solid rgb(255 255 255 / 0.2); }
+.centrales.en-escena li { align-items: center; }
+.centrales.en-escena .cifra { margin-left: 0; color: var(--green); }
+.centrales.en-escena .boton { margin-left: auto; padding: 3px 10px; font-size: 12px; }
 
 .volver { all: unset; cursor: pointer; color: var(--tx2); font-size: 12px; align-self: flex-start; }
 .volver:hover, .volver:focus-visible { color: #fff; }
@@ -315,7 +319,9 @@ body { margin: 0; color: var(--tx); }
   .leyenda { max-width: calc(100% - 74px); top: auto; bottom: 34px; gap: 3px 10px; padding: 5px 8px; font-size: 11px; }
   .leyenda li.calor { display: none; }
   .barra { gap: 10px; }
-  .migas, .operando { display: none; }
+  /* Sin operador (cabe en el caso), pero con la miga: se sabe si es la ciudad o un caso. */
+  .operando { display: none; }
+  .migas { font-size: 12px; }
   .llamada-entrante { flex-wrap: wrap; gap: 8px 12px; }
   .llamada-entrante .que { flex-basis: 100%; order: 1; }
   .llamada-entrante .boton { order: 2; }

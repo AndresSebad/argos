@@ -203,6 +203,7 @@ export function Argos() {
               recientes={recientes}
               alAbrirCaso={abrirCaso}
               alEnfocar={setFoco}
+              alLiberar={() => void tablero.mutate()}
             />
           )}
         </aside>
