@@ -55,6 +55,7 @@ Implicaciones al diseñar cualquier funcionalidad:
 | [backend/agents/](backend/agents/README.md) | Orquestador `hack-agents`: agentes (DOs), playbooks (Workflows), Queue y replay. El MCP lo llama por service binding |
 | [backend/shared/](backend/shared/README.md) | Motor táctico único (rutas, zona, intercepción) y cliente de rutas (Mapbox con fixtures). Lo importan el MCP y hack-agents |
 | [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP, Python) que exporta a D1 |
+| [backend/collectors/sosafe/worker/](backend/collectors/sosafe/worker/README.md) | Recolector `hack-sosafe` de reportes ciudadanos de SoSafe: cron, quadtree y prueba de hueco que escriben en la D1 `sosafe`, que leen el MCP y la web |
 | `backend/orchestrator/` | API FastAPI y fuentes de datos (`app/sources/`) |
 | [backend/ingest/](backend/ingest/README.md) | Job `hack-ingest` (Workflow Python): prensa y redes → hechos con comuna y gravedad, en D1 y Parquet en R2 |
 | [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común (mock con datos simulados). Tiene su propio `AGENTS.md` |

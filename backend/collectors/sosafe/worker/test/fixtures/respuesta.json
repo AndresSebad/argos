@@ -1,0 +1,225 @@
+{
+ "success": true,
+ "data": {
+  "reports": [
+   {
+    "id": 12319215,
+    "uuid": "4c34ce1d-21fd-58e6-ab82-96c58e386dec",
+    "typeId": 33,
+    "description": "Buenas tardes, por el sector de la municipalidad de quinta normal, me deja el taxista y al momento de pagar se queda en el taxi mi billetera, con documentos y dinero,lo que más necesito es recuperar mis documentos, esto paso a las 11:20 de la mañana, sii alguien sabe algo por favor cualquier cosa avisar se los ruego.\nMi contacto,9-20665698, por favor ayúda.",
+    "location": {
+     "longitude": -70.648633092642,
+     "latitude": -33.43966016643,
+     "description": "Santiago"
+    },
+    "createdAt": "2026-12-05 15:16:52",
+    "haveBeenSeen": false,
+    "shareUrl": "https://link.sosafeapp.com/2OHBpX8OhG4",
+    "likesCount": 0,
+    "commentsCount": 2,
+    "userLike": false,
+    "filesMedia": [
+     {
+      "url": "https://report-maps.sosafeapp.com/4c34ce1d-21fd-58e6-ab82-96c58e386dec.png",
+      "mimeType": "image/jpeg"
+     }
+    ]
+   },
+   {
+    "id": 12325309,
+    "uuid": "c3767bd7-31f0-5d9b-b2b1-54e0db17a57b",
+    "typeId": 26,
+    "description": "Semáforo de peatones apagado",
+    "location": {
+     "longitude": -70.647369843746,
+     "latitude": -33.435892391707,
+     "description": "Enrique Mac Iver 577"
+    },
+    "createdAt": "2026-12-06 11:49:16",
+    "haveBeenSeen": false,
+    "shareUrl": "https://link.sosafeapp.com/2OHZI6kP1dS",
+    "likesCount": 0,
+    "commentsCount": 1,
+    "userLike": false,
+    "filesMedia": [
+     {
+      "mimeType": "image/jpeg",
+      "url": "https://report-files.sosafeapp.com/media_1796557755698_tGdwJ.jpg"
+     }
+    ]
+   },
+   {
+    "id": 12325233,
+    "uuid": "200e0283-76fb-59c6-baad-d0465be66147",
+    "typeId": 13,
+    "description": "Dejen dormir tanto grito es domingo merecemos descansar",
+    "location": {
+     "longitude": -70.654595978558,
+     "latitude": -33.436773382041,
+     "description": "Santiago"
+    },
+    "createdAt": "2026-12-06 10:57:01",
+    "haveBeenSeen": false,
+    "shareUrl": "https://link.sosafeapp.com/2OHYIZa8Itr",
+    "likesCount": 0,
+    "commentsCount": 3,
+    "userLike": false,
+    "filesMedia": [
+     {
+      "url": "https://report-maps.sosafeapp.com/200e0283-76fb-59c6-baad-d0465be66147.png",
+      "mimeType": "image/jpeg"
+     }
+    ]
+   },
+   {
+    "id": 12322209,
+    "uuid": "07e0f4d2-06fe-5933-9542-ff369a4d2095",
+    "typeId": 6,
+    "description": "ESTOS SON LOS FAMOSOS LINDOS QUE ROBAN POR EL SECTOR, PARA QUE TENGAN CUIDADO.",
+    "location": {
+     "longitude": -70.653937160969,
+     "latitude": -33.439293658131,
+     "description": "Santiago"
+    },
+    "createdAt": "2026-12-05 23:59:58",
+    "haveBeenSeen": false,
+    "shareUrl": "https://link.sosafeapp.com/2OHLmwhYJp2",
+    "likesCount": 12,
+    "commentsCount": 23,
+    "userLike": false,
+    "filesMedia": [
+     {
+      "mimeType": "image/jpeg",
+      "url": "https://report-files.sosafeapp.com/media_1796515197306_DS99HP.jpg"
+     },
+     {
+      "mimeType": "image/jpeg",
+      "url": "https://report-files.sosafeapp.com/media_1796515197306_WDYO9H.jpg"
+     },
+     {
+      "mimeType": "image/jpeg",
+      "url": "https://report-files.sosafeapp.com/media_1796515197306_QN7UIR.jpg"
+     },
+     {
+      "mimeType": "image/jpeg",
+      "url": "https://report-files.sosafeapp.com/media_1796515197306_EATWEE.jpg"
+     },
+     {
+      "mimeType": "image/jpeg",
+      "url": "https://report-files.sosafeapp.com/media_1796515197306_J7F4EP.jpg"
+     }
+    ]
+   },
+   {
+    "id": 12322376,
+    "uuid": "fcbdb516-d7e5-56a6-a261-7c312bcde6b4",
+    "typeId": 32,
+    "description": "perrito golden con un perrito blanco aqui, no alcance a tomar foto porque estaba en el taxi!",
+    "location": {
+     "longitude": -70.64727432368,
+     "latitude": -33.434082717148,
+     "description": "Pasaje Corregidor Zanartu 798"
+    },
+    "createdAt": "2026-12-06 00:20:42",
+    "haveBeenSeen": false,
+    "shareUrl": "https://link.sosafeapp.com/2OHMBNq0xDh",
+    "likesCount": 0,
+    "commentsCount": 1,
+    "userLike": false,
+    "filesMedia": [
+     {
+      "url": "https://report-maps.sosafeapp.com/fcbdb516-d7e5-56a6-a261-7c312bcde6b4.png",
+      "mimeType": "image/jpeg"
+     }
+    ]
+   }
+  ],
+  "reportTypes": {
+   "6": {
+    "id": 6,
+    "name": "Suspicious activity",
+    "assets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/pin_mdpi_r6.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/pin_hdpi_r6.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/pin_xhdpi_r6.png"
+    },
+    "badgeAssets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/btn_mdpi_r6.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/btn_hdpi_r6.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/btn_xhdpi_r6.png"
+    }
+   },
+   "13": {
+    "id": 13,
+    "name": "Loud noises",
+    "assets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/pin_mdpi_r13.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/pin_hdpi_r13.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/pin_xhdpi_r13.png"
+    },
+    "badgeAssets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/btn_mdpi_r13.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/btn_hdpi_r13.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/btn_xhdpi_r13.png"
+    }
+   },
+   "19": {
+    "id": 19,
+    "name": "Fire Emergency",
+    "assets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/pin_mdpi_r19.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/pin_hdpi_r19.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/pin_xhdpi_r19.png"
+    },
+    "badgeAssets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/btn_mdpi_r19.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/btn_hdpi_r19.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/btn_xhdpi_r19.png"
+    }
+   },
+   "26": {
+    "id": 26,
+    "name": "Traffic light problem",
+    "assets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/pin_mdpi_r26.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/pin_hdpi_r26.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/pin_xhdpi_r26.png"
+    },
+    "badgeAssets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/btn_mdpi_r26.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/btn_hdpi_r26.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/btn_xhdpi_r26.png"
+    }
+   },
+   "32": {
+    "id": 32,
+    "name": "Lost pet",
+    "assets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/pin_mdpi_r32.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/pin_hdpi_r32.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/pin_xhdpi_r32.png"
+    },
+    "badgeAssets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/btn_mdpi_r32.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/btn_hdpi_r32.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/btn_xhdpi_r32.png"
+    }
+   },
+   "33": {
+    "id": 33,
+    "name": "Local message",
+    "assets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/pin_mdpi_r33.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/pin_hdpi_r33.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/pin_xhdpi_r33.png"
+    },
+    "badgeAssets": {
+     "1x": "https://internal-files.sosafeapp.com/report-types/btn_mdpi_r33.png",
+     "2x": "https://internal-files.sosafeapp.com/report-types/btn_hdpi_r33.png",
+     "3x": "https://internal-files.sosafeapp.com/report-types/btn_xhdpi_r33.png"
+    }
+   }
+  }
+ },
+ "nextInput": null
+}
