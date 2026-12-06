@@ -56,6 +56,29 @@ export function crearApp(nombre: string): App {
 }
 export function aplicarFuentes(ctx: McpUiHostContext | undefined) {
   if (ctx?.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
+  ajustarAlto(ctx);
+}
+
+/**
+ * Responsiva: en pantalla completa o en un panel de alto fijo (el lateral de ChatGPT), la tarjeta
+ * llena el alto del host y el mapa se estira (clase `llena`, ver tema.css). En línea no: ahí el alto
+ * lo pone el contenido, y si se llenara el viewport la tarjeta no volvería a achicarse al salir de
+ * pantalla completa (autoResize informaría el alto grande de antes). `ctx` puede venir parcial
+ * (hostcontextchanged): solo se cambia si trae el modo o las medidas.
+ */
+function ajustarAlto(ctx: McpUiHostContext | undefined) {
+  if (!ctx || (ctx.displayMode === undefined && ctx.containerDimensions === undefined)) return;
+  const modo = ctx.displayMode ?? "inline";
+  const altoFijo = ctx.containerDimensions != null && "height" in ctx.containerDimensions;
+  document.documentElement.classList.toggle("llena", modo !== "inline" || altoFijo);
+}
+
+/**
+ * Mapbox (3.25) solo se redimensiona con el resize de la ventana; el contenedor también cambia sin
+ * él (la clase `llena` al pasar a pantalla completa o al panel lateral). Esto lo sigue directo.
+ */
+export function seguirTamano(m: mapboxgl.Map) {
+  new ResizeObserver(() => m.resize()).observe(m.getContainer());
 }
 
 /** Le pregunta al agente como si lo escribiera la persona. */

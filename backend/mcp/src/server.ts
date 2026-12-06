@@ -528,7 +528,20 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     }
   };
   const server = new McpServer(
-    { name: "argos", title: "Argos: seguridad por comuna (Carabineros y hechos recientes)", version: "0.1.0" },
+    {
+      name: "argos",
+      title: "Argos: seguridad por comuna (Carabineros y hechos recientes)",
+      version: "0.1.0",
+      // Ícono oficial (lo sirve index.ts). Solo con la URL pública: los hosts piden URLs absolutas.
+      ...(urlPublica && {
+        websiteUrl: urlPublica,
+        icons: [
+          { src: `${urlPublica}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+          { src: `${urlPublica}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] },
+          { src: `${urlPublica}/icon-192.png`, mimeType: "image/png", sizes: ["192x192"] },
+        ],
+      }),
+    },
     { instructions: INSTRUCCIONES },
   );
 

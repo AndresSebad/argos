@@ -19,7 +19,12 @@ html, body { background: var(--b1); }
 body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
 [hidden] { display: none !important; }
 
-.tarjeta { display: grid; gap: 8px; padding: 12px; }
+/* Columna: el lienzo (mapa) toma el alto que sobre. En línea mide lo que su contenido; con la clase
+   `llena` (pantalla completa o panel de alto fijo, ver ajustarAlto en tarjeta.ts) la tarjeta ocupa
+   al menos todo el alto del host y el mapa se estira. Sin bucle con autoResize: el alto es
+   max(viewport, contenido). */
+.tarjeta { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.llena .tarjeta { min-height: 100vh; min-height: 100dvh; }
 .titulo { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .titulo h1 {
   margin: 0; font-size: 14px; font-weight: 600; flex: 1; min-width: 0;
@@ -34,8 +39,8 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
 .en-vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--critica); flex: none; animation: latido 1.6s ease-in-out infinite; }
 @keyframes latido { 50% { opacity: 0.3; } }
 
-.lienzo { position: relative; }
-.mapa { height: 300px; border-radius: 8px; overflow: hidden; border: 1px solid var(--bd); background: var(--b0); }
+.lienzo { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; }
+.mapa { flex: 1 0 auto; min-height: 300px; border-radius: 8px; overflow: hidden; border: 1px solid var(--bd); background: var(--b0); }
 
 /* Única cosa sobre el mapa: una leyenda chica. */
 .leyenda {
@@ -142,7 +147,7 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
   --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --mono: var(--sans);
   font-family: var(--sans); font-variant-numeric: tabular-nums;
 }
-.a-sangre .mapa { height: 340px; border: 0; border-radius: 0; }
+.a-sangre .mapa { min-height: 340px; border: 0; border-radius: 0; }
 .a-sangre .lineas, .a-sangre .aviso { padding: 0 6px; }
 /* Sin negritas: medium (500) para lo que destaca, regular para el resto. */
 .a-sangre b, .a-sangre strong, .a-sangre .leyenda b, .a-sangre .mapboxgl-popup .mapboxgl-popup-content strong { font-weight: 500; }
@@ -153,14 +158,14 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
   padding: 4px 6px 4px 8px; background: rgb(15 18 22 / 0.85); border: 1px solid var(--bd); border-radius: 6px;
 }
 @media (max-width: 480px) {
-  .a-sangre .mapa { height: 300px; }
+  .a-sangre .mapa { min-height: 300px; }
 }
 
 /* Modo lugar (diseño de la tarjeta del lugar): el mapa llena toda la tarjeta; la hora en una caja
    negra arriba a la izquierda y un pie negro que flota sobre la parte de abajo del mapa. */
 body:has(.modo-lugar), .tarjeta.modo-lugar { background: #000; }
 .tarjeta.modo-lugar { padding-bottom: 0; gap: 0; } /* sin la franja negra bajo el mapa */
-.modo-lugar .mapa { height: 400px; }
+.modo-lugar .mapa { min-height: 400px; }
 /* Caja de la hora y pie: cuadrados, negros, con un borde blanco muy fino (0.5 px, 60 %). */
 .modo-lugar .sello {
   left: 10px; right: auto; top: 10px; gap: 8px; padding: 6px 10px;
@@ -188,7 +193,7 @@ body:has(.modo-lugar), .tarjeta.modo-lugar { background: #000; }
 .lista-vacia .pie-cabeza { cursor: default; }
 /* Lista de incidentes de la zona: se desplaza dentro del pie, que tiene un alto máximo para que
    el círculo siga a la vista. El título y el resumen quedan fijos arriba. */
-.modo-lugar .pie { max-height: 220px; }
+.modo-lugar .pie { max-height: max(220px, 40%); } /* en un panel alto, la lista crece con él */
 /* La fila de la lista solo existe abierta: cerrada, el ícono y el título quedan centrados en el pie. */
 .lista-abierta .pie { grid-template-rows: auto minmax(0, 1fr); }
 .pie-lista {
@@ -207,7 +212,7 @@ body:has(.modo-lugar), .tarjeta.modo-lugar { background: #000; }
 .fila-incidente .cuando { margin-left: auto; flex: none; color: var(--tx3); font-size: 11.5px; }
 .fila-incidente.cerrado { opacity: 0.5; }
 @media (max-width: 480px) {
-  .modo-lugar .mapa { height: 420px; }
+  .modo-lugar .mapa { min-height: 420px; }
   .modo-lugar .pie { max-height: 240px; }
   .pie-cabeza { height: 42px; gap: 12px; padding-right: 12px; }
   .pie-icono { width: 42px; }

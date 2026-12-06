@@ -294,6 +294,14 @@ No hace falta publicarlo en ningún directorio para usarlo:
 No pide autenticación: los datos son públicos y agregados por comuna. Si se agregan datos de
 municipios o de otra fuerza, hay que agregar OAuth antes de compartir la URL.
 
+### Ícono
+
+El ícono oficial de Argos (escudo negro sobre blanco) vive en `icono/argos.svg`. El Worker lo
+sirve en `/favicon.ico`, `/icon.svg`, `/icon-192.png`, `/icon-512.png` y `/apple-touch-icon.png`, y
+el servidor lo declara en `serverInfo.icons` (spec MCP 2025-11-25). Para cambiarlo: editar el SVG,
+`bun run icono` (macOS, rasteriza con `sips`) y desplegar. Los hosts guardan el ícono en caché: si
+no cambia, quitar y volver a agregar el conector.
+
 ## Datos y límites
 
 - Cada valor es la cantidad de **casos policiales registrados** en una semana (lunes a

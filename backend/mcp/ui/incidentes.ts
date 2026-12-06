@@ -24,6 +24,7 @@ import {
   leyendaGravedad,
   linea,
   preguntar,
+  seguirTamano,
   Marcadores,
   NOMBRE_GRAVEDAD,
   textoDeError,
@@ -149,6 +150,7 @@ function crearMapa() {
     logoPosition: foco ? "top-right" : "bottom-left",
     cooperativeGestures: true, // dentro del chat, la rueda no debe secuestrar el scroll
   });
+  seguirTamano(mapa);
   if (foco) {
     // De nuevo al cargar: el contenedor puede cambiar de tamaño entre la creación y la carga.
     encuadrarFoco(mapa, foco);

@@ -38,6 +38,16 @@ const init = await rpc("initialize", {
 check(init.serverInfo?.name === "argos", `initialize: ${init.serverInfo?.name} ${init.serverInfo?.version}`);
 check(init.instructions?.includes("Carabineros"), "el servidor entrega instrucciones");
 
+// Ícono oficial: declarado en serverInfo y servido por el Worker (Claude y ChatGPT lo muestran).
+const iconos: { src: string; mimeType?: string }[] = init.serverInfo?.icons ?? [];
+check(iconos.some((i) => i.src.endsWith("/icon.svg")), `serverInfo declara el ícono (${iconos.length} íconos)`);
+for (const icono of iconos) {
+  const r = await fetch(icono.src);
+  check(r.ok && r.headers.get("content-type") === icono.mimeType, `ícono ${icono.src} (${r.status} ${r.headers.get("content-type")})`);
+}
+const favicon = await fetch(new URL("/favicon.ico", URL_MCP));
+check(favicon.ok && favicon.headers.get("content-type") === "image/x-icon", `favicon.ico (${favicon.status})`);
+
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
 check(nombres.length === 28, `tools: ${nombres.join(", ")}`);
