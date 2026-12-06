@@ -22,7 +22,7 @@ export const FUENTE_AGENTES = {
   nota:
     "Señales de X, llamadas y monitoreo, clasificadas con Jev. Fiscalía RSS y Transporte " +
     "Informa todavía no están conectadas (hack-api no las expone): ninguna señal viene de ellas. " +
-    "Lo marcado simulado: true sale del replay de demo o de unidades inventadas. Las propuestas " +
+    "Las propuestas " +
     "son del sistema: solo una persona de la central dueña las confirma.",
 } as const;
 

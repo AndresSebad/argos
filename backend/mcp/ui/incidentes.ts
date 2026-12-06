@@ -111,10 +111,12 @@ const patrullas = new PatrullasEnMapa(app, {
 });
 let ultimo: Resultado | undefined;
 /** Todo lo que va al mapa como incidente: llamadas, prensa y SoSafe. */
-const enMapa = (r: Resultado) => [...r.incidentes, ...(r.hechos_en_mapa ?? []), ...(r.sosafe_en_mapa ?? [])];
+const enMapa = (r: Resultado) => [...patrullas.marcar(r.incidentes), ...(r.hechos_en_mapa ?? []), ...(r.sosafe_en_mapa ?? [])];
 /** Automático: solo las llamadas de la ventana de la tarjeta (no las de hace un día). */
 const revisarAuto = () => ultimo && void patrullas.revisarAuto(ultimo.incidentes, Date.parse(ultimo.generado_en) - minutos * 60_000);
 patrullas.alCambiarAuto = revisarAuto;
+// Cuando llega una patrulla, su llamada queda resuelta: el marcador y el popup lo dicen.
+patrullas.alResolver = () => ultimo && marcadores?.sincronizar(enMapa(ultimo));
 
 const sinTildes = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 

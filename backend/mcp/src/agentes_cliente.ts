@@ -351,6 +351,14 @@ const SIN_BINDING =
 
 // ─── Cliente ─────────────────────────────────────────────────────────────────
 
+/** Un incidente resuelto porque llegó la unidad asignada (asignar_patrulla). */
+export interface Llegada {
+  incidente_id: string;
+  llamada_id: string | null;
+  unidad_id: string;
+  llego_en: string;
+}
+
 export class ClienteAgentes {
   constructor(private readonly enlace: Enlace | undefined) {}
 
@@ -408,6 +416,11 @@ export class ClienteAgentes {
     );
   }
 
+  /** GET /api/centrales/:id/llegadas → incidentes resueltos al llegar una unidad de la central. */
+  llegadas(central: CentralId): Promise<Llegada[]> {
+    return this.pedir("GET", `/api/centrales/${encodeURIComponent(central)}/llegadas`);
+  }
+
   /** GET /api/centrales/:id/unidades → Unidad[] (GPS a la hora actual). */
   unidadesDe(central: CentralId): Promise<Unidad[]> {
     return this.pedir("GET", `/api/centrales/${encodeURIComponent(central)}/unidades`);
@@ -417,7 +430,16 @@ export class ClienteAgentes {
   despacharMovil(
     central: CentralId,
     unidad: string,
-    datos: { lat: number; lon: number; operador: string; incidente_id?: string | null },
+    datos: {
+      lat: number;
+      lon: number;
+      operador: string;
+      incidente_id?: string | null;
+      /** true: al llegar, la llamada queda resuelta y la patrulla sigue su ronda. */
+      resuelve?: boolean;
+      /** La llamada que se resuelve al llegar. */
+      llamada_id?: string | null;
+    },
   ): Promise<Unidad> {
     return this.pedir(
       "POST",

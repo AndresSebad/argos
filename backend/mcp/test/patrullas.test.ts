@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { ClienteAgentes, type Unidad } from "../src/agentes_cliente";
-import { asignadasA, CENTRALES_MUNDO, conMision, estadoTexto, masCercana, resumenUnidad, unidadesDelMundo } from "../src/patrullas";
+import { asignadasA, CENTRALES_MUNDO, conMision, estadoTexto, llamadasResueltas, masCercana, resumenUnidad, unidadesDelMundo } from "../src/patrullas";
 
 function enlace(responder: (r: Request) => Response | Promise<Response>) {
   const pedidos: { metodo: string; ruta: string; cuerpo: unknown }[] = [];
@@ -134,3 +134,36 @@ describe("patrullas: asignación a llamadas", () => {
     assert.deepEqual(unidades[0].mision?.llamadas, ["LLA-1"]);
   });
 });
+
+describe("patrullas: llamadas resueltas al llegar", () => {
+  test("lleva cada llegada a su llamada: directa o por el incidente del orquestador", async () => {
+    const { e } = enlace((r) => {
+      const ruta = new URL(r.url).pathname;
+      if (ruta === "/api/tablero") return Response.json({ incidentes: [{ id: "INC-9", llamadas: ["llam-a", "llam-b"] }] });
+      if (ruta === "/api/centrales/municipal-13114/llegadas") {
+        return Response.json([
+          { incidente_id: "INC-9", llamada_id: "llam-a", unidad_id: "lc-r1", llego_en: "2026-12-06T21:10:00Z" },
+          { incidente_id: "llam-c", llamada_id: null, unidad_id: "lc-r2", llego_en: "2026-12-06T21:12:00Z" },
+        ]);
+      }
+      if (ruta === "/api/centrales/carabineros/llegadas") {
+        return Response.json([{ incidente_id: "INC-9", llamada_id: null, unidad_id: "cb-r1", llego_en: "2026-12-06T21:15:00Z" }]);
+      }
+      if (ruta.endsWith("/llegadas")) return Response.json([]);
+      return new Response("no", { status: 404 });
+    });
+    const r = await llamadasResueltas(new ClienteAgentes(e as never));
+    assert.deepEqual(r.get("llam-a"), { unidad: "lc-r1", central: "municipal-13114", en: "2026-12-06T21:10:00Z" });
+    assert.equal(r.get("llam-c")?.unidad, "lc-r2");
+    // Sin llamada_id, el incidente del orquestador marca todas sus llamadas (llam-a ya tenía una).
+    assert.equal(r.get("llam-b")?.unidad, "cb-r1");
+    assert.equal(r.get("llam-a")?.unidad, "lc-r1");
+  });
+
+  test("sin hack-agents, nada resuelto (el mapa sigue)", async () => {
+    assert.equal((await llamadasResueltas(new ClienteAgentes(undefined))).size, 0);
+    const { e } = enlace(() => new Response("caído", { status: 500 }));
+    assert.equal((await llamadasResueltas(new ClienteAgentes(e as never))).size, 0);
+  });
+});
+

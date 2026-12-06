@@ -418,7 +418,7 @@ function dibujar() {
   listaCrimenes(r);
   const moviles = r.mundo?.moviles.length ?? 0;
   $("patrullas").textContent = r.mundo
-    ? `${moviles} patrullas · ${r.mundo.fuente} · todo simulado`
+    ? `${moviles} patrullas · ${r.mundo.fuente}`
     : "Sin patrullas (no se pudo leer el estado del mundo).";
   dibujarMapa(r);
 }

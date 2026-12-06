@@ -19,7 +19,7 @@ import {
 } from "../src/mundo/rondas";
 import { CONFIG } from "../src/config";
 import { grafoEmpaquetado } from "../src/tactico";
-import { distanciaM } from "../../shared/tactico/geo";
+import { distanciaALinea, distanciaM } from "../../shared/tactico/geo";
 
 const grafo = grafoEmpaquetado();
 const T = Date.parse("2026-12-06T21:04:00-03:00");
@@ -95,7 +95,8 @@ describe("interceptora en escena (#42)", () => {
     expect(posicionMovil(libre, t + 1000).fase).toBe("vuelta");
     const fin = libre.mision!.vuelta.hasta_ms;
     expect(fin).toBeLessThan(SIN_FIN_MS);
-    expect(distanciaM(libre.mision!.vuelta.geometria.at(-1)!, interceptora.ronda.geometria[0])).toBeLessThan(5);
+    // Vuelve al punto de su ronda más cercano, no al inicio.
+    expect(distanciaALinea(interceptora.ronda.geometria, libre.mision!.vuelta.geometria.at(-1)!)).toBeLessThan(5);
     expect(posicionMovil(libre, fin + MIN).fase).toBe("ronda");
   });
 

@@ -137,7 +137,8 @@ describe("mundo vivo: tabla de autonomía", () => {
       const m = unaMision("lc-r2", "seguir");
       const mi = m.mision!;
       // Tras atender, vuelve y retoma la ronda sin que nadie decida.
-      expect(posicionMovil(m, mi.atiende_hasta_ms + 1000).fase).toBe("vuelta");
+      // (Vuelve al punto de su ronda más cercano: si el destino está sobre la ronda, ya está ahí.)
+      expect(["vuelta", "ronda"]).toContain(posicionMovil(m, mi.atiende_hasta_ms + 1000).fase);
       expect(posicionMovil(m, mi.vuelta.hasta_ms + MIN).fase).toBe("ronda");
       // Tras el final, la que no queda en la escena vuelve sola.
       const plan = planFinal(ATRAPADO, [propuestaMundo("lc-r1"), propuestaMundo("lc-r2", { rol: "seguir" })]);

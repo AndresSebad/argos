@@ -90,6 +90,10 @@ const despachoSchema = z.object({
   lon: z.number().min(-180).max(180),
   operador: z.string().trim().min(1),
   incidente_id: z.string().min(1).nullable().optional(),
+  /** true: al llegar, el incidente queda resuelto y la unidad sigue su ronda. */
+  resuelve: z.boolean().optional(),
+  /** La llamada que se resuelve al llegar (si el incidente es del orquestador). */
+  llamada_id: z.string().min(1).nullable().optional(),
 });
 const liberarSchema = z.object({ operador: z.string().trim().min(1) });
 
@@ -184,6 +188,9 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
     const unidades = ruta.match(/^\/api\/centrales\/([\w-]+)\/unidades$/);
     if (get && unidades) return json(await (await central(env, centralValida(unidades[1]))).unidades());
 
+    const llegadas = ruta.match(/^\/api\/centrales\/([\w-]+)\/llegadas$/);
+    if (get && llegadas) return json(await (await central(env, centralValida(llegadas[1]))).llegadas());
+
     const llamada = ruta.match(/^\/api\/centrales\/([\w-]+)\/llamada$/);
     if (get && llamada) return json(await (await central(env, centralValida(llamada[1]))).llamada());
 
@@ -207,8 +214,8 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       if (movil[3] === "despacho") {
         const datos = despachoSchema.safeParse(cuerpo);
         if (!datos.success) return json({ error: "Cuerpo no válido", detalle: datos.error.issues }, 400);
-        const { lat, lon, incidente_id } = datos.data;
-        unidad = await stub.despacharMovil(movil[2], { lat, lon }, incidente_id ?? null, null);
+        const { lat, lon, incidente_id, resuelve, llamada_id } = datos.data;
+        unidad = await stub.despacharMovil(movil[2], { lat, lon }, incidente_id ?? null, null, false, resuelve === true, llamada_id ?? null);
       } else {
         const datos = liberarSchema.safeParse(cuerpo);
         if (!datos.success) return json({ error: "Cuerpo no válido", detalle: datos.error.issues }, 400);
