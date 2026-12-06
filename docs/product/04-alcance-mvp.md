@@ -10,7 +10,7 @@ El MVP es lo mínimo que hace funcionar el [flujo de la demo](05-flujo-demo.md) 
 | 2 | Clasificación de cada hecho | Base | Tipo de delito, gravedad y presencia de armas a partir del texto (Jev) |
 | 3 | Mapa de calor: cantidad vs. daño esperado | Antes | Dos capas para comparar el método actual con el nuestro |
 | 4 | Plan de despliegue para un turno | Antes | Entrada: personas disponibles y sectores. Salida: cuántas personas por sector, con su justificación |
-| 5 | Unidades de las fuerzas en el mapa | Durante | Posiciones simuladas de Seguridad Ciudadana de ambas comunas y de Carabineros. **Hecho** en el MCP (`replay_incidente`); falta mapa |
+| 5 | Unidades de las fuerzas en el mapa | Durante | Posiciones de Seguridad Ciudadana de ambas comunas y de Carabineros. **Hecho** en el MCP (`replay_incidente`); falta mapa |
 | 6 | Orquestador e investigador | Durante | Une las señales en un incidente, lo clasifica y propone qué unidad va; la central vecina se suma al incidente compartido. Ver [12-orquestador.md](12-orquestador.md). **Hecho:** el modelo del host extrae y `proponer_respuesta` propone |
 | 7 | Alerta compartida | Durante | La misma alerta llega a la central de cada fuerza; el operador confirma. **Hecho a medias:** `enviar_alerta` exige confirmación y arma la alerta, pero sin persistencia no la ve otra central |
 
