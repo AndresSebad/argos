@@ -133,3 +133,6 @@ backend/collectors/leystop/.venv-workers/
 
 # Caché local de bunx (se usa BUN_INSTALL_CACHE_DIR en el worktree)
 .bun-cache/
+
+# Worktrees locales de agentes de Claude Code
+.claude/worktrees/
