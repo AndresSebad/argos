@@ -26,6 +26,16 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 
 ---
 
+## El mundo vivo (D22, D27 a D30)
+
+La demo no es un guion que se reproduce: es un sistema que está corriendo.
+
+- **Siempre corriendo, sin crímenes.** Las patrullas de Carabineros y de Seguridad Ciudadana de cada comuna recorren en bucle una ronda por calles reales, dentro del sector que les asignó el plan del turno (D27). Son simuladas y el panel lo dice.
+- **Un crimen solo entra por una llamada.** Llamamos a un número de Twilio desde un teléfono de la lista blanca. Un agente de voz extrae qué pasó, dónde, el vehículo, el arma y hacia dónde huyeron, y registra el crimen en el mapa (D29). No hay crímenes por defecto ni otra puerta.
+- **El criminal decide solo.** El auto simulado sortea su ruta entre las rutas probables del motor, con un desvío mínimo: a veces no toma la más probable (D30). El sistema no lo sabe; solo ve las señales que llegan.
+- **El sistema propone, la persona decide.** Propone la patrulla más cercana y el punto de intercepción; el operador confirma (D16). La central vecina se suma antes del cruce (D19).
+- **El estado vive en `hack-agents`** (D28), con Durable Objects que se despiertan cuando llega algo, sin una máquina prendida. El MCP lo lee y le manda las decisiones del operador.
+
 ## 1. El turno empieza (antes)
 
 **Escena:** el director de seguridad de Las Condes arma el plan del turno de noche. Tiene 120 personas disponibles.
