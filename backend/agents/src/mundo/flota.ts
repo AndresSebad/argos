@@ -1,14 +1,20 @@
 // Flota simulada del mundo vivo (D27): dos móviles por central municipal de la primera etapa
 // (D23) y dos de Carabineros, cada uno en ronda por su sector. Todo simulado (simulada: true).
 //
-// Los sectores son puntos de la red troncal (src/tactico/troncal.ts). Cuando exista el plan de
-// despliegue por turno (#30), los sectores saldrán de ahí; mientras, quedan fijos aquí.
+// Los sectores salen del plan de despliegue del turno (#30, src/mundo/plan.ts): la ronda de cada
+// móvil pasa por la unidad vecinal que le asignó el plan. Los sectores de FLOTA son el fallback
+// fijo: los usa el móvil sin cupo en el plan (Lo Barnechea y Providencia no tienen plan grabado).
 // Las rondas parten todas en EPOCA_MUNDO: así la posición no depende de cuándo despertó el DO.
 
 import type { CentralId, TipoFuerza, Unidad } from "../contrato";
 import { comunaDe } from "../../../shared/tactico/comunas";
 import type { Grafo } from "../../../shared/tactico/red";
+import { PLAN_TURNO_EMPAQUETADO } from "../../data/planes/index";
+import { posicionesIniciales, type PlanDespliegue, type SectorDelPlan } from "./plan";
 import { armarRonda, PARAMETROS_MUNDO, posicionMovil, type FaseMovil, type Movil } from "./rondas";
+
+/** El plan del turno que usa el mundo vivo (salida grabada de plan_despliegue). */
+export const PLAN_TURNO: PlanDespliegue = PLAN_TURNO_EMPAQUETADO;
 
 /** Hora cero común de todas las rondas. */
 export const EPOCA_MUNDO = Date.parse("2026-12-01T00:00:00-03:00");
@@ -21,6 +27,8 @@ export interface SectorMovil {
   comuna: string | null;
   /** Nodos de la red troncal que recorre, en orden. */
   puntos: string[];
+  /** Sector que le asignó el plan del turno. Sin él, el sector es el fijo de FLOTA. */
+  sector_plan?: SectorDelPlan;
 }
 
 export const FLOTA: readonly SectorMovil[] = [
@@ -51,14 +59,29 @@ function hash(texto: string): number {
   return h >>> 0;
 }
 
-/** Sectores de una central. */
+const cacheFlota = new WeakMap<Grafo, WeakMap<PlanDespliegue, SectorMovil[]>>();
+
+/** La flota con los sectores del plan (o los fijos, sin plan). Se calcula una vez por grafo y plan. */
+export function flotaDelPlan(grafo: Grafo, plan: PlanDespliegue | null = PLAN_TURNO): SectorMovil[] {
+  if (!plan) return [...FLOTA];
+  let porPlan = cacheFlota.get(grafo);
+  if (!porPlan) cacheFlota.set(grafo, (porPlan = new WeakMap()));
+  let flota = porPlan.get(plan);
+  if (!flota) porPlan.set(plan, (flota = posicionesIniciales(FLOTA, plan, grafo)));
+  return flota;
+}
+
+/** Sectores de una central, sin plan (los fijos). */
 export function sectoresDe(central: CentralId): SectorMovil[] {
   return FLOTA.filter((s) => s.central === central);
 }
 
-/** Móviles en ronda de una central, con desfase estable por unidad. */
-export function armarMoviles(grafo: Grafo, central: CentralId): Movil[] {
-  return sectoresDe(central).map((s) => {
+/**
+ * Móviles en ronda de una central, con desfase estable por unidad. La ronda sale del plan del
+ * turno (por defecto, PLAN_TURNO); con `plan` null, de los sectores fijos.
+ */
+export function armarMoviles(grafo: Grafo, central: CentralId, plan: PlanDespliegue | null = PLAN_TURNO): Movil[] {
+  return flotaDelPlan(grafo, plan).filter((s) => s.central === central).map((s) => {
     const ronda = armarRonda(grafo, s.puntos);
     return {
       unidad_id: s.unidad_id,

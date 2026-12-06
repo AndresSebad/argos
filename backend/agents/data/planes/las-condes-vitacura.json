@@ -1,0 +1,562 @@
+{
+  "id": "plan-las-condes-vitacura",
+  "nota": "Salida de plan_despliegue (hack-mcp) grabada con scripts/grabar-plan.ts. Período fijo: la demo no cambia con la próxima semana de Ley STOP. Casos por unidad vecinal ESTIMADOS (ver fuente.reparto). Móviles simulados.",
+  "grabado_en": "2026-12-06T09:27:07.618Z",
+  "periodo": {
+    "semana_id_desde": 206,
+    "semana_id_hasta": 207,
+    "texto": "semanas 47 a 48/2026"
+  },
+  "fuente": "Carabineros de Chile (Ley STOP), semanas 47 a 48/2026",
+  "carabineros": {
+    "argumentos": {
+      "comunas": [
+        "las condes",
+        "vitacura"
+      ],
+      "personas": 2
+    },
+    "nivel": "comuna",
+    "personas": 2,
+    "zonas": [
+      {
+        "id": "13114",
+        "zona": "LAS CONDES",
+        "casos": 307,
+        "daño": 814,
+        "reparto_actual": 1,
+        "nuestro_plan": 2
+      },
+      {
+        "id": "13132",
+        "zona": "VITACURA",
+        "casos": 115,
+        "daño": 242.2,
+        "reparto_actual": 1,
+        "nuestro_plan": 0
+      }
+    ],
+    "fuente": {
+      "nombre": "Carabineros de Chile",
+      "url": "https://leystop.carabineros.cl/estadistica/registros",
+      "nota": "Casos policiales registrados por Carabineros en la semana. casos_anno_anterior es la misma semana del año anterior."
+    }
+  },
+  "comunas": [
+    {
+      "comuna": "13114",
+      "plan": {
+        "argumentos": {
+          "unidades_vecinales": "las condes",
+          "personas": 2
+        },
+        "nivel": "unidad_vecinal",
+        "personas": 2,
+        "zonas": [
+          {
+            "id": "13114-001",
+            "zona": "Unidad vecinal C1 (LAS CONDES)",
+            "casos": 36.1,
+            "daño": 92.6,
+            "centro": [
+              -70.59589,
+              -33.41172
+            ],
+            "reparto_actual": 1,
+            "nuestro_plan": 1
+          },
+          {
+            "id": "13114-002",
+            "zona": "Unidad vecinal C2 (LAS CONDES)",
+            "casos": 29.9,
+            "daño": 77.5,
+            "centro": [
+              -70.58957,
+              -33.42024
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-003",
+            "zona": "Unidad vecinal C3 (LAS CONDES)",
+            "casos": 8.2,
+            "daño": 23.3,
+            "centro": [
+              -70.58188,
+              -33.42787
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-004",
+            "zona": "Unidad vecinal C4 (LAS CONDES)",
+            "casos": 3.9,
+            "daño": 10.6,
+            "centro": [
+              -70.5698,
+              -33.42826
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-005",
+            "zona": "Unidad vecinal C5 (LAS CONDES)",
+            "casos": 10,
+            "daño": 28.2,
+            "centro": [
+              -70.57038,
+              -33.42216
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-006",
+            "zona": "Unidad vecinal C6 (LAS CONDES)",
+            "casos": 12.6,
+            "daño": 33.9,
+            "centro": [
+              -70.57853,
+              -33.41704
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-007",
+            "zona": "Unidad vecinal C7 (LAS CONDES)",
+            "casos": 18.2,
+            "daño": 47.1,
+            "centro": [
+              -70.57007,
+              -33.41371
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-008",
+            "zona": "Unidad vecinal C8 (LAS CONDES)",
+            "casos": 31.6,
+            "daño": 80.7,
+            "centro": [
+              -70.57156,
+              -33.40831
+            ],
+            "reparto_actual": 1,
+            "nuestro_plan": 1
+          },
+          {
+            "id": "13114-009",
+            "zona": "Unidad vecinal C9 (LAS CONDES)",
+            "casos": 21.8,
+            "daño": 57.1,
+            "centro": [
+              -70.57601,
+              -33.40449
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-010",
+            "zona": "Unidad vecinal C10 (LAS CONDES)",
+            "casos": 5.7,
+            "daño": 16.1,
+            "centro": [
+              -70.56028,
+              -33.39632
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-011",
+            "zona": "Unidad vecinal C11 (LAS CONDES)",
+            "casos": 5.4,
+            "daño": 14.9,
+            "centro": [
+              -70.55944,
+              -33.40229
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-012",
+            "zona": "Unidad vecinal C12 (LAS CONDES)",
+            "casos": 8.1,
+            "daño": 22,
+            "centro": [
+              -70.55213,
+              -33.40167
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-013",
+            "zona": "Unidad vecinal C13 (LAS CONDES)",
+            "casos": 27.5,
+            "daño": 70.1,
+            "centro": [
+              -70.55908,
+              -33.41239
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-014",
+            "zona": "Unidad vecinal C14 (LAS CONDES)",
+            "casos": 10.4,
+            "daño": 29.3,
+            "centro": [
+              -70.55914,
+              -33.42387
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-015",
+            "zona": "Unidad vecinal C15 (LAS CONDES)",
+            "casos": 12.5,
+            "daño": 34.7,
+            "centro": [
+              -70.54596,
+              -33.42361
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-016",
+            "zona": "Unidad vecinal C16 (LAS CONDES)",
+            "casos": 5.4,
+            "daño": 14.6,
+            "centro": [
+              -70.5469,
+              -33.41325
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-017",
+            "zona": "Unidad vecinal C17 (LAS CONDES)",
+            "casos": 8.4,
+            "daño": 22.1,
+            "centro": [
+              -70.54369,
+              -33.4022
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-018",
+            "zona": "Unidad vecinal C18 (LAS CONDES)",
+            "casos": 5.9,
+            "daño": 15.8,
+            "centro": [
+              -70.54706,
+              -33.3918
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-019",
+            "zona": "Unidad vecinal C19 (LAS CONDES)",
+            "casos": 5.5,
+            "daño": 14.3,
+            "centro": [
+              -70.53496,
+              -33.38906
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-020",
+            "zona": "Unidad vecinal C20 (LAS CONDES)",
+            "casos": 9.8,
+            "daño": 26,
+            "centro": [
+              -70.50236,
+              -33.37607
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-021",
+            "zona": "Unidad vecinal C21 (LAS CONDES)",
+            "casos": 3.3,
+            "daño": 9,
+            "centro": [
+              -70.52586,
+              -33.39536
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-022",
+            "zona": "Unidad vecinal C22 (LAS CONDES)",
+            "casos": 3.1,
+            "daño": 8.7,
+            "centro": [
+              -70.53807,
+              -33.41224
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-023",
+            "zona": "Unidad vecinal C23 (LAS CONDES)",
+            "casos": 7.1,
+            "daño": 20,
+            "centro": [
+              -70.53364,
+              -33.42515
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-024",
+            "zona": "Unidad vecinal C24 (LAS CONDES)",
+            "casos": 9.1,
+            "daño": 26,
+            "centro": [
+              -70.47415,
+              -33.43642
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13114-025",
+            "zona": "Unidad vecinal C25 (LAS CONDES)",
+            "casos": 7.1,
+            "daño": 19.7,
+            "centro": [
+              -70.49214,
+              -33.39368
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          }
+        ],
+        "fuente": {
+          "casos": {
+            "nombre": "Carabineros de Chile",
+            "url": "https://leystop.carabineros.cl/estadistica/registros",
+            "nota": "Casos policiales registrados por Carabineros en la semana. casos_anno_anterior es la misma semana del año anterior.",
+            "comuna": "LAS CONDES",
+            "semanas": 2,
+            "casos_comuna": 307
+          },
+          "sectores": {
+            "nombre": "Unidades vecinales: INE (Censo 2017 y Directorio Nacional de Empresas 2017)",
+            "url": "https://www.ine.gob.cl/herramientas/portal-de-mapas/geodatos-abiertos",
+            "nota": "Límites oficiales de cada unidad vecinal (los fija el municipio por decreto), con población, hogares y establecimientos."
+          },
+          "reparto": "Casos ESTIMADOS por unidad vecinal: los totales por delito y semana son los de Carabineros para la comuna; el reparto entre unidades vecinales es un modelo, no un registro. Violencia intrafamiliar y delitos sexuales se reparten según hogares (Censo 2017); hurtos, robos por sorpresa, riñas, consumo en la vía pública y similares, según establecimientos de comercio y comida (Directorio Nacional de Empresas 2017, INE); el resto, mitad y mitad. Por eso hay decimales. Reemplazar por los datos por sector del municipio cuando estén."
+        }
+      }
+    },
+    {
+      "comuna": "13132",
+      "plan": {
+        "argumentos": {
+          "unidades_vecinales": "vitacura",
+          "personas": 2
+        },
+        "nivel": "unidad_vecinal",
+        "personas": 2,
+        "zonas": [
+          {
+            "id": "13132-001",
+            "zona": "Unidad vecinal 001 (VITACURA)",
+            "casos": 32.5,
+            "daño": 65.7,
+            "centro": [
+              -70.59668,
+              -33.39966
+            ],
+            "reparto_actual": 1,
+            "nuestro_plan": 1
+          },
+          {
+            "id": "13132-002",
+            "zona": "Unidad vecinal 002 (VITACURA)",
+            "casos": 12,
+            "daño": 25.9,
+            "centro": [
+              -70.57895,
+              -33.39777
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13132-003",
+            "zona": "Unidad vecinal 003 (VITACURA)",
+            "casos": 7.4,
+            "daño": 14.9,
+            "centro": [
+              -70.58004,
+              -33.39209
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13132-004",
+            "zona": "Unidad vecinal 004 (VITACURA)",
+            "casos": 5.3,
+            "daño": 12.3,
+            "centro": [
+              -70.58761,
+              -33.38812
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13132-005",
+            "zona": "Unidad vecinal 005 (VITACURA)",
+            "casos": 5.8,
+            "daño": 12.1,
+            "centro": [
+              -70.57399,
+              -33.38338
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13132-006",
+            "zona": "Unidad vecinal 006 (VITACURA)",
+            "casos": 5.2,
+            "daño": 10.5,
+            "centro": [
+              -70.56743,
+              -33.39265
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13132-007",
+            "zona": "Unidad vecinal 007 (VITACURA)",
+            "casos": 4,
+            "daño": 8.2,
+            "centro": [
+              -70.55546,
+              -33.39045
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13132-008",
+            "zona": "Unidad vecinal 008 (VITACURA)",
+            "casos": 5.4,
+            "daño": 10.9,
+            "centro": [
+              -70.55807,
+              -33.38746
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13132-009",
+            "zona": "Unidad vecinal 009 (VITACURA)",
+            "casos": 10.5,
+            "daño": 21.9,
+            "centro": [
+              -70.5624,
+              -33.3823
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13132-010",
+            "zona": "Unidad vecinal 010 (VITACURA)",
+            "casos": 7.4,
+            "daño": 16.2,
+            "centro": [
+              -70.54309,
+              -33.38418
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13132-011",
+            "zona": "Unidad vecinal 011 (VITACURA)",
+            "casos": 12.9,
+            "daño": 28.2,
+            "centro": [
+              -70.53907,
+              -33.37757
+            ],
+            "reparto_actual": 1,
+            "nuestro_plan": 1
+          },
+          {
+            "id": "13132-012",
+            "zona": "Unidad vecinal 012 (VITACURA)",
+            "casos": 1.7,
+            "daño": 4,
+            "centro": [
+              -70.54949,
+              -33.36898
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          },
+          {
+            "id": "13132-013",
+            "zona": "Unidad vecinal 013 (VITACURA)",
+            "casos": 4.8,
+            "daño": 11.5,
+            "centro": [
+              -70.58466,
+              -33.37148
+            ],
+            "reparto_actual": 0,
+            "nuestro_plan": 0
+          }
+        ],
+        "fuente": {
+          "casos": {
+            "nombre": "Carabineros de Chile",
+            "url": "https://leystop.carabineros.cl/estadistica/registros",
+            "nota": "Casos policiales registrados por Carabineros en la semana. casos_anno_anterior es la misma semana del año anterior.",
+            "comuna": "VITACURA",
+            "semanas": 2,
+            "casos_comuna": 115
+          },
+          "sectores": {
+            "nombre": "Unidades vecinales: INE (Censo 2017 y Directorio Nacional de Empresas 2017)",
+            "url": "https://www.ine.gob.cl/herramientas/portal-de-mapas/geodatos-abiertos",
+            "nota": "Límites oficiales de cada unidad vecinal (los fija el municipio por decreto), con población, hogares y establecimientos."
+          },
+          "reparto": "Casos ESTIMADOS por unidad vecinal: los totales por delito y semana son los de Carabineros para la comuna; el reparto entre unidades vecinales es un modelo, no un registro. Violencia intrafamiliar y delitos sexuales se reparten según hogares (Censo 2017); hurtos, robos por sorpresa, riñas, consumo en la vía pública y similares, según establecimientos de comercio y comida (Directorio Nacional de Empresas 2017, INE); el resto, mitad y mitad. Por eso hay decimales. Reemplazar por los datos por sector del municipio cuando estén."
+        }
+      }
+    }
+  ],
+  "simulada": true
+}
