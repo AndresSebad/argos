@@ -28,8 +28,7 @@ Cada panel es un recurso `ui://leystop/<panel>.html`; `bun run build:ui` compila
 | `ranking_comunas` | Comunas de una semana ordenadas por casos o por variación |
 | `delitos_comuna` | Desglose de una comuna por delito en una semana |
 | `mostrar_mapa` | Mapa semáforo de las comunas de la RM (MCP App). Primera opción para visualizar |
-| `ubicar_lugar` | Ubica una esquina, calle o dirección (Mapbox) y da su comuna con el semáforo de Ley STOP |
-| `mostrar_incidentes` | **Demo, datos simulados.** Mapa 3D con incidentes en vivo (MCP App); con `lugar` se centra en esa esquina |
+| `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **incidentes simulados**). Con `lugar` se centra en esa esquina y trae `cifras_reales` de Ley STOP de su comuna. Es la tool para cualquier pregunta por un lugar |
 | `dano_esperado` | Daño esperado de una comuna: casos × gravedad (10/6/3/1) × recencia (media vida 2 semanas) |
 | `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos |
 | `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
@@ -92,22 +91,6 @@ bun run smoke https://hack-mcp.andres-seba-ai.workers.dev/mcp
 
 `hack-web` necesita que `hack-mcp` exista antes de desplegarse, por eso va primero.
 
-### Demo con URL propia (`env.demo`)
-
-Copia aparte con URL pública en `workers.dev`, para probar sin tocar el despliegue del
-equipo. Hoy está en la cuenta de Cloudflare de Ignacio:
-`https://hack-mcp-demo.ignaciopalma.workers.dev/mcp`.
-
-```bash
-export CLOUDFLARE_ACCOUNT_ID=<cuenta donde está leystop-demo>
-bunx wrangler d1 execute leystop-demo --env demo --remote --yes \
-  --file ../collectors/leystop/data/leystop_d1.sql      # recargar datos
-bun run build:ui && bunx wrangler deploy --env demo      # redesplegar
-bun run smoke https://hack-mcp-demo.ignaciopalma.workers.dev/mcp
-```
-
-Para otra cuenta: `wrangler d1 create leystop-demo` y cambiar el `database_id` de `env.demo`.
-
 ## Mapa semáforo
 
 `mostrar_mapa` suma los casos de las últimas `semanas` (default 4; si hay menos cargadas, usa
@@ -153,10 +136,15 @@ atenúan, y la lista de últimos reportes vuela al incidente al hacer clic.
   radio de 500 m y lista primero lo reportado ahí, con la distancia. El simulador agrega una
   serie propia alrededor del punto (fija por lugar y hora) para que siempre haya algo que ver.
   Las actualizaciones piden por coordenadas (`lugar: "lng,lat"`) para no geocodificar cada 10 s.
+- Con `lugar` el resultado trae además `cifras_reales`: los casos de Ley STOP de la comuna donde
+  cae el lugar (últimas 4 semanas vs. el año anterior, con su color de semáforo), separados de los
+  incidentes simulados. Así una pregunta como "¿qué delitos hay en Dublé Almeyda con Pedro de
+  Valdivia?" se responde con una sola tool: el mapa y las cifras reales de Ñuñoa. Antes había una
+  tool aparte (`ubicar_lugar`) y el modelo la prefería para contestar en texto sin mostrar el mapa.
 
 ## Ubicar lugares (`src/lugares.ts`)
 
-Lo usan `ubicar_lugar` y `mostrar_incidentes` con `lugar`. Todo con Mapbox y el mismo token:
+Lo usa `mostrar_incidentes` con `lugar`. Todo con Mapbox y el mismo token:
 
 - **Lugares sueltos** (dirección, calle, barrio): Geocoding API v6, acotada a la RM.
 - **Esquinas** ("X con Y", "X y Y", "X esquina Y", "X & Y"): Mapbox no resuelve intersecciones

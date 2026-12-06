@@ -80,10 +80,13 @@ const INSTRUCCIONES = `Datos semanales de seguridad por comuna de Chile, de Ley 
 - Usa catalogo_datos para saber qué semanas y regiones están cargadas antes de concluir que algo falta.
 - Cuando pidan ver, visualizar o mapear cómo están las comunas, usa primero mostrar_mapa
   (semáforo por comuna). Después explica el criterio y cita el período.
-- Si preguntan por el delito en un lugar concreto (esquina, calle, barrio), muestra
-  mostrar_incidentes con \`lugar\`: centra el mapa en vivo ahí. Hoy esos incidentes son una DEMO
-  simulada (no reales): dilo explícitamente. Para cifras reales del lugar, ubicar_lugar da su
-  comuna con datos de Ley STOP (comuna completa, no la calle).
+- Si preguntan por el delito o la seguridad en un lugar concreto (esquina, calle, dirección,
+  barrio), llama SIEMPRE a mostrar_incidentes con \`lugar\`: muestra el mapa en vivo centrado ahí
+  y trae también \`cifras_reales\` (Ley STOP de la comuna). En la respuesta separa las dos cosas:
+  los incidentes del mapa son una DEMO simulada (dilo); las cifras reales son de la comuna
+  completa, no de la calle.
+- No agregues riesgos, consejos ni explicaciones que no salgan de los datos (por ejemplo, qué
+  delitos "son típicos" en una calle).
 - hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Ley STOP.
 - Prevención (dano_esperado, plan_despliegue, plan_recursos): la gravedad es una escala
   provisional de 4 niveles (10/6/3/1) y la cobertura es un modelo con rendimientos decrecientes.
@@ -263,7 +266,7 @@ async function series(
   return { delito: delito ?? "TOTAL", comunas: resultado, fuente: FUENTE };
 }
 
-/** Semáforo de todas las comunas de la RM (lo usan mostrar_mapa y ubicar_lugar). */
+/** Semáforo de todas las comunas de la RM (lo usan mostrar_mapa y mostrar_incidentes con lugar). */
 async function semaforo(datos: Datos, args: { delito?: string; semanas?: number; umbral_pct?: number }) {
   const delito = args.delito ? await datos.resolverDelito(args.delito) : undefined;
   const umbral = args.umbral_pct ?? UMBRAL_PCT;
@@ -302,6 +305,25 @@ async function semaforo(datos: Datos, args: { delito?: string; semanas?: number;
     resumen,
     comunas,
     fuente: FUENTE,
+  };
+}
+
+/** Cifras reales (Ley STOP) de la comuna de un lugar, para responder junto al mapa en vivo. */
+async function cifrasDeComuna(datos: Datos, comunaId: number | null) {
+  const mapa = await semaforo(datos, {});
+  const fila = mapa.comunas.find((c) => c.comuna_id === comunaId);
+  return {
+    fuente: FUENTE,
+    periodo: mapa.periodo,
+    comuna: fila?.comuna ?? null,
+    casos: fila?.casos ?? null,
+    casos_anno_anterior: fila?.casos_anno_anterior ?? null,
+    variacion_pct: fila?.variacion_pct ?? null,
+    semaforo: fila?.estado ?? "sin_datos",
+    criterio: mapa.criterio,
+    limite:
+      "Son casos de toda la comuna, no de la calle (Ley STOP no tiene datos más finos). Para el " +
+      "desglose por delito, usa delitos_comuna.",
   };
 }
 
@@ -558,38 +580,6 @@ export function crearServidor(env: Env): McpServer {
     const comunas = await Promise.all(args.comunas.map((c) => datos.resolverComuna(c)));
     return { zonas: await zonasDeComunas(datos, comunas, args.ultimas ?? 12), nivel: "comuna", fuente: FUENTE };
   }
-
-  server.registerTool(
-    "ubicar_lugar",
-    {
-      title: "Ubicar un lugar",
-      description:
-        "Ubica una esquina, calle, dirección o barrio de la Región Metropolitana (con Mapbox) y dice " +
-        "en qué comuna cae, junto con el semáforo de esa comuna (casos de las últimas 4 semanas vs. " +
-        "el año anterior). Úsala para responder en texto en qué comuna cae un lugar; si quieren ver " +
-        "qué pasa ahí, usa mostrar_incidentes con `lugar`. Ley STOP no tiene datos por calle: " +
-        "las cifras son de la comuna completa. Si el lugar es ambiguo devuelve las opciones.",
-      inputSchema: { lugar: lugarSchema },
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    },
-    seguro(async (args: { lugar: string }) => {
-      const [opciones, mapa] = await Promise.all([ubicar(args.lugar, env), semaforo(datos, {})]);
-      const conDatos = opciones.map((o) => ({
-        ...o,
-        datos_comuna: mapa.comunas.find((c) => c.comuna_id === o.comuna_id) ?? null,
-      }));
-      return {
-        consulta: args.lugar,
-        ambiguo: conDatos.length > 1,
-        ...(conDatos.length > 1 ? { opciones: conDatos } : { lugar: conDatos[0] }),
-        periodo: mapa.periodo,
-        criterio: mapa.criterio,
-        limite: FUENTE_LUGAR.nota,
-        fuente_lugar: FUENTE_LUGAR,
-        fuente_datos: FUENTE,
-      };
-    }),
-  );
 
   server.registerTool(
     "plan_despliegue",
@@ -857,10 +847,12 @@ export function crearServidor(env: Env): McpServer {
       title: "Incidentes en vivo (simulados)",
       description:
         "Monitoreo en vivo: mapa 3D con marcadores de incidentes reportados en los últimos " +
-        "minutos, coloreados por gravedad, que se actualiza solo. Con `lugar` (esquina, calle, " +
-        "dirección) centra el mapa ahí y lista primero lo reportado cerca: úsala cuando pregunten " +
-        "por el delito en un lugar. Hoy los incidentes son SIMULADOS (demo): no los presentes " +
-        "como hechos reales. No despacha unidades ni avisa a nadie.",
+        "minutos, coloreados por gravedad, que se actualiza solo. Úsala SIEMPRE que pregunten por " +
+        "el delito o la seguridad en un lugar concreto (esquina, calle, dirección, barrio), aunque " +
+        "pidan cifras: con `lugar` centra el mapa ahí, lista primero lo reportado cerca y además " +
+        "devuelve `cifras_reales` (Ley STOP de la comuna donde cae el lugar). Los incidentes del " +
+        "mapa son SIMULADOS (demo): no los presentes como hechos reales. No despacha unidades ni " +
+        "avisa a nadie.",
       inputSchema: {
         minutos: z
           .number()
@@ -892,7 +884,11 @@ export function crearServidor(env: Env): McpServer {
       if (foco) foco.cercanos = incidentes.filter((i) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M).length;
       const porGravedad = { alta: 0, media: 0, baja: 0 };
       for (const i of incidentes) porGravedad[i.gravedad]++;
+      // Las actualizaciones del panel piden por coordenadas: no hace falta repetir Ley STOP.
+      const cifrasReales =
+        foco && foco.precision !== "coordenadas" ? await cifrasDeComuna(datos, foco.comuna_id) : undefined;
       return {
+        ...(cifrasReales ? { cifras_reales: cifrasReales } : {}),
         simulado: true,
         generado_en: new Date(ahora).toISOString(),
         ventana_minutos: minutos,

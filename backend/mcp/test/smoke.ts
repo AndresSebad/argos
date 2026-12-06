@@ -40,8 +40,13 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 12, `tools: ${nombres.join(", ")}`);
-check(tools.every((t: any) => t.title && t.annotations?.readOnlyHint === true), "todas con title y readOnlyHint");
+check(nombres.length === 14, `tools: ${nombres.join(", ")}`);
+// enviar_alerta es la única que actúa (avisa a otras fuerzas, con confirmación del operador).
+const QUE_ACTUAN = new Set(["enviar_alerta"]);
+check(
+  tools.every((t: any) => t.title && (QUE_ACTUAN.has(t.name) || t.annotations?.readOnlyHint === true)),
+  "todas con title y readOnlyHint (salvo enviar_alerta)",
+);
 const mapa = tools.find((t: any) => t.name === "mostrar_mapa");
 check(mapa?._meta?.ui?.resourceUri === "ui://leystop/mapa.html", "mostrar_mapa apunta al recurso UI");
 
@@ -75,13 +80,13 @@ const vistaDelito = (await llamar("mostrar_mapa", { delito: "sorpresa", semanas:
 check(vistaDelito.delito === "ROBOS POR SORPRESA" && vistaDelito.periodo.semanas === 1, "mostrar_mapa filtra por delito y semanas");
 
 // Estas llaman a Mapbox (necesitan red y MAPBOX_TOKEN).
-const esquina = (await llamar("ubicar_lugar", { lugar: "Duble Almeyda con Pedro de Valdivia" })).structuredContent;
-check(esquina.lugar?.precision === "esquina" && esquina.lugar.comuna === "Ñuñoa" && esquina.lugar.datos_comuna, `ubicar_lugar: ${esquina.lugar?.nombre} → ${esquina.lugar?.comuna} (${esquina.lugar?.lng}, ${esquina.lugar?.lat})`);
 const enVivo = (await llamar("mostrar_incidentes", { lugar: "Duble Almeyda con Pedro de Valdivia" })).structuredContent;
-check(enVivo.simulado && enVivo.foco?.comuna === "Ñuñoa" && enVivo.foco.cercanos > 0, `mostrar_incidentes con lugar: ${enVivo.foco?.cercanos} reportes simulados a menos de ${enVivo.foco?.radio_m} m de ${enVivo.foco?.nombre}`);
+check(enVivo.simulado && enVivo.foco?.precision === "esquina" && enVivo.foco.comuna === "Ñuñoa" && enVivo.foco.cercanos > 0, `mostrar_incidentes con lugar: ${enVivo.foco?.nombre} (${enVivo.foco?.lng}, ${enVivo.foco?.lat}) → ${enVivo.foco?.cercanos} reportes simulados a menos de ${enVivo.foco?.radio_m} m`);
+const reales = enVivo.cifras_reales;
+check(reales?.comuna === "ÑUÑOA" && reales.casos > 0 && reales.fuente?.nombre?.includes("Ley STOP"), `cifras reales junto al mapa: ${reales?.comuna} ${reales?.casos} casos vs ${reales?.casos_anno_anterior} (${reales?.variacion_pct} %), ${reales?.periodo?.texto}`);
 const porCoords = (await llamar("mostrar_incidentes", { lugar: `${enVivo.foco.lng},${enVivo.foco.lat}` })).structuredContent;
-check(porCoords.foco.cercanos === enVivo.foco.cercanos, "actualizar por coordenadas da los mismos incidentes cercanos");
-const noExiste = await llamar("ubicar_lugar", { lugar: "Calle Inventada Falsa con Otra Que No Existe" });
+check(porCoords.foco.cercanos === enVivo.foco.cercanos && !porCoords.cifras_reales, "actualizar por coordenadas da los mismos incidentes cercanos (sin repetir Ley STOP)");
+const noExiste = await llamar("mostrar_incidentes", { lugar: "Calle Inventada Falsa con Otra Que No Existe" });
 check(noExiste.isError && /No encontré/.test(noExiste.content[0].text), `lugar inexistente: "${noExiste.content[0].text.slice(0, 60)}…"`);
 
 const vivo = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
