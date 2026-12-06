@@ -1,0 +1,308 @@
+# hack-agents
+
+El orquestador de Argos: un Worker de Cloudflare con todos los agentes (Durable
+Objects con el SDK `agents`), los workflows de ingesta y de playbook, la Queue `senales` y los
+crons de las rondas.
+
+Diseño: [arquitectura del orquestador](../../docs/architecture/orquestador.md) y
+[el orquestador (producto)](../../docs/product/12-orquestador.md).
+
+## Reglas
+
+- **Jev decide, el LLM escribe.** Solo los especialistas y el copiloto usan el LLM (Inkling 2
+  Mini). La ingesta, los vigías y el orquestador son reglas más Jev.
+- **El sistema propone, una persona decide.** Toda acción pasa por `src/supervisor.ts`.
+  Despachar una unidad o cortar una ruta espera la aprobación de la central dueña.
+- **Incidente compartido.** Un incidente, un expediente, visto en vivo por todas las centrales
+  sumadas. Nunca hay "traspaso".
+- **Modo replay sin red.** Con `MODO=replay`, todo cliente externo (Jev, LLM, hack-api,
+  ElevenLabs) responde desde la caché por hash (`src/clientes/cache.ts`) o con un respaldo
+  determinista. No llames a `fetch` ni a `env.AI` directo: usa `src/clientes/**`.
+- **De treg, solo X** (`x.search.posts`, `x.user.posts`). Fiscalía RSS y Transporte Informa no
+  pasan por treg.
+- **Todas las comunas.** No escribas las 4 comunas de la etapa 1 en la lógica: léelas de
+  `COMUNAS_ETAPA` en `src/config.ts`. Solo las centrales de la etapa se suman a un incidente
+  (`centralActiva`).
+- **[POR DEFINIR].** Los valores abiertos y los provisionales están en `src/config.ts`
+  (`CONFIG`), con el comentario `POR DEFINIR Dnn` donde aplica. Las decisiones cerradas también
+  viven ahí, configurables: D16 (`CONFIG.autonomia`), D18 (`CONFIG.union`) y D22
+  (`CONFIG.replay`).
+- **Autonomía (D16).** Con la P de Jev del incidente (`Incidente.confianza`, que combina sus
+  fuentes independientes): desde 0,8 el sistema avisa y suma centrales solo, "no confirmado"
+  (además exige una llamada o 2 fuentes); entre 0,5 y 0,8 queda como señal y no avisa solo;
+  bajo 0,5, revisión humana. Lo aplica `src/supervisor.ts` con `src/autonomia.ts`.
+- **Regla de unión (D18).** Una señal se une si llega a 20 min o menos de la última, queda a
+  3σ (1,2 km) o menos del punto donde estaría el auto en alguna ruta probable a esa hora (sin
+  rutas, del último punto) y el tipo y el vehículo son compatibles (`src/orquestador/union.ts`).
+- **Lógica pura y clases delgadas.** La lógica va en módulos puros (`src/<pieza>/**`) con
+  pruebas en vitest. Las clases Agent y Workflow solo llaman a esa lógica.
+- **Simulado a la vista.** Todo lo simulado lleva `simulada: true`.
+
+## Cómo correr
+
+```sh
+bun install
+bun run typecheck      # tsc --noEmit
+bun run test           # vitest (lógica pura, en Node, sin red)
+bun run db:local       # migraciones D1 en local (.wrangler/state)
+bun run dev            # wrangler dev --local en :8790: replay sin red, sin login
+bun run e2e            # con dev corriendo: prueba de punta a punta (ver abajo)
+bun run e2e:mundo      # con dev corriendo: crimen por llamada y criminal (ver "Crimen por llamada")
+bun run dev:remoto     # wrangler dev con Workers AI remoto (Jev en vivo, pide login)
+bun run deploy         # producción; deploy:preview para preview
+```
+
+Desde la raíz: `make agents-dev`, `make agents-test`, `make agents-e2e`, `make agents-deploy`.
+
+Probar un cron en local (en replay no hace nada; con `MODO=vivo` crea una ronda):
+
+```sh
+curl "localhost:8790/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"
+```
+
+### Migraciones D1
+
+La D1 `leystop` es la misma de hack-mcp y hack-ingest. hack-agents suma sus tablas con
+`migrations/` y su propia tabla de control (`d1_migrations_agents`, en `wrangler.jsonc`), así no
+choca con otros Workers.
+
+| Migración | Tablas |
+|---|---|
+| `ingesta_0001_senales.sql` | `senales`, `urls_vistas` |
+| `incidente_0001_hechos_cerrados.sql` | `hechos_cerrados` |
+
+```sh
+bun run db:local                                         # local
+bunx wrangler d1 migrations apply leystop --remote       # producción
+bunx wrangler d1 migrations apply leystop-preview --env preview --remote
+```
+
+En replay no hacen falta para la demo: `cerrar()` crea `hechos_cerrados` si no existe.
+
+### Prueba de punta a punta
+
+`bun run e2e` corre el escenario `las-condes-vitacura` contra `bun run dev` y deja un reporte en
+`.wrangler/e2e/reporte.md`. Revisa, con evidencia de las rutas HTTP:
+
+1. La llamada entra al copiloto y emite la Señal `puerta: llamada`, con el lugar ubicado.
+2. El orquestador abre el incidente.
+3. Se lanza el playbook de portonazo con especialistas y el Contradictor.
+4. Hay plan táctico con rutas, zona e intercepciones.
+5. Se suman Carabineros (por el arma, con aviso) y la central de Vitacura, "no confirmado".
+6. Las propuestas de despacho quedan pendientes: no se ejecutan solas.
+7. Otra central y la vista general no pueden decidir. La central dueña aprueba y el workflow
+   avanza (paso `espera-0` = `decididas`, leído de la API local de wrangler).
+8. Las señales de X se unen, el auto cruza a Vitacura y el plan se rehace.
+9. La bitácora rebobina a una hora `t`.
+
+La prueba avanza el escenario evento a evento (`POST /api/replay/avanzar`), y una vez con
+`hasta`, como lo haría el chat. Variables: `AGENTS_URL`, `E2E_REPORTE`.
+
+## Modo replay y modo vivo
+
+| | `MODO=replay` (por defecto) | `MODO=vivo` |
+|---|---|---|
+| Entradas | `ReplayRunner` inyecta el escenario por las mismas entradas: Queue, copiloto, GPS y decisiones | Llamadas reales, rondas de ingesta por cron, GPS |
+| Jev, LLM, hack-api, ElevenLabs | Caché por hash (`data/cache` empaquetada, luego R2). Sin caché: respaldo determinista | Llaman al servicio y guardan la respuesta en R2 (`cache/`) |
+| Crons | No hacen nada | Ronda ciudad cada 5 min, local cada 60 |
+| Rutas por calle (D20) y perfiles | Fixtures de Mapbox empaquetadas (`../shared/tactico/fixtures/rutas`), sin red (`mixto` se respeta: lo grabado sale de la fixture) | Según `RUTAS_PROVEEDOR`: `mixto` (wrangler.jsonc: fixture y, si falta, Mapbox con caché), `fixtures` o `mapbox` con `MAPBOX_TOKEN` |
+
+**Rutas por calle (D20).** El motor táctico vive en `../shared/tactico` y lo usan igual
+hack-agents y hack-mcp. Los tiempos y trazados salen de Mapbox (Directions y Matrix) por el
+cliente de rutas, con cada respuesta grabada como fixture. En replay siempre se leen las
+fixtures. Para grabar lo que pide el escenario (con red): `bun run rutas:grabar`.
+
+**Sin reloj (D22).** El replay no tiene velocidad ni schedule: el caso avanza solo cuando
+alguien llama a `avanzar(hasta?)` (la tool `avanzar_replay` del MCP o un botón del panel). Sin
+hora, inyecta el siguiente evento (todas las acciones de ese segundo); con hora, todo lo
+pendiente hasta ahí. No retrocede: para ver una hora pasada se rebobina el incidente (`?t=`).
+Una decisión del guion que llega antes que su propuesta se reintenta unos segundos y, si no
+llega, se salta con una nota. En un incidente simulado, el plazo de aprobación cuenta en la
+hora del escenario: `IncidenteAgent` vence la propuesta cuando un evento llega después de su
+`vence_en`.
+
+**Escenario.** Un JSON por escenario (`data/escenarios/`), validado con zod
+(`src/replay/esquema.ts`). Cada paso tiene `segundo` y, opcional, `hora` "HH:MM:SS" (debe
+calzar). La llamada trae su transcripción por trozos, cada uno con hora opcional. `verdad`
+(opcional) es la ruta que toma el auto de verdad (polilínea y un segundo por punto): solo para
+tests y para mover el auto en el panel; el motor nunca la lee.
+
+Al iniciar un replay, `ReplayRunner` borra lo simulado de la corrida anterior: archiva los
+incidentes simulados (termina su playbook), y limpia el índice del orquestador, las bandejas,
+unidades y llamadas simuladas de las centrales, y las señales simuladas de los vigías. Lo real
+no se toca.
+
+Regenerar la caché del replay (si cambia un escenario, el prompt del copiloto o la Señal de la
+llamada): `bun scripts/grabar-cache.ts`.
+
+## Secretos
+
+`wrangler secret put <NOMBRE>` (también con `--env preview`). En local van en `.dev.vars` (ver
+`dev.vars.example`). En replay no hace falta ninguno.
+
+| Secreto | Para qué |
+|---|---|
+| `LLM_API_KEY` | Endpoint OpenAI-compatible del LLM (`LLM_BASE_URL`, `LLM_MODEL` en vars) |
+| `ELEVENLABS_API_KEY` | Token de Scribe realtime y transcripción de archivos |
+| `HACK_API_TOKEN` | El `SEARCH_TOKEN` de hack-api para `POST /api/social/search` |
+
+El `TREG_TOKEN` no va aquí: lo tiene hack-api.
+
+## Rutas HTTP
+
+hack-agents no tiene URL pública. hack-web reenvía `/agents/*` y hack-mcp llama a `/api/*` por
+service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
+`municipal-<código de comuna>`.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /health` | Estado y modo |
+| `/agents/<clase-en-kebab>/<nombre>` | WebSocket de `useAgent` y métodos `@callable` |
+| `GET /api/ciudad` | Estado de la ciudad (sala de situación) |
+| `GET /api/ciudad/eventos?desde=N` | Eventos de ciudad (serie, conflicto, alerta de vigía) con `seq > N` |
+| `GET /api/incidentes` | Índice de incidentes abiertos |
+| `GET /api/incidentes/:id?central=X&t=ISO` | Expediente para esa audiencia. Con `t`, rebobinado a esa hora |
+| `GET /api/incidentes/:id/eventos?desde=N&central=X` | Eventos con `seq > N` visibles para esa central |
+| `GET /api/centrales/:id/bandeja` | Propuestas pendientes de la central |
+| `GET /api/centrales/:id/unidades` | Unidades de la central con su GPS, más sus móviles en ronda a la hora actual |
+| `POST /api/centrales/:id/moviles/:uid/despacho` | `{ lat, lon, operador, incidente_id? }`: orden del operador. El móvil sale de su ronda por calles, atiende y vuelve. 404 si no es un móvil de esa central |
+| `POST /api/centrales/:id/moviles/:uid/liberar` | `{ operador }`: vuelve a su ronda desde donde está |
+| `GET /api/centrales/:id/llamada` | Llamada en curso o la última (copiloto) |
+| `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado, operador, cambio?, t? }` → `Decision`. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
+| `GET /api/replay` | Estado del replay: último evento inyectado y el siguiente |
+| `POST /api/replay/iniciar` | `{ escenario }`. Carga el escenario en su hora de inicio, sin inyectar nada. 400 si no existe |
+| `POST /api/replay/avanzar` | `{ hasta? }` ("HH:MM:SS"). Inyecta el siguiente evento o todos hasta esa hora. Devuelve `inyectados`, `ultimo`, `siguiente` y `notas`. 400 si la hora no es válida, 409 sin replay iniciado |
+| `POST /api/llamada/token` | `{ central }`: token de un solo uso de ElevenLabs Scribe |
+| `POST /voz/crimen` | `CrimenLlamada` de hack-mcp (D29) → `ResultadoCrimen`. 400 con `detalle` si no es válido |
+| `GET /api/mundo/estado` | Móviles e incidentes abiertos, sin la ruta del criminal |
+| `GET /api/mundo/dios` | La verdad del criminal. Pide `X-Modo-Dios: <MODO_DIOS_CLAVE>`: 401 con otra clave, 404 sin la var |
+
+## Mapa de archivos
+
+| Archivo | Qué es |
+|---|---|
+| `src/index.ts`, `src/rutas.ts`, `src/env.ts` | Entrada del Worker, router HTTP y bindings |
+| `src/contrato.ts` | Ontología, contrato de eventos con el front y esquemas zod |
+| `src/config.ts` | Umbrales y parámetros (`CONFIG`, `POR DEFINIR Dnn`) |
+| `src/eventos.ts`, `src/ids.ts`, `src/stubs.ts` | Eventos con `seq`, IDs y nombres, stubs de agentes |
+| `src/clientes/**` | Caché por hash, Jev, LLM, hack-api y ElevenLabs |
+| `src/workflows/ingesta.ts`, `src/cron.ts`, `src/ingesta/**` | Rondas de ingesta |
+| `src/perfiles/**`, `data/perfiles/**`, `scripts/perfiles.ts` | Perfiles de zona (OSM) y reconocimiento de comuna |
+| `src/agentes/orquestador.ts`, `src/orquestador/**`, `src/cola.ts` | Orquestador y consumer de la Queue |
+| `src/agentes/vigia.ts`, `src/vigia/**` | Vigías de comuna |
+| `src/agentes/incidente.ts`, `src/incidente/**`, `src/supervisor.ts` | Expediente con bitácora y supervisor |
+| `src/workflows/playbook.ts`, `src/playbooks/**` | Playbook por tipo de incidente |
+| `src/agentes/especialista.ts`, `src/especialistas/**` | Especialistas (LLM con salida JSON y reglas de respaldo) |
+| `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con hack-mcp (rutas, zona, intercepción, D19, D20, D26) |
+| `src/agentes/central.ts`, `src/copiloto/**` | Central y copiloto de voz |
+| `src/mundo/**` | Mundo vivo: flota simulada en ronda por su sector y misiones (#37) |
+| `src/agentes/replay.ts`, `src/replay/**`, `data/escenarios/**`, `data/cache/**`, `scripts/grabar-cache.ts` | Replay y caché empaquetada |
+| `migrations/**` | Tablas propias en D1 |
+| `src/voz/**`, `src/agentes/mundo.ts`, `src/criminal/**` | Crimen por llamada (D29) y criminal simulado (D30) |
+| `scripts/e2e.ts`, `scripts/e2e-mundo.ts` | Pruebas de punta a punta (replay y mundo vivo) |
+
+## Convenciones del contrato
+
+- Fechas ISO 8601. En replay, la hora simulada.
+- Coordenadas `[lon, lat]` (orden GeoJSON). Tiempos en segundos, distancias en metros.
+- Probabilidades y confianza de 0 a 1.
+- Cada incidente guarda su bitácora de `Evento`s con `seq`. El expediente es la suma de la
+  bitácora: así funcionan el rebobinado y el replay.
+- Aprobaciones: cada propuesta espera su propio evento de Workflow,
+  `eventoAprobacion(propuesta.id)`, que manda `IncidenteAgent.decidir()`. Un plan nuevo
+  reemplaza al anterior: sus propuestas pendientes vencen (`aprobacion.vencida`).
+
+## Mundo vivo (#37)
+
+Cada central tiene móviles simulados siempre en ronda por su sector (D27): dos por central
+municipal de la etapa y dos de Carabineros (`src/mundo/flota.ts`). Ningún proceso los mueve:
+la posición es una función de la hora (ronda cerrada sobre la red troncal, 25 km/h, todas
+parten en `EPOCA_MUNDO` con un desfase estable por unidad). Misma hora, misma posición.
+
+En el storage del CentralAgent quedan solo los eventos: la misión confirmada (ida por calles,
+10 min atendiendo, vuelta al inicio de la ronda) y la liberación anticipada. Una alarma
+(`this.schedule`) en cada cambio de fase avisa la unidad al orquestador y a sus incidentes.
+Un móvil sale de la ronda solo con la confirmación del operador: al confirmar una propuesta
+`unidad.despachar` o `ruta.cortar` sobre él, o con la ruta de despacho, que exige `operador`.
+
+Los sectores están fijos en `FLOTA` hasta que exista el plan de despliegue por turno (#30).
+Los móviles corren también en modo replay: sus IDs (`lc-r1`, `cb-r2`…) no chocan con los de
+los escenarios, pero su posición sigue la hora real, no la simulada. En un incidente del
+replay, una posición más de 1 h adelante de su bitácora se anota a la hora del escenario: así el
+plan no salta a la hora real.
+
+## Crimen por llamada y criminal (#38, #39)
+
+Sin crimen no pasa nada (D22). Un crimen entra solo por la llamada (D29): el agente de voz de
+hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (contrato en
+`../mcp/src/voz-contrato.ts`). `MundoAgent` (uno solo, `santiago`):
+
+1. Convierte el crimen en una Señal `puerta: llamada` y la manda por el camino normal (Queue y
+   orquestador): incidente, playbook y plan con el motor compartido. Una versión mayor corrige el
+   mismo incidente (misma `fuente_raiz`); una vieja o repetida se ignora.
+2. Propone a la central dueña la patrulla más cercana por ETA (`src/mundo/cercana.ts`). Espera
+   la confirmación como toda propuesta; al confirmar, el móvil sale a su misión (fase `ida`).
+   Un plan nuevo del playbook no la vence ni la duplica.
+3. Sortea la huida del criminal sobre las rutas probables del motor (D30, semilla por crimen).
+   La ruta sorteada vive solo en el storage de `MundoAgent`.
+4. Con una alarma cada `CONFIG.criminal.revision_s` (solo si hay un criminal activo): un móvil a
+   ≤ 150 m emite una Señal `terreno` (avistamiento) y el final (atrapado o escapado) queda en la
+   bitácora del incidente.
+5. Final (#42): el auto desaparece (no se simula ni se expone más, ni en el modo dios). Al
+   capturar, la interceptora (rol `interceptar` o la que capturó) queda en la escena con atención
+   sin fin: solo sale con `liberarMovil` (el operador). Las demás unidades con misión en el
+   incidente vuelven solas a su ronda, con el aviso «`<unidad>` volvió a su ronda» en la
+   bitácora. Al escapar, todas vuelven solas con aviso. `/api/mundo/estado` marca el móvil en
+   escena (`en_escena`) y el resultado del incidente (`resultado`). Nada mueve una unidad a un
+   punto nuevo sin el operador: el re-objetivo por cambio de ruta queda para #43
+   (`src/mundo/final.ts`).
+
+| Variable | Para qué |
+|---|---|
+| `RUTAS_PROVEEDOR` | `mixto` (wrangler.jsonc): fixture si existe, si no Mapbox con caché. `fixtures` sin red |
+| `MAPBOX_TOKEN` | Token público (`pk.`) para `mixto` o `mapbox` |
+| `MODO_DIOS_CLAVE` | Secreto para `GET /api/mundo/dios`. `wrangler secret put MODO_DIOS_CLAVE` en cada env; sin él, la ruta da 404 |
+
+Probar en local con los dos workers:
+
+```sh
+bun run dev -- --var MODO_DIOS_CLAVE:e2e-dios    # hack-agents en :8790
+bun run e2e:mundo                                # móviles, crimen, propuesta, confirmar, corrección, dios
+cd ../mcp && bunx wrangler dev --port 8788 --var VOZ_SECRETO:x --var VOZ_NUMEROS:56900000000
+```
+
+Con los dos en `wrangler dev`, el binding `AGENTS` de hack-mcp llega a hack-agents: un
+`POST /voz/crimen` al MCP (con el `token_llamada` de `/voz/inicio`) aparece en `/api/mundo/dios`.
+Los radios, la velocidad del auto y la ETA sin matriz son valores de simulación
+(`CONFIG.criminal`, `src/mundo/cercana.ts`).
+
+## Límites conocidos
+
+- **Workflows y Queues en local.** Corren en miniflare con `wrangler dev --local`. La Queue
+  entrega en lotes de hasta 2 s (`max_batch_timeout`): una señal del replay llega al
+  orquestador unos segundos reales después de `avanzar`. En un incidente simulado, el plazo de
+  aprobación cuenta en la hora del escenario; la revisión de hallazgos (cada 5 s, hasta 90 s)
+  sigue en tiempo real, pero en replay los especialistas responden al momento.
+- **Escenario `las-condes-vitacura`.** Los avistamientos de las 21:09:00 y 21:09:20 quedan a
+  1,1 km por calle: la `verdad` los cumple, pero ese tramo va a una velocidad irreal. Se
+  ajusta al rehacer el escenario (#15).
+- **Workers AI en local.** `bun run dev` no tiene `env.AI` (Jev): en replay no hace falta. Para
+  Jev en vivo, `bun run dev:remoto` con login de Cloudflare.
+- **Caché del replay.** Cubre la extracción del copiloto (LLM) y la clasificación de apertura
+  (Jev). El desempate "mismo hecho", los especialistas, los mensajes y hack-api usan su respaldo
+  determinista: el replay sale igual, pero sin texto del LLM.
+- **hack-api.** No expone Fiscalía ni Transporte por HTTP todavía (`POST
+  /api/sources/{fuente}/search`): la ronda ciudad trae solo X. No tiene cursor: la página 2 de
+  X usa `until` y hoy trae los mismos posts (para en 1 llamada extra).
+- **Perfiles de zona.** Hay perfiles de las 4 comunas de la etapa. Faltan los tramos por
+  numeración (la pasada de direcciones de OSM no corrió): "Kennedy 5413" no decide la comuna
+  por el número. Los cruces a desnivel (Kennedy con Manquehue) no están en OSM como cruce: el
+  copiloto los ubica con los puntos clave de la red troncal.
+- **Red troncal.** Cubre las 4 comunas de la etapa y sus salidas. Una ruta que sale de la red
+  deja tramos sin cobertura en comunas sin central en la etapa (se anotan, no se suman).
+- **Escenario `providencia-encerrona`.** El plan sale sin propuestas: la única unidad municipal
+  queda como cobertura mínima y los puntos de intercepción caen fuera de Providencia.
+- **Series.** Se detectan con 2 incidentes de 2 comunas (provisional) y solo emiten
+  `serie.detectada`: no abren un incidente con el playbook "banda".
+- **Memoria del copiloto.** El presupuesto del LLM por llamada vive en la instancia: si el DO se
+  duerme a mitad de una llamada, se reinicia. Los IDs de las Señales son deterministas.

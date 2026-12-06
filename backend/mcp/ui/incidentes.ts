@@ -2,12 +2,12 @@
 // - ciudad (`ver_ciudad`): ¿cómo está la ciudad ahora? Gran Santiago, comunas en alerta y los 3
 //   incidentes abiertos más graves.
 // - lugar (`mostrar_incidentes` con `lugar`): ¿qué pasa cerca de X? Radio de 500 m, lo más grave
-//   cerca y las cifras reales de Ley STOP de la comuna.
+//   cerca y las cifras reales de Carabineros de la comuna.
 // Se actualiza sola cada pocos segundos llamando a la misma tool. Un clic en una línea le
 // pregunta al agente (sendMessage); no hay listas ni cajones sobre el mapa.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
-import { ESTILO_MAPBOX, configBase } from "./lib/estilo";
+import { ESTILO_MAPBOX, FUENTE_MAPA, capaEdificios, configBase } from "./lib/estilo";
 import {
   $,
   aplicarFuentes,
@@ -15,10 +15,13 @@ import {
   crearApp,
   type Gravedad,
   hace,
+  ESTADOS,
+  GRAVEDADES,
   horaCorta,
   type Incidente,
   leyendaGravedad,
   linea,
+  preguntar,
   Marcadores,
   NOMBRE_GRAVEDAD,
   textoDeError,
@@ -63,7 +66,7 @@ interface Resultado {
 }
 
 const CADA_MS = 10_000;
-const app: App = crearApp("leystop-incidentes");
+const app: App = crearApp("argos-incidentes");
 
 let mapa: mapboxgl.Map | undefined;
 let marcadores: Marcadores | undefined;
@@ -78,25 +81,92 @@ const sinTildes = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLow
 
 // ---------- mapa ----------
 
+/** Sin título: los errores van en una línea propia bajo el mapa. */
+function avisar(texto: string) {
+  const a = $("aviso");
+  a.textContent = texto;
+  a.hidden = false;
+}
+
+/**
+ * Encuadra el círculo del lugar con el mapa inclinado: lo más cerca posible sin cortarlo.
+ * Inclinado, la mitad cercana se ve más grande que la lejana, así que no sirve una
+ * fórmula: se proyectan los puntos del círculo a la pantalla y se corrige zoom y centro hasta que
+ * calza (arriba deja espacio para la hora). Usa el tamaño real del panel, así que también cabe en móvil.
+ */
+function encuadrarFoco(m: mapboxgl.Map, f: Foco) {
+  const anillo = circulo(f).geometry.coordinates[0] as [number, number][];
+  const el = m.getContainer();
+  // Sin tamaño todavía (pestaña oculta, iframe sin medir): no hay nada que encuadrar.
+  if (el.clientWidth < 100 || el.clientHeight < 100) return;
+  // Abajo, el pie flota sobre el mapa: el círculo va encima de él.
+  const pie = document.getElementById("pie");
+  const tapado = pie && !pie.hidden ? pie.offsetHeight + 12 : 0;
+  const caja = { x0: 12, y0: 24, x1: el.clientWidth - 12, y1: el.clientHeight - 12 - tapado };
+  const medir = () => {
+    const pts = anillo.map((p) => m.project(p));
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  for (let i = 0; i < 8; i++) {
+    // Primero el zoom según cuánto sobra o falta; después centrar, que con el mapa inclinado
+    // cambia el tamaño aparente (por eso se repite).
+    let b = medir();
+    const escala = Math.min((caja.x1 - caja.x0) / (b.x1 - b.x0), (caja.y1 - caja.y0) / (b.y1 - b.y0));
+    m.setZoom(Math.min(16.5, m.getZoom() + Math.log2(escala)));
+    b = medir();
+    m.panBy([(b.x0 + b.x1) / 2 - (caja.x0 + caja.x1) / 2, (b.y0 + b.y1) / 2 - (caja.y0 + caja.y1) / 2], { duration: 0 });
+    if (Math.abs(escala - 1) < 0.01) break;
+  }
+}
+
 function crearMapa() {
   if (!token.startsWith("pk.")) {
-    $("titulo").textContent = "Falta el token de Mapbox (MAPBOX_TOKEN en el servidor).";
+    avisar("Falta el token de Mapbox (MAPBOX_TOKEN en el servidor).");
     return;
   }
   mapboxgl.accessToken = token;
   mapa = new mapboxgl.Map({
     container: "mapa",
+    localFontFamily: FUENTE_MAPA,
     style: ESTILO_MAPBOX,
-    config: configBase(foco ? {} : { show3dObjects: false }),
+    config: configBase(foco ? { show3dBuildings: false } : { show3dObjects: false }),
     center: (foco ? [foco.lng, foco.lat] : [-70.645, -33.46]) as [number, number],
+    // Cerca de un lugar: el círculo entero, de lado, para ver los edificios en 3D.
     zoom: foco ? 15 : 10.6,
     pitch: foco ? 55 : 0,
     bearing: foco ? -18 : 0,
     attributionControl: false,
+    // En el lugar el pie tapa la parte de abajo: el logo de Mapbox va arriba a la derecha.
+    logoPosition: foco ? "top-right" : "bottom-left",
     cooperativeGestures: true, // dentro del chat, la rueda no debe secuestrar el scroll
   });
+  if (foco) {
+    // De nuevo al cargar: el contenedor puede cambiar de tamaño entre la creación y la carga.
+    encuadrarFoco(mapa, foco);
+    // Y otra vez si el panel cambia de tamaño o termina de cargar, mientras la persona no haya
+    // movido el mapa: el contenedor puede no tener su tamaño final al crearlo.
+    let tocado = false;
+    const reencuadrar = () => !tocado && mapa && foco && encuadrarFoco(mapa, foco);
+    mapa.on("movestart", (ev) => {
+      if ((ev as { originalEvent?: unknown }).originalEvent) tocado = true;
+    });
+    mapa.once("load", reencuadrar);
+    mapa.on("resize", reencuadrar);
+  }
+  if (import.meta.env.DEV) (window as unknown as { mapa?: mapboxgl.Map }).mapa = mapa; // para depurar en la vitrina
+  // Botón "volver al norte": la flecha sigue al norte mientras el mapa gira; al tocarlo, gira el
+  // mapa al norte sin cambiar la inclinación.
+  const flecha = document.querySelector<SVGElement>("#norte svg");
+  const orientar = () => flecha && (flecha.style.transform = `rotate(${-45 - (mapa?.getBearing() ?? 0)}deg)`);
+  orientar();
+  mapa.on("rotate", orientar);
+  $("norte").onclick = () => mapa?.easeTo({ bearing: 0, duration: 600 });
   marcadores = new Marcadores(mapa);
-  mapa.addControl(new mapboxgl.AttributionControl({ compact: true }));
+  // Sin botón de atribución en el lugar (decisión de diseño). Mapbox y OpenStreetMap la exigen:
+  // volver a ponerla antes de mostrar el mapa en público.
+  if (!foco) mapa.addControl(new mapboxgl.AttributionControl({ compact: true }));
   mapa.on("error", (ev) => console.error("mapbox:", ev.error?.message ?? ev));
   mapa.on("style.load", () => {
     estiloListo = true;
@@ -120,6 +190,7 @@ function circulo(f: Foco): GeoJSON.Feature<GeoJSON.Polygon> {
 let pin: mapboxgl.Marker | undefined;
 function dibujarFoco() {
   if (!mapa || !foco || !estiloListo) return;
+  capaEdificios(mapa);
   if (!mapa.getSource("foco")) {
     mapa.addSource("foco", { type: "geojson", data: circulo(foco) });
     mapa.addLayer({ id: "foco-area", type: "fill", slot: "middle", source: "foco", paint: { "fill-emissive-strength": 1, "fill-color": "#4c90f0", "fill-opacity": 0.08 } });
@@ -131,7 +202,12 @@ function dibujarFoco() {
       paint: { "line-emissive-strength": 1, "line-color": "#4c90f0", "line-width": 1.5, "line-dasharray": [2, 2] },
     });
   }
-  pin ??= new mapboxgl.Marker({ color: "#f6f7f9", scale: 0.75 }).setLngLat([foco.lng, foco.lat]).addTo(mapa);
+  if (!pin) {
+    const el = document.createElement("div");
+    el.className = "pin-lugar";
+    el.setAttribute("aria-label", foco.nombre);
+    pin = new mapboxgl.Marker({ element: el }).setLngLat([foco.lng, foco.lat]).addTo(mapa);
+  }
 }
 
 /** Comunas en alerta: borde rojo y un relleno tenue. */
@@ -185,35 +261,64 @@ function lineasCiudad(r: Resultado) {
   }
 }
 
-function lineasLugar(r: Resultado) {
-  const ol = $("lineas");
-  ol.replaceChildren();
-  const ahora = Date.parse(r.generado_en);
-  const grave = r.mas_graves?.[0];
-  const n = r.foco?.cercanos ?? 0;
-  ol.append(
-    linea(
-      app,
-      grave
-        ? { punto: grave.gravedad, principal: `${n} a menos de ${foco!.radio_m} m`, resto: `· más grave: ${grave.tipo.toLowerCase()}`, cuando: hace(grave.reportado_en, ahora) }
-        : { principal: `Sin reportes a menos de ${foco!.radio_m} m`, resto: `en los últimos ${r.ventana_minutos} min` },
-      `¿Cómo está toda la ciudad ahora?`,
-    ),
+/** Pie del lugar (flota sobre el mapa): ícono y título; abre la lista de la zona (el círculo). */
+function pieLugar(r: Resultado) {
+  const f = foco!;
+  // Sin resumen: cuántos hay y el más grave lo dice el agente en el chat (ver instrucciones del servidor).
+  $("pie-titulo").textContent = `Incidentes en ${f.nombre}`;
+  listaLugar(r, f);
+}
+
+// La lista de la zona empieza cerrada; el chevrón o el resumen la abren y cierran. El estado se
+// mantiene en las actualizaciones.
+let listaAbierta = false;
+function alternarLista() {
+  const ol = $("pie-lista");
+  if (!ol.children.length) return;
+  listaAbierta = !listaAbierta;
+  ol.hidden = !listaAbierta;
+  $("tarjeta").classList.toggle("lista-abierta", listaAbierta);
+  $("pie-abrir").setAttribute("aria-expanded", String(listaAbierta));
+  $("pie-abrir").title = listaAbierta ? "Ocultar los incidentes" : "Ver los incidentes de la zona";
+}
+$("pie-abrir").addEventListener("click", alternarLista);
+
+/** Todos los incidentes dentro del círculo, del más grave al más leve y, a igual gravedad, el más reciente primero. */
+function listaLugar(r: Resultado, f: Foco) {
+  const ol = $("pie-lista");
+  const scroll = ol.scrollTop; // se actualiza cada pocos segundos: no saltar al inicio
+  const enZona = r.incidentes
+    .filter((i) => (i.distancia_m ?? Infinity) <= f.radio_m)
+    .sort((a, b) => GRAVEDADES.indexOf(a.gravedad) - GRAVEDADES.indexOf(b.gravedad) || Date.parse(b.reportado_en) - Date.parse(a.reportado_en));
+  ol.replaceChildren(
+    ...enZona.map((i) => {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `fila-incidente${i.estado === "cerrado" ? " cerrado" : ""}`;
+      const pregunta = `¿Qué más se sabe del ${i.tipo.toLowerCase()} a ${Math.round(i.distancia_m ?? 0)} m de ${f.nombre}? (${i.lng.toFixed(5)},${i.lat.toFixed(5)})`;
+      b.title = `Preguntar: ${pregunta}`;
+      b.addEventListener("click", () => void preguntar(app, pregunta));
+      const punto = document.createElement("span");
+      punto.className = `punto ${i.gravedad}`;
+      const tipo = document.createElement("span");
+      tipo.className = "tipo";
+      tipo.textContent = i.tipo;
+      const detalle = document.createElement("span");
+      detalle.className = "detalle";
+      detalle.textContent = `a ${Math.round(i.distancia_m ?? 0)} m · ${ESTADOS[i.estado]}`;
+      const cuando = document.createElement("time");
+      cuando.className = "cuando";
+      cuando.dateTime = i.reportado_en;
+      cuando.textContent = horaCorta.format(new Date(i.reportado_en));
+      b.append(punto, tipo, detalle, cuando);
+      li.append(b);
+      return li;
+    }),
   );
-  if (cifras?.comuna && cifras.casos != null) {
-    const comuna = capital(cifras.comuna);
-    ol.append(
-      linea(
-        app,
-        { principal: `${comuna}: ${cifras.casos.toLocaleString("es-CL")} casos`, resto: `${variacion(cifras.variacion_pct)} · Ley STOP, ${cifras.periodo.texto}` },
-        `¿Qué delitos explican los casos de ${comuna} según Ley STOP?`,
-      ),
-    );
-  }
-  const f = document.createElement("li");
-  f.className = "fuente";
-  f.textContent = "Los incidentes del mapa son simulados; las cifras de Ley STOP son reales y de toda la comuna.";
-  ol.append(f);
+  ol.hidden = !listaAbierta || enZona.length === 0;
+  $("tarjeta").classList.toggle("lista-vacia", enZona.length === 0);
+  ol.scrollTop = scroll;
 }
 
 function render(r: Resultado) {
@@ -222,27 +327,24 @@ function render(r: Resultado) {
   if (r.cifras_reales) cifras = r.cifras_reales;
   alertas = r.alertas ?? [];
   $("hora").textContent = horaCorta.format(new Date(r.generado_en));
+  // Lugar: sin leyenda ni líneas; la hora arriba a la izquierda y el pie con título y resumen.
+  $("tarjeta").classList.toggle("modo-lugar", foco != null);
+  $("pie").hidden = foco == null;
+  $("leyenda").hidden = foco != null;
+  $("lineas").hidden = foco != null;
   if (foco) {
-    $("titulo").textContent = `¿Qué pasa cerca de ${foco.nombre}?`;
-    const cerca = r.incidentes.filter((i) => (i.distancia_m ?? Infinity) <= foco!.radio_m && i.estado !== "cerrado");
-    leyendaGravedad($("leyenda"), contar(cerca));
+    $("mapa").setAttribute("aria-label", `Incidentes cerca de ${foco.nombre}`);
   } else {
-    $("titulo").textContent = "¿Cómo está la ciudad ahora?";
+    $("mapa").setAttribute("aria-label", "Incidentes abiertos en la ciudad");
     leyendaGravedad($("leyenda"), r.por_gravedad);
   }
+  if (foco) pieLugar(r); // antes de crear el mapa: el encuadre mide el pie
   if (!mapa) crearMapa();
   marcadores?.sincronizar(r.incidentes);
-  if (foco) lineasLugar(r);
-  else {
+  if (!foco) {
     dibujarAlertas();
     lineasCiudad(r);
   }
-}
-
-function contar(lista: Incidente[]): Record<Gravedad, number> {
-  const n = Object.fromEntries(Object.keys(NOMBRE_GRAVEDAD).map((g) => [g, 0])) as Record<Gravedad, number>;
-  for (const i of lista) n[i.gravedad]++;
-  return n;
 }
 
 // ---------- en vivo ----------
@@ -265,14 +367,14 @@ app.addEventListener("toolinput", (params) => {
 });
 app.addEventListener("toolresult", (resultado) => {
   if (resultado.isError || !resultado.structuredContent) {
-    $("titulo").textContent = textoDeError(resultado);
+    avisar(textoDeError(resultado));
     return;
   }
   try {
     render(resultado.structuredContent as unknown as Resultado);
   } catch (error) {
     console.error("incidentes:", error);
-    $("titulo").textContent = "No se pudo dibujar el mapa.";
+    avisar("No se pudo dibujar el mapa.");
   }
   temporizador ??= setInterval(() => void actualizar(), CADA_MS);
 });

@@ -42,7 +42,7 @@ export interface CrimenLlamada {
   /** Cuántas veces el agente lo registró o corrigió en la llamada. */
   version: number;
   tipo: string;
-  /** Categoría Ley STOP inferida del tipo, si calza (para la gravedad). */
+  /** Categoría de Carabineros inferida del tipo, si calza (para la gravedad). */
   categoria: string | null;
   /** Escala D11: 10, 6, 3 o 1. Null si el tipo no calza con ninguna categoría. */
   gravedad: number | null;
@@ -62,7 +62,7 @@ export interface CrimenLlamada {
   personas: number | null;
   arma: "si" | "no" | "no_se_sabe";
   descripcion: string | null;
-  fuente: "Llamada a la central (agente de voz ElevenLabs)";
+  fuente: "Llamada a la central (agente de voz ElevenLabs)" | "Llamada a la central (Twilio)";
   /** Siempre true: la demo no recibe denuncias reales. */
   simulado: true;
 }

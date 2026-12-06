@@ -1,4 +1,57 @@
-# Puerta de voz: agente de ElevenLabs
+# Puerta de voz
+
+Hay dos formas de atender la llamada. Las dos registran el crimen con la misma lógica (`armarCrimen`:
+categoría de Carabineros, gravedad D11, esquina o geocodificador, sin datos personales) en D1
+`crimenes_llamada`, y las dos se leen desde el MCP con la tool `llamadas_recientes`.
+
+## Opción A: solo Twilio (funciona en cuenta trial)
+
+```
+Teléfono ──► Twilio ──► POST /voz/entrante        (firma de Twilio + lista blanca)
+                   ├──► POST /voz/twilio/que      «¿Qué pasó?»        <Gather input="speech" es-CL>
+                   ├──► POST /voz/twilio/donde    «¿Dónde?»           → registra el crimen
+                   ├──► POST /voz/twilio/comuna   solo si la esquina es ambigua
+                   └──► POST /voz/twilio/detalles huida, vehículo, arma → actualiza y corta
+
+Claude / ChatGPT ──► /mcp: llamadas_recientes ──► proponer_respuesta ──► enviar_alerta (con confirmación)
+```
+
+El código está en [src/voz-twilio.ts](../src/voz-twilio.ts). No usa `<ConversationRelay>`, `<Stream>` ni
+`<Record>`, que están bloqueados en las cuentas trial. Twilio transcribe y este worker entiende el texto
+con reglas (sin LLM): comuna dicha, arma, vehículo y huida.
+
+Puesta en marcha:
+
+1. Secretos del worker (nunca en el repo ni en el chat):
+   ```bash
+   cd backend/mcp
+   bunx wrangler secret put TWILIO_AUTH_TOKEN   # Auth Token de la consola de Twilio
+   bunx wrangler secret put VOZ_NUMEROS         # números verificados que pueden llamar, separados por coma
+   ```
+   Sin estos dos secretos la línea dice «no está configurada» y corta.
+2. Desplegar: `bun run deploy`.
+3. En Twilio, el número trial → Voice → «A call comes in»: Webhook, HTTP POST,
+   `https://hack-mcp.andres-seba-ai.workers.dev/voz/entrante`.
+4. Llamar desde un número verificado y decir «me hicieron un portonazo», luego «Kennedy con
+   Manquehue en Las Condes», luego «se fueron en un sedán gris por Kennedy hacia el poniente».
+5. En Claude: «¿qué denuncias entraron?» → `llamadas_recientes` → `proponer_respuesta`.
+
+**Que Twilio te llame (sin llamada internacional):** la tool MCP `llamar_denunciante` le pide a la
+API de Calls que llame al primer número de `VOZ_NUMEROS` (o al que se indique, si está en la lista).
+Al contestar sigue el mismo flujo desde `/voz/entrante`. Necesita además:
+
+```bash
+bunx wrangler secret put TWILIO_ACCOUNT_SID   # AC..., de la consola de Twilio
+# Opcional: TWILIO_NUMERO (si no, usa el primer número de la cuenta) y
+# VOZ_URL_PUBLICA (si no, la URL por la que llega el MCP: hack-mcp.andres-seba-ai.workers.dev)
+```
+
+En Claude: «llámame» → contestas, aprietas una tecla después del aviso del trial y dictas la denuncia.
+
+Límites de la cuenta trial: solo llaman números verificados (hasta 5) y del mismo país, cada llamada
+parte con el aviso de cuenta trial y hay 75 minutos de voz.
+
+## Opción B: agente de ElevenLabs
 
 La única forma de meter un crimen en el mundo vivo de la demo (D29, issue
 [#36](https://github.com/AndresSebad/hack-infra-future-26/issues/36)). Se llama a un número, un
@@ -11,7 +64,7 @@ Teléfono ──► Twilio ──► Agente ElevenLabs ──► POST /voz/inici
                               └─────────────► POST /voz/crimen   (registrar_crimen, en plena llamada)
                                                     │
                                                     ├─► D1 crimenes_llamada
-                                                    └─► hack-agents (binding AGENTS, cuando exista)
+                                                    └─► hack-agents POST /voz/crimen (binding AGENTS)
 ```
 
 El código está en [src/voz.ts](../src/voz.ts) y el contrato en

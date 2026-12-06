@@ -1,5 +1,8 @@
 # hack-infra-future-26
 
+Código de **Argos**: un producto para que todas las fuerzas de seguridad de una ciudad trabajen como
+una sola, antes y durante el delito. Ver [AGENTS.md](AGENTS.md) y [docs/product/](docs/product/README.md).
+
 Monorepo con un frontend Next.js y un backend FastAPI, desplegados como dos Workers
 de Cloudflare bajo el mismo dominio.
 
@@ -39,7 +42,7 @@ Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagram
 │   ├── src/components/         # componentes
 │   ├── worker.ts               # entrada en Cloudflare: reparte /api/* y Next
 │   └── wrangler.jsonc
-├── backend/collectors/leystop/ # recolector de datos Ley STOP (ver su README)
+├── backend/collectors/leystop/ # recolector de datos de Carabineros, del portal Ley STOP (ver su README)
 ├── backend/mcp/                # servidor MCP + panel (MCP App) sobre D1 (ver su README)
 ├── backend/orchestrator/       # API (FastAPI)
 │   ├── src/app/                # código de la API

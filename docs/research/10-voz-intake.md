@@ -1,7 +1,7 @@
 # 10 — Voz en vivo: entrada de audio de la llamada (ElevenLabs) y su plan B
 
 **Estado:** investigación (no es spec vinculante). **Decisión D13 abierta** — recomendación abajo.
-**Contexto:** Fase 2 de la demo. A las 21:04 entra una llamada actuada a la central de Las Condes; el agente la transcribe en vivo, extrae datos del incidente y propone unidad y traspaso. Criterio de terminado MVP: alerta + propuesta en < 15 s. Sponsor ElevenLabs premia el mejor uso (3 meses Scale; Pro al 1.º).
+**Contexto:** Fase 2 de la demo. A las 21:04 entra una llamada actuada a la central de Las Condes; el agente la transcribe en vivo, extrae datos del incidente y propone unidad y qué central vecina sumar al incidente. Criterio de terminado MVP: alerta + propuesta en < 15 s. Sponsor ElevenLabs premia el mejor uso (3 meses Scale; Pro al 1.º).
 
 **Fuentes (lectura 2026-12-05):** [ElevenLabs pricing API](https://elevenlabs.io/pricing/api) · [ElevenLabs pricing](https://elevenlabs.io/pricing) · [docs modelos](https://elevenlabs.io/docs/overview/models) · [docs Realtime](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime) · [Deepgram pricing](https://deepgram.com/pricing) · [AssemblyAI pricing](https://www.assemblyai.com/blog/speech-to-text-api-pricing) · [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) · [Ley 21.719](https://www.bcn.cl/leychile/navegar?idNorma=1209272).
 
@@ -89,7 +89,7 @@ Reglas:
 - **No inventar:** si un campo no se menciona, devolver `null` y agregarlo a `incertidumbre`. Nunca rellenar con "gris" o "dos personas" por defecto.
 - **Confianza baja:** si la transcripción es ambigua, `confianza < 0.7` y la propuesta se marca como "propuesta tentativa".
 - **Correcciones:** si la parcial cambia de "dos" a "tres", el committed prevalece; si hay contradicción, la última committed manda y se loguea.
-- **Punto geográfico:** solo extraer lo que dice la transcripción ("Av. Kennedy"), no inferir la comuna. El traspaso a Vitacura se propone por el cruce de límite, no por el nombre.
+- **Punto geográfico:** solo extraer lo que dice la transcripción ("Av. Kennedy"), no inferir la comuna. Sumar a Vitacura se propone por el cruce de límite, no por el nombre.
 - **Prompt:** "Eres un asistente que extrae datos de una llamada de denuncia. Devuelve SOLO JSON válido. Si no estás seguro, usa null. No inventes."
 
 ## 5. Ley 21.719 con el audio
@@ -140,7 +140,7 @@ El premio premia el **mejor uso**, no el más forzado. ElevenLabs es un sponsor 
 
 1. **Scribe v3 Live** para transcribir la llamada en vivo (el core de la demo). Esto es uso legítimo, no un truco.
 2. **Scribe v3 (batch)** para transcribir y diarizar la grabación de la llamada como respaldo del replay (análisis post-incidente).
-3. **TTS con Eleven v4 Turbo** para que el agente responda en voz ("Unidad en camino. Traspasando a Vitacura."). Es el uso natural del sponsor.
+3. **TTS con Eleven v4 Turbo** para que el agente responda en voz ("Unidad en camino. Vitacura ya ve el caso."). Es el uso natural del sponsor.
 4. **Keyterms** ("portonazo", "Kennedy", "arma") para mejorar la precisión de la transcripción.
 5. **No** forzar dubbing, music, o sound effects para que parezca "uso de ElevenLabs". El premio premia el uso honesto.
 

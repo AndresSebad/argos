@@ -1,0 +1,410 @@
+// MundoAgent: el mundo vivo de la demo (D28, D29, D30; #38 y #39). Uno solo: "santiago".
+//
+// La verdad vive SOLO aquí: el crimen que entra por la llamada y la ruta que sorteó el criminal.
+// Se guarda en el storage del DO, nunca en el estado del Agent (useAgent lo transmitiría), y no
+// acepta conexiones WebSocket. La ruta sorteada nunca va al motor, al incidente ni al panel.
+//
+// - recibirCrimen: el CrimenLlamada de hack-mcp → Señal { puerta: "llamada" } por el camino
+//   normal (Queue SENALES y orquestador) → incidente → playbook. Propone la patrulla más
+//   cercana a la central dueña (src/mundo/cercana.ts). Sortea la huida del criminal.
+// - revisarMundo: alarma cada CONFIG.criminal.revision_s mientras haya un criminal activo (sin
+//   crimen, el DO duerme). Avistamientos → Señal "terreno"; final (atrapado o escapado) → la
+//   bitácora del incidente. Tras el final el auto desaparece (#42): la interceptora queda en la
+//   escena hasta que el operador la libera y las demás vuelven solas con aviso
+//   (src/mundo/final.ts).
+// - estado(): lo público. dios(): la verdad, solo con X-Modo-Dios (src/rutas.ts).
+//
+// Sin crimen no pasa nada: nada abre incidentes solo.
+
+import { Agent, type Connection } from "agents";
+import { CONFIG } from "../config";
+import type { Expediente, Propuesta, ResumenIncidente, Senal, Unidad } from "../contrato";
+import {
+  autoEnMundo,
+  revisarCriminal,
+  semillaDe,
+  trazarHuida,
+  type FinalCriminal,
+  type HuidaCriminal,
+  type RutaSorteable,
+} from "../criminal/criminal";
+import { estadoPublico, hallazgoFinal, hallazgoVuelta, senalTerreno, type EstadoMundo, type FinalPublico } from "../criminal/vistas";
+import type { Env } from "../env";
+import { MARCA_CERCANA, plazoAprobacionS, proponerMasCercana } from "../mundo/cercana";
+import { planFinal } from "../mundo/final";
+import { FLOTA } from "../mundo/flota";
+import { central, incidente, orquestador } from "../stubs";
+import { clienteRutas, parametrosDeConfig, rutasProbables } from "../tactico";
+import { senalDeCrimen, turnoCrimen, type CrimenLlamada, type TurnoCrimen } from "../voz/crimen";
+
+/** Lo que se guarda de cada crimen. `criminal` es la verdad: no sale por estado(). */
+interface RegistroCrimen {
+  crimen: CrimenLlamada;
+  version: number;
+  senales: string[];
+  incidente_id: string | null;
+  /** Señal más reciente (para los datos de la señal de terreno). */
+  datos: Senal["datos"];
+  punto: { lat: number; lon: number } | null;
+  criminal: { huida: HuidaCriminal; inicio_ms: number } | null;
+  /** Móviles que lo veían en la última revisión. */
+  cerca: string[];
+  /** El final y las unidades que quedaron en la escena. Tras él, el auto ya no existe. */
+  final: (FinalCriminal & { t: string; en_escena?: string[] }) | null;
+  cercana: { propuesta_id: string; unidad: string; eta_s: number } | null;
+}
+
+export interface ResultadoCrimen {
+  registrado: boolean;
+  estado: TurnoCrimen;
+  crimen_id: string;
+  version: number;
+  senal_id: string | null;
+  incidente_id: string | null;
+  /** Propuesta de la patrulla más cercana (en la bandeja de su central), si hay. */
+  propuesta_cercana: string | null;
+  texto: string;
+  simulado: true;
+}
+
+const clave = (id: string) => `crimen:${id}`;
+const CLAVE_ACTIVOS = "activos";
+const CLAVE_TICK = "tick_ms";
+/** Centrales con móviles en el mundo vivo. */
+const CENTRALES_MUNDO = [...new Set(FLOTA.map((s) => s.central))];
+
+export class MundoAgent extends Agent<Env, Record<string, never>> {
+  initialState: Record<string, never> = {};
+
+  /** La verdad no se transmite: este agente no acepta conexiones. */
+  async onConnect(connection: Connection): Promise<void> {
+    connection.close(1008, "MundoAgent no acepta conexiones");
+  }
+
+  private async leer(id: string): Promise<RegistroCrimen | undefined> {
+    return this.ctx.storage.get<RegistroCrimen>(clave(id));
+  }
+
+  private async escribir(r: RegistroCrimen): Promise<void> {
+    await this.ctx.storage.put(clave(r.crimen.id), r);
+  }
+
+  // ─── Crimen por llamada (#38) ────────────────────────────────────────────
+
+  /**
+   * El crimen que registró el agente de voz. La primera versión abre el incidente; una mayor lo
+   * corrige (misma fuente_raiz); una vieja o repetida se ignora.
+   */
+  async recibirCrimen(c: CrimenLlamada): Promise<ResultadoCrimen> {
+    const previo = await this.leer(c.id);
+    const turno = turnoCrimen(previo?.version ?? null, c.version);
+    if (turno === "ignorado" && previo) {
+      return {
+        registrado: false,
+        estado: turno,
+        crimen_id: c.id,
+        version: previo.version,
+        senal_id: null,
+        incidente_id: previo.incidente_id,
+        propuesta_cercana: previo.cercana?.propuesta_id ?? null,
+        texto: `Versión ${c.version} ignorada: ya se registró la ${previo.version}.`,
+        simulado: true,
+      };
+    }
+
+    const senal = await senalDeCrimen(c);
+    const reg: RegistroCrimen = {
+      crimen: c,
+      version: c.version,
+      senales: [...(previo?.senales ?? []), senal.id],
+      incidente_id: previo?.incidente_id ?? null,
+      datos: senal.datos,
+      punto: senal.lat !== null && senal.lon !== null ? { lat: senal.lat, lon: senal.lon } : (previo?.punto ?? null),
+      criminal: previo?.criminal ?? null,
+      cerca: previo?.cerca ?? [],
+      final: previo?.final ?? null,
+      cercana: previo?.cercana ?? null,
+    };
+    // Se guarda antes de enviar: una repetición concurrente queda como "ignorada".
+    await this.escribir(reg);
+    try {
+      // Camino normal (como el copiloto): la Queue la entrega al orquestador y al vigía.
+      await this.env.SENALES.send({ senal, origen: "voz" });
+    } catch (e) {
+      if (previo) await this.escribir(previo);
+      else await this.ctx.storage.delete(clave(c.id));
+      throw e;
+    }
+    // El orquestador es idempotente por senal.id: preguntarle aquí da el incidente al tiro.
+    try {
+      const r = await (await orquestador(this.env)).recibirSenal(senal);
+      reg.incidente_id = r.incidente_id ?? reg.incidente_id;
+    } catch (e) {
+      console.error(`MundoAgent: el orquestador no respondió por ${senal.id}`, e);
+    }
+
+    // La huida del criminal se sortea una vez, cuando el crimen tiene lugar.
+    if (!reg.criminal && reg.punto) {
+      try {
+        const rutas = await rutasProbables(
+          {
+            id: c.id,
+            origen: reg.punto,
+            hora: c.recibido_en,
+            direccion: senal.datos?.huida?.direccion ?? null,
+            tipo: senal.datos?.tipo ?? null,
+            senal_id: senal.id,
+            simulada: true,
+          },
+          { cliente: clienteRutas(this.env), parametros: parametrosDeConfig() },
+        );
+        await this.iniciarCriminal(c, rutas.rutas, reg);
+      } catch (e) {
+        console.error(`MundoAgent: no se pudo sortear la huida de ${c.id}`, e);
+      }
+    }
+
+    await this.escribir(reg);
+    await this.revisarCercana(reg);
+    await this.escribir(reg);
+    await this.agendar();
+
+    return {
+      registrado: true,
+      estado: turno,
+      crimen_id: c.id,
+      version: c.version,
+      senal_id: senal.id,
+      incidente_id: reg.incidente_id,
+      propuesta_cercana: reg.cercana?.propuesta_id ?? null,
+      texto:
+        turno === "nuevo"
+          ? reg.incidente_id
+            ? `Crimen registrado. Incidente ${reg.incidente_id} abierto.`
+            : "Crimen registrado. El orquestador lo está procesando."
+          : `Corrección ${c.version} registrada en el mismo incidente.`,
+      simulado: true,
+    };
+  }
+
+  /**
+   * Sortea la huida con las rutas del motor (rutasProbables) y la guarda. La verdad: no va al
+   * motor, al incidente ni al panel. Con `reg`, la deja ahí; si no, la lee del storage.
+   */
+  async iniciarCriminal(c: CrimenLlamada, rutas: RutaSorteable[], reg?: RegistroCrimen): Promise<boolean> {
+    const r = reg ?? (await this.leer(c.id));
+    if (!r || r.criminal) return false;
+    const huida = trazarHuida(rutas, semillaDe(c.id));
+    if (!huida) return false;
+    const inicio = Date.parse(c.recibido_en);
+    r.criminal = { huida, inicio_ms: Number.isFinite(inicio) ? Math.min(inicio, Date.now()) : Date.now() };
+    const activos = (await this.ctx.storage.get<string[]>(CLAVE_ACTIVOS)) ?? [];
+    if (!activos.includes(c.id)) await this.ctx.storage.put(CLAVE_ACTIVOS, [...activos, c.id]);
+    if (!reg) await this.escribir(r);
+    return true;
+  }
+
+  /** Propone la patrulla más cercana si el incidente sigue abierto y no hay una vigente. */
+  private async revisarCercana(reg: RegistroCrimen): Promise<void> {
+    if (!reg.incidente_id || !reg.punto || reg.final) return;
+    try {
+      const stub = await incidente(this.env, reg.incidente_id);
+      const e = (await stub.expediente()) as Expediente;
+      const inc = e.incidente;
+      if (!inc || inc.estado !== "abierto") return;
+      const r = await proponerMasCercana({
+        incidente: { id: inc.id, version: inc.version, arma: inc.arma, simulada: inc.simulada },
+        destino: { ...reg.punto, nombre: reg.crimen.lugar.nombre ?? reg.crimen.lugar.texto },
+        unidades: await this.unidades(),
+        propuestas: e.propuestas,
+        evidencia: reg.senales,
+        ahora: new Date().toISOString(),
+        cliente: clienteRutas(this.env),
+        plazo_s: plazoAprobacionS(),
+      });
+      if (r.accion === "proponer") {
+        await stub.proponer([r.propuesta]);
+        reg.cercana = { propuesta_id: r.propuesta.id, unidad: r.eta.unidad.id, eta_s: r.eta.eta_s };
+      } else if (r.accion === "ya_propuesta") {
+        reg.cercana = { propuesta_id: r.propuesta_id, unidad: r.eta.unidad.id, eta_s: r.eta.eta_s };
+      }
+    } catch (e) {
+      console.error(`MundoAgent: no se pudo proponer la patrulla más cercana para ${reg.crimen.id}`, e);
+    }
+  }
+
+  // ─── Criminal (#39) ──────────────────────────────────────────────────────
+
+  /** Agenda la próxima revisión si hay criminales activos y no hay una ya agendada. */
+  private async agendar(): Promise<void> {
+    const activos = (await this.ctx.storage.get<string[]>(CLAVE_ACTIVOS)) ?? [];
+    if (!activos.length) return;
+    const ahora = Date.now();
+    const agendado = (await this.ctx.storage.get<number>(CLAVE_TICK)) ?? 0;
+    if (agendado > ahora) return;
+    const hora = ahora + CONFIG.criminal.revision_s * 1000;
+    await this.ctx.storage.put(CLAVE_TICK, hora);
+    await this.schedule(CONFIG.criminal.revision_s, "revisarMundo", { hora });
+  }
+
+  /** Callback de la alarma: revisa cada criminal activo. Sin activos, no agenda nada más. */
+  async revisarMundo(): Promise<void> {
+    await this.ctx.storage.put(CLAVE_TICK, 0);
+    const activos = (await this.ctx.storage.get<string[]>(CLAVE_ACTIVOS)) ?? [];
+    if (!activos.length) return;
+    const ahora = Date.now();
+    const t = new Date(ahora).toISOString();
+    const unidades = await this.unidades();
+    const siguen: string[] = [];
+
+    for (const id of activos) {
+      const reg = await this.leer(id);
+      if (!reg?.criminal || reg.final) continue;
+      const exp = reg.incidente_id ? await this.expediente(reg.incidente_id) : null;
+      const conMision = new Set(
+        (exp?.propuestas ?? []).filter((p: Propuesta) => p.estado === "confirmada" && p.unidad).map((p) => p.unidad as string),
+      );
+      const rev = revisarCriminal({
+        huida: reg.criminal.huida,
+        inicio_ms: reg.criminal.inicio_ms,
+        t_ms: ahora,
+        unidades,
+        cerca_antes: reg.cerca,
+        con_mision: conMision,
+      });
+
+      for (const v of rev.nuevos_avistamientos) {
+        const s = await senalTerreno({ crimen_id: id, unidad: v.unidad, distancia_m: v.distancia_m, punto: rev.posicion.punto, t, datos: reg.datos });
+        try {
+          await this.env.SENALES.send({ senal: s, origen: "mundo" });
+          reg.senales.push(s.id);
+        } catch (e) {
+          console.error(`MundoAgent: no se pudo emitir el avistamiento ${s.id}`, e);
+        }
+      }
+      reg.cerca = rev.cerca;
+
+      // Un incidente cerrado por el operador termina la simulación sin resultado.
+      const cerrado = exp?.incidente?.estado === "cerrado";
+      if (rev.final || cerrado) {
+        reg.final = rev.final ? { ...rev.final, t } : { resultado: "escapado", texto: "El incidente se cerró antes del final.", t };
+        if (rev.final && reg.incidente_id && !cerrado) {
+          const plan = planFinal(rev.final, exp?.propuestas ?? []);
+          reg.final.en_escena = plan.en_escena.map((u) => u.unidad);
+          try {
+            const h = await hallazgoFinal({ crimen_id: id, incidente_id: reg.incidente_id, final: rev.final, evidencia: reg.senales, t, en_escena: reg.final.en_escena });
+            await (await incidente(this.env, reg.incidente_id)).agregarHallazgo(h);
+          } catch (e) {
+            console.error(`MundoAgent: no se pudo anotar el final de ${id}`, e);
+          }
+          await this.cerrarMisiones(id, reg.incidente_id, rev.final.resultado, plan, reg.senales, t);
+        }
+      } else {
+        siguen.push(id);
+        // Si el plan nuevo venció la propuesta de la más cercana, se vuelve a proponer.
+        if (exp && !exp.propuestas.some((p) => p.motivo.startsWith(MARCA_CERCANA) && (p.estado === "pendiente" || p.estado === "confirmada" || p.estado === "cambiada"))) {
+          await this.revisarCercana(reg);
+        }
+      }
+      await this.escribir(reg);
+    }
+
+    await this.ctx.storage.put(CLAVE_ACTIVOS, siguen);
+    await this.agendar();
+  }
+
+  /**
+   * Tras el final (#42): la interceptora queda en la escena; las demás vuelven solas a su ronda
+   * y cada regreso queda en la bitácora («<unidad> volvió a su ronda»). Sin aprobación: es solo
+   * volver a la ronda, nunca ir a un punto nuevo.
+   */
+  private async cerrarMisiones(
+    crimenId: string,
+    incidenteId: string,
+    resultado: FinalCriminal["resultado"],
+    plan: ReturnType<typeof planFinal>,
+    evidencia: string[],
+    t: string,
+  ): Promise<void> {
+    for (const u of plan.en_escena) {
+      try {
+        await (await central(this.env, u.central)).quedarseEnEscena(u.unidad);
+      } catch (e) {
+        console.error(`MundoAgent: no se pudo dejar ${u.unidad} en la escena`, e);
+      }
+    }
+    for (const u of plan.vuelven) {
+      try {
+        const volvio = await (await central(this.env, u.central)).volverARonda(u.unidad, incidenteId, plan.incluye_escena);
+        if (!volvio) continue;
+        const h = await hallazgoVuelta({ crimen_id: crimenId, incidente_id: incidenteId, unidad: u.unidad, central: u.central, resultado, evidencia, t });
+        await (await incidente(this.env, incidenteId)).agregarHallazgo(h);
+      } catch (e) {
+        console.error(`MundoAgent: no se pudo devolver ${u.unidad} a su ronda`, e);
+      }
+    }
+  }
+
+  // ─── Vistas ──────────────────────────────────────────────────────────────
+
+  /** Lo público: móviles e incidentes abiertos. Sin la verdad. */
+  async estado(): Promise<EstadoMundo> {
+    let indice: ResumenIncidente[] = [];
+    try {
+      indice = (await (await orquestador(this.env)).indiceIncidentes()) as ResumenIncidente[];
+    } catch (e) {
+      console.error("MundoAgent: no se pudo leer el índice de incidentes", e);
+    }
+    const finales: Record<string, FinalPublico> = {};
+    const lista = await this.ctx.storage.list<RegistroCrimen>({ prefix: "crimen:" });
+    for (const r of lista.values()) {
+      if (r.incidente_id && r.final) finales[r.incidente_id] = { resultado: r.final.resultado, en_escena: r.final.en_escena ?? [] };
+    }
+    return estadoPublico(await this.unidades(), indice, new Date().toISOString(), finales);
+  }
+
+  /** La verdad (modo dios): cada crimen con su huida y dónde va el auto ahora. */
+  async dios(): Promise<unknown> {
+    const ahora = Date.now();
+    const lista = await this.ctx.storage.list<RegistroCrimen>({ prefix: "crimen:" });
+    const crimenes = [...lista.values()].map((r) => ({
+      crimen_id: r.crimen.id,
+      version: r.version,
+      incidente_id: r.incidente_id,
+      cercana: r.cercana,
+      final: r.final,
+      cerca: r.cerca,
+      huida: r.criminal?.huida ?? null,
+      inicio: r.criminal ? new Date(r.criminal.inicio_ms).toISOString() : null,
+      // Tras el final el auto desaparece: ni activo ni con posición (#42).
+      activo: r.criminal !== null && r.final === null,
+      posicion_ahora: autoEnMundo(r.criminal, r.final, ahora),
+    }));
+    return { generado_en: new Date(ahora).toISOString(), simulado: true, crimenes };
+  }
+
+  // ─── Ayudas ──────────────────────────────────────────────────────────────
+
+  /** Unidades de todas las centrales con móviles (posición a la hora actual). */
+  private async unidades(): Promise<Unidad[]> {
+    const listas = await Promise.all(
+      CENTRALES_MUNDO.map(async (id) => {
+        try {
+          return (await (await central(this.env, id)).unidades()) as Unidad[];
+        } catch (e) {
+          console.error(`MundoAgent: no se pudo leer las unidades de ${id}`, e);
+          return [];
+        }
+      }),
+    );
+    return listas.flat();
+  }
+
+  private async expediente(id: string): Promise<Expediente | null> {
+    try {
+      return (await (await incidente(this.env, id)).expediente()) as Expediente;
+    } catch {
+      return null;
+    }
+  }
+}

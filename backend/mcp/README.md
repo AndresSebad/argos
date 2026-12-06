@@ -1,13 +1,13 @@
-# hack-mcp
+# hack-mcp (Argos)
 
-Servidor MCP con los datos semanales de Ley STOP por comuna, para usarlos desde Claude,
+Servidor MCP de **Argos**, con los datos semanales de Carabineros por comuna, para usarlos desde Claude,
 ChatGPT o cualquier cliente MCP. Incluye un mapa semáforo (MCP App, Mapbox) que el host
 muestra dentro del chat.
 
 - **Worker de Cloudflare** (TypeScript), sin estado: `createMcpHandler` de `agents`, sin
   Durable Objects. Transporte Streamable HTTP en `/mcp`.
 - **Datos en D1** (`leystop`), cargados desde el recolector (`leystop export-d1`).
-- **Mapa** en `ui/`, compilado a un solo HTML y servido como `ui://leystop/mapa-<huella>.html`
+- **Mapa** en `ui/`, compilado a un solo HTML y servido como `ui://argos/mapa-<huella>.html`
   (`text/html;profile=mcp-app`). Usa el puente estándar de MCP Apps, no `window.openai`, así
   que el mismo mapa sirve en Claude y en ChatGPT. Ver [Mapa semáforo](#mapa-semáforo).
 - **URL para Claude y ChatGPT:** `https://hack-mcp.andres-seba-ai.workers.dev/mcp` (cuenta de
@@ -17,8 +17,8 @@ muestra dentro del chat.
 
 ## Tools
 
-Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`.
-Cada panel es un recurso `ui://leystop/<panel>-<huella>.html`; `bun run build:ui` compila uno por uno.
+Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`, `decidir_propuesta`, `iniciar_replay`, `avanzar_replay`, `llamar_denunciante`, `mover_patrulla` y `reiniciar_mundo`.
+Cada panel es un recurso `ui://argos/<panel>-<huella>.html`; `bun run build:ui` compila uno por uno.
 La huella cambia con el HTML: así Claude y ChatGPT, que guardan el panel por URI, piden la versión
 nueva después de cada deploy sin reconectar el conector.
 
@@ -44,13 +44,24 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `delitos_comuna` | Desglose de una comuna por delito en una semana |
 | `mostrar_mapa` | Mapa semáforo de las comunas de la RM (MCP App). Primera opción para visualizar |
 | `ver_ciudad` | Durante (simulado): la ciudad ahora. Incidentes abiertos por gravedad (4 niveles), los 3 más graves y las comunas con 3 o más abiertos (MCP App) |
-| `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **incidentes simulados**). Con `lugar` se centra en esa esquina y trae `cifras_reales` de Ley STOP de su comuna. Es la tool para cualquier pregunta por un lugar |
+| `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **incidentes simulados**). Con `lugar` se centra en esa esquina y trae `cifras_reales` de Carabineros de su comuna. Es la tool para cualquier pregunta por un lugar |
 | `dano_esperado` | Daño esperado de una comuna: casos × gravedad (10/6/3/1) × recencia (media vida 2 semanas) |
 | `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos |
 | `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
 | `replay_incidente` | Durante (simulado): tarjeta del caso Las Condes → Vitacura a una hora (`hasta`): avistamientos, ruta recorrida y prevista, comunas y unidades por fuerza. Las otras horas se piden al agente desde la tarjeta (MCP App) |
-| `proponer_respuesta` | Durante: con el incidente que extrae el modelo, ruta probable, cruce de comuna y quién sigue, quién corta la ruta y a quién se traspasa. Solo propone |
+| `proponer_respuesta` | Durante: con el incidente que extrae el modelo, ruta probable, cruce de comuna y quién sigue, quién corta la ruta y qué central se suma al incidente. Solo propone |
+| `llamadas_recientes` | Durante: los crímenes que entraron por teléfono (Twilio o agente de voz), ubicados y con gravedad. Cada uno trae `propuesta_args` para `proponer_respuesta`: así la llamada se vuelve un accionable |
+| `llamar_denunciante` | Durante: Twilio llama a un número de la lista blanca (`VOZ_NUMEROS`) y al contestar sigue el flujo de la puerta de voz. Solo cuando la persona pide «llámame» |
 | `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; el envío es simulado |
+| `estado_ciudad` | Argos: sala de situación. Incidentes activos, alertas de los vigías, series y unidades por central. Filtra por comunas |
+| `ver_incidente` | Expediente de un incidente compartido para una central: datos con procedencia, señales, centrales sumadas, propuestas, decisiones y bitácora. Con `hasta` rebobina |
+| `bandeja_central` | Propuestas pendientes de una central (Carabineros, PDI o la seguridad municipal de una comuna) |
+| `decidir_propuesta` | Aprobar o cambiar UNA propuesta. Exige `confirmado_por_operador: true` y la central dueña; la vista general no decide |
+| `iniciar_replay` | Carga el replay de demo Las Condes → Vitacura en hack-agents y deja el caso en su hora de inicio. Todo lo que genera es simulado |
+| `avanzar_replay` | Avanza el caso de demo al siguiente evento o, con `hasta` ("HH:MM:SS"), hasta esa hora. Sin reloj ni velocidad (D22). No retrocede y no despacha nada |
+| `patrullas` | Mundo vivo (simulado): posición, estado y central de cada patrulla en ronda (municipalidades de D23 y Carabineros), moviéndose (MCP App) |
+| `mover_patrulla` | Mundo vivo: manda una patrulla a un punto o la devuelve a su ronda. Exige `confirmado_por_operador: true` y la central dueña; no mete crímenes |
+| `reiniciar_mundo` | Mundo vivo: devuelve todas las patrullas con misión a su ronda. Exige `confirmado_por_operador: true`; solo para nosotros |
 
 Los nombres de tools son solo ASCII (`dano_esperado`, sin ñ): Claude y ChatGPT exigen
 `^[a-zA-Z0-9_-]{1,64}$`. La escala de gravedad está validada (D11). El modelo de cobertura sigue
@@ -63,13 +74,39 @@ Las comunas y los delitos se pueden pasar por nombre o por parte del nombre
 
 La extracción la hace el modelo del host (Claude o ChatGPT): lee la llamada transcrita y llena
 los campos de `proponer_respuesta`. El escenario (lugares, corredor de huida, unidades,
-centrales y eventos) está en `src/escenario.ts` y es **simulado**: las esquinas están
-geocodificadas y un test verifica que cada punto cae en su comuna según `ui/geo/comunas.json`.
+centrales, rondas y eventos) vive en `src/escenarios/las-condes-vitacura.json`, validado con zod
+al cargar (`src/escenarios/esquema.ts`) y leído por `src/escenario.ts`. Es **simulado**: las
+esquinas están geocodificadas y un test verifica que cada punto cae en su comuna según
+`ui/geo/comunas.json`.
 La lógica está en `src/durante.ts` y el estado del replay en `src/replay.ts`, con el mismo
 contrato de `Incidente` que `src/simulado.ts`; la tarjeta es `ui/caso.ts`. En el host de prueba:
 `?panel=caso&hasta=21:07`. El servidor no guarda estado: `enviar_alerta` arma y devuelve la alerta, pero
 no la entrega a otras centrales. Para que otra central la reciba hace falta persistencia
 (Durable Object o D1) y OAuth antes de exponerlo.
+
+### Orquestador de Argos (hack-agents)
+
+Las seis tools de arriba (`estado_ciudad` a `avanzar_replay`) hablan con `hack-agents` (backend/agents) por el service binding
+`AGENTS` (`hack-agents` en producción, `hack-agents-preview` en preview). El cliente está en
+`src/agentes_cliente.ts` y la lógica pura (resolver centrales, privacidad, forma de la salida)
+en `src/sala.ts`.
+
+- **Rutas que usa:** `GET /api/ciudad`, `GET /api/incidentes`, `GET /api/incidentes/:id?central=X&t=ISO`,
+  `GET /api/incidentes/:id/eventos?desde=N&central=X`, `GET /api/centrales/:id/bandeja`,
+  `POST /api/centrales/:id/propuestas/:pid/decision`, `POST /api/replay/iniciar` y
+  `POST /api/replay/avanzar` (`{ hasta? }`).
+- **Replay sin reloj (D22):** `iniciar_replay` carga el escenario; cada `avanzar_replay` inyecta
+  el siguiente evento o todos hasta `hasta`. El ritmo lo da la conversación. Cada respuesta trae
+  `inyectados` (hora y frase de cada evento), `ultimo`, `siguiente` y `notas`.
+- **Sin hack-agents** (dev local sin el Worker, o una ruta que aún no existe), las tools
+  responden un error claro y las demás siguen funcionando. Para probar en local, levanta
+  primero `make agents-dev` (:8790) y luego `make mcp-dev`. `wrangler dev` conecta el binding
+  `AGENTS` con el Worker local (`env.AGENTS (hack-agents) … local [connected]`).
+- **Desplegar:** hack-agents va antes que hack-mcp y en la misma cuenta de Cloudflare: el
+  deploy falla si el binding apunta a un Worker que no existe.
+- **Centrales por texto:** "carabineros", "pdi", "general", "Las Condes", "sc-vitacura" o
+  "municipal-13114".
+- **Simulado:** cada salida trae `simulado` con cuántos elementos son simulados.
 
 ## Local
 
@@ -83,14 +120,34 @@ Con el servidor corriendo:
 ```bash
 cd backend/mcp
 bun run smoke       # prueba de humo: initialize, tools, recurso UI y cada tool
+bun test test/sala.test.ts test/agentes_cliente.test.ts   # lógica de las tools de hack-agents
 bun run host        # host de prueba en http://localhost:5174 que muestra el mapa
                     # (?delito=sorpresa para el semáforo, ?panel=ciudad, ?panel=caso&hasta=21:07,
+                    #  ?panel=patrullas[&central=las condes] para las patrullas del mundo vivo,
                     #  ?lugar=Dublé Almeyda con Pedro de Valdivia para la tarjeta de un lugar)
 ```
 
 El host de prueba hace lo mismo que Claude o ChatGPT: llama `mostrar_mapa`, lee el recurso
 `ui://`, monta el iframe con sandbox y conecta el puente (`AppBridge`). Los mensajes que la
 tarjeta le manda al agente (clics) aparecen en el registro.
+
+### Vitrina: cómo se ven los paneles en Claude y ChatGPT
+
+```bash
+cd backend/mcp
+bun run vitrina          # http://localhost:5175/test/vitrina/ — no necesita servidor
+bun run vitrina:grabar   # vuelve a grabar las respuestas de producción en test/vitrina/fixtures/
+```
+
+Muestra cada tarjeta dentro de una maqueta de Claude y de ChatGPT, en escritorio (columna de
+~768 px) y móvil (390 px), con tema claro u oscuro y en pantalla completa (botón ⤢). El panel
+es el real: Vite sirve `ui/*.html` desde el código fuente, así que un cambio en `ui/` se ve al
+guardar, sin compilar ni desplegar. Los datos salen de `test/vitrina/fixtures/` (respuestas
+reales grabadas, con las horas corridas a "ahora") o, si se elige, del servidor local o de
+producción. Cada ventana se puede achicar arrastrando su esquina; arriba se ve el ancho del
+panel. Los clics del panel (`sendMessage`) aparecen en el chat y en el registro. El chat
+alrededor es aproximado: sirve para ver anchos y alto visible, no para medir píxeles. Los
+escenarios están en `test/vitrina/escenarios.ts`.
 
 También se puede probar con el inspector oficial:
 `bunx @modelcontextprotocol/inspector` → Streamable HTTP → `http://localhost:8788/mcp`.
@@ -133,8 +190,8 @@ Piezas:
   población y hogares (Censo 2017) y establecimientos de comercio y comida (Directorio Nacional
   de Empresas 2017). Se regeneran con `bun scripts/unidades-vecinales.ts [CUT,CUT]`.
   `plan_despliegue` y `plan_recursos` las usan como sectores con `unidades_vecinales`: reparten los
-  casos de Ley STOP de la comuna según hogares o comercio (`src/sectores.ts`). Los casos por UV son
-  **estimados**; los totales por delito son exactamente los de Ley STOP.
+  casos de Carabineros de la comuna según hogares o comercio (`src/sectores.ts`). Los casos por UV son
+  **estimados**; los totales por delito son exactamente los de Carabineros.
 - **Token de Mapbox** en `vars.MAPBOX_TOKEN` de `wrangler.jsonc` (repetido en cada env: las
   vars no se heredan). Es un token público (`pk.*`); conviene restringirlo por URL en Mapbox.
   El servidor lo inyecta en el HTML al servir el recurso, así no pasa por el modelo. Sin token,
@@ -159,7 +216,7 @@ Piezas:
 un marcador por incidente reportado en los últimos `minutos` (default 60), coloreado por
 gravedad (crítica, alta, media, baja). Los nuevos laten y los cerrados se atenúan. En la ciudad,
 las comunas con 3 o más abiertos se marcan en rojo y debajo van los 3 más graves; con un lugar,
-el mapa se inclina para ver los edificios y debajo va lo más grave cerca y Ley STOP de la comuna.
+el mapa se inclina para ver los edificios y debajo va lo más grave cerca y las cifras de Carabineros de la comuna.
 
 - **Los datos son inventados** (`src/simulado.ts`): tipo, gravedad, zona aproximada, quién
   reportó y estado según la edad. La salida trae `simulado: true` y la fuente lo dice; el panel
@@ -173,7 +230,7 @@ el mapa se inclina para ver los edificios y debajo va lo más grave cerca y Ley 
   radio de 500 m y resume lo reportado ahí. El simulador agrega una
   serie propia alrededor del punto (fija por lugar y hora) para que siempre haya algo que ver.
   Las actualizaciones piden por coordenadas (`lugar: "lng,lat"`) para no geocodificar cada 10 s.
-- Con `lugar` el resultado trae además `cifras_reales`: los casos de Ley STOP de la comuna donde
+- Con `lugar` el resultado trae además `cifras_reales`: los casos de Carabineros de la comuna donde
   cae el lugar (últimas 4 semanas vs. el año anterior, con su color de semáforo), separados de los
   incidentes simulados. Así una pregunta como "¿qué delitos hay en Dublé Almeyda con Pedro de
   Valdivia?" se responde con una sola tool: el mapa y las cifras reales de Ñuñoa. Antes había una

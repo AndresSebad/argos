@@ -2,7 +2,7 @@ import httpx
 from fastapi import Request
 
 from app.clients.r2_client import R2Client
-from app.clients.treg_client import TregClient
+from app.clients.treg_client import TregClient, route_headers
 from app.core.config import Settings, settings
 
 
@@ -19,4 +19,5 @@ def get_r2_client(request: Request) -> R2Client:
 
 
 def get_treg_client(request: Request) -> TregClient:
-    return TregClient(get_http_client(request), get_settings())
+    # El llamador puede bajar el tope de costo y apagar la cascada (ver route_headers)
+    return TregClient(get_http_client(request), get_settings(), route_headers(request.headers))

@@ -1,8 +1,37 @@
 // Fase "durante": a partir de un incidente ya extraído (lo extrae el modelo del host desde la
 // llamada o el mensaje), predice la ruta de huida, detecta el cruce de límite comunal y
-// propone qué unidad sigue, quién corta la ruta y a quién se traspasa. No despacha: propone.
+// propone qué unidad sigue, quién corta la ruta y qué central se suma. No despacha: propone.
 // Las alertas solo se arman con confirmación explícita del operador.
+//
+// Tiempos y márgenes salen del motor táctico compartido (backend/shared/tactico, el mismo de
+// hack-agents): ruta del auto por calle (Mapbox Directions) e intercepción con la matriz de
+// tiempos de cada unidad (Mapbox Matrix). Además, `plan` es el mismo planTactico que usa
+// hack-agents (rutas probables D26, zona con isócronas, D19 e intercepción). En la demo se leen
+// fixtures grabadas: sin red.
 
+import {
+  FUENTE_RUTAS,
+  comunaDe,
+  conParametros,
+  crearClienteRutas,
+  etasADestinos,
+  intercepcion,
+  leerFixture,
+  leerRuta,
+  nombreComuna,
+  peticionRuta,
+  planTactico,
+  type ClienteRutas,
+  type CruceVia,
+  type DireccionHuida,
+  type ExpedienteMotor,
+  type ResultadoPlanTactico,
+  type ErrorRutas,
+  type PropuestaIntercepcion,
+  type ResultadoIntercepcion,
+  type RutaCalle,
+  type UnidadMotor,
+} from "../../shared/tactico";
 import { normalizar, DatoNoEncontrado } from "./datos";
 import { distanciaM, type Punto } from "./geo";
 import { GRAVEDAD } from "./prevencion";
@@ -17,26 +46,39 @@ import {
   type Unidad,
 } from "./escenario";
 
+const PARAMETROS = conParametros();
+
 /** Supuestos del modelo (declarados en cada respuesta). */
 export const SUPUESTOS = {
-  velocidad_sospechoso_kmh: 40,
-  velocidad_unidad_kmh: 50,
-  factor_calles: 1.3, // la distancia por calles es ~1,3 × la línea recta
+  /** El auto va al tiempo de Mapbox (perfil driving, sin tráfico en vivo). */
+  fuente_tiempos: FUENTE_RUTAS,
+  /** Una unidad en emergencia tarda esta fracción del tiempo de Mapbox. */
+  factor_unidad_emergencia: PARAMETROS.factor_unidad_emergencia,
+  /**
+   * Un tramo del corredor más largo que línea recta × esto es un rodeo (el punto quedó en la
+   * calzada contraria): se dibuja recto y se acota el tiempo. Más estricto que el del motor
+   * (2×) porque los tramos del corredor van por una misma avenida.
+   */
+  max_rodeo_corredor: 1.5,
+  /** Respaldo sin ruta de Mapbox. */
+  respaldo_velocidad_kmh: 40,
+  respaldo_factor_calles: 1.3,
 } as const;
 
 export const SUPUESTOS_NOTA =
-  `Tiempos estimados con ${SUPUESTOS.velocidad_sospechoso_kmh} km/h para el vehículo huyendo, ` +
-  `${SUPUESTOS.velocidad_unidad_kmh} km/h para las unidades y distancia por calles = ` +
-  `${SUPUESTOS.factor_calles} × línea recta. La ruta es la más probable según el corredor ` +
+  `Tiempos por calle de Mapbox (${FUENTE_RUTAS}): el vehículo va al tiempo de Mapbox y una ` +
+  `unidad en emergencia tarda ${String(SUPUESTOS.factor_unidad_emergencia).replace(".", ",")} × ese tiempo. ` +
+  `Sin ruta de Mapbox, respaldo en línea recta × ${String(SUPUESTOS.respaldo_factor_calles).replace(".", ",")} a ` +
+  `${SUPUESTOS.respaldo_velocidad_kmh} km/h (se avisa). La ruta es la más probable según el corredor ` +
   "indicado, no una certeza.";
 
 export class FaltaConfirmacion extends DatoNoEncontrado {}
 
 export { distanciaM };
 
-/** Minutos en recorrer `metros` en línea recta a `kmh`, corregido por calles. */
+/** Minutos en recorrer `metros` en línea recta a `kmh`, corregido por calles (respaldo). */
 export function minutos(metros: number, kmh: number): number {
-  return (metros * SUPUESTOS.factor_calles) / ((kmh * 1000) / 60);
+  return (metros * SUPUESTOS.respaldo_factor_calles) / ((kmh * 1000) / 60);
 }
 
 function coincide(entrada: string, textos: string[]): boolean {
@@ -84,22 +126,129 @@ export interface PuntoRuta {
   minutos: number; // desde el inicio de la huida
 }
 
-/** Puntos del corredor desde el más cercano al origen, con el tiempo estimado del vehículo. */
-export function rutaDesde(corredor: Corredor, origen: Punto): PuntoRuta[] {
-  const lugares = corredor.puntos.map((id) => LUGARES.find((l) => l.id === id)!);
+/** Ruta del corredor por calle: los lugares, el trazado y el tiempo del auto en cada vértice. */
+export interface RutaCorredor {
+  puntos: PuntoRuta[];
+  /** Trazado [lon, lat]. */
+  linea: number[][];
+  /** Segundos del auto desde el origen hasta cada vértice de `linea`. */
+  tiempos_s: number[];
+  /** Tramos con ruta de Mapbox / total (los de largo cero no cuentan). */
+  tramos_con_ruta: number;
+  tramos_total: number;
+  avisos: string[];
+}
+
+const coord = (p: Punto): number[] => [p.lng, p.lat];
+
+/** Lugares del corredor desde el más cercano al origen, y los tramos a pedir (origen → lugar). */
+function tramosCorredor(corredor: Corredor, origen: Punto): { lugares: Lugar[]; pares: [Punto, Punto][] } {
+  const todos = corredor.puntos.map((id) => LUGARES.find((l) => l.id === id)!);
   let inicio = 0;
-  lugares.forEach((l, i) => {
-    if (distanciaM(origen, l) < distanciaM(origen, lugares[inicio])) inicio = i;
+  todos.forEach((l, i) => {
+    if (distanciaM(origen, l) < distanciaM(origen, todos[inicio])) inicio = i;
   });
-  const ruta: PuntoRuta[] = [];
+  const lugares = todos.slice(inicio);
+  const pares: [Punto, Punto][] = [];
   let previo: Punto = origen;
-  let acumulado = 0;
-  for (const l of lugares.slice(inicio)) {
-    acumulado += minutos(distanciaM(previo, l), SUPUESTOS.velocidad_sospechoso_kmh);
-    ruta.push({ lugar: l.nombre, comuna: l.comuna, lng: l.lng, lat: l.lat, minutos: redondear1(acumulado) });
+  for (const l of lugares) {
+    pares.push([previo, l]);
     previo = l;
   }
-  return ruta;
+  return { lugares, pares };
+}
+
+/** Un tramo de menos de esto es el mismo punto: no se pide ruta. */
+const MISMO_PUNTO_M = 30;
+
+function armarRuta(lugares: Lugar[], pares: [Punto, Punto][], respuestas: (RutaCalle | ErrorRutas | null)[]): RutaCorredor {
+  const linea: number[][] = [];
+  const tiempos: number[] = [];
+  const puntos: PuntoRuta[] = [];
+  const avisos = new Set<string>();
+  let acumulado = 0;
+  let conRuta = 0;
+  let total = 0;
+  const empujar = (c: number[], t: number) => {
+    const u = linea[linea.length - 1];
+    if (u && u[0] === c[0] && u[1] === c[1]) {
+      tiempos[tiempos.length - 1] = t;
+      return;
+    }
+    linea.push(c);
+    tiempos.push(t);
+  };
+  pares.forEach(([a, b], i) => {
+    const recta = distanciaM(a, b);
+    if (i === 0) empujar(coord(a), 0);
+    if (recta >= MISMO_PUNTO_M) {
+      total += 1;
+      const r = respuestas[i];
+      let tramo: number[][];
+      let segundos: number;
+      if (r && !("ok" in r && r.ok === false)) {
+        const ruta = r as RutaCalle;
+        if (ruta.metros > SUPUESTOS.max_rodeo_corredor * recta) {
+          // Rodeo (calzada de un sentido o autopista): se dibuja recto y se acota el tiempo.
+          tramo = [coord(a), coord(b)];
+          segundos = ruta.segundos * ((recta * PARAMETROS.tortuosidad) / ruta.metros);
+          avisos.add(
+            `Algún tramo de Mapbox daba un rodeo de más de ${String(SUPUESTOS.max_rodeo_corredor).replace(".", ",")}× la línea recta (vuelta en U por calzada de un sentido): se dibuja recto con la velocidad de Mapbox.`,
+          );
+        } else {
+          tramo = [coord(a), ...ruta.linea, coord(b)];
+          segundos = ruta.segundos;
+        }
+        conRuta += 1;
+      } else {
+        tramo = [coord(a), coord(b)];
+        segundos = minutos(recta, SUPUESTOS.respaldo_velocidad_kmh) * 60;
+        avisos.add(
+          r && "mensaje" in r
+            ? `${r.mensaje} Ese tramo usa línea recta × ${SUPUESTOS.respaldo_factor_calles} a ${SUPUESTOS.respaldo_velocidad_kmh} km/h.`
+            : "Sin ruta de Mapbox para un tramo: línea recta (respaldo).",
+        );
+      }
+      // Reparte el tiempo del tramo según la distancia recorrida en su trazado.
+      const largos = [0];
+      for (let k = 1; k < tramo.length; k++) largos.push(largos[k - 1] + distanciaM({ lng: tramo[k - 1][0], lat: tramo[k - 1][1] }, { lng: tramo[k][0], lat: tramo[k][1] }));
+      const largo = largos[largos.length - 1] || 1;
+      tramo.forEach((c, k) => empujar(c, acumulado + (segundos * largos[k]) / largo));
+      acumulado += segundos;
+    }
+    const l = lugares[i];
+    puntos.push({ lugar: l.nombre, comuna: l.comuna, lng: l.lng, lat: l.lat, minutos: redondear1(acumulado / 60) });
+  });
+  return { puntos, linea, tiempos_s: tiempos.map((t) => Math.round(t * 10) / 10), tramos_con_ruta: conRuta, tramos_total: total, avisos: [...avisos] };
+}
+
+/** Ruta por calle del corredor, con el cliente de rutas (Mapbox o fixtures). */
+export async function trazarRuta(corredor: Corredor, origen: Punto, cliente: ClienteRutas): Promise<RutaCorredor> {
+  const { lugares, pares } = tramosCorredor(corredor, origen);
+  const respuestas = await Promise.all(
+    pares.map(async ([a, b]) => {
+      if (distanciaM(a, b) < MISMO_PUNTO_M) return null;
+      return await cliente.ruta(coord(a), coord(b));
+    }),
+  );
+  return armarRuta(lugares, pares, respuestas);
+}
+
+/** Igual que trazarRuta, pero síncrono y solo con las fixtures empaquetadas (replay). */
+export function trazarRutaFixtures(corredor: Corredor, origen: Punto): RutaCorredor {
+  const { lugares, pares } = tramosCorredor(corredor, origen);
+  const respuestas = pares.map(([a, b]): RutaCalle | ErrorRutas | null => {
+    if (distanciaM(a, b) < MISMO_PUNTO_M) return null;
+    const crudo = leerFixture(peticionRuta(coord(a), coord(b)));
+    if (!crudo.ok) return crudo;
+    return leerRuta(crudo.respuesta);
+  });
+  return armarRuta(lugares, pares, respuestas);
+}
+
+/** Puntos del corredor desde el más cercano al origen, con el tiempo estimado del vehículo. */
+export function rutaDesde(corredor: Corredor, origen: Punto): PuntoRuta[] {
+  return trazarRutaFixtures(corredor, origen).puntos;
 }
 
 function redondear1(x: number): number {
@@ -115,7 +264,7 @@ export function sumarMinutos(hora: string | undefined, min: number): string | un
 
 export interface IncidenteEntrada {
   tipo: string;
-  categoria?: string; // categoría Ley STOP ya resuelta
+  categoria?: string; // categoría de Carabineros ya resuelta
   lugar: string | Punto;
   huida?: string;
   vehiculo?: string;
@@ -126,13 +275,21 @@ export interface IncidenteEntrada {
 
 export interface Accion {
   orden: number;
-  accion: "seguir" | "acudir" | "avisar_carabineros" | "cortar_ruta" | "traspasar";
+  accion: "seguir" | "observar" | "acudir" | "avisar_carabineros" | "cortar_ruta" | "sumar_central";
   unidad?: string;
   fuerza: string;
+  /** Rol del motor: interceptar, seguir u observar. */
+  rol?: string;
   donde: string;
+  /** Punto de la propuesta [lon, lat]. */
+  punto?: { lat: number; lon: number };
   motivo: string;
   minutos_unidad?: number;
   minutos_vehiculo?: number;
+  /** Segundos: ETA de la unidad, ETA del vehículo y margen (vehículo − unidad). */
+  eta_unidad_s?: number;
+  eta_vehiculo_s?: number;
+  margen_s?: number;
   llega_antes?: boolean;
 }
 
@@ -149,44 +306,185 @@ export interface Propuesta {
     hora?: string;
   };
   ruta: PuntoRuta[];
+  /** Trazado por calle de la ruta [lon, lat]. */
+  linea: number[][];
   ruta_conocida: boolean;
   cruce: { comuna: string; lugar: string; minutos: number; hora_estimada?: string } | null;
   acciones: Accion[];
   centrales: Central[];
+  /** El plan táctico del motor compartido (el mismo de hack-agents), resumido para el chat. */
+  plan: PlanCaso | null;
+  /** Puntos, márgenes positivos, tramos sin cobertura y centrales a sumar del motor (#21). */
+  intercepcion: Pick<ResultadoIntercepcion, "puntos" | "margenes" | "tramos_sin_cobertura" | "centrales_a_sumar"> | null;
+  supuestos: {
+    nota: string;
+    fuente_tiempos: string;
+    proveedor_rutas: string;
+    tramos_con_ruta: number;
+    tramos_total: number;
+    factor_unidad_emergencia: number;
+    intercepcion: ResultadoIntercepcion["supuestos"] | null;
+    avisos: string[];
+  };
+  origen_datos: { calles: "real"; limites_comunales: "real"; unidades: "simulado"; incidente: "extraido_por_el_modelo" };
 }
 
-function masCercana(punto: Punto, filtro: (u: Unidad) => boolean): { unidad: Unidad; min: number } | null {
-  const candidatas = UNIDADES.filter((u) => u.estado === "disponible" && filtro(u));
-  if (!candidatas.length) return null;
-  const u = candidatas.sort((a, b) => distanciaM(punto, a) - distanciaM(punto, b))[0];
-  return { unidad: u, min: redondear1(minutos(distanciaM(punto, u), SUPUESTOS.velocidad_unidad_kmh)) };
+/** Resumen del planTactico compartido: sin polilíneas para no llenar el chat. */
+export interface PlanCaso {
+  rutas: { id: string; hacia: string; minutos: number; probabilidad: number; explicacion: string }[];
+  zona: string | null;
+  propuestas: { unidad: string | null; central: string; rol: string; donde: string | null; eta_s: number | null; margen_s: number | null; motivo: string }[];
+  centrales_a_sumar: ResultadoPlanTactico["centrales_a_sumar"];
+  supuestos: ResultadoPlanTactico["supuestos"];
+  notas: string[];
+  origen_datos: ResultadoPlanTactico["origen_datos"];
+  fuente: string;
 }
 
-/**
- * Elige la unidad que alcanza a llegar antes que el vehículo al primer punto posible de la
- * ruta (desde `desde`). Si ninguna llega antes, propone la que llega primero al último punto.
- */
-function interceptar(ruta: PuntoRuta[], desde: number, filtro: (u: Unidad) => boolean) {
-  const puntos = ruta.slice(desde);
-  for (const p of puntos) {
-    const c = masCercana(p, filtro);
-    if (c && c.min < p.minutos) return { ...c, punto: p, llega_antes: true };
+/** Dirección cardinal en el texto de la huida ("hacia el poniente"). Null si no dice. */
+export function direccionDe(texto: string | undefined): DireccionHuida | null {
+  if (!texto) return null;
+  const t = normalizar(texto).toLowerCase();
+  for (const d of ["nororiente", "norponiente", "suroriente", "surponiente", "oriente", "poniente", "norte", "sur"] as const) {
+    if (new RegExp(`\\b${d}\\b`).test(t)) return d;
   }
-  const ultimo = puntos[puntos.length - 1];
-  const c = ultimo ? masCercana(ultimo, filtro) : null;
-  return c ? { ...c, punto: ultimo, llega_antes: false } : null;
+  return null;
 }
 
-function nombreFuerza(id: string): string {
+/** Hora ISO de hoy en Santiago para "HH:MM" (la demo es en verano: −03:00). Sin hora, ahora al minuto. */
+function horaIso(hora: string | undefined, ahora: Date = new Date()): string {
+  const fecha = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(ahora);
+  if (hora && /^\d{1,2}:\d{2}$/.test(hora)) return `${fecha}T${hora.padStart(5, "0")}:00-03:00`;
+  return new Date(Math.floor(ahora.getTime() / 60_000) * 60_000).toISOString();
+}
+
+/** El incidente del chat como expediente del motor: la llamada es la primera señal. */
+function expedienteDe(inc: IncidenteEntrada, origen: Lugar, hora: string): ExpedienteMotor {
+  const direccion = direccionDe(inc.huida);
+  return {
+    incidente: {
+      id: "caso",
+      version: 1,
+      arma: ARMA_MOTOR[inc.arma],
+      huida: direccion ? { direccion, lat: null, lon: null, hora } : null,
+      comuna_actual: comunaDe(coord(origen)),
+      senales: ["llamada"],
+      procedencia: { huida: ["llamada"] },
+      centrales: [],
+      actualizado_en: hora,
+      simulada: true,
+    },
+    senales: [
+      { id: "llamada", lat: origen.lat, lon: origen.lng, ocurrio_en: hora, recibida_en: hora, datos: direccion ? { huida: { direccion } } : null },
+    ],
+  };
+}
+
+function resumirPlan(r: ResultadoPlanTactico): PlanCaso {
+  return {
+    rutas: r.rutas.map((x) => ({ id: x.id, hacia: x.salida.nombre, minutos: x.minutos, probabilidad: x.probabilidad, explicacion: x.explicacion })),
+    zona: r.resumen_zona,
+    propuestas: r.propuestas_base.map((p) => ({
+      unidad: p.unidad,
+      central: p.central,
+      rol: p.rol,
+      donde: p.destino.nombre,
+      eta_s: p.eta,
+      margen_s: p.margen,
+      motivo: p.motivo,
+    })),
+    centrales_a_sumar: r.centrales_a_sumar,
+    supuestos: r.supuestos,
+    notas: r.notas,
+    origen_datos: r.origen_datos,
+    fuente: r.fuente_tiempos,
+  };
+}
+
+const FUERZA_MOTOR: Record<Unidad["fuerza"], UnidadMotor["fuerza"]> = {
+  carabineros: "carabineros",
+  "sc-las-condes": "seguridad_municipal",
+  "sc-vitacura": "seguridad_municipal",
+};
+
+/** Unidad del escenario → unidad del motor (comuna con código CUT; Carabineros sin comuna). */
+function aMotor(u: Unidad): UnidadMotor {
+  const fuerza = FUERZA_MOTOR[u.fuerza];
+  return {
+    id: u.id,
+    fuerza,
+    central: u.fuerza,
+    comuna: fuerza === "seguridad_municipal" ? comunaDe([u.lng, u.lat]) : null,
+    lat: u.lat,
+    lon: u.lng,
+    estado: u.estado === "disponible" ? "disponible" : "ocupada",
+    simulada: true,
+  };
+}
+
+/** Central del escenario para un código de comuna ("13132" → sc-vitacura). */
+function centralDeComuna(codigo: string | null): Central | undefined {
+  if (!codigo) return undefined;
+  const nombre = normalizar(nombreComuna(codigo));
+  return CENTRALES.find((c) => normalizar(c.jurisdiccion) === nombre);
+}
+
+function nombreCentral(id: string): string {
   return CENTRALES.find((c) => c.id === id)?.nombre.replace("Central de monitoreo de ", "") ?? id;
 }
 
-export function proponer(inc: IncidenteEntrada): Propuesta {
+const ARMA_MOTOR = { si: true, no: false, no_se_sabe: null } as const;
+
+/** La unidad elegible que llega antes al punto, con su ETA (matriz o respaldo). */
+async function masRapida(cliente: ClienteRutas, punto: Punto, filtro: (u: Unidad) => boolean) {
+  const candidatas = UNIDADES.filter((u) => u.estado === "disponible" && filtro(u));
+  if (!candidatas.length) return null;
+  const etas = await etasADestinos(cliente, candidatas.map(aMotor), [coord(punto)], PARAMETROS);
+  const lista = candidatas
+    .map((u) => ({ unidad: u, s: etas.porUnidad.get(u.id)?.[0]?.segundos ?? Infinity }))
+    .sort((a, b) => a.s - b.s || (a.unidad.id < b.unidad.id ? -1 : 1));
+  const u = lista[0];
+  return { unidad: u.unidad, min: redondear1(u.s / 60), s: Math.round(u.s), avisos: etas.avisos };
+}
+
+function desdePropuesta(p: PropuestaIntercepcion, accion: Accion["accion"], motivo?: string): Accion {
+  return {
+    orden: 0,
+    accion,
+    unidad: p.unidad,
+    fuerza: nombreCentral(p.central),
+    rol: p.rol,
+    donde: p.punto.nombre,
+    punto: { lat: p.punto.lat, lon: p.punto.lon },
+    motivo: motivo ?? p.motivo,
+    minutos_unidad: redondear1(p.eta_unidad_s / 60),
+    minutos_vehiculo: redondear1(p.eta_auto_s / 60),
+    eta_unidad_s: p.eta_unidad_s,
+    eta_vehiculo_s: p.eta_auto_s,
+    margen_s: p.margen_s,
+    llega_antes: p.margen_s > 0,
+  };
+}
+
+/**
+ * Propuesta de respuesta. Cliente de rutas por defecto: fixtures (sin red). El servidor pasa el
+ * de RUTAS_PROVEEDOR (clienteRutasMcp).
+ */
+export async function proponer(inc: IncidenteEntrada, opciones: { cliente?: ClienteRutas; ahora?: string } = {}): Promise<Propuesta> {
+  const cliente = opciones.cliente ?? crearClienteRutas();
   const origen = resolverLugar(inc.lugar);
+  // El mismo plan táctico de hack-agents (rutas probables, zona, D19 e intercepción).
+  const hora = opciones.ahora ?? horaIso(inc.hora);
+  const plan = await planTactico(expedienteDe(inc, origen, hora), UNIDADES.map(aMotor), null, hora, { cliente });
   const corredor = inc.huida ? resolverCorredor(inc.huida) : null;
-  const ruta = corredor ? rutaDesde(corredor, origen) : [];
+  const trazado = corredor ? await trazarRuta(corredor, origen, cliente) : null;
+  const ruta = trazado?.puntos ?? [];
   const gravedadBase = inc.categoria ? (GRAVEDAD[inc.categoria] ?? 3) : 3;
   const gravedad = inc.arma === "si" ? Math.max(gravedadBase, 6) : gravedadBase;
+  const conArma = inc.arma === "si";
+  const grave = conArma || gravedad >= 6;
+  const comunaOrigen = comunaDe(coord(origen));
+  const avisos: string[] = [...(trazado?.avisos ?? [])];
 
   const iCruce = ruta.findIndex((p) => p.comuna !== origen.comuna);
   const cruce =
@@ -199,78 +497,116 @@ export function proponer(inc: IncidenteEntrada): Propuesta {
         }
       : null;
 
+  // Motor compartido: puntos cada ~300 m y en los cruces, márgenes y roles (#21).
+  const res =
+    trazado && corredor && trazado.linea.length >= 2
+      ? await intercepcion(
+          [{ id: "R1", nombre: corredor.nombre, probabilidad: 1, senales: [], polilinea: trazado.linea, tiempos_s: trazado.tiempos_s }],
+          UNIDADES.map(aMotor),
+          {
+            cliente,
+            incidente_id: "caso",
+            arma: ARMA_MOTOR[inc.arma],
+            transcurrido_s: 0,
+            comuna_actual: comunaOrigen,
+            cruces: ruta.map((p): CruceVia => ({ nombre: p.lugar, coord: [p.lng, p.lat] })),
+          },
+        )
+      : null;
+  if (res) avisos.push(...res.supuestos.avisos);
+  const propuestas = res?.propuestas ?? [];
   const acciones: Accion[] = [];
-  const conArma = inc.arma === "si";
+  const enCruce = (p: PropuestaIntercepcion) => cruce && centralDeComuna(p.punto.comuna)?.jurisdiccion === cruce.comuna;
 
-  // 1. La unidad municipal más cercana de la comuna de origen.
-  const local = masCercana(origen, (u) => u.jurisdiccion === origen.comuna);
-  if (local) {
-    acciones.push({
-      orden: 0,
-      accion: ruta.length ? "seguir" : "acudir",
-      unidad: local.unidad.id,
-      fuerza: nombreFuerza(local.unidad.fuerza),
-      donde: ruta.length ? `Desde ${origen.nombre}, por ${corredor!.nombre}` : origen.nombre,
-      motivo: conArma
-        ? "Hay un arma a la vista: seguir a distancia y reportar posición, sin interceptar."
-        : ruta.length
-          ? "Es la unidad disponible más cercana; mantiene contacto visual y reporta posición."
-          : "Es la unidad disponible más cercana; se desconoce la ruta de huida.",
-      minutos_unidad: local.min,
-    });
-  }
-
-  // 2. Carabineros: con arma o delito grave, se avisa y se propone cortar la ruta.
-  if (conArma || gravedad >= 6) {
-    const corte = ruta.length ? interceptar(ruta, Math.max(0, iCruce >= 0 ? iCruce - 1 : 1), (u) => u.fuerza === "carabineros") : null;
-    const cerca = corte ?? (() => {
-      const c = masCercana(origen, (u) => u.fuerza === "carabineros");
-      return c ? { ...c, punto: undefined, llega_antes: undefined } : null;
-    })();
-    acciones.push({
-      orden: 0,
-      accion: corte ? "cortar_ruta" : "avisar_carabineros",
-      unidad: cerca?.unidad.id,
-      fuerza: "Carabineros",
-      donde: corte?.punto?.lugar ?? origen.nombre,
-      motivo: conArma
-        ? "Arma a la vista: la intervención corresponde a Carabineros."
-        : "Delito de gravedad alta: se avisa a Carabineros.",
-      minutos_unidad: cerca?.min,
-      minutos_vehiculo: corte?.punto?.minutos,
-      llega_antes: corte?.llega_antes,
-    });
-  }
-
-  // 3. Cruce de límite comunal: traspaso a la central vecina y unidad que espera del otro lado.
-  if (cruce) {
+  // 1. La seguridad municipal de la comuna de origen sigue a distancia (o acude, sin ruta).
+  const sigue = propuestas.find((p) => p.rol === "seguir" && p.punto.comuna === comunaOrigen);
+  if (sigue) {
+    acciones.push(desdePropuesta(sigue, "seguir"));
+  } else {
+    const local = await masRapida(cliente, origen, (u) => u.jurisdiccion === origen.comuna);
     if (local) {
+      avisos.push(...local.avisos);
       acciones.push({
         orden: 0,
-        accion: "traspasar",
-        fuerza: nombreFuerza(local.unidad.fuerza),
-        donde: cruce.lugar,
-        motivo:
-          `La unidad ${local.unidad.id} no puede seguir fuera de ${origen.comuna}: el seguimiento ` +
-          `pasa a la central de ${cruce.comuna} antes de que el vehículo cruce (≈ ${cruce.minutos} min).`,
-      });
-    }
-    const vecina = interceptar(ruta, iCruce, (u) => u.jurisdiccion === cruce.comuna);
-    if (vecina) {
-      acciones.push({
-        orden: 0,
-        accion: "seguir",
-        unidad: vecina.unidad.id,
-        fuerza: nombreFuerza(vecina.unidad.fuerza),
-        donde: vecina.punto.lugar,
+        accion: ruta.length ? "seguir" : "acudir",
+        unidad: local.unidad.id,
+        fuerza: nombreCentral(local.unidad.fuerza),
+        rol: ruta.length ? "seguir" : undefined,
+        donde: ruta.length ? `Desde ${origen.nombre}, por ${corredor!.nombre}` : origen.nombre,
         motivo: conArma
-          ? `Toma el seguimiento en ${cruce.comuna}, a distancia y sin interceptar (arma a la vista).`
-          : `Toma el seguimiento en ${cruce.comuna}.`,
-        minutos_unidad: vecina.min,
-        minutos_vehiculo: vecina.punto.minutos,
-        llega_antes: vecina.llega_antes,
+          ? "Hay un arma a la vista: seguir a distancia y reportar posición, sin interceptar."
+          : ruta.length
+            ? "Es la unidad disponible que llega antes al origen; mantiene contacto visual y reporta posición."
+            : "Es la unidad disponible que llega antes; se desconoce la ruta de huida.",
+        minutos_unidad: local.min,
+        eta_unidad_s: local.s,
       });
     }
+  }
+
+  // 2. Cortar la ruta (con arma o delito grave). Con arma solo Carabineros; sin arma, cualquier
+  //    fuerza (#21). Si nadie llega antes, se avisa a Carabineros.
+  if (grave) {
+    const corte = propuestas.find((p) => p.rol === "interceptar");
+    if (corte) {
+      acciones.push(
+        desdePropuesta(
+          corte,
+          "cortar_ruta",
+          `${corte.motivo}${conArma ? " Arma a la vista: la intervención corresponde a Carabineros." : ""}`,
+        ),
+      );
+    } else {
+      const cb = await masRapida(cliente, origen, (u) => u.fuerza === "carabineros");
+      acciones.push({
+        orden: 0,
+        accion: "avisar_carabineros",
+        unidad: cb?.unidad.id,
+        fuerza: "Carabineros",
+        donde: origen.nombre,
+        motivo: conArma
+          ? "Arma a la vista: la intervención corresponde a Carabineros. Ninguna patrulla llega antes que el vehículo a la ruta."
+          : "Delito de gravedad alta: se avisa a Carabineros.",
+        minutos_unidad: cb?.min,
+        eta_unidad_s: cb?.s,
+      });
+    }
+  }
+
+  // 3. Cruce de límite comunal: la central vecina se suma al incidente compartido (no hay
+  //    traspaso) y una unidad suya toma el seguimiento del otro lado.
+  if (cruce) {
+    const local = acciones[0]?.unidad;
+    const esCruce = (c: { central: string }) => centralDeComuna(c.central.replace("municipal-", ""))?.jurisdiccion === cruce.comuna;
+    const d19 = res?.centrales_a_sumar.find(esCruce) ?? plan.centrales_a_sumar.find(esCruce);
+    acciones.push({
+      orden: 0,
+      accion: "sumar_central",
+      fuerza: nombreCentral(centralDeComuna(comunaOrigen)?.id ?? ""),
+      donde: cruce.lugar,
+      motivo:
+        `La central de ${cruce.comuna} se suma al mismo incidente antes de que el vehículo cruce ` +
+        `(≈ ${cruce.minutos} min).${local ? ` La unidad ${local} no sigue fuera de ${origen.comuna}.` : ""}` +
+        (d19 ? ` ${d19.motivo}` : ` D19: se suma sola cuando falten ≤${PARAMETROS.sumar_central.minutos_al_limite} min; ahora la propone el operador.`),
+      minutos_vehiculo: cruce.minutos,
+    });
+    const vecina = propuestas.find((p) => p.fuerza === "seguridad_municipal" && enCruce(p) && p.unidad !== local);
+    if (vecina) {
+      acciones.push(
+        desdePropuesta(
+          vecina,
+          "seguir",
+          `${vecina.motivo} Toma el seguimiento en ${cruce.comuna}.`,
+        ),
+      );
+    }
+  }
+
+  // 4. El resto de las propuestas del motor (observar en otros puntos).
+  for (const p of propuestas) {
+    if (acciones.some((a) => a.unidad === p.unidad)) continue;
+    if (p.rol === "interceptar" && !grave) continue;
+    acciones.push(desdePropuesta(p, p.rol === "interceptar" ? "cortar_ruta" : p.rol === "seguir" ? "seguir" : "observar"));
   }
   acciones.forEach((a, i) => (a.orden = i + 1));
 
@@ -279,7 +615,7 @@ export function proponer(inc: IncidenteEntrada): Propuesta {
   CENTRALES.filter((c) => c.jurisdiccion === origen.comuna || c.jurisdiccion === cruce?.comuna).forEach((c) =>
     fuerzasInvolucradas.add(c.id),
   );
-  if (conArma || gravedad >= 6) fuerzasInvolucradas.add("carabineros");
+  if (grave) fuerzasInvolucradas.add("carabineros");
 
   return {
     incidente: {
@@ -294,10 +630,26 @@ export function proponer(inc: IncidenteEntrada): Propuesta {
       hora: inc.hora,
     },
     ruta,
+    linea: trazado?.linea ?? [],
     ruta_conocida: corredor != null,
     cruce,
     acciones,
     centrales: CENTRALES.filter((c) => fuerzasInvolucradas.has(c.id)),
+    plan: resumirPlan(plan),
+    intercepcion: res
+      ? { puntos: res.puntos, margenes: res.margenes, tramos_sin_cobertura: res.tramos_sin_cobertura, centrales_a_sumar: res.centrales_a_sumar }
+      : null,
+    supuestos: {
+      nota: SUPUESTOS_NOTA,
+      fuente_tiempos: res?.supuestos.fuente_tiempos ?? (trazado?.tramos_con_ruta ? FUENTE_RUTAS : "línea recta (respaldo)"),
+      proveedor_rutas: cliente.proveedor,
+      tramos_con_ruta: trazado?.tramos_con_ruta ?? 0,
+      tramos_total: trazado?.tramos_total ?? 0,
+      factor_unidad_emergencia: PARAMETROS.factor_unidad_emergencia,
+      intercepcion: res?.supuestos ?? null,
+      avisos: [...new Set(avisos)],
+    },
+    origen_datos: { calles: "real", limites_comunales: "real", unidades: "simulado", incidente: "extraido_por_el_modelo" },
   };
 }
 

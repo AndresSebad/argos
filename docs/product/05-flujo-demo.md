@@ -14,7 +14,7 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 - **Una llamada real, con replay de respaldo.** La llamada se hace en vivo, no se graba (D24). Si algo falla, el mismo caso corre en replay con el audio guardado.
 - **Todo dentro del chat.** Lo que se ve son paneles que abre el MCP en Claude o ChatGPT, no una web aparte (D25).
 - **Comparar contra cómo se hace hoy.** El plan se muestra al lado del reparto por cantidad, y el caso al lado de lo que pasa hoy en el límite comunal.
-- **Datos reales siempre que se puedan conseguir.** Todo lo que es público (Ley STOP, límites comunales, calles, comisarías, cuadrantes, prensa y redes) va con el dato real y su fuente. Solo se inventa lo que únicamente tendría la municipalidad (sectores internos, dotación por turno, móviles y cámaras municipales), y aun así tiene que ser verosímil y cuadrar con lo público: por ejemplo, los casos de los sectores suman lo que Ley STOP dice para la comuna. Lo inventado se marca como simulado. Sin datos de personas privadas en pantalla.
+- **Datos reales siempre que se puedan conseguir.** Todo lo que es público (datos de Carabineros, límites comunales, calles, comisarías, cuadrantes, prensa y redes) va con el dato real y su fuente. Solo se inventa lo que únicamente tendría la municipalidad (sectores internos, dotación por turno, móviles y cámaras municipales), y aun así tiene que ser verosímil y cuadrar con lo público: por ejemplo, los casos de los sectores suman lo que Carabineros dice para la comuna. Lo inventado se marca como simulado. Sin datos de personas privadas en pantalla.
 
 ## Estructura (2 minutos)
 
@@ -46,7 +46,7 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 2. El panel del mapa muestra el reparto por cantidad de denuncias al lado del reparto por daño esperado.
 3. Una unidad queda en un sector con pocos casos, pero graves. Es la que va a cortar la ruta en el momento 3. Las posiciones iniciales del caso salen de este plan, no se ajustan a mano ([#30](https://github.com/AndresSebad/hack-infra-future-26/issues/30)).
 
-**No usar cifras inventadas:** entre comunas, con Ley STOP, la diferencia es casi nula (ver [11-motor.md](11-motor.md)); el efecto se ve a nivel de sector.
+**No usar cifras inventadas:** entre comunas, con datos de Carabineros, la diferencia es casi nula (ver [11-motor.md](11-motor.md)); el efecto se ve a nivel de sector.
 
 **Qué se necesita:** optimizador (hecho: `plan_despliegue`), panel del mapa (hecho), datos de sectores de la comuna (falta) y que el plan entregue la posición de cada unidad para usarla en el momento 2 (falta).
 

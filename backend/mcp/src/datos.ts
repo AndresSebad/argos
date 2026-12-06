@@ -1,7 +1,7 @@
 // Consultas a D1 (tablas que arma `leystop export-d1`). Todo es de solo lectura.
 
 export const FUENTE = {
-  nombre: "Ley STOP, Carabineros de Chile",
+  nombre: "Carabineros de Chile",
   url: "https://leystop.carabineros.cl/estadistica/registros",
   nota:
     "Casos policiales registrados por Carabineros en la semana. " +
@@ -50,7 +50,7 @@ export const FUENTE_HECHOS = {
     "mismo suceso (misma comuna y tipo, días cercanos, títulos parecidos), pero puede equivocarse. " +
     "gravedad_maxima viene vacía (null) hasta que se integre el clasificador; " +
     "cuando exista irá de 1 a 5 y no es la escala del daño esperado. " +
-    "No sumar con las cifras de Ley STOP. `texto` es el contenido (post o bajada) para entender " +
+    "No sumar con las cifras de Carabineros. `texto` es el contenido (post o bajada) para entender " +
     "qué pasó. Títulos y textos van sin @usuarios, RUT, teléfonos ni " +
     "patentes, y las publicaciones de redes sociales no llevan enlace. Ubicaciones: lugar " +
     "extraído de la nota y geocodificado con © OpenStreetMap (Nominatim), redondeado a ~100 m.",

@@ -1,10 +1,10 @@
 // Algoritmo de prevención: daño esperado por comuna y plan de despliegue.
-// Gravedad: mapeo de las 21 categorías Ley STOP a 4 niveles (validado, D11).
+// Gravedad: mapeo de las 21 categorías de Carabineros a 4 niveles (validado, D11).
 // Recencia: media vida 2 semanas. Frecuencia: casos por semana.
 
 import type { Comuna, Datos } from "./datos";
 
-/** Mapeo validado (D11) de las 21 categorías Ley STOP a 4 niveles (10/6/3/1). */
+/** Mapeo validado (D11) de las 21 categorías de Carabineros a 4 niveles (10/6/3/1). */
 export const GRAVEDAD: Record<string, number> = {
   "HOMICIDIOS Y FEMICIDIOS": 10,
   "VIOLACIONES Y DELITOS SEXUALES": 10,
@@ -115,7 +115,7 @@ export async function dañoEsperado(
 // Default: personas / zonas (si todas recibieran lo mismo, cada una quedaría al 63 %).
 // Qué optimiza el plan sigue abierto (D6, D12): este es un modelo, no la decisión final.
 
-/** Una zona a cubrir: una comuna (Ley STOP) o un sector que entrega el usuario. */
+/** Una zona a cubrir: una comuna (Carabineros) o un sector que entrega el usuario. */
 export interface Zona {
   id: string;
   nombre: string;
@@ -204,7 +204,7 @@ export function planDe<Z extends Zona>(zonas: Z[], personas: number, escala?: nu
   };
 }
 
-/** Comunas con su daño esperado (Ley STOP), listas para planDe. */
+/** Comunas con su daño esperado (Carabineros), listas para planDe. */
 export async function zonasDeComunas(
   datos: Datos,
   comunas: Comuna[],

@@ -1,0 +1,70 @@
+{
+  "id": "providencia-encerrona",
+  "nombre": "Encerrona en Providencia (corto)",
+  "descripcion": "Simulado. 23:40: llamada a la central de Providencia por una encerrona en Av. Providencia con Pedro de Valdivia: auto blanco, tres personas, sin armas a la vista, huyen al norte por Pedro de Valdivia. Un post en X los ubica en Pedro de Valdivia con Andrés Bello. Escenario corto para probar el replay en otra comuna de la etapa. Esquinas reales; unidades, textos y posts inventados.",
+  "inicio": "2026-12-05T23:40:00-03:00",
+  "unidades": [
+    { "id": "pr-m01", "fuerza": "seguridad_municipal", "central": "municipal-13123", "comuna": "13123", "lat": -33.4282, "lon": -70.6118, "estado": "disponible", "actualizada_en": "2026-12-05T23:40:00-03:00", "simulada": true },
+    { "id": "cb-p3", "fuerza": "carabineros", "central": "carabineros", "comuna": null, "lat": -33.4235, "lon": -70.6145, "estado": "disponible", "actualizada_en": "2026-12-05T23:40:00-03:00", "simulada": true }
+  ],
+  "pasos": [
+    {
+      "tipo": "llamada",
+      "segundo": 0,
+      "central": "municipal-13123",
+      "audio": null,
+      "segmentos": [
+        { "segundo": 0, "texto": "Hola, me hicieron una encerrona en Providencia con Pedro de Valdivia." },
+        { "segundo": 8, "texto": "Eran tres, en un auto blanco. No vi armas." },
+        { "segundo": 16, "texto": "Se fueron hacia el norte por Pedro de Valdivia." }
+      ]
+    },
+    {
+      "tipo": "gps",
+      "segundo": 40,
+      "unidad": { "id": "pr-m01", "fuerza": "seguridad_municipal", "central": "municipal-13123", "comuna": "13123", "lat": -33.4262, "lon": -70.6098, "estado": "en_ruta", "actualizada_en": "2026-12-05T23:40:40-03:00", "simulada": true }
+    },
+    {
+      "tipo": "decision",
+      "segundo": 60,
+      "central": "municipal-13123",
+      "propuesta_rol": "seguir",
+      "decision": { "resultado": "confirmada", "operador": "op-13123-01" }
+    },
+    {
+      "tipo": "senal",
+      "segundo": 120,
+      "senal": {
+        "id": "sen_demo_pro_x1",
+        "puerta": "monitoreo",
+        "fuente": "x",
+        "url": null,
+        "extracto": "Un auto blanco con tres tipos se pasó el rojo en Pedro de Valdivia con Andrés Bello, iba al norte.",
+        "comuna": "13123",
+        "comunas_posibles": [],
+        "lat": -33.4198,
+        "lon": -70.6112,
+        "ocurrio_en": "2026-12-05T23:42:00-03:00",
+        "recibida_en": "2026-12-05T23:42:00-03:00",
+        "confianza": 0.5,
+        "fuente_raiz": "sen_demo_pro_x1",
+        "clasificacion": { "es_delito": 0.64, "tipo": "robo_vehiculo", "tipo_p": 0.5, "gravedad": 3, "gravedad_p": 0.5, "arma_p": 0.05, "origen": "cache" },
+        "datos": {
+          "tipo": null,
+          "arma": null,
+          "vehiculo": { "marca_modelo": null, "color": "blanco", "patente": null, "descripcion": "auto blanco con tres ocupantes" },
+          "ocupantes": 3,
+          "huida": { "direccion": "norte", "punto": "Pedro de Valdivia con Andrés Bello", "lat": null, "lon": null, "hora": null },
+          "lugar": "Pedro de Valdivia con Andrés Bello",
+          "incertidumbre": ["tipo", "arma"]
+        },
+        "simulada": true
+      }
+    },
+    {
+      "tipo": "gps",
+      "segundo": 150,
+      "unidad": { "id": "pr-m01", "fuerza": "seguridad_municipal", "central": "municipal-13123", "comuna": "13123", "lat": -33.4225, "lon": -70.6102, "estado": "en_ruta", "actualizada_en": "2026-12-05T23:42:30-03:00", "simulada": true }
+    }
+  ]
+}

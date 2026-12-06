@@ -1,0 +1,750 @@
+{
+  "grabado_en": "2026-12-06T05:47:09.964Z",
+  "desde": "https://hack-mcp.andres-seba-ai.workers.dev/mcp",
+  "tool": "ver_ciudad",
+  "argumentos": {},
+  "resultado": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"modo\":\"ciudad\",\"simulado\":true,\"generado_en\":\"2026-12-06T05:47:09.827Z\",\"ventana_minutos\":60,\"abiertos\":22,\"por_gravedad\":{\"critica\":2,\"alta\":10,\"media\":5,\"baja\":5},\"mas_graves\":[{\"id\":\"sim-44913379\",\"tipo\":\"Portonazo\",\"gravedad\":\"critica\",\"comuna\":\"Independencia\",\"lng\":-70.66414,\"lat\":-33.41919,\"reportado_en\":\"2026-12-06T05:32:47.689Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913349\",\"tipo\":\"Disparos escuchados\",\"gravedad\":\"critica\",\"comuna\":\"Estación Central\",\"lng\":-70.68255,\"lat\":-33.44633,\"reportado_en\":\"2026-12-06T05:12:58.201Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913396\",\"tipo\":\"Violencia intrafamiliar\",\"gravedad\":\"alta\",\"comuna\":\"La Florida\",\"lng\":-70.60497,\"lat\":-33.52427,\"reportado_en\":\"2026-12-06T05:44:10.815Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"nuevo\"}],\"alertas\":[{\"comuna\":\"Santiago\",\"abiertos\":6,\"por_gravedad\":{\"critica\":0,\"alta\":2,\"media\":4,\"baja\":0}},{\"comuna\":\"Las Condes\",\"abiertos\":3,\"por_gravedad\":{\"critica\":0,\"alta\":2,\"media\":0,\"baja\":1}},{\"comuna\":\"Estación Central\",\"abiertos\":3,\"por_gravedad\":{\"critica\":1,\"alta\":1,\"media\":0,\"baja\":1}}],\"criterio_alerta\":\"Comuna con 3 o más incidentes abiertos en la ventana.\",\"incidentes\":[{\"id\":\"sim-44913398\",\"tipo\":\"Robo de vehículo\",\"gravedad\":\"media\",\"comuna\":\"Santiago\",\"lng\":-70.64338,\"lat\":-33.43082,\"reportado_en\":\"2026-12-06T05:45:39.018Z\",\"reportado_por\":\"Central 133 Carabineros\",\"estado\":\"nuevo\"},{\"id\":\"sim-44913396\",\"tipo\":\"Violencia intrafamiliar\",\"gravedad\":\"alta\",\"comuna\":\"La Florida\",\"lng\":-70.60497,\"lat\":-33.52427,\"reportado_en\":\"2026-12-06T05:44:10.815Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"nuevo\"},{\"id\":\"sim-44913393\",\"tipo\":\"Hurto\",\"gravedad\":\"baja\",\"comuna\":\"Quilicura\",\"lng\":-70.72454,\"lat\":-33.35761,\"reportado_en\":\"2026-12-06T05:42:08.863Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913392\",\"tipo\":\"Violencia intrafamiliar\",\"gravedad\":\"alta\",\"comuna\":\"Providencia\",\"lng\":-70.6071,\"lat\":-33.43283,\"reportado_en\":\"2026-12-06T05:41:31.413Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913390\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Las Condes\",\"lng\":-70.58032,\"lat\":-33.41819,\"reportado_en\":\"2026-12-06T05:40:16.343Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913388\",\"tipo\":\"Hurto\",\"gravedad\":\"baja\",\"comuna\":\"Ñuñoa\",\"lng\":-70.59983,\"lat\":-33.45816,\"reportado_en\":\"2026-12-06T05:38:46.914Z\",\"reportado_por\":\"PDI\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913384\",\"tipo\":\"Incivilidades\",\"gravedad\":\"baja\",\"comuna\":\"Las Condes\",\"lng\":-70.5806,\"lat\":-33.41364,\"reportado_en\":\"2026-12-06T05:36:11.565Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913381\",\"tipo\":\"Incivilidades\",\"gravedad\":\"baja\",\"comuna\":\"San Miguel\",\"lng\":-70.64415,\"lat\":-33.48928,\"reportado_en\":\"2026-12-06T05:34:06.841Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913379\",\"tipo\":\"Portonazo\",\"gravedad\":\"critica\",\"comuna\":\"Independencia\",\"lng\":-70.66414,\"lat\":-33.41919,\"reportado_en\":\"2026-12-06T05:32:47.689Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913378\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Providencia\",\"lng\":-70.61575,\"lat\":-33.42737,\"reportado_en\":\"2026-12-06T05:32:07.810Z\",\"reportado_por\":\"PDI\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913376\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Santiago\",\"lng\":-70.65743,\"lat\":-33.45169,\"reportado_en\":\"2026-12-06T05:30:58.057Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913375\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Santiago\",\"lng\":-70.65237,\"lat\":-33.43896,\"reportado_en\":\"2026-12-06T05:30:14.986Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913374\",\"tipo\":\"Riña en vía pública\",\"gravedad\":\"media\",\"comuna\":\"Santiago\",\"lng\":-70.64466,\"lat\":-33.44346,\"reportado_en\":\"2026-12-06T05:29:32.260Z\",\"reportado_por\":\"PDI\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913372\",\"tipo\":\"Incivilidades\",\"gravedad\":\"baja\",\"comuna\":\"Estación Central\",\"lng\":-70.68871,\"lat\":-33.45768,\"reportado_en\":\"2026-12-06T05:28:02.684Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913369\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Providencia\",\"lng\":-70.60412,\"lat\":-33.42505,\"reportado_en\":\"2026-12-06T05:26:01.594Z\",\"reportado_por\":\"PDI\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913368\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Las Condes\",\"lng\":-70.57752,\"lat\":-33.41242,\"reportado_en\":\"2026-12-06T05:25:20.056Z\",\"reportado_por\":\"Central 133 Carabineros\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913367\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"La Florida\",\"lng\":-70.58932,\"lat\":-33.51613,\"reportado_en\":\"2026-12-06T05:24:53.362Z\",\"reportado_por\":\"Central 133 Carabineros\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913366\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Vitacura\",\"lng\":-70.60612,\"lat\":-33.4033,\"reportado_en\":\"2026-12-06T05:24:08.050Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913365\",\"tipo\":\"Incivilidades\",\"gravedad\":\"baja\",\"comuna\":\"Ñuñoa\",\"lng\":-70.60657,\"lat\":-33.45576,\"reportado_en\":\"2026-12-06T05:23:25.039Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913364\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Quilicura\",\"lng\":-70.73906,\"lat\":-33.36186,\"reportado_en\":\"2026-12-06T05:22:57.420Z\",\"reportado_por\":\"PDI\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913362\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Santiago\",\"lng\":-70.65879,\"lat\":-33.45534,\"reportado_en\":\"2026-12-06T05:21:32.833Z\",\"reportado_por\":\"PDI\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913359\",\"tipo\":\"Hurto\",\"gravedad\":\"baja\",\"comuna\":\"Maipú\",\"lng\":-70.75725,\"lat\":-33.50667,\"reportado_en\":\"2026-12-06T05:19:35.340Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913358\",\"tipo\":\"Violencia intrafamiliar\",\"gravedad\":\"alta\",\"comuna\":\"Maipú\",\"lng\":-70.75777,\"lat\":-33.51358,\"reportado_en\":\"2026-12-06T05:18:53.682Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913356\",\"tipo\":\"Incivilidades\",\"gravedad\":\"baja\",\"comuna\":\"Quilicura\",\"lng\":-70.72898,\"lat\":-33.36277,\"reportado_en\":\"2026-12-06T05:17:23.538Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913354\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Ñuñoa\",\"lng\":-70.59358,\"lat\":-33.45175,\"reportado_en\":\"2026-12-06T05:16:18.297Z\",\"reportado_por\":\"PDI\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913353\",\"tipo\":\"Incivilidades\",\"gravedad\":\"baja\",\"comuna\":\"Vitacura\",\"lng\":-70.59812,\"lat\":-33.39318,\"reportado_en\":\"2026-12-06T05:15:22.091Z\",\"reportado_por\":\"Central 133 Carabineros\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913352\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Estación Central\",\"lng\":-70.68659,\"lat\":-33.44433,\"reportado_en\":\"2026-12-06T05:14:51.949Z\",\"reportado_por\":\"PDI\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913350\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Estación Central\",\"lng\":-70.67693,\"lat\":-33.45458,\"reportado_en\":\"2026-12-06T05:13:32.927Z\",\"reportado_por\":\"Central 133 Carabineros\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913349\",\"tipo\":\"Disparos escuchados\",\"gravedad\":\"critica\",\"comuna\":\"Estación Central\",\"lng\":-70.68255,\"lat\":-33.44633,\"reportado_en\":\"2026-12-06T05:12:58.201Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913348\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Santiago\",\"lng\":-70.65667,\"lat\":-33.43273,\"reportado_en\":\"2026-12-06T05:12:12.884Z\",\"reportado_por\":\"PDI\",\"estado\":\"en_atencion\"},{\"id\":\"sim-44913346\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Providencia\",\"lng\":-70.60821,\"lat\":-33.42908,\"reportado_en\":\"2026-12-06T05:10:50.915Z\",\"reportado_por\":\"Central 133 Carabineros\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913345\",\"tipo\":\"Hurto\",\"gravedad\":\"baja\",\"comuna\":\"Recoleta\",\"lng\":-70.64724,\"lat\":-33.40413,\"reportado_en\":\"2026-12-06T05:10:08.437Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913344\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Maipú\",\"lng\":-70.7643,\"lat\":-33.51741,\"reportado_en\":\"2026-12-06T05:09:34.563Z\",\"reportado_por\":\"PDI\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913343\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Providencia\",\"lng\":-70.60892,\"lat\":-33.42724,\"reportado_en\":\"2026-12-06T05:08:40.568Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913342\",\"tipo\":\"Robo de vehículo\",\"gravedad\":\"media\",\"comuna\":\"Puente Alto\",\"lng\":-70.58186,\"lat\":-33.61366,\"reportado_en\":\"2026-12-06T05:08:06.772Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913341\",\"tipo\":\"Hurto\",\"gravedad\":\"baja\",\"comuna\":\"Las Condes\",\"lng\":-70.57716,\"lat\":-33.41043,\"reportado_en\":\"2026-12-06T05:07:29.386Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913340\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"San Miguel\",\"lng\":-70.64367,\"lat\":-33.49781,\"reportado_en\":\"2026-12-06T05:06:48.535Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913339\",\"tipo\":\"Violencia intrafamiliar\",\"gravedad\":\"alta\",\"comuna\":\"Independencia\",\"lng\":-70.66159,\"lat\":-33.40909,\"reportado_en\":\"2026-12-06T05:06:09.252Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913338\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Recoleta\",\"lng\":-70.63758,\"lat\":-33.39941,\"reportado_en\":\"2026-12-06T05:05:34.543Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913336\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Las Condes\",\"lng\":-70.57918,\"lat\":-33.41221,\"reportado_en\":\"2026-12-06T05:04:19.507Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913334\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Vitacura\",\"lng\":-70.60694,\"lat\":-33.38763,\"reportado_en\":\"2026-12-06T05:02:45.601Z\",\"reportado_por\":\"PDI\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913333\",\"tipo\":\"Riña en vía pública\",\"gravedad\":\"media\",\"comuna\":\"Estación Central\",\"lng\":-70.69057,\"lat\":-33.44622,\"reportado_en\":\"2026-12-06T05:02:07.627Z\",\"reportado_por\":\"Central 133 Carabineros\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913331\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Estación Central\",\"lng\":-70.69127,\"lat\":-33.44328,\"reportado_en\":\"2026-12-06T05:00:58.133Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913330\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Puente Alto\",\"lng\":-70.57149,\"lat\":-33.61596,\"reportado_en\":\"2026-12-06T05:00:16.222Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913329\",\"tipo\":\"Incivilidades\",\"gravedad\":\"baja\",\"comuna\":\"Providencia\",\"lng\":-70.61654,\"lat\":-33.43373,\"reportado_en\":\"2026-12-06T04:59:23.837Z\",\"reportado_por\":\"PDI\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913328\",\"tipo\":\"Riña en vía pública\",\"gravedad\":\"media\",\"comuna\":\"Ñuñoa\",\"lng\":-70.60152,\"lat\":-33.44944,\"reportado_en\":\"2026-12-06T04:58:59.163Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913327\",\"tipo\":\"Incivilidades\",\"gravedad\":\"baja\",\"comuna\":\"Las Condes\",\"lng\":-70.57613,\"lat\":-33.41349,\"reportado_en\":\"2026-12-06T04:58:19.127Z\",\"reportado_por\":\"PDI\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913326\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Estación Central\",\"lng\":-70.68668,\"lat\":-33.4552,\"reportado_en\":\"2026-12-06T04:57:29.480Z\",\"reportado_por\":\"Central 133 Carabineros\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913324\",\"tipo\":\"Hurto\",\"gravedad\":\"baja\",\"comuna\":\"Maipú\",\"lng\":-70.75195,\"lat\":-33.51696,\"reportado_en\":\"2026-12-06T04:56:05.281Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913321\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Las Condes\",\"lng\":-70.57898,\"lat\":-33.42296,\"reportado_en\":\"2026-12-06T04:54:00.501Z\",\"reportado_por\":\"Cámara de televigilancia\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913320\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Maipú\",\"lng\":-70.75842,\"lat\":-33.50457,\"reportado_en\":\"2026-12-06T04:53:36.903Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913319\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"Puente Alto\",\"lng\":-70.58385,\"lat\":-33.61305,\"reportado_en\":\"2026-12-06T04:52:53.994Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913317\",\"tipo\":\"Robo por sorpresa\",\"gravedad\":\"media\",\"comuna\":\"Recoleta\",\"lng\":-70.64547,\"lat\":-33.40865,\"reportado_en\":\"2026-12-06T04:51:29.260Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913316\",\"tipo\":\"Robo con violencia\",\"gravedad\":\"alta\",\"comuna\":\"San Miguel\",\"lng\":-70.65324,\"lat\":-33.48883,\"reportado_en\":\"2026-12-06T04:50:42.184Z\",\"reportado_por\":\"Seguridad municipal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913315\",\"tipo\":\"Robo de vehículo\",\"gravedad\":\"media\",\"comuna\":\"Ñuñoa\",\"lng\":-70.59017,\"lat\":-33.46276,\"reportado_en\":\"2026-12-06T04:50:06.550Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913314\",\"tipo\":\"Hurto\",\"gravedad\":\"baja\",\"comuna\":\"Recoleta\",\"lng\":-70.64222,\"lat\":-33.41334,\"reportado_en\":\"2026-12-06T04:49:22.608Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913313\",\"tipo\":\"Robo de vehículo\",\"gravedad\":\"media\",\"comuna\":\"Providencia\",\"lng\":-70.61581,\"lat\":-33.43012,\"reportado_en\":\"2026-12-06T04:48:49.220Z\",\"reportado_por\":\"PDI\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913312\",\"tipo\":\"Hurto\",\"gravedad\":\"baja\",\"comuna\":\"Maipú\",\"lng\":-70.75125,\"lat\":-33.50376,\"reportado_en\":\"2026-12-06T04:48:10.003Z\",\"reportado_por\":\"Central 133 Carabineros\",\"estado\":\"cerrado\"},{\"id\":\"sim-44913311\",\"tipo\":\"Incivilidades\",\"gravedad\":\"baja\",\"comuna\":\"Santiago\",\"lng\":-70.66663,\"lat\":-33.45126,\"reportado_en\":\"2026-12-06T04:47:39.027Z\",\"reportado_por\":\"Botón de pánico vecinal\",\"estado\":\"cerrado\"}],\"fuente\":{\"nombre\":\"Datos simulados para demo\",\"nota\":\"Incidentes inventados, generados por el servidor para probar el mapa en vivo. No corresponden a hechos reales y no deben citarse como tales.\"}}"
+      }
+    ],
+    "structuredContent": {
+      "modo": "ciudad",
+      "simulado": true,
+      "generado_en": "2026-12-06T05:47:09.827Z",
+      "ventana_minutos": 60,
+      "abiertos": 22,
+      "por_gravedad": {
+        "critica": 2,
+        "alta": 10,
+        "media": 5,
+        "baja": 5
+      },
+      "mas_graves": [
+        {
+          "id": "sim-44913379",
+          "tipo": "Portonazo",
+          "gravedad": "critica",
+          "comuna": "Independencia",
+          "lng": -70.66414,
+          "lat": -33.41919,
+          "reportado_en": "2026-12-06T05:32:47.689Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913349",
+          "tipo": "Disparos escuchados",
+          "gravedad": "critica",
+          "comuna": "Estación Central",
+          "lng": -70.68255,
+          "lat": -33.44633,
+          "reportado_en": "2026-12-06T05:12:58.201Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913396",
+          "tipo": "Violencia intrafamiliar",
+          "gravedad": "alta",
+          "comuna": "La Florida",
+          "lng": -70.60497,
+          "lat": -33.52427,
+          "reportado_en": "2026-12-06T05:44:10.815Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "nuevo"
+        }
+      ],
+      "alertas": [
+        {
+          "comuna": "Santiago",
+          "abiertos": 6,
+          "por_gravedad": {
+            "critica": 0,
+            "alta": 2,
+            "media": 4,
+            "baja": 0
+          }
+        },
+        {
+          "comuna": "Las Condes",
+          "abiertos": 3,
+          "por_gravedad": {
+            "critica": 0,
+            "alta": 2,
+            "media": 0,
+            "baja": 1
+          }
+        },
+        {
+          "comuna": "Estación Central",
+          "abiertos": 3,
+          "por_gravedad": {
+            "critica": 1,
+            "alta": 1,
+            "media": 0,
+            "baja": 1
+          }
+        }
+      ],
+      "criterio_alerta": "Comuna con 3 o más incidentes abiertos en la ventana.",
+      "incidentes": [
+        {
+          "id": "sim-44913398",
+          "tipo": "Robo de vehículo",
+          "gravedad": "media",
+          "comuna": "Santiago",
+          "lng": -70.64338,
+          "lat": -33.43082,
+          "reportado_en": "2026-12-06T05:45:39.018Z",
+          "reportado_por": "Central 133 Carabineros",
+          "estado": "nuevo"
+        },
+        {
+          "id": "sim-44913396",
+          "tipo": "Violencia intrafamiliar",
+          "gravedad": "alta",
+          "comuna": "La Florida",
+          "lng": -70.60497,
+          "lat": -33.52427,
+          "reportado_en": "2026-12-06T05:44:10.815Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "nuevo"
+        },
+        {
+          "id": "sim-44913393",
+          "tipo": "Hurto",
+          "gravedad": "baja",
+          "comuna": "Quilicura",
+          "lng": -70.72454,
+          "lat": -33.35761,
+          "reportado_en": "2026-12-06T05:42:08.863Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913392",
+          "tipo": "Violencia intrafamiliar",
+          "gravedad": "alta",
+          "comuna": "Providencia",
+          "lng": -70.6071,
+          "lat": -33.43283,
+          "reportado_en": "2026-12-06T05:41:31.413Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913390",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Las Condes",
+          "lng": -70.58032,
+          "lat": -33.41819,
+          "reportado_en": "2026-12-06T05:40:16.343Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913388",
+          "tipo": "Hurto",
+          "gravedad": "baja",
+          "comuna": "Ñuñoa",
+          "lng": -70.59983,
+          "lat": -33.45816,
+          "reportado_en": "2026-12-06T05:38:46.914Z",
+          "reportado_por": "PDI",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913384",
+          "tipo": "Incivilidades",
+          "gravedad": "baja",
+          "comuna": "Las Condes",
+          "lng": -70.5806,
+          "lat": -33.41364,
+          "reportado_en": "2026-12-06T05:36:11.565Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913381",
+          "tipo": "Incivilidades",
+          "gravedad": "baja",
+          "comuna": "San Miguel",
+          "lng": -70.64415,
+          "lat": -33.48928,
+          "reportado_en": "2026-12-06T05:34:06.841Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913379",
+          "tipo": "Portonazo",
+          "gravedad": "critica",
+          "comuna": "Independencia",
+          "lng": -70.66414,
+          "lat": -33.41919,
+          "reportado_en": "2026-12-06T05:32:47.689Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913378",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Providencia",
+          "lng": -70.61575,
+          "lat": -33.42737,
+          "reportado_en": "2026-12-06T05:32:07.810Z",
+          "reportado_por": "PDI",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913376",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Santiago",
+          "lng": -70.65743,
+          "lat": -33.45169,
+          "reportado_en": "2026-12-06T05:30:58.057Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913375",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Santiago",
+          "lng": -70.65237,
+          "lat": -33.43896,
+          "reportado_en": "2026-12-06T05:30:14.986Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913374",
+          "tipo": "Riña en vía pública",
+          "gravedad": "media",
+          "comuna": "Santiago",
+          "lng": -70.64466,
+          "lat": -33.44346,
+          "reportado_en": "2026-12-06T05:29:32.260Z",
+          "reportado_por": "PDI",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913372",
+          "tipo": "Incivilidades",
+          "gravedad": "baja",
+          "comuna": "Estación Central",
+          "lng": -70.68871,
+          "lat": -33.45768,
+          "reportado_en": "2026-12-06T05:28:02.684Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913369",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Providencia",
+          "lng": -70.60412,
+          "lat": -33.42505,
+          "reportado_en": "2026-12-06T05:26:01.594Z",
+          "reportado_por": "PDI",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913368",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Las Condes",
+          "lng": -70.57752,
+          "lat": -33.41242,
+          "reportado_en": "2026-12-06T05:25:20.056Z",
+          "reportado_por": "Central 133 Carabineros",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913367",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "La Florida",
+          "lng": -70.58932,
+          "lat": -33.51613,
+          "reportado_en": "2026-12-06T05:24:53.362Z",
+          "reportado_por": "Central 133 Carabineros",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913366",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Vitacura",
+          "lng": -70.60612,
+          "lat": -33.4033,
+          "reportado_en": "2026-12-06T05:24:08.050Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913365",
+          "tipo": "Incivilidades",
+          "gravedad": "baja",
+          "comuna": "Ñuñoa",
+          "lng": -70.60657,
+          "lat": -33.45576,
+          "reportado_en": "2026-12-06T05:23:25.039Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913364",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Quilicura",
+          "lng": -70.73906,
+          "lat": -33.36186,
+          "reportado_en": "2026-12-06T05:22:57.420Z",
+          "reportado_por": "PDI",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913362",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Santiago",
+          "lng": -70.65879,
+          "lat": -33.45534,
+          "reportado_en": "2026-12-06T05:21:32.833Z",
+          "reportado_por": "PDI",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913359",
+          "tipo": "Hurto",
+          "gravedad": "baja",
+          "comuna": "Maipú",
+          "lng": -70.75725,
+          "lat": -33.50667,
+          "reportado_en": "2026-12-06T05:19:35.340Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913358",
+          "tipo": "Violencia intrafamiliar",
+          "gravedad": "alta",
+          "comuna": "Maipú",
+          "lng": -70.75777,
+          "lat": -33.51358,
+          "reportado_en": "2026-12-06T05:18:53.682Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913356",
+          "tipo": "Incivilidades",
+          "gravedad": "baja",
+          "comuna": "Quilicura",
+          "lng": -70.72898,
+          "lat": -33.36277,
+          "reportado_en": "2026-12-06T05:17:23.538Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913354",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Ñuñoa",
+          "lng": -70.59358,
+          "lat": -33.45175,
+          "reportado_en": "2026-12-06T05:16:18.297Z",
+          "reportado_por": "PDI",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913353",
+          "tipo": "Incivilidades",
+          "gravedad": "baja",
+          "comuna": "Vitacura",
+          "lng": -70.59812,
+          "lat": -33.39318,
+          "reportado_en": "2026-12-06T05:15:22.091Z",
+          "reportado_por": "Central 133 Carabineros",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913352",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Estación Central",
+          "lng": -70.68659,
+          "lat": -33.44433,
+          "reportado_en": "2026-12-06T05:14:51.949Z",
+          "reportado_por": "PDI",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913350",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Estación Central",
+          "lng": -70.67693,
+          "lat": -33.45458,
+          "reportado_en": "2026-12-06T05:13:32.927Z",
+          "reportado_por": "Central 133 Carabineros",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913349",
+          "tipo": "Disparos escuchados",
+          "gravedad": "critica",
+          "comuna": "Estación Central",
+          "lng": -70.68255,
+          "lat": -33.44633,
+          "reportado_en": "2026-12-06T05:12:58.201Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913348",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Santiago",
+          "lng": -70.65667,
+          "lat": -33.43273,
+          "reportado_en": "2026-12-06T05:12:12.884Z",
+          "reportado_por": "PDI",
+          "estado": "en_atencion"
+        },
+        {
+          "id": "sim-44913346",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Providencia",
+          "lng": -70.60821,
+          "lat": -33.42908,
+          "reportado_en": "2026-12-06T05:10:50.915Z",
+          "reportado_por": "Central 133 Carabineros",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913345",
+          "tipo": "Hurto",
+          "gravedad": "baja",
+          "comuna": "Recoleta",
+          "lng": -70.64724,
+          "lat": -33.40413,
+          "reportado_en": "2026-12-06T05:10:08.437Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913344",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Maipú",
+          "lng": -70.7643,
+          "lat": -33.51741,
+          "reportado_en": "2026-12-06T05:09:34.563Z",
+          "reportado_por": "PDI",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913343",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Providencia",
+          "lng": -70.60892,
+          "lat": -33.42724,
+          "reportado_en": "2026-12-06T05:08:40.568Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913342",
+          "tipo": "Robo de vehículo",
+          "gravedad": "media",
+          "comuna": "Puente Alto",
+          "lng": -70.58186,
+          "lat": -33.61366,
+          "reportado_en": "2026-12-06T05:08:06.772Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913341",
+          "tipo": "Hurto",
+          "gravedad": "baja",
+          "comuna": "Las Condes",
+          "lng": -70.57716,
+          "lat": -33.41043,
+          "reportado_en": "2026-12-06T05:07:29.386Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913340",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "San Miguel",
+          "lng": -70.64367,
+          "lat": -33.49781,
+          "reportado_en": "2026-12-06T05:06:48.535Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913339",
+          "tipo": "Violencia intrafamiliar",
+          "gravedad": "alta",
+          "comuna": "Independencia",
+          "lng": -70.66159,
+          "lat": -33.40909,
+          "reportado_en": "2026-12-06T05:06:09.252Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913338",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Recoleta",
+          "lng": -70.63758,
+          "lat": -33.39941,
+          "reportado_en": "2026-12-06T05:05:34.543Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913336",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Las Condes",
+          "lng": -70.57918,
+          "lat": -33.41221,
+          "reportado_en": "2026-12-06T05:04:19.507Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913334",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Vitacura",
+          "lng": -70.60694,
+          "lat": -33.38763,
+          "reportado_en": "2026-12-06T05:02:45.601Z",
+          "reportado_por": "PDI",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913333",
+          "tipo": "Riña en vía pública",
+          "gravedad": "media",
+          "comuna": "Estación Central",
+          "lng": -70.69057,
+          "lat": -33.44622,
+          "reportado_en": "2026-12-06T05:02:07.627Z",
+          "reportado_por": "Central 133 Carabineros",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913331",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Estación Central",
+          "lng": -70.69127,
+          "lat": -33.44328,
+          "reportado_en": "2026-12-06T05:00:58.133Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913330",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Puente Alto",
+          "lng": -70.57149,
+          "lat": -33.61596,
+          "reportado_en": "2026-12-06T05:00:16.222Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913329",
+          "tipo": "Incivilidades",
+          "gravedad": "baja",
+          "comuna": "Providencia",
+          "lng": -70.61654,
+          "lat": -33.43373,
+          "reportado_en": "2026-12-06T04:59:23.837Z",
+          "reportado_por": "PDI",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913328",
+          "tipo": "Riña en vía pública",
+          "gravedad": "media",
+          "comuna": "Ñuñoa",
+          "lng": -70.60152,
+          "lat": -33.44944,
+          "reportado_en": "2026-12-06T04:58:59.163Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913327",
+          "tipo": "Incivilidades",
+          "gravedad": "baja",
+          "comuna": "Las Condes",
+          "lng": -70.57613,
+          "lat": -33.41349,
+          "reportado_en": "2026-12-06T04:58:19.127Z",
+          "reportado_por": "PDI",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913326",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Estación Central",
+          "lng": -70.68668,
+          "lat": -33.4552,
+          "reportado_en": "2026-12-06T04:57:29.480Z",
+          "reportado_por": "Central 133 Carabineros",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913324",
+          "tipo": "Hurto",
+          "gravedad": "baja",
+          "comuna": "Maipú",
+          "lng": -70.75195,
+          "lat": -33.51696,
+          "reportado_en": "2026-12-06T04:56:05.281Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913321",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Las Condes",
+          "lng": -70.57898,
+          "lat": -33.42296,
+          "reportado_en": "2026-12-06T04:54:00.501Z",
+          "reportado_por": "Cámara de televigilancia",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913320",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Maipú",
+          "lng": -70.75842,
+          "lat": -33.50457,
+          "reportado_en": "2026-12-06T04:53:36.903Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913319",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "Puente Alto",
+          "lng": -70.58385,
+          "lat": -33.61305,
+          "reportado_en": "2026-12-06T04:52:53.994Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913317",
+          "tipo": "Robo por sorpresa",
+          "gravedad": "media",
+          "comuna": "Recoleta",
+          "lng": -70.64547,
+          "lat": -33.40865,
+          "reportado_en": "2026-12-06T04:51:29.260Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913316",
+          "tipo": "Robo con violencia",
+          "gravedad": "alta",
+          "comuna": "San Miguel",
+          "lng": -70.65324,
+          "lat": -33.48883,
+          "reportado_en": "2026-12-06T04:50:42.184Z",
+          "reportado_por": "Seguridad municipal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913315",
+          "tipo": "Robo de vehículo",
+          "gravedad": "media",
+          "comuna": "Ñuñoa",
+          "lng": -70.59017,
+          "lat": -33.46276,
+          "reportado_en": "2026-12-06T04:50:06.550Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913314",
+          "tipo": "Hurto",
+          "gravedad": "baja",
+          "comuna": "Recoleta",
+          "lng": -70.64222,
+          "lat": -33.41334,
+          "reportado_en": "2026-12-06T04:49:22.608Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913313",
+          "tipo": "Robo de vehículo",
+          "gravedad": "media",
+          "comuna": "Providencia",
+          "lng": -70.61581,
+          "lat": -33.43012,
+          "reportado_en": "2026-12-06T04:48:49.220Z",
+          "reportado_por": "PDI",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913312",
+          "tipo": "Hurto",
+          "gravedad": "baja",
+          "comuna": "Maipú",
+          "lng": -70.75125,
+          "lat": -33.50376,
+          "reportado_en": "2026-12-06T04:48:10.003Z",
+          "reportado_por": "Central 133 Carabineros",
+          "estado": "cerrado"
+        },
+        {
+          "id": "sim-44913311",
+          "tipo": "Incivilidades",
+          "gravedad": "baja",
+          "comuna": "Santiago",
+          "lng": -70.66663,
+          "lat": -33.45126,
+          "reportado_en": "2026-12-06T04:47:39.027Z",
+          "reportado_por": "Botón de pánico vecinal",
+          "estado": "cerrado"
+        }
+      ],
+      "fuente": {
+        "nombre": "Datos simulados para demo",
+        "nota": "Incidentes inventados, generados por el servidor para probar el mapa en vivo. No corresponden a hechos reales y no deben citarse como tales."
+      }
+    }
+  }
+}

@@ -5,7 +5,7 @@
 // clic le pide al agente esa hora (vuelve a llamar replay_incidente) o una propuesta de respuesta.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
-import { ESTILO_MAPBOX, configBase } from "./lib/estilo";
+import { ESTILO_MAPBOX, FUENTE_MAPA, configBase } from "./lib/estilo";
 import { $, aplicarFuentes, capital, chip, crearApp, linea, textoDeError, token } from "./lib/tarjeta";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
@@ -58,7 +58,7 @@ const COMUNA_DE: Record<Fuerza, string> = { "sc-las-condes": "Las Condes", "sc-v
 const TIPO_EVENTO: Record<Evento["tipo"], string> = { llamada: "Llamada", red_social: "Aviso vecinal", posicion: "Cámara" };
 const ROJO = "#e76a6e";
 
-const app: App = crearApp("leystop-caso");
+const app: App = crearApp("argos-caso");
 let mapa: mapboxgl.Map | undefined;
 let estiloListo = false;
 let caso: Escenario | undefined;
@@ -92,6 +92,7 @@ function crearMapa(e: Escenario) {
   mapboxgl.accessToken = token;
   mapa = new mapboxgl.Map({
     container: "mapa",
+    localFontFamily: FUENTE_MAPA,
     style: ESTILO_MAPBOX,
     config: configBase(),
     bounds: limitesRuta(e),

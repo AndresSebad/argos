@@ -1,0 +1,56 @@
+{
+  "jev/679656dae141207b38dc1db26859887e86c9b6b6ee0fa9b0748eab828b9c7d9f": {
+    "model": "typesafe/jev",
+    "answers": {
+      "tipo": {
+        "choice": "robo_vehiculo",
+        "probabilities": {
+          "robo_vehiculo": 0.93,
+          "robo_sin_urgencia": 0.04,
+          "otro": 0.03
+        }
+      },
+      "gravedad": {
+        "score": "3: delito con riesgo para personas o con intimidación",
+        "probabilities": {
+          "2": 0.08,
+          "3": 0.62,
+          "4": 0.3
+        }
+      },
+      "arma": {
+        "noul": 0.34
+      }
+    }
+  },
+  "llm/2e8d566fe1e8b3ca2bcffdf27b83c159c630553868a8dfdfc395bda3cb4167f4": {
+    "texto": "{\"tipo\":\"robo_vehiculo\",\"arma\":null,\"vehiculo\":null,\"ocupantes\":null,\"huida\":null,\"lugar\":\"Kennedy con Manquehue\",\"incertidumbre\":[\"arma\",\"vehiculo\",\"ocupantes\",\"huida\"]}",
+    "tokens_entrada": 600,
+    "tokens_salida": 43,
+    "modelo": "inkling-2-mini"
+  },
+  "llm/46b1f53e73affe998efec7e18c9a3182097cf045bda1064b32feb6655cd19cde": {
+    "texto": "{\"tipo\":\"robo_vehiculo\",\"arma\":true,\"vehiculo\":null,\"ocupantes\":2,\"huida\":null,\"lugar\":\"Kennedy con Manquehue\",\"incertidumbre\":[\"vehiculo\",\"huida\"]}",
+    "tokens_entrada": 600,
+    "tokens_salida": 37,
+    "modelo": "inkling-2-mini"
+  },
+  "llm/522a6b1aaeb7d3d167ca5ab10b455b78ee5b4d7afa2b292cb6f3eaa99b86e046": {
+    "texto": "{\"tipo\":\"robo_vehiculo\",\"arma\":true,\"vehiculo\":{\"marca_modelo\":null,\"color\":\"gris\",\"patente\":null,\"descripcion\":\"sedán gris\"},\"ocupantes\":2,\"huida\":{\"direccion\":\"poniente\",\"punto\":\"por Kennedy hacia el poniente\",\"lat\":null,\"lon\":null,\"hora\":null},\"lugar\":\"Kennedy con Manquehue\",\"incertidumbre\":[\"vehiculo.patente\",\"vehiculo.marca_modelo\"]}",
+    "tokens_entrada": 600,
+    "tokens_salida": 85,
+    "modelo": "inkling-2-mini"
+  },
+  "llm/77bb4104a9a856a92a8a2728c5c964557a9a995e0e665460ca1c1c6fa0f4240b": {
+    "texto": "{\"tipo\":\"robo_vehiculo\",\"arma\":true,\"vehiculo\":{\"marca_modelo\":null,\"color\":\"gris\",\"patente\":null,\"descripcion\":\"sedán gris\"},\"ocupantes\":2,\"huida\":null,\"lugar\":\"Kennedy con Manquehue\",\"incertidumbre\":[\"huida\",\"vehiculo.patente\",\"vehiculo.marca_modelo\"]}",
+    "tokens_entrada": 600,
+    "tokens_salida": 64,
+    "modelo": "inkling-2-mini"
+  },
+  "llm/f58734c16d601d593e9573a8f6e04af63842766835ec76da13452c493d7ac8a1": {
+    "texto": "{\"tipo\":\"robo_vehiculo\",\"arma\":true,\"vehiculo\":{\"marca_modelo\":null,\"color\":\"gris\",\"patente\":null,\"descripcion\":\"sedán gris\"},\"ocupantes\":2,\"huida\":{\"direccion\":\"poniente\",\"punto\":\"por Kennedy hacia el poniente\",\"lat\":null,\"lon\":null,\"hora\":null},\"lugar\":\"Kennedy con Manquehue\",\"incertidumbre\":[\"vehiculo.patente\",\"vehiculo.marca_modelo\"]}",
+    "tokens_entrada": 600,
+    "tokens_salida": 85,
+    "modelo": "inkling-2-mini"
+  }
+}
