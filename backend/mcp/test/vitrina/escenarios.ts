@@ -27,9 +27,9 @@ export const ESCENARIOS: Escenario[] = [
     tool: "mostrar_incidentes",
     argumentos: { lugar: "Dublé Almeyda con Pedro de Valdivia" },
     panel: "incidentes",
-    titulo: "Incidentes en vivo (simulados)",
+    titulo: "Incidentes en vivo",
     respuesta:
-      "En la zona (500 m alrededor) hay **10 reportes en la última hora**; el más grave, un robo con violencia. Son una **demo simulada**. Lo real es de toda Ñuñoa: 322 casos en las semanas 46 a 48/2026, un 40 % menos que el año anterior (Carabineros).",
+      "En la zona (500 m alrededor) no entraron llamadas en la última hora. Lo de Carabineros es de toda Ñuñoa: 322 casos en las semanas 46 a 48/2026, un 40 % menos que el año anterior (Carabineros).",
     vivo: true,
   },
   {
@@ -39,9 +39,9 @@ export const ESCENARIOS: Escenario[] = [
     tool: "ver_ciudad",
     argumentos: {},
     panel: "incidentes",
-    titulo: "Cómo está la ciudad ahora (simulado)",
+    titulo: "Cómo está la ciudad ahora",
     respuesta:
-      "Estos incidentes son **simulados** para la demo. Toca una línea de la tarjeta para preguntar por ese incidente o esa comuna.",
+      "Son las denuncias que entraron por teléfono a la central. Toca una línea de la tarjeta para preguntar por ese incidente o esa comuna.",
     vivo: true,
   },
   {
