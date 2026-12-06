@@ -243,6 +243,18 @@ describe("actualizar (#19)", () => {
     expect(marcada.cambio.estado).toBe("eco");
   });
 
+  it("un avistamiento en terreno con la raíz del crimen no es eco (mundo vivo)", async () => {
+    const inicio = await rutasProbables(llamada());
+    // El mundo vivo pone el id del crimen como fuente_raiz para unir la señal al incidente.
+    const terreno = { ...TERRENO, id: "sen_mundo_t1", fuente_raiz: "LLA-conv_prueba" };
+    const tras = actualizar(inicio.rutas, terreno);
+    expect(tras.cambio.estado).not.toBe("eco");
+    expect(tras.rutas).not.toEqual(inicio.rutas);
+    // Un post con la misma raíz sí es eco.
+    const post = actualizar(inicio.rutas, { ...senal("sen_demo_lcv_x1"), fuente_raiz: "LLA-conv_prueba" });
+    expect(post.cambio.estado).toBe("eco");
+  });
+
   it("una señal a más de 3σ de todas las rutas no cambia nada y queda como no compatible", async () => {
     const inicio = await rutasProbables(llamada());
     // Plaza Baquedano: lejos de todas las rutas a esa hora.

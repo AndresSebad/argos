@@ -21,6 +21,7 @@ import {
   actualizar,
   aRutaProbable,
   normalizarProbabilidades,
+  raizDeEco,
   posicionEnRuta,
   rutaJSON,
   rutasProbables,
@@ -233,7 +234,7 @@ const FUENTES_ANCLA = new Set(["llamada", "telefono", "terreno", "unidad", "patr
 /** Un avistamiento firme con lugar, hora y confianza suficiente (la de la zona, #20). */
 function esAncla(s: SenalRutas): boolean {
   const f = (s.fuente ?? s.puerta ?? "").toLowerCase();
-  const eco = (s.fuente_raiz && s.fuente_raiz !== s.id) || (s.eco_de && s.eco_de !== s.id);
+  const eco = raizDeEco(s) !== null;
   return (
     !eco &&
     (FUENTES_ANCLA.has(f) || s.puerta === "llamada") &&
