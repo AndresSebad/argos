@@ -79,11 +79,14 @@ export type ResultadoCercana =
 const MAX_INTENTOS = 3;
 
 const VIGENTE = new Set<Propuesta["estado"]>(["pendiente", "confirmada"]);
+/** Lo que decidió el operador sobre una nuestra: cambiarla o frenarla (D32). No se vuelve a proponer. */
+const DECIDIDA_POR_OPERADOR = new Set<Propuesta["estado"]>(["cambiada", "frenada"]);
 
 /**
  * La propuesta para el móvil disponible con menor ETA al crimen. Una sola por incidente: si ya
  * hay una propuesta vigente (pendiente o confirmada) sobre ese móvil, o una nuestra que el
- * operador cambió, no se propone otra.
+ * operador cambió o frenó, no se propone otra (frenar no puede volver como la misma propuesta
+ * que se ejecuta sola 15 s después).
  */
 export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCercana> {
   const candidatas = e.unidades.filter((u) => u.estado === "disponible" && rolPara(u, e.incidente.arma));
@@ -96,7 +99,7 @@ export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCe
   const previa = e.propuestas.find(
     (p) =>
       (p.unidad === mejor.unidad.id && VIGENTE.has(p.estado)) ||
-      (p.motivo.startsWith(MARCA_CERCANA) && (VIGENTE.has(p.estado) || p.estado === "cambiada")),
+      (p.motivo.startsWith(MARCA_CERCANA) && (VIGENTE.has(p.estado) || DECIDIDA_POR_OPERADOR.has(p.estado))),
   );
   if (previa) return { accion: "ya_propuesta", propuesta_id: previa.id, eta: mejor };
 

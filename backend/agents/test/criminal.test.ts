@@ -299,4 +299,12 @@ describe("patrulla más cercana (D29, D16)", () => {
     const r = await proponerMasCercana(entrada([100, 500, 900], [delPlaybook] as never));
     expect(r).toMatchObject({ accion: "ya_propuesta", propuesta_id: "pro_playbook" });
   });
+
+  it("si el operador la frenó en la ventana de veto, no se vuelve a proponer (D32)", async () => {
+    const primera = await proponerMasCercana(entrada([100, 500, 900]));
+    if (primera.accion !== "proponer") throw new Error("esperaba propuesta");
+    const frenada = { ...primera.propuesta, estado: "frenada" as const };
+    const r = await proponerMasCercana(entrada([100, 500, 900], [frenada] as never));
+    expect(r).toMatchObject({ accion: "ya_propuesta", propuesta_id: primera.propuesta.id });
+  });
 });
