@@ -273,4 +273,24 @@ describe("manejarArgos", () => {
     const vacia = (await manejarArgos(pedir("/api/argos/sosafe"), {}))!;
     assert.deepEqual(await vacia.json(), []);
   });
+
+  test("sosafe: si la D1 falla o tarda, 503 legible (la web sigue con la ciudad)", async () => {
+    const rota: BaseD1 = {
+      prepare() {
+        throw new Error("no such table: reports");
+      },
+    };
+    const colgada: BaseD1 = { prepare: () => ({ bind: () => ({ all: () => new Promise(() => {}) }) }) };
+    const original = console.warn;
+    console.warn = () => {};
+    try {
+      for (const SOSAFE of [rota, colgada]) {
+        const r = (await manejarArgos(pedir("/api/argos/sosafe"), { SOSAFE }, Date.now(), { leer: 30, decidir: 60 }))!;
+        assert.equal(r.status, 503);
+        assert.match((await r.json()).error, /SoSafe/);
+      }
+    } finally {
+      console.warn = original;
+    }
+  });
 });

@@ -7,7 +7,8 @@
 //   GET  /api/argos/centrales/:c/bandeja                  → hack-agents GET /api/centrales/:c/bandeja
 //   POST /api/argos/centrales/:c/propuestas/:p/decision   → hack-agents POST .../decision
 //   GET  /api/argos/ciudad                                → hack-agents GET /api/ciudad (vigías y alertas)
-//   GET  /api/argos/sosafe?desde=<ms>                     → D1 `sosafe` (reportes ciudadanos, no verificados)
+//   GET  /api/argos/sosafe?desde=<ms>                     → D1 `sosafe` (reportes ciudadanos, no verificados;
+//                                                           503 legible si la D1 falla o tarda)
 //   GET  /api/argos/yo                                    → { operador, central, modo } (identidad de Cloudflare Access)
 //
 // El operador de cada decisión sale de Cloudflare Access (cabecera
@@ -29,7 +30,7 @@
 // ni una patente: además de lo que ya filtra hack-agents, aquí se borran esas claves.
 
 import { normalizarDecision } from "./adaptadores.ts";
-import { type BaseD1, desdeSosafe, leerSosafe } from "./sosafe.ts";
+import { type BaseD1, consultarSosafe, desdeSosafe } from "./sosafe.ts";
 
 /** Service binding a hack-agents (lo mínimo de un Fetcher). */
 export interface Agentes {
@@ -312,7 +313,16 @@ export async function manejarArgos(
   if (bandeja) return leer(`/api/centrales/${bandeja[1]}/bandeja`);
 
   if (ruta === `${PREFIJO}/sosafe`) {
-    return json(await leerSosafe(env.SOSAFE, desdeSosafe(url.searchParams.get("desde"), ahora)));
+    // Sin binding (local): lista vacía. Si la D1 falla o tarda: 503 legible; la web sigue con la
+    // ciudad y con los últimos reportes que llegaron.
+    if (!env.SOSAFE) return json([]);
+    const desde = desdeSosafe(url.searchParams.get("desde"), ahora);
+    try {
+      return json(await aTiempo(consultarSosafe(env.SOSAFE, desde), espera.leer, new AbortController()));
+    } catch (e) {
+      console.warn("sosafe: no se pudo leer la D1:", e instanceof Demora ? `tardó más de ${espera.leer} ms` : e instanceof Error ? e.message : String(e));
+      return error("Los reportes de SoSafe no responden. El resto de la ciudad sigue al día.", 503);
+    }
   }
 
   return error(`No existe ${ruta}.`, 404);
