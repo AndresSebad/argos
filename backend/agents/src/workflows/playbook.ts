@@ -38,6 +38,7 @@ import { eventoAprobacion, idDeterminista, nombreEspecialista } from "../ids";
 import { especialistasDe, PARAMS_PLAYBOOK, playbookDe, type DefinicionPlaybook } from "../playbooks/definiciones";
 import { redactarMensaje } from "../playbooks/mensajes";
 import { ajusteRutasDelAgente, ajustesAsignacion } from "../playbooks/agentes-ia";
+import { historialDelPlan } from "../historial/contexto";
 import { armarPlan } from "../playbooks/plan";
 import {
   ajustarPropuesta,
@@ -182,6 +183,9 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
       const sumar: CentralASumar[] = [];
       if (def.plan !== "ninguno") {
         const unidades = await this.unidades(e);
+        // #26: hechos recientes con punto propio cerca del origen (D1), para el término historial.
+        const historial = await historialDelPlan(this.env.DB, e);
+        if (historial.nota) console.info(`${inc.id} ciclo ${ciclo}: ${historial.nota}`);
         const r = await armarPlan({
           expediente: e,
           unidades,
@@ -191,6 +195,8 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
           cliente: clienteRutas(this.env),
           // T28 (CONFIG.agentes_ia.rutas): el agente ajusta la distribución, no elige una ruta.
           ajustarRutas: CONFIG.agentes_ia.rutas ? ajusteRutasDelAgente(this.env, e) : undefined,
+          hechos: historial.hechos,
+          nota_historial: historial.nota,
         });
         if (r) {
           // Una unidad que ya confirmó ese rol en este incidente sigue en lo suyo: el plan nuevo

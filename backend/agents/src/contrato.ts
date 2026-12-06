@@ -1208,6 +1208,54 @@ export interface Tablero {
 }
 
 /**
+ * Hechos recientes cerca del caso (tabla `hechos` de D1: prensa y redes, sin verificar), agrupados
+ * por coordenada (#26). Contexto del lugar, no señales del incidente.
+ */
+export interface CapaPuntosCalientes {
+  fuente: string;
+  /** Ventana de la consulta (fechas ISO) y su texto: "hechos recientes, 06/11 a 06/12/2026". */
+  periodo: { desde: string; hasta: string; texto: string };
+  radio_m: number;
+  /** Hechos en el radio y la ventana (uno por suceso). */
+  total: number;
+  /** De esos, los parecidos al tipo del incidente: los que cuentan para el término historial. */
+  parecidos: number;
+  /** Grupos por coordenada (3 decimales), los 40 más cercanos al origen. `n`: hechos en el punto; `tipos`: los 2 más frecuentes. */
+  puntos: { lat: number; lon: number; n: number; tipos: string[]; ultima: string }[];
+  limites: string;
+  simulado: false;
+}
+
+/**
+ * El plan de despliegue del turno que dio los sectores de la flota (#30) y el daño esperado del
+ * sector del caso (#26), con su fuente y período de Ley STOP.
+ */
+export interface ContextoPlanCaso {
+  plan_id: string;
+  /** "Carabineros de Chile (Ley STOP), semanas 47 a 48/2026". */
+  fuente: string;
+  /** "semanas 47 a 48/2026". */
+  periodo: string;
+  /** Unidad vecinal del plan más cercana al origen, en su comuna. Null si la comuna no tiene plan. */
+  sector: {
+    id: string;
+    nombre: string;
+    comuna: CodigoComuna;
+    /** Daño esperado del sector en el período del plan (casos × gravedad). */
+    dano_esperado: number;
+    casos: number;
+    /** Móviles que el plan del turno pone en el sector. */
+    moviles_plan: number;
+    /** Distancia del origen al centro de la unidad vecinal, m. */
+    distancia_m: number;
+  } | null;
+  /** Fuente del reparto por sector (casos estimados por unidad vecinal). */
+  nota: string;
+  /** Las posiciones de la flota son simuladas; los totales por comuna son reales. */
+  simulado: boolean;
+}
+
+/**
  * Recorte del expediente para dibujar el caso (GET /api/incidentes/:id/caso). Lo visto (señales)
  * y lo previsto (rutas, zona, puntos). Sin patente, sin la ruta real del auto.
  */
@@ -1285,6 +1333,10 @@ export interface VistaCaso {
   /** true: posición de ahora (centrales); false: la del expediente (con `t` o sin centrales). */
   unidades_vivas: boolean;
   resultado: "atrapado" | "escapado" | null;
+  /** Hechos recientes cerca del origen (#26). Null sin origen o sin consultar. */
+  puntos_calientes: CapaPuntosCalientes | null;
+  /** Plan del turno: período de Ley STOP y daño esperado del sector (#26, #30). Null sin plan. */
+  contexto_plan: ContextoPlanCaso | null;
   fuente_tiempos: string;
   fuente: string;
   limites: string;
