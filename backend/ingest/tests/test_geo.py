@@ -102,7 +102,8 @@ def test_hechos_rows_carry_location():
     place = {"lat": -33.392, "lon": -70.581, "precision": "calle", "lugar": "Av. Vitacura"}
     fila = filas_hechos([row], {}, {}, {"a|vitacura": place})[0]
     assert len(fila) == len(COLUMNS.split(","))
-    assert fila[-4:] == (-33.392, -70.581, "Av. Vitacura", "calle")
+    assert fila[11:15] == (-33.392, -70.581, "Av. Vitacura", "calle")
+    assert fila[15:] == (1, "prensa", "a")  # una mención, su fuente y la publicación
     # Sin ubicación: centinelas que el INSERT convierte en NULL
-    assert filas_hechos([row], {})[0][-4:] == (-999, -999, "", "")
+    assert filas_hechos([row], {})[0][11:15] == (-999, -999, "", "")
     assert insert_sql(ROWS_PER_INSERT).count("?") <= 100

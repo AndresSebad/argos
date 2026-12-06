@@ -26,6 +26,9 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS hechos (
     lon REAL,
     lugar TEXT,
     precision TEXT,
+    menciones INTEGER,
+    fuentes TEXT,
+    miembros TEXT,
     PRIMARY KEY (item_id, comuna_id, tipo)
 )"""
 
@@ -39,19 +42,24 @@ NEW_COLUMNS = {
     "lon": "REAL",
     "lugar": "TEXT",
     "precision": "TEXT",
+    # Un hecho puede tener varias publicaciones (ver pipeline/eventos.py)
+    "menciones": "INTEGER",
+    "fuentes": "TEXT",
+    "miembros": "TEXT",
 }
 COLUMNS = (
     "item_id, comuna_id, comuna, comuna_busqueda, tipo, fuente, gravedad, fecha, titulo, url, "
-    "texto, lat, lon, lugar, precision"
+    "texto, lat, lon, lugar, precision, menciones, fuentes, miembros"
 )
+NAMES = [c.strip() for c in COLUMNS.split(",")]
 # gravedad null se manda como -1, lat/lon null como -999 y textos vacíos como "": Pyodide
 # convierte None en `undefined`, que D1 rechaza
 ROW = (
     "(?, ?, ?, ?, ?, ?, NULLIF(?, -1), ?, ?, NULLIF(?, ''), NULLIF(?, ''), "
-    "NULLIF(?, -999), NULLIF(?, -999), NULLIF(?, ''), NULLIF(?, ''))"
+    "NULLIF(?, -999), NULLIF(?, -999), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?)"
 )
-# D1 acepta hasta 100 parámetros por sentencia: 6 filas x 15 columnas = 90
-ROWS_PER_INSERT = 6
+# D1 acepta hasta 100 parámetros por sentencia: 5 filas x 18 columnas = 90
+ROWS_PER_INSERT = 5
 NO_COORD = -999
 SOCIAL = {"x", "tiktok", "instagram", "facebook"}
 MAX_TITLE = 200
@@ -117,6 +125,39 @@ def filas_hechos(
                 place.get("lon", NO_COORD),
                 titulo_seguro(place.get("lugar"), MAX_PLACE),
                 place.get("precision") or "",
+                1,
+                row["source"],
+                row["item_id"],
             )
         )
     return filas
+
+
+def fila_a_hecho(fila: tuple[Any, ...]) -> dict[str, Any]:
+    """Tupla de `filas_hechos` -> dict para `eventos.agrupar`."""
+    hecho = dict(zip(NAMES, fila, strict=True))
+    hecho["fuentes"] = [x for x in str(hecho["fuentes"] or "").split(",") if x]
+    hecho["miembros"] = [x for x in str(hecho["miembros"] or "").split(",") if x]
+    for campo in ("lat", "lon"):
+        if hecho[campo] == NO_COORD:
+            hecho[campo] = None
+    return hecho
+
+
+def hecho_a_fila(hecho: dict[str, Any]) -> tuple[Any, ...]:
+    """Dict de `eventos.agrupar` -> tupla lista para insert_sql (sin None)."""
+    fila = []
+    for nombre in NAMES:
+        valor = hecho.get(nombre)
+        if nombre == "gravedad":
+            valor = -1 if valor is None else valor
+        elif nombre in ("lat", "lon"):
+            valor = NO_COORD if valor is None else valor
+        elif nombre in ("fuentes", "miembros"):
+            valor = ",".join(valor or [])
+        elif nombre == "menciones":
+            valor = valor or 1
+        elif valor is None:
+            valor = ""
+        fila.append(valor)
+    return tuple(fila)

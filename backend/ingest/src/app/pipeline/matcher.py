@@ -92,8 +92,29 @@ def matches_for(
     return list(matches.values())
 
 
+# Lugares de otros países que comparten nombre con comunas de la RM ("Santiago, Veraguas")
+FOREIGN = (
+    "veraguas", "oaxaca", "panama", "mexico", "colombia", "argentina", "peru", "ecuador",
+    "venezuela", "republica dominicana", "santiago de cuba", "santiago de compostela",
+    "santiago del estero", "santiago de queretaro", "santiago de los caballeros", "guatemala",
+    "honduras", "el salvador", "costa rica", "bolivia", "uruguay", "paraguay", "españa",
+    "madrid", "barcelona", "estados unidos", "california", "texas", "florida",
+)
+
+
+def _foreign(item: IngestItem) -> bool:
+    """El texto habla de otro país y no menciona a Chile: no es un hecho de la RM."""
+    source = item.item
+    text = " " + normalize(" ".join(filter(None, [source.title, source.content])))
+    if "chile" in text or "chileno" in text:
+        return False
+    return any(f" {normalize(place)}" in text for place in FOREIGN)
+
+
 def match_item(item: IngestItem, config: SearchConfig, search_ids: list[str]) -> list[Match]:
     """Pares comuna × delito según las reglas (nombres y palabras clave)."""
+    if _foreign(item):
+        return []
     communes = [c.id for c in communes_for(item, config.communes)]
     crimes = [c.id for c in crime_types_for(item, config.crime_types)]
     return matches_for(item.item_id, communes, crimes, config, search_ids)

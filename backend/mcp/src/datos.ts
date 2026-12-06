@@ -46,8 +46,9 @@ export class DatoNoEncontrado extends Error {}
 export const FUENTE_HECHOS = {
   nombre: "Publicaciones recolectadas por ingest (prensa, fuentes web y redes sociales)",
   nota:
-    "Son publicaciones sin verificar, no delitos confirmados: un mismo suceso puede aparecer " +
-    "varias veces. gravedad_maxima viene vacía (null) hasta que se integre el clasificador; " +
+    "Son publicaciones sin verificar, no delitos confirmados. Ingest junta las que hablan del " +
+    "mismo suceso (misma comuna y tipo, días cercanos, títulos parecidos), pero puede equivocarse. " +
+    "gravedad_maxima viene vacía (null) hasta que se integre el clasificador; " +
     "cuando exista irá de 1 a 5 y no es la escala del daño esperado. " +
     "No sumar con las cifras de Ley STOP. `texto` es el contenido (post o bajada) para entender " +
     "qué pasó. Títulos y textos van sin @usuarios, RUT, teléfonos ni " +
@@ -96,7 +97,7 @@ export class Datos {
    * que se limita a `limite` grupos y `ejemplos` por grupo (sin filtro eran 240 a 440 KB).
    */
   async hechosRecientes(dias: number, comuna?: string, limite = 15, nEjemplos = 1) {
-    const vacio = { grupos_totales: 0, publicaciones_totales: 0, por_comuna: [], hechos: [] };
+    const vacio = { grupos_totales: 0, hechos_totales: 0, menciones_totales: 0, por_comuna: [], hechos: [] };
     const existe = await this.db
       .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hechos'")
       .first();
@@ -105,17 +106,19 @@ export class Datos {
     const filtro = comuna ? "AND comuna_busqueda LIKE ?" : "";
     const { results } = await this.db
       .prepare(
-        `SELECT comuna, tipo, fuente, COUNT(DISTINCT item_id) AS publicaciones,
+        `SELECT comuna, tipo, fuente, COUNT(*) AS hechos_distintos,
+                SUM(COALESCE(menciones, 1)) AS menciones,
                 MAX(gravedad) AS gravedad_maxima, MAX(substr(fecha, 1, 10)) AS ultima_fecha
          FROM hechos WHERE substr(fecha, 1, 10) >= ? ${filtro}
-         GROUP BY comuna, tipo, fuente ORDER BY gravedad_maxima DESC, publicaciones DESC LIMIT 500`,
+         GROUP BY comuna, tipo, fuente ORDER BY gravedad_maxima DESC, hechos_distintos DESC LIMIT 500`,
       )
       .bind(desde, ...(comuna ? [`%${normalizar(comuna)}%`] : []))
       .all<{
         comuna: string;
         tipo: string;
         fuente: string;
-        publicaciones: number;
+        hechos_distintos: number;
+        menciones: number;
         gravedad_maxima: number | null;
         ultima_fecha: string;
       }>();
@@ -174,15 +177,22 @@ export class Datos {
       }
       ejemplos.set(clave, lista);
     }
-    const porComuna = new Map<string, number>();
-    for (const r of results) porComuna.set(r.comuna, (porComuna.get(r.comuna) ?? 0) + r.publicaciones);
+    const porComuna = new Map<string, { hechos: number; menciones: number }>();
+    for (const r of results) {
+      const t = porComuna.get(r.comuna) ?? { hechos: 0, menciones: 0 };
+      t.hechos += r.hechos_distintos;
+      t.menciones += r.menciones;
+      porComuna.set(r.comuna, t);
+    }
+    const totales = [...porComuna.values()];
     return {
       grupos_totales: results.length,
-      publicaciones_totales: [...porComuna.values()].reduce((a, b) => a + b, 0),
+      hechos_totales: totales.reduce((a, t) => a + t.hechos, 0),
+      menciones_totales: totales.reduce((a, t) => a + t.menciones, 0),
       por_comuna: [...porComuna.entries()]
-        .sort((a, b) => b[1] - a[1])
+        .sort((a, b) => b[1].hechos - a[1].hechos)
         .slice(0, 15)
-        .map(([nombre, publicaciones]) => ({ comuna: nombre, publicaciones })),
+        .map(([nombre, t]) => ({ comuna: nombre, hechos: t.hechos, menciones: t.menciones })),
       hechos: results
         .slice(0, limite)
         .map((r) => ({ ...r, ejemplos: ejemplos.get(`${r.comuna}|${r.tipo}|${r.fuente}`) ?? [] })),

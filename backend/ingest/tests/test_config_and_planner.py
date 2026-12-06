@@ -11,7 +11,9 @@ SOURCES = ["cmf", "csirt", "fiscalia", "prensa", "transporte_informa"]
 
 
 def test_seed_is_valid(config):
-    config.check_sources({*SOURCES, "google_news", "x", "tiktok", "instagram", "facebook"})
+    config.check_sources(
+        {*SOURCES, "google_news", "x", "x_recientes", "tiktok", "instagram", "facebook"}
+    )
     assert {c.id for c in config.communes} >= {"las-condes", "cerrillos"}
 
 
@@ -65,10 +67,11 @@ def test_query_sources_are_batched_and_rotated(config):
         search.sources = ["fiscalia"]
     plan = build_plan(config, PlanState(), ["fiscalia"], NOW)
     queries = [t for t in plan.tasks if t.kind == "query"]
-    # 52 comunas x 8 delitos = 416 combinaciones en lotes de 3 sin mezclar comunas (3+3+2)
+    # Todas las comunas x todos los delitos, en lotes de 3 sin mezclar comunas
+    total = len(config.communes) * len(config.crime_types)
     assert len(queries) == 2
     assert sum(len(t.combos) for t in queries) == 6
-    assert plan.skipped_combos["fiscalia"] == 410
+    assert plan.skipped_combos["fiscalia"] == total - 6
     # Primero las comunas de prioridad 1 (D23)
     first = {c.commune_id for t in queries for c in t.combos}
     assert first <= {"las-condes", "vitacura", "lo-barnechea", "providencia"}
@@ -111,11 +114,13 @@ def test_disabled_social_search_costs_nothing(config):
 def test_query_batches_never_mix_communes(config):
     plan = build_plan(config, PlanState(), ["google_news"], NOW, force=True)
     queries = [t for t in plan.tasks if t.source == "google_news"]
-    # 52 comunas x 8 delitos en lotes de 4: dos consultas por comuna, todas en una corrida
-    assert len(queries) == 104
+    # Todas las comunas x todos los delitos en lotes de 4, sin mezclar comunas
+    por_comuna = -(-len(config.crime_types) // 4)
+    assert len(queries) == len(config.communes) * por_comuna
+    assert len(queries) <= config.sources["google_news"].max_queries_per_run
     assert "google_news" not in plan.skipped_combos
     assert all(len({c.commune_id for c in t.combos}) == 1 for t in queries)
-    assert {c.commune_id for t in queries[:8] for c in t.combos} == {
+    assert {c.commune_id for t in queries[: 4 * por_comuna] for c in t.combos} == {
         "las-condes",
         "vitacura",
         "lo-barnechea",

@@ -54,7 +54,7 @@ class SourcePolicy(BaseModel):
     # feed: la fuente trae lo último publicado y se filtra en memoria (una descarga por corrida)
     # query: la fuente tiene buscador; se consulta por lotes de combinaciones
     mode: Literal["feed", "query"] = "feed"
-    max_queries_per_run: int = Field(default=10, ge=1, le=150)
+    max_queries_per_run: int = Field(default=10, ge=1, le=500)
     combos_per_query: int = Field(default=8, ge=1)
     lookback_hours: int = Field(default=48, ge=1)
     limit: int = Field(default=200, ge=1, le=1000)

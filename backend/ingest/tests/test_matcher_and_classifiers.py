@@ -32,6 +32,9 @@ def test_declared_commune_and_coordinates(config):
 
 
 def test_search_limits_crime_types(config):
+    for search in config.searches:
+        if search.id == "rm-violentos":
+            search.crime_types = ["homicidio", "disparos", "robo-vehiculo", "robo-violento"]
     item = wrap(make_item("fiscalia", "Robo en casa en Cerrillos"))
     assert match_item(item, config, ["rm-violentos"]) == []
     assert match_item(item, config, ["rm-propiedad-vial"])[0].crime_type_id == "robo-domicilio"
@@ -130,3 +133,15 @@ def test_homonyms_are_not_the_commune(config):
     assert ids("Balacera en discoteca de Santiago de Chile") == set()
     # El nombre sigue contando si además aparece solo
     assert ids("Desde San Pedro de la Paz a San Pedro: robo de auto") == {"san-pedro"}
+
+
+def test_foreign_places_are_not_matched(config):
+    from tests.conftest import make_item
+
+    ingest = lambda t: IngestItem(
+        item_id=t, run_id="r", ingested_at=NOW, content_hash="h", item=make_item("x", t)
+    )
+    panama = ingest("Docente asesinada a balazos en Santiago, provincia de Veraguas")
+    chile = ingest("Balacera en Santiago deja un herido en el centro")
+    assert match_item(panama, config, ["rm-violentos"]) == []
+    assert match_item(chile, config, ["rm-violentos"]) != []

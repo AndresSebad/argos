@@ -409,8 +409,10 @@ export function crearServidor(env: Env): McpServer {
     {
       title: "Publicaciones recientes sobre delitos",
       description:
-        "Cuántas publicaciones recientes (fuentes web y redes sociales) mencionan cada tipo de " +
-        "hecho por comuna. No son delitos confirmados ni cifras oficiales: no sumarlas con Ley " +
+        "Hechos recientes publicados en prensa, fuentes web y redes sociales, por comuna y tipo. " +
+        "Cada hecho junta las publicaciones que hablan de lo mismo: `hechos_distintos` cuenta " +
+        "sucesos y `menciones` cuántas publicaciones los citan (un mismo robo sale en varios " +
+        "medios; cuenta sucesos, no menciones). No son delitos confirmados ni cifras oficiales: no sumarlas con Ley " +
         "STOP. Devuelve un resumen acotado: los grupos (comuna × tipo × fuente) más relevantes, " +
         "`por_comuna` con las 15 comunas con más publicaciones y `grupos_totales` para saber si " +
         "hay más (pide una comuna o sube `limite`). Cada grupo trae ejemplos (título sin datos personales; enlace " +

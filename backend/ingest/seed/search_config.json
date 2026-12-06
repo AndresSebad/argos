@@ -654,16 +654,13 @@
       "keywords": [
         "desordenes",
         "barricada",
-        "incendio",
         "riña",
         "rina",
         "barricadas",
         "desorden",
         "disturbios",
         "enfrentamiento",
-        "enfrentamientos",
-        "incendio intencional",
-        "quema de"
+        "enfrentamientos"
       ],
       "category": "orden_publico",
       "base_severity": 2,
@@ -672,6 +669,558 @@
         "riña",
         "disturbios"
       ]
+    },
+    {
+      "id": "violencia-intrafamiliar",
+      "name": "Violencia intrafamiliar",
+      "keywords": [
+        "violencia intrafamiliar",
+        "vif",
+        "maltrato",
+        "violencia de genero",
+        "golpeo a su pareja",
+        "agresion a su pareja",
+        "agredio a su pareja",
+        "violencia domestica",
+        "medida cautelar por violencia"
+      ],
+      "search_terms": [
+        "intrafamiliar",
+        "maltrato",
+        "pareja"
+      ],
+      "category": "violento",
+      "base_severity": 4
+    },
+    {
+      "id": "delito-sexual",
+      "name": "Delitos sexuales",
+      "keywords": [
+        "violacion",
+        "violado",
+        "violada",
+        "abuso sexual",
+        "abusos sexuales",
+        "agresion sexual",
+        "acoso sexual",
+        "abuso de menores",
+        "abusador sexual",
+        "violador"
+      ],
+      "search_terms": [
+        "violacion",
+        "abuso sexual"
+      ],
+      "category": "violento",
+      "base_severity": 5
+    },
+    {
+      "id": "lesiones",
+      "name": "Lesiones y agresiones",
+      "keywords": [
+        "lesiones",
+        "lesionado",
+        "lesionada",
+        "agresion",
+        "agredido",
+        "agredida",
+        "golpiza",
+        "golpeado",
+        "golpeada",
+        "brutal paliza",
+        "paliza",
+        "herido con arma blanca",
+        "herido grave",
+        "riña con heridos"
+      ],
+      "search_terms": [
+        "agresion",
+        "golpiza",
+        "lesionado"
+      ],
+      "category": "violento",
+      "base_severity": 3
+    },
+    {
+      "id": "amenazas",
+      "name": "Amenazas",
+      "keywords": [
+        "amenaza",
+        "amenazas",
+        "amenazo",
+        "amenazado",
+        "amenazada",
+        "amenazas de muerte",
+        "amenaza con arma"
+      ],
+      "search_terms": [
+        "amenazas",
+        "amenazo"
+      ],
+      "category": "violento",
+      "base_severity": 3
+    },
+    {
+      "id": "armas",
+      "name": "Armas",
+      "keywords": [
+        "porte ilegal de armas",
+        "tenencia ilegal de armas",
+        "ley de control de armas",
+        "armas incautadas",
+        "incautan armas",
+        "armamento",
+        "arma de fuego incautada",
+        "arma hechiza",
+        "arma a fogueo",
+        "incautacion de armas"
+      ],
+      "search_terms": [
+        "armas",
+        "armamento"
+      ],
+      "category": "violento",
+      "base_severity": 4
+    },
+    {
+      "id": "robo-sorpresa",
+      "name": "Robo por sorpresa",
+      "keywords": [
+        "robo por sorpresa",
+        "carterazo",
+        "carterazos",
+        "arrebato",
+        "arrebatan",
+        "robo de celular",
+        "robo de telefono",
+        "robo de cartera",
+        "robo de mochila",
+        "robo de bolso",
+        "robo de notebook",
+        "lanzazos"
+      ],
+      "search_terms": [
+        "carterazo",
+        "sorpresa",
+        "celular"
+      ],
+      "category": "propiedad",
+      "base_severity": 3
+    },
+    {
+      "id": "hurto",
+      "name": "Hurto",
+      "keywords": [
+        "hurto",
+        "hurtos",
+        "hurtaron",
+        "hurto de",
+        "carterista",
+        "carteristas",
+        "robo de bicicleta",
+        "robo de bici",
+        "robo de especies",
+        "robo de mercaderia"
+      ],
+      "search_terms": [
+        "hurto",
+        "carterista"
+      ],
+      "category": "propiedad",
+      "base_severity": 2
+    },
+    {
+      "id": "robo-fuerza",
+      "name": "Robo con fuerza",
+      "keywords": [
+        "robo con fuerza",
+        "robo de cables",
+        "robo de cobre",
+        "robo de neumaticos",
+        "robo de ruedas",
+        "robo de accesorios",
+        "robo en lugar no habitado",
+        "robo en bodega",
+        "robo a bodega",
+        "robo de materiales",
+        "robo en obra",
+        "robo en colegio",
+        "robo en iglesia",
+        "robo en oficina",
+        "portonazo a bodega"
+      ],
+      "search_terms": [
+        "cables",
+        "neumaticos",
+        "bodega"
+      ],
+      "category": "propiedad",
+      "base_severity": 3
+    },
+    {
+      "id": "receptacion",
+      "name": "Receptación",
+      "keywords": [
+        "receptacion",
+        "receptador",
+        "receptadores",
+        "especies robadas",
+        "venta de especies robadas",
+        "mercaderia robada",
+        "taller de desarme",
+        "desarmaduria",
+        "vehiculos robados incautados"
+      ],
+      "search_terms": [
+        "receptacion",
+        "desarmaduria"
+      ],
+      "category": "propiedad",
+      "base_severity": 2
+    },
+    {
+      "id": "drogas",
+      "name": "Drogas",
+      "keywords": [
+        "narcotrafico",
+        "microtrafico",
+        "trafico de drogas",
+        "droga incautada",
+        "incautan droga",
+        "narcotraficante",
+        "plantacion de marihuana",
+        "clorhidrato de cocaina",
+        "pasta base",
+        "cargamento de droga",
+        "banda narco",
+        "narcoterrorismo",
+        "punto de venta de droga",
+        "narcotraficantes"
+      ],
+      "search_terms": [
+        "narcotrafico",
+        "microtrafico",
+        "droga"
+      ],
+      "category": "otro",
+      "base_severity": 3
+    },
+    {
+      "id": "secuestro",
+      "name": "Secuestro",
+      "keywords": [
+        "secuestro",
+        "secuestrado",
+        "secuestrada",
+        "secuestros",
+        "secuestro extorsivo",
+        "privacion de libertad",
+        "sustraccion de menores",
+        "rapto",
+        "extorsion",
+        "cobro de cupos"
+      ],
+      "search_terms": [
+        "secuestro",
+        "extorsion"
+      ],
+      "category": "violento",
+      "base_severity": 5
+    },
+    {
+      "id": "incendio",
+      "name": "Incendios",
+      "keywords": [
+        "incendio",
+        "incendios",
+        "incendio estructural",
+        "incendio en vivienda",
+        "incendio intencional",
+        "incendio forestal",
+        "siniestro",
+        "bomberos",
+        "incendio en bodega",
+        "incendio en edificio",
+        "quema de"
+      ],
+      "search_terms": [
+        "incendio",
+        "bomberos"
+      ],
+      "category": "otro",
+      "base_severity": 3
+    },
+    {
+      "id": "explosivos",
+      "name": "Explosivos",
+      "keywords": [
+        "artefacto explosivo",
+        "explosivo",
+        "explosion",
+        "bomba molotov",
+        "molotov",
+        "bomba",
+        "atentado explosivo",
+        "detonacion",
+        "fuegos artificiales ilegales",
+        "coctel molotov"
+      ],
+      "search_terms": [
+        "explosivo",
+        "molotov"
+      ],
+      "category": "violento",
+      "base_severity": 4
+    },
+    {
+      "id": "estafa",
+      "name": "Estafas y fraudes",
+      "keywords": [
+        "estafa",
+        "estafas",
+        "estafador",
+        "estafadores",
+        "fraude",
+        "fraudes",
+        "fraude telefonico",
+        "phishing",
+        "suplantacion de identidad",
+        "estafa piramidal",
+        "estafa del cariño",
+        "clonacion de tarjetas",
+        "falsificacion"
+      ],
+      "search_terms": [
+        "estafa",
+        "fraude"
+      ],
+      "category": "fraude",
+      "base_severity": 2
+    },
+    {
+      "id": "ciberdelito",
+      "name": "Ciberdelitos",
+      "keywords": [
+        "ciberataque",
+        "hackeo",
+        "hackeado",
+        "robo de datos",
+        "ciberdelito",
+        "delito informatico",
+        "ransomware",
+        "filtracion de datos",
+        "cuenta hackeada"
+      ],
+      "search_terms": [
+        "hackeo",
+        "ciberataque"
+      ],
+      "category": "ciber",
+      "base_severity": 2
+    },
+    {
+      "id": "danos",
+      "name": "Daños y vandalismo",
+      "keywords": [
+        "danos",
+        "vandalismo",
+        "vandalos",
+        "destrozos",
+        "grafiti",
+        "graffiti",
+        "rayados",
+        "danos a la propiedad",
+        "dano a la propiedad",
+        "daño",
+        "daños",
+        "destruyeron",
+        "vandalizaron",
+        "saqueo de"
+      ],
+      "search_terms": [
+        "vandalismo",
+        "destrozos"
+      ],
+      "category": "orden_publico",
+      "base_severity": 1
+    },
+    {
+      "id": "consumo-via-publica",
+      "name": "Consumo de alcohol y drogas",
+      "keywords": [
+        "consumo de alcohol",
+        "consumo de drogas",
+        "consumo de alcohol en la via publica",
+        "ebrio",
+        "borracho",
+        "conduccion en estado de ebriedad",
+        "manejaba ebrio",
+        "fiesta clandestina",
+        "carrete clandestino",
+        "beber en la calle",
+        "alcotest",
+        "ebriedad"
+      ],
+      "search_terms": [
+        "ebrio",
+        "ebriedad",
+        "clandestina"
+      ],
+      "category": "orden_publico",
+      "base_severity": 1
+    },
+    {
+      "id": "incivilidades",
+      "name": "Incivilidades",
+      "keywords": [
+        "comercio ambulante",
+        "comercio ilegal",
+        "ruidos molestos",
+        "ocupacion ilegal",
+        "toma de terreno",
+        "usurpacion",
+        "okupa",
+        "okupas",
+        "campamento ilegal",
+        "situacion de calle",
+        "basura",
+        "microbasural",
+        "picada",
+        "carreras clandestinas",
+        "fuegos artificiales"
+      ],
+      "search_terms": [
+        "comercio ambulante",
+        "usurpacion",
+        "toma"
+      ],
+      "category": "orden_publico",
+      "base_severity": 1
+    },
+    {
+      "id": "desorden-publico",
+      "name": "Desórdenes públicos",
+      "keywords": [
+        "desordenes publicos",
+        "manifestacion violenta",
+        "manifestantes",
+        "marcha",
+        "corte de calle",
+        "corte de ruta",
+        "protesta",
+        "encapuchados",
+        "saqueos",
+        "turba",
+        "enfrentamiento con carabineros",
+        "detenidos en marcha",
+        "bloqueo de calles",
+        "toma de colegio",
+        "evasion masiva"
+      ],
+      "search_terms": [
+        "desordenes",
+        "encapuchados",
+        "manifestantes"
+      ],
+      "category": "orden_publico",
+      "base_severity": 2
+    },
+    {
+      "id": "robo-otros",
+      "name": "Robos (general)",
+      "keywords": [
+        "robo",
+        "robos",
+        "robaron",
+        "robado",
+        "robada",
+        "ladron",
+        "ladrones",
+        "delincuentes",
+        "delincuente",
+        "delincuencia",
+        "antisociales",
+        "banda delictual",
+        "portonazo fallido"
+      ],
+      "search_terms": [
+        "robo",
+        "delincuentes"
+      ],
+      "category": "propiedad",
+      "base_severity": 2
+    },
+    {
+      "id": "persecucion",
+      "name": "Persecución policial",
+      "keywords": [
+        "persecucion policial",
+        "persecucion",
+        "fuga de delincuentes",
+        "delincuentes en fuga",
+        "mega operativo",
+        "operativo policial",
+        "allanamiento",
+        "allanamientos",
+        "detenidos tras persecucion",
+        "control policial",
+        "fiscalizacion"
+      ],
+      "search_terms": [
+        "persecucion",
+        "allanamiento"
+      ],
+      "category": "violento",
+      "base_severity": 3
+    },
+    {
+      "id": "menores",
+      "name": "Menores y adolescentes",
+      "keywords": [
+        "menor de edad",
+        "menores de edad",
+        "adolescente detenido",
+        "menor baleado",
+        "nina",
+        "nino herido",
+        "menor agredido",
+        "menor desaparecido",
+        "presuntamente desaparecido",
+        "desaparicion",
+        "desaparecido",
+        "desaparecida",
+        "se busca"
+      ],
+      "search_terms": [
+        "desaparicion",
+        "menor de edad"
+      ],
+      "category": "otro",
+      "base_severity": 3
+    },
+    {
+      "id": "accidente-grave",
+      "name": "Accidentes graves",
+      "keywords": [
+        "accidente grave",
+        "accidente fatal",
+        "volcamiento",
+        "atropello fatal",
+        "persecucion y choque",
+        "choque en cadena",
+        "peaton atropellado",
+        "motociclista fallecido",
+        "ciclista atropellado",
+        "accidente de moto",
+        "accidente en autopista",
+        "fallecido en accidente"
+      ],
+      "search_terms": [
+        "accidente fatal",
+        "atropello fatal"
+      ],
+      "category": "vial",
+      "base_severity": 3
     }
   ],
   "searches": [
@@ -712,10 +1261,7 @@
         "*"
       ],
       "crime_types": [
-        "homicidio",
-        "disparos",
-        "robo-vehiculo",
-        "robo-violento"
+        "*"
       ],
       "sources": [
         "*"
@@ -729,14 +1275,13 @@
         "*"
       ],
       "crime_types": [
-        "robo-domicilio",
-        "robo-comercio",
-        "accidente-vial",
-        "desorden"
+        "*"
       ],
       "sources": [
         "fiscalia",
-        "transporte_informa"
+        "transporte_informa",
+        "x_recientes",
+        "prensa"
       ],
       "every_minutes": 60,
       "enabled": true
@@ -810,10 +1355,15 @@
     },
     "google_news": {
       "mode": "query",
-      "max_queries_per_run": 120,
+      "max_queries_per_run": 450,
       "combos_per_query": 4,
       "lookback_hours": 720,
       "limit": 100
+    },
+    "x_recientes": {
+      "mode": "feed",
+      "lookback_hours": 72,
+      "limit": 600
     }
   }
 }
