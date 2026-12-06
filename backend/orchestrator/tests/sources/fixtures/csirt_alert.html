@@ -1,0 +1,1308 @@
+<!doctype html>
+
+
+
+
+
+
+<html lang="es">
+
+<head>
+    
+    <meta charset="utf-8">
+    <title>CorreosChile - Campaña Fraudulenta - CSIRT Nacional</title>
+
+    <meta name="viewport" content="width=device-width, initial-scale=0.8">
+    <link rel="shortcut icon" type="image/x-icon" href="https://static.anci.gob.cl/img/favicon.ico" />
+    
+
+<style type="text/css">@font-face {font-family:'Signika';font-style:normal;font-weight:300;src:url(/cf-fonts/s/signika/5.2.8/latin-ext/300/normal.woff2);unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;font-display:swap;}@font-face {font-family:'Signika';font-style:normal;font-weight:300;src:url(/cf-fonts/s/signika/5.2.8/latin/300/normal.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap;}@font-face {font-family:'Signika';font-style:normal;font-weight:300;src:url(/cf-fonts/s/signika/5.2.8/vietnamese/300/normal.woff2);unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;font-display:swap;}@font-face {font-family:'Signika';font-style:normal;font-weight:400;src:url(/cf-fonts/s/signika/5.2.8/latin-ext/400/normal.woff2);unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;font-display:swap;}@font-face {font-family:'Signika';font-style:normal;font-weight:400;src:url(/cf-fonts/s/signika/5.2.8/latin/400/normal.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap;}@font-face {font-family:'Signika';font-style:normal;font-weight:400;src:url(/cf-fonts/s/signika/5.2.8/vietnamese/400/normal.woff2);unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;font-display:swap;}</style>
+<link rel="stylesheet" href="https://static.anci.gob.cl/css/simple-datatables.css" type="text/css">
+<link rel="stylesheet" href="https://static.anci.gob.cl/css/lightbox.min.css" type="text/css" />
+<link rel="stylesheet" href="https://static.anci.gob.cl/css/choices.min.css" type="text/css" />
+<link rel="stylesheet" href="https://static.anci.gob.cl/css/glide.core.min.css" type="text/css" />
+<link rel="stylesheet" href="https://static.anci.gob.cl/css/main.css" type="text/css" />
+    
+
+<meta name="description" content="Se trata de una página web falsa que se hace pasar por CorreosChile para robar datos de usuarios, utilizando sin autorización los logos e imagen corporativa de…">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="keywords" content="Falsificacion de registro, Correos Chile, Alerta, CorreosChile, No Caigas, Phishing, Fraude">
+<link rel="canonical" href="http://csirt.gob.cl/alertas/acf26-00188/">
+
+
+
+<meta property="og:site_name" content="CSIRT Nacional">
+<meta property="og:locale" content="es_CL">
+<meta property="og:type" content="article">
+<meta property="og:title" content="CorreosChile - Campaña Fraudulenta">
+<meta property="og:description" content="Se trata de una página web falsa que se hace pasar por CorreosChile para robar datos de usuarios, utilizando sin autorización los logos e imagen corporativa de…">
+<meta property="og:url" content="http://csirt.gob.cl/alertas/acf26-00188/">
+
+<meta property="og:image" content="https://media.anci.gob.cl/images/AC_wl8lfcI.2e16d0ba.fill-1200x630-c75.format-jpeg.jpegquality-85.jpg">
+<meta property="og:image:secure_url" content="https://media.anci.gob.cl/images/AC_wl8lfcI.2e16d0ba.fill-1200x630-c75.format-jpeg.jpegquality-85.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CorreosChile - Campaña Fraudulenta">
+
+
+<meta property="article:published_time" content="2026-02-05T09:17:00-03:00">
+<meta property="article:modified_time" content="2026-02-05T11:37:03.100337-03:00">
+<meta property="article:section" content="Alertas">
+
+<meta property="article:tag" content="Falsificacion de registro"><meta property="article:tag" content="Correos Chile"><meta property="article:tag" content="Alerta"><meta property="article:tag" content="CorreosChile"><meta property="article:tag" content="No Caigas"><meta property="article:tag" content="Phishing"><meta property="article:tag" content="Fraude">
+
+
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ancichile">
+<meta name="twitter:title" content="CorreosChile - Campaña Fraudulenta">
+<meta name="twitter:description" content="Se trata de una página web falsa que se hace pasar por CorreosChile para robar datos de usuarios, utilizando sin autorización los logos e imagen corporativa de…">
+
+<meta name="twitter:image" content="https://media.anci.gob.cl/images/AC_wl8lfcI.2e16d0ba.fill-1200x630-c75.format-jpeg.jpegquality-85.jpg">
+<meta name="twitter:image:alt" content="CorreosChile - Campaña Fraudulenta">
+
+
+<meta name="twitter:label1" content="Publicado">
+<meta name="twitter:data1" content="5 de febrero de 2026">
+
+
+
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "http://csirt.gob.cl/#organization", "name": "CSIRT Nacional", "url": "http://csirt.gob.cl/", "sameAs": ["https://www.facebook.com/ancichile", "https://www.instagram.com/ancichile", "https://bsky.app/profile/anci.gob.cl"], "contactPoint": {"@type": "ContactPoint", "contactType": "customer support", "email": "ayuda@anci.gob.cl", "telephone": "1510"}}, {"@type": "WebSite", "@id": "http://csirt.gob.cl/#website", "url": "http://csirt.gob.cl/", "name": "CSIRT Nacional", "publisher": {"@id": "http://csirt.gob.cl/#organization"}, "inLanguage": "es-CL"}, {"@id": "http://csirt.gob.cl/alertas/acf26-00188/#main", "url": "http://csirt.gob.cl/alertas/acf26-00188/", "name": "CorreosChile - Campaña Fraudulenta", "description": "Se trata de una página web falsa que se hace pasar por CorreosChile para robar datos de usuarios, utilizando sin autorización los logos e imagen corporativa de…", "inLanguage": "es-CL", "image": {"@type": "ImageObject", "url": "https://media.anci.gob.cl/images/AC_wl8lfcI.2e16d0ba.fill-1200x630-c75.format-jpeg.jpegquality-85.jpg", "width": 1200, "height": 630}, "@type": "Article", "headline": "CorreosChile - Campaña Fraudulenta", "alternativeHeadline": "ACF26-00188", "datePublished": "2026-02-05T12:17:00+00:00", "dateModified": "2026-02-05T14:37:03.100337+00:00", "author": [{"@id": "http://csirt.gob.cl/#organization"}], "publisher": {"@id": "http://csirt.gob.cl/#organization"}, "mainEntityOfPage": "http://csirt.gob.cl/alertas/acf26-00188/", "articleSection": "Alertas", "keywords": "Falsificacion de registro, Correos Chile, Alerta, CorreosChile, No Caigas, Phishing, Fraude"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "CSIRT Nacional", "item": "http://csirt.gob.cl/"}, {"@type": "ListItem", "position": 2, "name": "Alertas", "item": "http://csirt.gob.cl/alertas/"}, {"@type": "ListItem", "position": 3, "name": "CorreosChile - Campaña Fraudulenta", "item": "http://csirt.gob.cl/alertas/acf26-00188/"}]}]}</script>
+
+
+
+
+    
+</head>
+
+<body class="bg-slate-100 print:bg-white">
+    
+    
+    
+
+
+
+
+
+<nav class="bg-blue-950 z-50 print:hidden flex flex-row items-center drop-shadow-lg">
+    <div>
+        <a href="https://www.gob.cl" target="_blank">
+            <svg class="w-20 mx-3 mb-2 text-white" viewBox="0 0 186 67.983353" version="1.1"
+                xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg">
+                <path style="fill:currentColor;stroke-width:0.489821"
+                    d="m 36.64331,30.516103 c -0.566706,0 -1.02652,0.462425 -1.02652,1.034174 0,0.312212 0.141334,0.589112 0.359713,0.779696 l -0.332926,1.23412 h -0.0067 v 4.302202 h -5.323934 l -0.324316,-1.204463 c 0.284507,-0.18361 0.474515,-0.502997 0.474515,-0.868668 0,-0.570974 -0.459814,-1.035131 -1.02652,-1.035131 -0.566707,0 -1.025564,0.464157 -1.025564,1.035131 0,0.312986 0.14019,0.588929 0.357799,0.77874 l -0.349189,1.294391 H 22.93979 l -0.327186,-1.21403 c 0.27451,-0.185936 0.456338,-0.501179 0.456338,-0.859101 0,-0.570974 -0.459626,-1.035131 -1.025564,-1.035131 -0.566708,0 -1.026522,0.464157 -1.026522,1.035131 0,0.320735 0.148372,0.604058 0.375977,0.79309 l -0.345363,1.280041 h -5.479878 l -0.331969,-1.227424 c 0.265283,-0.18671 0.439117,-0.495534 0.439117,-0.845707 0,-0.570974 -0.458857,-1.035131 -1.025564,-1.035131 -0.566706,0 -1.02652,0.464157 -1.02652,1.035131 0,0.328484 0.154826,0.617452 0.393196,0.806484 l -0.341535,1.266647 H 8.2212255 L 7.8816032,36.606344 c 0.241446,-0.189032 0.3998933,-0.4816 0.3998933,-0.81318 0,-0.570974 -0.4598142,-1.035131 -1.0265204,-1.035131 -0.5667068,0 -1.0255638,0.464157 -1.0255638,1.035131 0,0.347851 0.1707944,0.651527 0.4314638,0.839011 l -0.3759762,1.391973 -0.0067,4.62269 H 5.4535427 v 2.457718 h 0.8246604 v 8.423591 H 5.4535427 v 2.458674 H 47.78101 v -9.247294 c 0,-1.834552 1.48181,-3.327342 3.303425,-3.327342 1.820841,0 3.301511,1.49279 3.301511,3.327342 v 9.247294 H 96.56034 v -2.458674 h -0.822743 v -8.423591 h 0.822743 v -2.457718 h -0.822743 v -4.568159 l -0.445816,-1.451288 c 0.256054,-0.188257 0.424768,-0.49025 0.424768,-0.834227 0,-0.570974 -0.459624,-1.035131 -1.025563,-1.035131 -0.567473,0 -1.026524,0.464157 -1.026524,1.035131 0,0.330806 0.157115,0.621274 0.397025,0.81031 l -0.341538,1.262821 h -5.377511 l -0.338667,-1.252297 c 0.2476,-0.189032 0.409461,-0.484606 0.409461,-0.820834 0,-0.570974 -0.459046,-1.035131 -1.026519,-1.035131 -0.565939,0 -1.025563,0.464157 -1.025563,1.035131 0,0.343203 0.167563,0.6431 0.422853,0.831357 l -0.334842,1.241774 h -5.479878 l -0.332922,-1.236034 c 0.258361,-0.187484 0.428594,-0.490793 0.428594,-0.837097 0,-0.570974 -0.45982,-1.035131 -1.026524,-1.035131 -0.566709,0 -1.026519,0.464157 -1.026519,1.035131 0,0.333132 0.159784,0.626057 0.402765,0.815094 l -0.338667,1.258037 h -5.479878 l -0.339623,-1.259951 c 0.240679,-0.189032 0.398935,-0.4816 0.398935,-0.81318 0,-0.570974 -0.459629,-1.035131 -1.025564,-1.035131 -0.567477,0 -1.026519,0.464157 -1.026519,1.035131 0,0.347851 0.171751,0.652301 0.43242,0.839011 l -0.331967,1.23412 h -5.333505 v -4.302202 h 0.0029 l -0.329101,-1.21977 c 0.228374,-0.189806 0.376932,-0.472537 0.376932,-0.794046 0,-0.571749 -0.45981,-1.034174 -1.026519,-1.034174 -0.566704,0 -1.026519,0.462425 -1.026519,1.034174 0,0.343977 0.170811,0.647883 0.427634,0.836141 l -0.317615,1.177675 h -7.630464 l -0.339622,-1.25995 c 0.200694,-0.188258 0.329101,-0.455599 0.329101,-0.753866 0,-0.571749 -0.45982,-1.034174 -1.026524,-1.034174 -0.566709,0 -1.025564,0.462425 -1.025564,1.034174 0,0.365671 0.190198,0.685241 0.475475,0.869624 l -0.309078,1.144192 h -7.885934 l -0.306138,-1.134625 c 0.295273,-0.180509 0.493648,-0.505776 0.493648,-0.879191 0,-0.571749 -0.45963,-1.034174 -1.025564,-1.034174 -0.567477,0 -1.02652,0.462425 -1.02652,1.034174 0,0.290522 0.120412,0.552031 0.311878,0.739515 l -0.343449,1.274301 h -7.630501 l -0.313791,-1.164282 c 0.268359,-0.185936 0.444857,-0.496261 0.444857,-0.849534 0,-0.571749 -0.459814,-1.034174 -1.026521,-1.034174 z m 3.097739,5.877858 h 2.938929 v 3.918572 h -2.938929 z m 9.306609,0 h 3.42875 v 3.918572 h -3.42875 z m 10.286248,0 h 2.938929 v 3.918572 H 59.333906 Z M 9.3721147,42.76164 h 2.9389293 v 3.918572 H 9.3721147 Z m 7.8371453,0 h 2.938929 v 3.918572 H 17.20926 Z m 7.347322,0 h 2.938929 v 3.918572 h -2.938929 z m 7.347323,0 h 2.938929 v 3.918572 h -2.938929 z m 7.837144,0 h 2.938929 v 3.918572 h -2.938929 z m 19.592857,0 h 2.938929 v 3.918572 h -2.938929 z m 7.837144,0 h 2.938929 v 3.918572 H 67.17105 Z m 6.857501,0 h 2.938929 v 3.918572 h -2.938929 z m 7.837144,0 h 2.938929 v 3.918572 h -2.938929 z m 7.837144,0 h 2.938929 v 3.918572 H 89.702839 Z M 9.3721147,49.619141 h 2.9389293 v 3.918572 H 9.3721147 Z m 7.8371453,0 h 2.938929 v 3.918572 H 17.20926 Z m 7.347322,0 h 2.938929 v 3.918572 h -2.938929 z m 7.347323,0 h 2.938929 v 3.918572 h -2.938929 z m 7.837144,0 h 2.938929 v 3.918572 h -2.938929 z m 19.592857,0 h 2.938929 v 3.918572 h -2.938929 z m 7.837144,0 h 2.938929 v 3.918572 H 67.17105 Z m 6.857501,0 h 2.938929 v 3.918572 h -2.938929 z m 7.837144,0 h 2.938929 v 3.918572 h -2.938929 z m 7.837144,0 h 2.938929 v 3.918572 h -2.938929 z"
+                    id="path1" />
+                <rect style="fill:#1669b1" width="82.78228" height="7.1168113" x="0.053252801" y="0.15691765"
+                    id="rect1" />
+                <rect style="fill:#e73b46" width="103.21772" height="7.1164546" x="82.835533" y="0.15709603"
+                    id="rect2" />
+                <path style="fill:currentColor"
+                    d="m 124.09157,45.961955 h -6.18305 l 0.22382,2.713828 h 2.57394 v 3.4972 c -0.89529,0.419664 -1.98641,0.587529 -3.18945,0.587529 -3.2454,0 -4.89608,-2.378096 -4.89608,-6.826534 0,-3.748999 1.53877,-6.239005 4.95204,-6.239005 1.90247,0 3.55315,0.475619 4.6163,1.203037 l 1.53877,-2.79776 c -1.48281,-0.951239 -3.35731,-1.650679 -6.21103,-1.650679 -5.8753,0 -8.75699,3.804954 -8.75699,9.540362 0,5.987206 2.88169,9.904071 8.50519,9.904071 2.32214,0 4.28058,-0.531575 6.82654,-1.678657 z m 8.86888,-4.336528 c -4.19664,0 -6.43485,3.077536 -6.43485,7.106311 0,4.700237 2.32214,7.162266 6.43485,7.162266 4.08473,0 6.43485,-2.490007 6.43485,-7.162266 0,-4.028775 -2.29417,-7.106311 -6.43485,-7.106311 z m 0,11.582727 c -1.79057,0 -2.65787,-1.28697 -2.65787,-4.476416 0,-3.273379 0.95124,-4.448439 2.65787,-4.448439 1.70663,0 2.68585,1.147082 2.68585,4.448439 0,3.273379 -0.89528,4.476416 -2.68585,4.476416 z m 12.81374,-12.114301 v -4.78417 h -3.66506 v 19.304544 h 1.95843 l 0.67146,-1.650678 c 0.86731,1.175059 2.01439,1.930455 3.97282,1.930455 3.18945,0 5.98721,-2.434052 5.98721,-7.162266 0,-4.812147 -2.32214,-7.106311 -5.53957,-7.106311 -1.53876,0 -3.02158,0.839328 -3.63708,1.678656 z m 0,4.30855 c 0.61551,-0.615507 1.6227,-1.091126 2.54597,-1.091126 1.67865,0 2.71382,1.147082 2.71382,4.420461 0,3.301357 -1.17506,4.476416 -2.76978,4.476416 -0.97922,0 -1.93045,-0.643485 -2.49001,-1.39888 z m 11.24701,10.211824 h 3.69304 v -3.944841 h -3.69304 z m 16.81453,-3.525177 c -0.89528,0.503597 -2.29416,1.035171 -3.72102,1.035171 -1.98641,0 -3.13349,-1.258992 -3.13349,-4.364506 0,-3.077536 1.20304,-4.364505 3.10551,-4.364505 1.20304,0 2.46203,0.251798 3.44125,0.839328 l 0.95124,-2.490007 c -1.31495,-0.755395 -2.8817,-1.119104 -4.70024,-1.119104 -4.05675,0 -6.51878,2.657872 -6.51878,7.134288 0,4.812148 2.46203,7.134289 6.54676,7.134289 2.07034,0 3.91686,-0.783373 4.70023,-1.203037 z m 6.93843,3.804954 c 0.95123,0 2.01438,-0.223821 2.01438,-0.223821 v -2.57394 c -1.51079,0 -2.21023,-0.167865 -2.21023,-1.314947 V 36.309683 h -3.60911 v 15.667456 c 0,2.434052 1.0072,3.916865 3.80496,3.916865 z" />
+                <path style="stroke:currentColor" d="M 102.66009,56.455722 V 30.339103" />
+            </svg>
+            <div class="sr-only">Enlace al portal principal del Gobierno de Chile</div>
+        </a>
+    </div>
+    <div class="text-white">
+        <svg class="w-4 inline ml-2 mb-1" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"
+            xmlns:svg="http://www.w3.org/2000/svg">
+            <path id="primary" style="fill:currentColor"
+                d="M 9.5668359 2.0286914 A 4.22 4.22 0 0 0 8.82 2.1400195 A 4.2 4.2 0 0 0 7.0000195 3.54 A 5.11 5.11 0 0 1 6.3400195 4.2 A 4.77 4.77 0 0 1 5.49 4.6300195 A 4.25 4.25 0 0 0 3.6100195 5.91 A 4.21 4.21 0 0 0 3 8.07 A 4 4 0 0 1 2.82 9 A 4.57 4.57 0 0 1 2.4 9.8200195 A 4.3 4.3 0 0 0 1.6300195 12 A 4.3 4.3 0 0 0 2.4 14.16 A 4 4 0 0 1 2.82 14.98002 A 4.11 4.11 0 0 1 2.97 15.93 A 4.19 4.19 0 0 0 3.6100195 18.09 A 4.25 4.25 0 0 0 5.4799805 19.36998 A 4.77 4.77 0 0 1 6.33 19.8 A 5.11 5.11 0 0 1 6.99 20.46 A 4.12 4.12 0 0 0 8.79 21.85998 A 3 3 0 0 0 9.66 21.99 A 6.66 6.66 0 0 0 10.99998 21.81 A 4 4 0 0 1 12.94002 21.81 A 4.33 4.33 0 0 0 15.18 21.87 A 4.12 4.12 0 0 0 16.98 20.47002 A 5.11 5.11 0 0 1 17.64 19.81002 A 4.77 4.77 0 0 1 18.49002 19.38 A 4.25 4.25 0 0 0 20.35998 18.10002 A 4.19 4.19 0 0 0 21 15.94002 A 4.11 4.11 0 0 1 21.15 14.98998 A 4.57 4.57 0 0 1 21.57 14.17002 A 4.3 4.3 0 0 0 22.36998 12 A 4.3 4.3 0 0 0 21.6 9.84 A 4.57 4.57 0 0 1 21.18 9 A 4 4 0 0 1 21 8.07 A 4.21 4.21 0 0 0 20.35998 5.91 A 4.25 4.25 0 0 0 18.49002 4.6300195 A 4.77 4.77 0 0 1 17.64 4.2 A 5.11 5.11 0 0 1 16.99998 3.54 A 4.2 4.2 0 0 0 15.19998 2.1400195 A 4.22 4.22 0 0 0 13.00002 2.2099805 A 4.24 4.24 0 0 1 11.05998 2.2099805 A 4.22 4.22 0 0 0 9.5668359 2.0286914 z M 16.071621 8.9984766 A 1.0040916 1.0040916 0 0 1 16.71 10.71 L 11.71002 15.70998 A 1 1 0 0 1 10.99998 16.00002 A 1 1 0 0 1 10.29 15.70998 L 7.29 12.70998 A 1.0040916 1.0040916 0 0 1 8.7100195 11.29002 L 10.99998 13.59 L 15.28998 9.2899805 A 1.0040916 1.0040916 0 0 1 16.071621 8.9984766 z" />
+        </svg>
+        <span class="text-md text-white">
+            Sitio
+            <span class="font-extrabold">
+                oficial
+            </span>
+            <span class="hidden md:inline">
+                del Gobierno de Chile
+            </span>
+        </span>
+        <a href="https://csirt.gob.cl/recomendaciones-gobcl/">
+            <span class="mx-1 text-sm text-slate-300 underline">¿Cómo lo verifico?</span>
+        </a>
+    </div>
+</nav>
+    
+
+
+
+
+
+
+    
+
+
+
+
+
+
+<nav class="print:hidden bg-white border-gray-200 print:shadow-none shadow-md mb-4">
+    <div class="container mx-auto p-4 justify-between">
+        <div class="flex justify-between items-center gap-4">
+            <div class="flex flex-row justify-center items-center">
+                
+                
+                <a href="/">
+                    <img alt="Logo ANCI" class="w-fit h-14" decoding="async" height="104" loading="lazy" src="https://media.anci.gob.cl/images/Marcas_2025_solo_con_franjas_01_ANCI_sin_borde.original.svg" width="272">
+                </a>
+                
+                
+                
+            </div>
+            <div class="grow">
+                <form method="GET" action="/buscar">
+                    <label for="busqueda-header" class="mb-2 text-sm font-medium text-gray-900 sr-only">Campo de texto
+                        de búsqueda</label>
+                    <div class="flex gap-2">
+                        <input type="search" id="busqueda-header" alt="Buscar en todo el sitio"
+                            class="block w-full p-2 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500"
+                            placeholder="Buscar en todo el sitio" name="q" value="" required />
+                        <button type="submit"
+                            class="rounded-lg text-centercf text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-hidden focus:ring-blue-300 font-medium text-sm py-2 px-3">
+                            <svg class="w-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                viewBox="0 0 20 20">
+                                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                                    stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z" />
+                            </svg>
+                            <span class="sr-only">Buscar</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="flex justify-end items-center">
+                <div class="items-center justify-center hidden md:flex gap-2">
+                    
+                    <a href="https://anci.gob.cl" data-collapse-toggle="navbar-dropdown" type="button"
+                        class="px-3 py-2 text-md text-white focus:outline-hidden focus:ring-2 focus:ring-gray-200 ml-4 rounded-lg block"
+                        style="background-color:#23a7bd;" aria-controls="navbar-dropdown"
+                        aria-expanded="false">
+                        <img alt="Ícono Blanco ANCI" class="inline text-white w-4 h-4" decoding="async" height="93" loading="lazy" src="https://media.anci.gob.cl/images/ANCI_Icono_Blanco.original.svg" width="111">
+                        <span>ANCI</span>
+                    </a>
+                    
+                    <a href="https://csirt.gob.cl/reportar/" data-collapse-toggle="navbar-dropdown" type="button"
+                        class="px-3 py-2 text-md text-white focus:outline-hidden focus:ring-2 focus:ring-gray-200 ml-4 rounded-lg block"
+                        style="background-color:#ff0050;" aria-controls="navbar-dropdown"
+                        aria-expanded="false">
+                        <img alt="Alerta" class="inline text-white w-4 h-4" decoding="async" height="310" loading="lazy" src="https://media.anci.gob.cl/images/alert.original.svg" width="310">
+                        <span>Reportar</span>
+                    </a>
+                    
+                    <a href="https://ciberlupa.anci.gob.cl/" data-collapse-toggle="navbar-dropdown" type="button"
+                        class="px-3 py-2 text-md text-white focus:outline-hidden focus:ring-2 focus:ring-gray-200 ml-4 rounded-lg block"
+                        style="background-color:#018c93;" aria-controls="navbar-dropdown"
+                        aria-expanded="false">
+                        <img alt="ciperlupa" class="inline text-white w-4 h-4" decoding="async" height="1375" loading="lazy" src="https://media.anci.gob.cl/images/lupa.original.png" width="1375">
+                        <span>Ciberlupa</span>
+                    </a>
+                    
+                </div>
+                <button data-collapse-toggle="navbar-dropdown" type="button"
+                    class="p-2 w-10 h-10 text-sm text-gray-500 rounded-lg md:hidden hover:bg-gray-100 focus:outline-hidden focus:ring-2 focus:ring-gray-200"
+                    aria-controls="navbar-dropdown" aria-expanded="false">
+                    <span class="sr-only">Abrir menú principal</span>
+                    <svg class="w-5 h-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none"
+                        viewBox="0 0 17 14">
+                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M1 1h15M1 7h15M1 13h15" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <div class="mt-4">
+            <div class="hidden w-full md:block md:w-auto grow" id="navbar-dropdown">
+                <ul
+                    class="flex flex-col font-medium p-4 md:p-0 mt-4 border border-gray-100 rounded-l md:space-x-8 rtl:space-x-reverse md:flex-row md:mt-0 md:border-0">
+                    
+                    
+                    <li class="relative">
+                        <a id="dropdown-head-85" data-dropdown-toggle="dropdown-85"
+                            class="flex items-center justify-between w-full py-2 px-3 text-gray-900 rounded-sm hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:p-0 md:w-auto">
+                            Quiénes somos
+                            <svg class="arrow w-2.5 h-2.5 ms-2.5 pointer-events-none" aria-hidden="true"
+                                xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
+                                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                                    stroke-width="2" d="m1 1 4 4 4-4" />
+                            </svg>
+                        </a>
+                        <div id="dropdown-85"
+                            class="z-50 dropdown hidden md:left-0 md:origin-top-right font-normal md:bg-white divide-y md:divide-gray-100 md:rounded-lg md:shadow-sm md:w-44 w-full">
+                            <ul class="py-2 text-sm text-gray-700" aria-labelledby="dropdownLargeButton">
+                                
+                                <li>
+                                    <a href="/quienes-somos/csirt-nacional/" class="block px-4 py-2 hover:bg-gray-100">
+                                        CSIRT Nacional
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/quienes-somos/c%C3%B3mo-contactarnos/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Cómo contactarnos
+                                    </a>
+                                </li>
+                                
+                            </ul>
+                        </div>
+                    </li>
+                    
+                    
+                    
+                    
+                    
+                    <li class="relative">
+                        <a id="dropdown-head-5049" data-dropdown-toggle="dropdown-5049"
+                            class="flex items-center justify-between w-full py-2 px-3 text-gray-900 rounded-sm hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:p-0 md:w-auto">
+                            Incidentes
+                            <svg class="arrow w-2.5 h-2.5 ms-2.5 pointer-events-none" aria-hidden="true"
+                                xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
+                                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                                    stroke-width="2" d="m1 1 4 4 4-4" />
+                            </svg>
+                        </a>
+                        <div id="dropdown-5049"
+                            class="z-50 dropdown hidden md:left-0 md:origin-top-right font-normal md:bg-white divide-y md:divide-gray-100 md:rounded-lg md:shadow-sm md:w-44 w-full">
+                            <ul class="py-2 text-sm text-gray-700" aria-labelledby="dropdownLargeButton">
+                                
+                                <li>
+                                    <a href="/incidentes/que-hacer/" class="block px-4 py-2 hover:bg-gray-100">
+                                        ¿Qué hacer ante un incidente?
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/incidentes/como-notificar/" class="block px-4 py-2 hover:bg-gray-100">
+                                        ¿Cómo reportar?
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/incidentes/muro-de-la-fama/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Muro de la Fama
+                                    </a>
+                                </li>
+                                
+                            </ul>
+                        </div>
+                    </li>
+                    
+                    
+                    
+                    <li class="relative">
+                        <a id="dropdown-head-5189" data-dropdown-toggle="dropdown-5189"
+                            class="flex items-center justify-between w-full py-2 px-3 text-gray-900 rounded-sm hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:p-0 md:w-auto">
+                            Boletines
+                            <svg class="arrow w-2.5 h-2.5 ms-2.5 pointer-events-none" aria-hidden="true"
+                                xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
+                                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                                    stroke-width="2" d="m1 1 4 4 4-4" />
+                            </svg>
+                        </a>
+                        <div id="dropdown-5189"
+                            class="z-50 dropdown hidden md:left-0 md:origin-top-right font-normal md:bg-white divide-y md:divide-gray-100 md:rounded-lg md:shadow-sm md:w-44 w-full">
+                            <ul class="py-2 text-sm text-gray-700" aria-labelledby="dropdownLargeButton">
+                                
+                                <li>
+                                    <a href="/boletines/boletin-semanal/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Boletín Semanal
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/boletines/ediciones-anteriores/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Ediciones Anteriores
+                                    </a>
+                                </li>
+                                
+                            </ul>
+                        </div>
+                    </li>
+                    
+                    
+                    
+                    <li class="relative">
+                        <a id="dropdown-head-82" data-dropdown-toggle="dropdown-82"
+                            class="flex items-center justify-between w-full py-2 px-3 text-gray-900 rounded-sm hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:p-0 md:w-auto">
+                            Servicios
+                            <svg class="arrow w-2.5 h-2.5 ms-2.5 pointer-events-none" aria-hidden="true"
+                                xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
+                                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                                    stroke-width="2" d="m1 1 4 4 4-4" />
+                            </svg>
+                        </a>
+                        <div id="dropdown-82"
+                            class="z-50 dropdown hidden md:left-0 md:origin-top-right font-normal md:bg-white divide-y md:divide-gray-100 md:rounded-lg md:shadow-sm md:w-44 w-full">
+                            <ul class="py-2 text-sm text-gray-700" aria-labelledby="dropdownLargeButton">
+                                
+                                <li>
+                                    <a href="/servicios/capacitacion/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Capacitación
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/servicios/creacion-de-dominios-gobcl/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Registro de dominios gob.cl
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/servicios/escaneo-de-vulnerabilidades/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Escaneo de Vulnerabilidades de Sitios Web
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/servicios/intercambio-de-indicadores-de-compromiso/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Intercambio de Indicadores de Compromiso
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/servicios/monitoreo-de-disponibilidad-de-sitios-web/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Monitoreo de disponibilidad de sitios web
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/servicios/reconocimiento-exploracion/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Reconocimiento y exploración de activos, redes y sistemas informáticos
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/servicios/rcse/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Red de Conectividad Segura del Estado (RCSE)
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/servicios/reporte-ciudadano/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Gestión de Reportes Ciudadanos
+                                    </a>
+                                </li>
+                                
+                            </ul>
+                        </div>
+                    </li>
+                    
+                    
+                    
+                    <li class="relative">
+                        <a id="dropdown-head-111" data-dropdown-toggle="dropdown-111"
+                            class="flex items-center justify-between w-full py-2 px-3 text-gray-900 rounded-sm hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:p-0 md:w-auto">
+                            Documentos
+                            <svg class="arrow w-2.5 h-2.5 ms-2.5 pointer-events-none" aria-hidden="true"
+                                xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
+                                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                                    stroke-width="2" d="m1 1 4 4 4-4" />
+                            </svg>
+                        </a>
+                        <div id="dropdown-111"
+                            class="z-50 dropdown hidden md:left-0 md:origin-top-right font-normal md:bg-white divide-y md:divide-gray-100 md:rounded-lg md:shadow-sm md:w-44 w-full">
+                            <ul class="py-2 text-sm text-gray-700" aria-labelledby="dropdownLargeButton">
+                                
+                                <li>
+                                    <a href="/documentos/informes-historicos/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Informes históricos
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/documentos/manuales/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Manuales
+                                    </a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/documentos/presentaciones/" class="block px-4 py-2 hover:bg-gray-100">
+                                        Presentaciones
+                                    </a>
+                                </li>
+                                
+                            </ul>
+                        </div>
+                    </li>
+                    
+                    
+                    
+                    
+                    
+                    
+                    
+                    
+                    
+                    
+                    
+                    
+                    
+                    <li>
+                        <a href="/articulo/" class="block py-2 px-3 rounded-sm md:bg-transparent md:p-0"
+                            aria-current="page">
+                            Artículos Técnicos
+                        </a>
+                    </li>
+                    
+                    
+                    
+                    
+                    
+                    <li class="md:hidden flex flex-col mb-2 items-center">
+                        <a href="https://anci.gob.cl"
+                            class="inline px-3 py-2 text-md text-white focus:outline-hidden focus:ring-2 focus:ring-gray-200 ml-4 rounded-lg"
+                            style="background-color:#23a7bd;">
+                            <img alt="Ícono Blanco ANCI" class="inline text-white w-4 h-4" decoding="async" height="93" loading="lazy" src="https://media.anci.gob.cl/images/ANCI_Icono_Blanco.original.svg" width="111">
+                            <span>ANCI</span>
+                        </a>
+                    </li>
+                    
+                    <li class="md:hidden flex flex-col mb-2 items-center">
+                        <a href="https://csirt.gob.cl/reportar/"
+                            class="inline px-3 py-2 text-md text-white focus:outline-hidden focus:ring-2 focus:ring-gray-200 ml-4 rounded-lg"
+                            style="background-color:#ff0050;">
+                            <img alt="Alerta" class="inline text-white w-4 h-4" decoding="async" height="310" loading="lazy" src="https://media.anci.gob.cl/images/alert.original.svg" width="310">
+                            <span>Reportar</span>
+                        </a>
+                    </li>
+                    
+                    <li class="md:hidden flex flex-col mb-2 items-center">
+                        <a href="https://ciberlupa.anci.gob.cl/"
+                            class="inline px-3 py-2 text-md text-white focus:outline-hidden focus:ring-2 focus:ring-gray-200 ml-4 rounded-lg"
+                            style="background-color:#018c93;">
+                            <img alt="ciperlupa" class="inline text-white w-4 h-4" decoding="async" height="1375" loading="lazy" src="https://media.anci.gob.cl/images/lupa.original.png" width="1375">
+                            <span>Ciberlupa</span>
+                        </a>
+                    </li>
+                    
+                </ul>
+
+            </div>
+        </div>
+
+    </div>
+</nav>
+    <div class="mx-3">
+        
+
+
+
+<div class="container my-4 mx-auto flex items-center flex-wrap print:hidden hidden md:block">
+    <ul class="flex items-center">
+        
+        
+        
+        
+        <li class="inline-flex items-center">
+            <a href="/" class="text-gray-600">
+                
+                <svg class="w-5 h-auto fill-current mx-1 text-gray-400 inline" xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24" fill="#000000">
+                    <path d="M0 0h24v24H0V0z" fill="none" />
+                    <path
+                        d="M10 19v-5h4v5c0 .55.45 1 1 1h3c.55 0 1-.45 1-1v-7h1.7c.46 0 .68-.57.33-.87L12.67 3.6c-.38-.34-.96-.34-1.34 0l-8.36 7.53c-.34.3-.13.87.33.87H5v7c0 .55.45 1 1 1h3c.55 0 1-.45 1-1z" />
+                </svg>
+                
+                CSIRT Nacional
+                <span class="mx-2 h-auto text-gray-400 font-medium">/</span>
+            </a>
+        </li>
+        
+        
+        
+        <li class="inline-flex items-center">
+            <a href="/alertas/" class="text-gray-600">
+                
+                Alertas
+                <span class="mx-2 h-auto text-gray-400 font-medium">/</span>
+            </a>
+        </li>
+        
+        
+        <li class="text-gray-700">
+            CorreosChile - Campaña Fraudulenta
+        </li>
+    </ul>
+</div>
+
+        
+<div class="container mx-auto">
+    <div class="screen:grid grid-cols-3 gap-4">
+        <main
+            class="
+        main-content
+        col-span-3
+        
+        md:col-span-2
+        
+        container max-w-(--breakpoint-lg) mx-auto md:rounded-lg bg-white border-gray-500 shadow mb-7 px-10 py-6 max-w-full print:shadow-none">
+
+            
+
+
+
+<div class="flex grow print:hidden md:flex-row flex-col-reverse gap-3">
+    <div class="grow overflow-auto items-center flex flex-row justify-between md:justify-start gap-3">
+        
+        <div class="flex-nowrap page-news-tags flex gap-3 my-4">
+            
+            <a href=" ../?tags=falsificacion-de-registro" class="flex-none">
+                <div class="bg-blue-700 rounded-md px-2 py-1 text-white hover:bg-blue-900 inline-flex">
+                    Falsificacion de registro
+                </div>
+            </a>
+            
+            <a href=" ../?tags=correos-chile" class="flex-none">
+                <div class="bg-blue-700 rounded-md px-2 py-1 text-white hover:bg-blue-900 inline-flex">
+                    Correos Chile
+                </div>
+            </a>
+            
+            <a href=" ../?tags=alerta" class="flex-none">
+                <div class="bg-blue-700 rounded-md px-2 py-1 text-white hover:bg-blue-900 inline-flex">
+                    Alerta
+                </div>
+            </a>
+            
+            <a href=" ../?tags=correoschile" class="flex-none">
+                <div class="bg-blue-700 rounded-md px-2 py-1 text-white hover:bg-blue-900 inline-flex">
+                    CorreosChile
+                </div>
+            </a>
+            
+            <a href=" ../?tags=no-caigas" class="flex-none">
+                <div class="bg-blue-700 rounded-md px-2 py-1 text-white hover:bg-blue-900 inline-flex">
+                    No Caigas
+                </div>
+            </a>
+            
+            <a href=" ../?tags=phishing" class="flex-none">
+                <div class="bg-blue-700 rounded-md px-2 py-1 text-white hover:bg-blue-900 inline-flex">
+                    Phishing
+                </div>
+            </a>
+            
+            <a href=" ../?tags=fraude" class="flex-none">
+                <div class="bg-blue-700 rounded-md px-2 py-1 text-white hover:bg-blue-900 inline-flex">
+                    Fraude
+                </div>
+            </a>
+            
+        </div>
+        
+    </div>
+    <div class="flex md:justify-end items-center mb-5 md:mb-0">
+        <p class="inline">Compartir:</p>
+        <a class="inline mx-3" href="https://www.facebook.com/sharer.php?u=http://csirt.gob.cl/alertas/acf26-00188/" target="blank"
+            rel="noopener noreferrer">
+            <span class="sr-only">Facebook</span>
+            <svg class="text-slate-500 hover:text-slate-900 w-6 h-6" viewBox="-10 -10 520 510" fill="currentColor"
+                version="1.1" xmlns:svg="http://www.w3.org/2000/svg">
+                <path
+                    d="m500,250C500,111.93,388.07,0,250,0S0,111.93,0,250c0,117.24,80.72,215.62,189.61,242.64v-166.24h-51.55v-76.4h51.55v-32.92c0-85.09,38.51-124.53,122.05-124.53,15.84,0,43.17,3.11,54.35,6.21v69.25c-5.9-.62-16.15-.93-28.88-.93-40.99,0-56.83,15.53-56.83,55.9v27.02h81.66l-14.03,76.4h-67.63v171.77c123.77-14.95,219.7-120.35,219.7-248.17Z" />
+            </svg>
+        </a>
+        <a class="inline mx-3" href="https://www.linkedin.com/sharing/share-offsite/?url=http://csirt.gob.cl/alertas/acf26-00188/"
+            target="blank" rel="noopener noreferrer">
+            <span class="sr-only">Twitter</span>
+            <svg class="text-slate-500 hover:text-slate-900 w-6 h-6" version="1.1" viewBox="0 0 76 76"
+                fill="currentColor" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg">
+                <path
+                    d="m 6.0344 0.7455 c -3.0924 0 -5.5996 2.4472 -5.5996 5.4629 v 65.3242 c 0 3.0167 2.5073 5.4609 5.5996 5.4609 h 64.5684 c 3.0922 0 5.5996 -2.4442 5.5996 -5.4609 v -65.3242 c 0 -3.0157 -2.5074 -5.4629 -5.5996 -5.4629 z m 11.7227 12.7988 c 3.915 0 6.324 2.5708 6.3984 5.9492 c 0 3.3041 -2.4839 5.9492 -6.4746 5.9492 h -0.0742 c -3.8405 0 -6.3242 -2.6452 -6.3242 -5.9492 c 0 -3.3784 2.56 -5.9492 6.4746 -5.9492 z m 33.7363 15.791 c 7.5292 0 13.1738 4.9207 13.1738 15.4961 v 19.7422 h -11.4434 v -18.4199 c 0 -4.6285 -1.6559 -7.7852 -5.7969 -7.7852 c -3.1614 0 -5.0438 2.1296 -5.8711 4.1856 c -0.3022 0.7356 -0.377 1.762 -0.377 2.791 v 19.2285 h -11.4434 c 0 0 0.1502 -31.199 0 -34.4297 h 11.4434 v 4.8789 c 1.5196 -2.3466 4.2352 -5.6875 10.3145 -5.6875 z m -10.3145 5.6875 c -0.0236 0.0365 -0.0531 0.0773 -0.0762 0.1133 h 0.0762 z m -29.2207 -4.8789 h 11.4453 v 34.4297 h -11.4453 z" />
+            </svg>
+        </a>
+        <a class="inline mx-3" href="https://mastodonshare.com/?url=http://csirt.gob.cl/alertas/acf26-00188/" target="blank"
+            rel="noopener noreferrer">
+            <span class="sr-only">Mastodon</span>
+            <svg class="text-slate-500 hover:text-slate-900 w-6 h-6" viewBox="0 0 216.4144 232.00976" version="1.1"
+                fill="currentColor" xmlns:svg="http://www.w3.org/2000/svg">
+                <path
+                    d="M 107.8656 0 C 78.20438 0.24249976 49.672527 3.4544558 33.045044 11.090698 C 33.045044 11.090698 0.067749023 25.841925 0.067749023 76.171875 C 0.067749023 87.696863 -0.1562594 101.47696 0.20874023 116.0907 C 1.406239 165.31065 9.2319251 213.81927 54.73938 225.86426 C 75.721859 231.418 93.737724 232.58156 108.24646 231.78406 C 134.55768 230.32531 149.328 222.39441 149.328 222.39441 L 148.46008 203.30383 C 148.46008 203.30383 129.65749 209.23202 108.54126 208.50952 C 87.62003 207.79202 65.533404 206.25385 62.149658 180.56763 C 61.837158 178.31138 61.680908 175.898 61.680908 173.36426 C 61.680908 173.36426 82.218985 178.38453 108.24646 179.57703 C 124.16144 180.30702 139.08565 178.64468 154.24438 176.83594 C 183.31435 173.36469 208.626 155.45315 211.80725 139.08691 C 216.81974 113.30569 216.40686 76.171875 216.40686 76.171875 C 216.40686 25.841925 183.4314 11.090698 183.4314 11.090698 C 166.80516 3.4544558 138.25558 0.24249976 108.59436 0 L 107.8656 0 z M 74.296875 39.325561 C 86.651862 39.325561 96.006749 44.074257 102.19299 53.572998 L 108.20801 63.654785 L 114.22302 53.572998 C 120.40802 44.074257 129.7629 39.325561 142.11914 39.325561 C 152.79663 39.325561 161.39998 43.079118 167.96997 50.401611 C 174.33871 57.724104 177.50976 67.622527 177.50976 80.077514 L 177.50976 141.01868 L 153.36548 141.01868 L 153.36548 81.868286 C 153.36548 69.399548 148.11947 63.070678 137.62573 63.070678 C 126.02324 63.070678 120.20874 70.577378 120.20874 85.422363 L 120.20874 117.79907 L 96.207275 117.79907 L 96.207275 85.422363 C 96.207275 70.577378 90.39094 63.070678 78.788452 63.070678 C 68.294712 63.070678 63.048706 69.399548 63.048706 81.868286 L 63.048706 141.01868 L 38.904419 141.01868 L 38.904419 80.077514 C 38.904419 67.622527 42.076051 57.724104 48.446045 50.401611 C 55.014788 43.079118 63.618135 39.325561 74.296875 39.325561 z " />
+            </svg>
+        </a>
+        <a class="inline mx-3" href="https://telegram.me/share/url?url=http://csirt.gob.cl/alertas/acf26-00188/" target="blank"
+            rel="noopener noreferrer">
+            <span class="sr-only">Telegram</span>
+            <svg class="text-slate-500 hover:text-slate-900 w-6 h-6" fill="currentColor"
+                viewBox="0 0 20.000001 20.000001" version="1.1" xmlns="http://www.w3.org/2000/svg"
+                xmlns:svg="http://www.w3.org/2000/svg">
+                <path
+                    d="M 20,10 C 20,15.5228 15.5228,20 10,20 4.47715,20 0,15.5228 0,10 0,4.47715 4.47715,0 10,0 15.5228,0 20,4.47715 20,10 Z M 10.3583,7.38244 C 9.3857,7.787 7.44177,8.6243 4.52657,9.8944 4.05318,10.0827 3.8052,10.2669 3.78263,10.4469 c -0.03815,0.3044 0.34296,0.4242 0.86192,0.5874 0.0706,0.0222 0.14374,0.0452 0.21872,0.0695 0.51058,0.166 1.19741,0.3602 1.55446,0.3679 0.32388,0.007 0.68537,-0.1265 1.08446,-0.4006 C 10.226,9.2325 11.632,8.3032 11.7202,8.2831 11.7825,8.269 11.8688,8.2512 11.9273,8.3032 11.9858,8.3552 11.98,8.4536 11.9738,8.48 11.9361,8.641 10.4401,10.0318 9.6659,10.7515 9.4246,10.9759 9.2534,11.135 9.2184,11.1714 9.14,11.2528 9.0601,11.3298 8.9833,11.4038 8.509,11.8611 8.1532,12.204 9.003,12.764 c 0.4084,0.2691 0.7351,0.4916 1.0611,0.7136 0.356,0.2425 0.7111,0.4843 1.1706,0.7855 0.117,0.0767 0.2288,0.1564 0.3377,0.234 0.4143,0.2954 0.7865,0.5608 1.2464,0.5184 0.2672,-0.0245 0.5432,-0.2758 0.6834,-1.0252 0.3313,-1.771 0.9825,-5.6083 1.133,-7.18949 C 14.6484,6.66228 14.6318,6.48498 14.6185,6.40715 14.6051,6.32932 14.5773,6.21842 14.4761,6.13633 14.3563,6.03911 14.1714,6.01861 14.0886,6.02 13.7125,6.0267 13.1354,6.22735 10.3583,7.38244 Z" />
+            </svg>
+        </a>
+        <a class="inline mx-3" href="https://twitter.com/intent/tweet?url=http://csirt.gob.cl/alertas/acf26-00188/" target="blank"
+            rel="noopener noreferrer">
+            <span class="sr-only">Twitter</span>
+            <svg class="text-slate-500 hover:text-slate-900 w-6 h-6" class="text-white w-6 h-6 mx-3"
+                viewBox="0 0 1200 1227" fill="currentColor">
+                <path
+                    d="M714.163 519.284L1160.89 0H1055.03L667.137 450.887L357.328 0H0L468.492 681.821L0 1226.37H105.866L515.491 750.218L842.672 1226.37H1200L714.137 519.284H714.163ZM569.165 687.828L521.697 619.934L144.011 79.6944H306.615L611.412 515.685L658.88 583.579L1055.08 1150.3H892.476L569.165 687.854V687.828Z" />
+            </svg>
+        </a>
+        <a class="inline mx-3" href="https://wa.me/?text=http://csirt.gob.cl/alertas/acf26-00188/" target="blank" rel="noopener noreferrer">
+            <span class="sr-only">WhatsApp</span>
+            <svg class="text-slate-500 hover:text-slate-900 w-6 h-6" fill="currentColor" viewBox="0 0 30.667 30.667">
+                <path
+                    d="M30.667,14.939c0,8.25-6.74,14.938-15.056,14.938c-2.639,0-5.118-0.675-7.276-1.857L0,30.667l2.717-8.017   c-1.37-2.25-2.159-4.892-2.159-7.712C0.559,6.688,7.297,0,15.613,0C23.928,0.002,30.667,6.689,30.667,14.939z M15.61,2.382   c-6.979,0-12.656,5.634-12.656,12.56c0,2.748,0.896,5.292,2.411,7.362l-1.58,4.663l4.862-1.545c2,1.312,4.393,2.076,6.963,2.076   c6.979,0,12.658-5.633,12.658-12.559C28.27,8.016,22.59,2.382,15.61,2.382z M23.214,18.38c-0.094-0.151-0.34-0.243-0.708-0.427   c-0.367-0.184-2.184-1.069-2.521-1.189c-0.34-0.123-0.586-0.185-0.832,0.182c-0.243,0.367-0.951,1.191-1.168,1.437   c-0.215,0.245-0.43,0.276-0.799,0.095c-0.369-0.186-1.559-0.57-2.969-1.817c-1.097-0.972-1.838-2.169-2.052-2.536   c-0.217-0.366-0.022-0.564,0.161-0.746c0.165-0.165,0.369-0.428,0.554-0.643c0.185-0.213,0.246-0.364,0.369-0.609   c0.121-0.245,0.06-0.458-0.031-0.643c-0.092-0.184-0.829-1.984-1.138-2.717c-0.307-0.732-0.614-0.611-0.83-0.611   c-0.215,0-0.461-0.03-0.707-0.03S9.897,8.215,9.56,8.582s-1.291,1.252-1.291,3.054c0,1.804,1.321,3.543,1.506,3.787   c0.186,0.243,2.554,4.062,6.305,5.528c3.753,1.465,3.753,0.976,4.429,0.914c0.678-0.062,2.184-0.885,2.49-1.739   C23.307,19.268,23.307,18.533,23.214,18.38z" />
+            </svg>
+        </a>
+        <a class="inline mx-3" href="https://bsky.app/intent/compose?text=http://csirt.gob.cl/alertas/acf26-00188/" target="blank" rel="noopener noreferrer">
+            <span class="sr-only">Bluesky</span>
+            <svg class="text-slate-500 hover:text-slate-900 w-6 h-6" fill="currentColor" viewBox="0 0 600 530">
+                <path d="m135.72 44.03c66.496 49.921 138.02 151.14 164.28 205.46 26.262-54.316 97.782-155.54 164.28-205.46 47.98-36.021 125.72-63.892 125.72 24.795 0 17.712-10.155 148.79-16.111 170.07-20.703 73.984-96.144 92.854-163.25 81.433 117.3 19.964 147.14 86.092 82.697 152.22-122.39 125.59-175.91-31.511-189.63-71.766-2.514-7.3797-3.6904-10.832-3.7077-7.8964-0.0174-2.9357-1.1937 0.51669-3.7077 7.8964-13.714 40.255-67.233 197.36-189.63 71.766-64.444-66.128-34.605-132.26 82.697-152.22-67.108 11.421-142.55-7.4491-163.25-81.433-5.9562-21.282-16.111-152.36-16.111-170.07 0-88.687 77.742-60.816 125.72-24.795z"/>
+            </svg>
+        </a>
+    </div>
+</div>
+<hr class="my-2 sm:mx-autoborder bg-gray-700 md:my-6 print:hidden" />
+            
+            <div class="flex md:flex-row flex-col justify-between">
+                <time class="text-md text-gray-600">
+                    5 de febrero de 2026 a las 09:17
+                </time>
+                
+            </div>
+            
+            <div class="mb-4">
+                <h1 class="text-5xl mx-auto mb-1 text-center md:text-left">CorreosChile - Campaña Fraudulenta</h1>
+                
+                <span class="text-md text-gray-600">
+                    ACF26-00188
+                </span>
+                
+            </div>
+            <div class="content-body">
+                
+
+<div class="text-justify">
+    <p data-block-key="0817r">Desde el CSIRT Nacional, compartimos información relacionada a una o más campañas de fraude observadas recientemente y en estado activo.</p>
+</div>
+
+                
+
+                <picture><source srcset="https://media.anci.gob.cl/images/ACF26-00188.2e16d0ba.format-avif.fill-1200x600.avif" type="image/avif"><img alt="Preview ACF26-00188" class="rounded-lg mx-auto mb-5" decoding="async" height="600" loading="lazy" src="https://media.anci.gob.cl/images/ACF26-00188.2e16d0ba.format-jpeg.fill-1200x600.jpg" width="1200"></picture>
+                <div class="text-justify">
+                    
+                    <p data-block-key="sg3kc"><b>Se trata de una página web falsa que se hace pasar por CorreosChile para robar datos de usuarios, utilizando sin autorización los logos e imagen corporativa de la empresa.</b></p><p data-block-key="cp44t">Lo anterior constituye una falsificación de marca que podría afectar a usuarios, clientes y a la entidad aludida.</p>
+                    
+                </div>
+                
+
+
+
+
+
+
+
+
+
+<div class="break-inside-avoid">
+    <h2 class="text-3xl mb-5 mt-3">
+        Indicadores de Compromiso
+    </h2>
+    <table class="border-collapse table-auto print-table w-full mx-auto datatable">
+        <thead class="border-b">
+            <th class="font-bold p-4 text-slate-900">Tipo</th>
+            <th>Valor</th>
+            <th>Comentario</th>
+        </thead>
+        <tbody class="bg-white">
+            
+            <tr>
+                <td class="text-center p-4 pl-8 align-middle">IPv4</td>
+                <td class="font-mono p-4 pl-8 break-all print:tracking-widest">
+                    162.<span class='zerowidth-separator'> </span>240.<span class='zerowidth-separator'> </span>22.<span class='zerowidth-separator'> </span>198
+                </td>
+                <td class="p-4 pl-8 break-all">IP SMTP</td>
+            </tr>
+            
+            <tr>
+                <td class="text-center p-4 pl-8 align-middle">IPv4</td>
+                <td class="font-mono p-4 pl-8 break-all print:tracking-widest">
+                    50.<span class='zerowidth-separator'> </span>6.<span class='zerowidth-separator'> </span>153.<span class='zerowidth-separator'> </span>26
+                </td>
+                <td class="p-4 pl-8 break-all">IP sitio falso</td>
+            </tr>
+            
+            <tr>
+                <td class="text-center p-4 pl-8 align-middle">URL</td>
+                <td class="font-mono p-4 pl-8 break-all print:tracking-widest">
+                    https:<span class='zerowidth-separator'> </span>//1769247913e0d9ceff852b9aff.<span class='zerowidth-separator'> </span>temporary.<span class='zerowidth-separator'> </span>link/FAI41D
+                </td>
+                <td class="p-4 pl-8 break-all">URL redirección</td>
+            </tr>
+            
+            <tr>
+                <td class="text-center p-4 pl-8 align-middle">URL</td>
+                <td class="font-mono p-4 pl-8 break-all print:tracking-widest">
+                    https:<span class='zerowidth-separator'> </span>//lester-realty.<span class='zerowidth-separator'> </span>com/cl/CorreosChili/app/index.<span class='zerowidth-separator'> </span>php
+                </td>
+                <td class="p-4 pl-8 break-all">URL sitio falso</td>
+            </tr>
+            
+            <tr>
+                <td class="text-center p-4 pl-8 align-middle">URL</td>
+                <td class="font-mono p-4 pl-8 break-all print:tracking-widest">
+                    https:<span class='zerowidth-separator'> </span>//t.<span class='zerowidth-separator'> </span>co/5x2BxdrENu
+                </td>
+                <td class="p-4 pl-8 break-all">URL redirección</td>
+            </tr>
+            
+            <tr>
+                <td class="text-center p-4 pl-8 align-middle">Email</td>
+                <td class="font-mono p-4 pl-8 break-all print:tracking-widest">
+                    naoresponda@grupomafro.<span class='zerowidth-separator'> </span>com.<span class='zerowidth-separator'> </span>br
+                </td>
+                <td class="p-4 pl-8 break-all">Correo de salida</td>
+            </tr>
+            
+            <tr>
+                <td class="text-center p-4 pl-8 align-middle">Asunto Email</td>
+                <td class="font-mono p-4 pl-8 break-all print:tracking-widest">
+                    Notificación<span class='zerowidth-separator'> </span>Oficial:<span class='zerowidth-separator'> </span><span class='zerowidth-separator'> </span>Su<span class='zerowidth-separator'> </span>Envío<span class='zerowidth-separator'> </span>Requiere<span class='zerowidth-separator'> </span>Confirmación<span class='zerowidth-separator'> </span>de<span class='zerowidth-separator'> </span>Datos<span class='zerowidth-separator'> </span>y<span class='zerowidth-separator'> </span>Pago
+                </td>
+                <td class="p-4 pl-8 break-all">Asunto Correo Electronico</td>
+            </tr>
+            
+        </tbody>
+    </table>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="break-inside-avoid">
+    <h2 class="text-3xl mb-5 mt-3">
+        Evidencias
+    </h2>
+    
+    <div class="justify-normal content-center mb-5 break-inside-avoid">
+        
+        
+        <div class="relative">
+
+            <a href="https://media.anci.gob.cl/images/2026-02-05_09h28_34.original.png" data-lightbox="gallery" data-image-alt="">
+                <img src="https://media.anci.gob.cl/images/2026-02-05_09h28_34.max-800x600.png" alt=""
+                    class="rounded-lg mx-auto border border-slate-400" />
+            </a>
+        </div>
+
+        <div class="text-slate-700 mt-2 text-center">Evidencia 1: </div>
+    </div>
+    
+    <div class="justify-normal content-center mb-5 break-inside-avoid">
+        
+        
+        <div class="relative">
+
+            <a href="https://media.anci.gob.cl/images/2026-02-05_09h29_39.original.png" data-lightbox="gallery" data-image-alt="">
+                <img src="https://media.anci.gob.cl/images/2026-02-05_09h29_39.max-800x600.png" alt=""
+                    class="rounded-lg mx-auto border border-slate-400" />
+            </a>
+        </div>
+
+        <div class="text-slate-700 mt-2 text-center">Evidencia 2: </div>
+    </div>
+    
+</div>
+
+
+
+
+
+
+                
+                
+
+
+
+                
+            </div>
+        </main>
+        
+        
+
+
+
+<div class="col-span-3 md:col-span-1">
+    
+    
+    
+    
+
+    
+
+    
+<a class="print:hidden block cursor-pointer text-center text-white text-xl w-full mx-auto md:rounded-lg hover:bg-slate-500 bg-slate-700 border-slate-950 print:shadow-none shadow-lg mb-4 px-10 py-6"
+    onclick="javascript:print()">
+    <svg class="w-10 h-5 inline" version="1.1" xmlns="http://www.w3.org/2000/svg"
+        xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 370.32 370.32" xml:space="preserve" fill="currentColor">
+        <g>
+            <path d="M148.879,85.993H95.135c-8.284,0-15,6.716-15,15c0,8.284,6.716,15,15,15h53.744
+		c8.284,0,15-6.716,15-15C163.879,92.709,157.163,85.993,148.879,85.993z" />
+            <path d="M148.879,148.327H95.135c-8.284,0-15,6.716-15,15c0,8.284,6.716,15,15,15h53.744
+		c8.284,0,15-6.716,15-15C163.879,155.043,157.163,148.327,148.879,148.327z" />
+            <path d="M211.944,253.354v14.608h7.717c9.359,0,9.359-5.599,9.359-7.439c0-1.775,0-7.17-9.359-7.17H211.944z
+		" />
+            <path d="M325.879,225.752h-24.41V73.703c0-3.934-1.56-7.705-4.344-10.484l-58.876-58.88
+		C235.465,1.561,231.699,0,227.765,0H50.58C34.527,0,21.469,13.059,21.469,29.112v312.095c0,16.054,13.059,29.113,29.111,29.113
+		h221.777c16.052,0,29.111-13.06,29.111-29.113v-30.048h24.41c12.687,0,22.973-10.285,22.973-22.973v-39.462
+		C348.852,236.038,338.566,225.752,325.879,225.752z M269.855,337.906H53.082V32.414H207.17V75.99
+		c0,10.555,8.554,19.107,19.105,19.107h43.58v130.655h-74.178c-12.688,0-22.973,10.286-22.973,22.973v39.462
+		c0,12.688,10.285,22.973,22.973,22.973h74.178V337.906z M238.51,260.523c0,10.441-7.224,16.928-18.85,16.928h-7.717v8.977
+		c0,2.316-1.877,4.197-4.195,4.197h-1.097c-2.319,0-4.197-1.881-4.197-4.197v-38.366c0-2.316,1.878-4.197,4.197-4.197h13.009
+		C231.287,243.864,238.51,250.246,238.51,260.523z M262.305,290.625H247.21c-2.319,0-4.197-1.881-4.197-4.197v-38.366
+		c0-2.316,1.877-4.197,4.197-4.197h15.095c13.148,0,23.845,10.5,23.845,23.409C286.15,280.15,275.454,290.625,262.305,290.625z
+		 M322.455,249.156c0,2.32-1.878,4.197-4.197,4.197h-17.045v10.053h14.521c2.317,0,4.197,1.875,4.197,4.195v1.099
+		c0,2.316-1.88,4.197-4.197,4.197h-14.521v13.53c0,2.316-1.877,4.197-4.196,4.197h-1.096c-2.32,0-4.197-1.881-4.197-4.197v-38.366
+		c0-2.316,1.877-4.197,4.197-4.197h22.337c2.319,0,4.197,1.881,4.197,4.197V249.156z" />
+            <path d="M262.305,253.354h-9.803v27.782h9.803c7.915,0,14.355-6.222,14.355-13.862
+		C276.661,259.598,270.221,253.354,262.305,253.354z" />
+        </g>
+    </svg>
+    Descargar Informe
+</a>
+<div
+    class="print:hidden container text-white text-center mx-auto md:rounded-lg bg-matisse-900 border-matisse-950 shadow-lg mb-4 px-10 py-6">
+    <h2 class="text-2xl md:text-left">Detalles de la alerta</h2>
+    <hr class="my-2 m:mx-autoborder">
+    <div>
+        <p class="text-xl font-bold">Código</p>
+        <div class="flex justify-center text-lg">
+            <div>
+                ACF26-00188
+            </div>
+        </div>
+    </div>
+    <div>
+        <p class="text-xl font-bold">Tipo de Alerta</p>
+        <div class="flex justify-center text-lg">
+            <div>
+                Campaña Fraudulenta
+            </div>
+        </div>
+    </div>
+    <div>
+        <p class="text-xl font-bold">Entidad o aplicación afectada</p>
+        <div class="flex justify-center text-lg">
+            <div>
+                Alerta
+            </div>
+        </div>
+    </div>
+    <div>
+        <p class="text-xl font-bold">TLP</p>
+        <div class="flex justify-center text-lg">
+            <div>
+                TLP:CLEAR
+            </div>
+        </div>
+    </div>
+    <div>
+        <p class="text-xl font-bold">Fecha de publicación</p>
+        <div class="flex justify-center text-lg">
+            <div>
+                5 de febrero de 2026 a las 11:37
+            </div>
+        </div>
+    </div>
+    <div>
+        <p class="text-xl font-bold">Fecha de última actualización</p>
+        <div class="flex justify-center text-lg">
+            <div>
+                5 de febrero de 2026 a las 11:37
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+
+
+
+<div
+    class="print:hidden container text-white text-center mx-auto md:rounded-lg bg-violet-800 border-violet-900 shadow-lg mb-4 px-10 py-6">
+    <h2 class="text-2xl md:text-left">Avistamientos relacionados</h2>
+    <hr class="my-2 m:mx-autoborder">
+    <ul class="mt-4">
+        
+        <li class="mb-2">
+            <div class="text-xl">
+                <div class="text-center">
+                    <svg class="inline w-3 h-3" viewBox="0 0 512 512" stroke="none" fill="currentColor">
+                        <path
+                            d="M209.455,0H87.51C74.657,0,64.237,10.42,64.237,23.273v69.818h168.49V23.273C232.727,10.42,222.307,0,209.455,0z" />
+                        <path
+                            d="M424.49,0H302.545c-12.853,0-23.273,10.42-23.273,23.273v69.818h168.49V23.273C447.763,10.42,437.343,0,424.49,0z" />
+                        <polygon points="509.184,341.333 483.086,139.636 28.914,139.636 2.816,341.333 232.727,341.333 232.727,310.303 279.273,310.303 
+                    			279.273,341.333" />
+                        <path
+                            d="M0,387.879v100.849C0,501.578,10.42,512,23.273,512h186.182c12.853,0,23.273-10.422,23.273-23.273V387.879H0z" />
+                        <path d="M279.273,387.879v100.849c0,12.851,10.42,23.273,23.273,23.273h186.182C501.58,512,512,501.578,512,488.727V387.879
+                    			H279.273z" />
+                    </svg>
+                    AVI-MQLYJUY <p class="italic text-sm text-slate-300">publicado el 5 de febrero de 2026 a las 09:17</p>
+                </div>
+            </div>
+        </li>
+        
+    </ul>
+</div>
+
+
+
+
+
+
+
+    
+    
+    
+</div>
+
+        
+    </div>
+    
+</div>
+
+        
+        
+    </div>
+    
+    
+<div id="print-container"></div>
+
+    
+
+
+
+
+<footer class="bg-blue-950 text-white shadow-sm print:hidden relative pb-5">
+    <div class="container mx-auto px-4">
+        <div class="flex flex-row mx-auto justify-center md:mx-0 md:justify-start">
+            <div class="bg-[#0f69b4] flex-initial w-16 h-2"></div>
+            <div class="bg-[#eb3646] flex-initial w-20 h-2"></div>
+        </div>
+        <div class="md:flex md:justify-between lg:py-8 py-4">
+            <div class="mb-6 md:mb-0">
+                <div class="mx-auto md:mx-0">
+                    <img class="h-36 w-36 block mx-auto"
+                         src="https://static.anci.gob.cl/img/anci/anci_gobcl.svg"
+                         alt="Agencia Nacional de Ciberseguridad">
+                </div>
+                
+                    <div class="text-center md:text-left">
+                        <div class="w-block-section block-section"><h2 class="mb-3 mt-6 text-sm font-semibold uppercase text-white">
+    
+        Herramientas
+    
+</h2>
+
+    <ul class="text-white font-medium">
+        
+            
+                <li class="mb-1">
+                    <a href="http://anci.gob.cl/validador/"
+                       >Validador de Documentos</a>
+                </li>
+            
+        
+            
+                <li class="mb-1">
+                    <a href="https://ciberlupa.anci.gob.cl/generador"
+                       target="_blank" rel="noopener">Generador de Contraseñas seguras</a>
+                </li>
+            
+        
+    </ul>
+
+</div>
+                    </div>
+                
+            </div>
+            <div class="mb-6 md:mb-0 text-center md:text-left">
+                <h2 class="mb-3 text-sm font-semibold  uppercase text-white">Contacto</h2>
+                <ul class="text-white font-medium">
+                    
+                        <li class="mb-2">
+                            <svg class="h-5 w-5 inline"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 xmlns="http://www.w3.org/2000/svg">
+                                <path fill-rule="evenodd" clip-rule="evenodd" d="M8.40894 3.94109C7.73727 3.44596 7.28496 3.33417 7.04226 3.38154C6.04101 3.57694 5.44749 3.96671 4.64337 4.77082C3.54575 5.86842 3.01318 6.68799 3.24513 7.93061C3.51219 9.36128 4.81689 11.5448 8.41291 15.1409C12.0087 18.7366 14.2054 20.0551 15.6441 20.3277C16.3108 20.4541 16.8185 20.3553 17.2741 20.1309C17.7612 19.891 18.2302 19.4872 18.7681 18.9258C19.2452 18.4279 19.5347 18.0804 19.7373 17.7385C19.9303 17.4128 20.0671 17.0527 20.1728 16.5118C20.2202 16.2691 20.1084 15.8168 19.6132 15.145C19.1513 14.5185 18.4997 13.8963 17.8973 13.3884C17.4998 13.0532 16.8848 13.0318 16.388 13.4037L14.8697 14.5404C13.5001 15.5656 11.5864 15.4188 10.3781 14.2104L9.34333 13.1757C8.13502 11.9674 7.98816 10.0537 9.0134 8.68411L10.15 7.16583C10.5219 6.66902 10.5005 6.05402 10.1653 5.65651C9.65746 5.05425 9.03533 4.40283 8.40894 3.94109ZM9.59567 2.33122C10.4051 2.9279 11.1441 3.71478 11.6943 4.3672C12.6971 5.55642 12.6153 7.20992 11.7511 8.3644L10.6145 9.88268C10.191 10.4483 10.2458 11.2497 10.7575 11.7615L11.7923 12.7962C12.3041 13.308 13.1054 13.3627 13.6711 12.9393L15.1894 11.8027C16.3439 10.9385 17.9973 10.8566 19.1865 11.8593C19.8391 12.4095 20.6262 13.1486 21.223 13.9582C21.7864 14.7225 22.3533 15.7809 22.1357 16.8953C21.9959 17.6108 21.7906 18.1965 21.4579 18.758C21.1348 19.3034 20.715 19.7848 20.2122 20.3095C19.6296 20.9176 18.9653 21.5274 18.1578 21.9251C17.3189 22.3383 16.3708 22.5011 15.2716 22.2928C13.1786 21.8961 10.6038 20.1601 6.99869 16.5551C3.39388 12.9502 1.66901 10.3864 1.27909 8.2976C0.854079 6.02071 2.03716 4.54859 3.22916 3.3566C4.21375 2.37202 5.14736 1.71361 6.65918 1.41857C7.7733 1.20114 8.83152 1.76792 9.59567 2.33122Z" fill="currentColor" />
+                            </svg>
+                            <a href="tel:1510" class="underline">
+                                1510
+                            </a>
+                        </li>
+                    
+                    
+                        <li class="mb-2">
+                            <svg class="h-5 w-5 inline"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 xmlns="http://www.w3.org/2000/svg">
+                                <path d="M4 7.00005L10.2 11.65C11.2667 12.45 12.7333 12.45 13.8 11.65L20 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                            </svg>
+                            <a href="/cdn-cgi/l/email-protection#84e5fdf1e0e5c4e5eae7edaae3ebe6aae7e8" class="underline">
+                                <span class="__cf_email__" data-cfemail="e2839b978683a2838c818bcc858d80cc818e">[email&#160;protected]</span>
+                            </a>
+                        </li>
+                    
+                    
+                        <li>
+                            <svg class="h-5 w-5 inline"
+                                 fill="currentColor"
+                                 version="1.1"
+                                 xmlns="http://www.w3.org/2000/svg"
+                                 xmlns:xlink="http://www.w3.org/1999/xlink"
+                                 viewBox="0 0 512 512"
+                                 xml:space="preserve">
+                                <g>
+                                <g>
+                                <path d="M256,100.174c-46.03,0-83.478,37.448-83.478,83.478S209.97,267.131,256,267.131s83.478-37.448,83.478-83.478 S302.03,100.174,256,100.174z M256,233.74c-27.618,0-50.087-22.469-50.087-50.087c0-27.618,22.469-50.087,50.087-50.087 c27.618,0,50.087,22.469,50.087,50.087C306.087,211.271,283.618,233.74,256,233.74z" />
+                                </g>
+                                </g>
+                                <g>
+                                <g>
+                                <path d="M256,0C154.734,0,72.347,82.387,72.347,183.653c0,70.835,21.232,98.615,169.771,320.928 c6.603,9.882,21.148,9.903,27.764,0c149.325-223.389,169.771-250.792,169.771-320.928C439.652,82.387,357.266,0,256,0z M256.001,465.261C122.631,265.788,105.74,241.56,105.74,183.653C105.739,100.799,173.146,33.391,256,33.391 s150.261,67.407,150.261,150.261C406.261,239.551,393.41,259.681,256.001,465.261z" />
+                                </g>
+                                </g>
+                            </svg>
+                            Teatinos 220, piso 10, Santiago, Chile
+                        </li>
+                    
+                </ul>
+                <div class="w-block-section block-section"><h2 class="mb-3 mt-6 text-sm font-semibold uppercase text-white">
+    
+        Ley del Lobby
+    
+</h2>
+
+    <ul class="text-white font-medium">
+        
+            
+                <li class="mb-1">
+                    <a href="https://www.leylobby.gob.cl/instituciones/AB100"
+                       target="_blank" rel="noopener">Plataforma Ley del Lobby</a>
+                </li>
+            
+        
+    </ul>
+
+</div>
+<div class="w-block-section block-section"><h2 class="mb-3 mt-6 text-sm font-semibold uppercase text-white">
+    
+        Ley de Transparencia
+    
+</h2>
+
+    <ul class="text-white font-medium">
+        
+            
+                <li class="mb-1">
+                    <a href="https://www.portaltransparencia.cl/PortalPdT/web/guest/directorio-de-organismos-regulados?p_p_id=pdtorganismos_WAR_pdtorganismosportlet&amp;orgcode=115b6be7ed1c47288ea2db79b65bf1ab"
+                       target="_blank" rel="noopener">Solicitud de Información</a>
+                </li>
+            
+        
+            
+                <li class="mb-1">
+                    <a href="https://www.portaltransparencia.cl/PortalPdT/directorio-de-organismos-regulados/?org=AB100"
+                       target="_blank" rel="noopener">Transparencia Activa</a>
+                </li>
+            
+        
+    </ul>
+
+</div>
+<div class="w-block-section block-section"><h2 class="mb-3 mt-6 text-sm font-semibold uppercase text-white">
+    
+        Otros enlaces
+    
+</h2>
+
+    <ul class="text-white font-medium">
+        
+            
+                <li class="mb-1">
+                    <a href="https://www.dipres.gob.cl/597/articles-397416_doc_pdf.pdf"
+                       target="_blank" rel="noopener">Ley de Presupuestos</a>
+                </li>
+            
+        
+            
+                <li class="mb-1">
+                    <a href="https://anci.gob.cl/documents/4960/FormularioA1_2025_-_ANCI.pdf"
+                       target="_blank" rel="noopener">Definiciones Estratégicas</a>
+                </li>
+            
+        
+            
+                <li class="mb-1">
+                    <a href="https://siac.minsegpublica.gob.cl"
+                       target="_blank" rel="noopener">SIAC</a>
+                </li>
+            
+        
+    </ul>
+
+</div>
+            </div>
+            <div class="gap-8 sm:gap-6 text-center md:text-left mb-4 md:mb-0">
+                <div>
+                    <h2 class="mb-3 text-sm font-semibold  uppercase text-white">Secciones</h2>
+                    <ul class="text-white font-medium">
+                        
+                            <li class="mb-1">
+                                <a href="/quienes-somos/" class="underline">Quiénes somos</a>
+                            </li>
+                        
+                            <li class="mb-1">
+                                <a href="/incidentes/" class="underline">Incidentes</a>
+                            </li>
+                        
+                            <li class="mb-1">
+                                <a href="/boletines/" class="underline">Boletines</a>
+                            </li>
+                        
+                            <li class="mb-1">
+                                <a href="/servicios/" class="underline">Servicios</a>
+                            </li>
+                        
+                            <li class="mb-1">
+                                <a href="/documentos/" class="underline">Documentos</a>
+                            </li>
+                        
+                            <li class="mb-1">
+                                <a href="/articulo/" class="underline">Artículos Técnicos</a>
+                            </li>
+                        
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <hr class="my-2 sm:mx-autoborder-gray-700 md:my-6" />
+        <div class="flex flex-col md:flex-row md:items-center sm:justify-between">
+            <span class="text-sm text-center md:items-center text-gray-400">
+                
+                    <a href="http://csirt.gob.cl/tos-generales/"
+                       class="hover:text-gray-100 underline">Términos y condiciones de uso</a>
+                    |
+                
+                
+                    <a href="http://csirt.gob.cl/politica-de-privacidad/"
+                       class="hover:text-gray-100 underline">Política de Privacidad</a>
+                    |
+                
+                <a href="/api/v1/docs" class="hover:text-gray-100 underline">API Pública Ciberseguridad</a>
+                |
+                <a href="https://status.anci.gob.cl" class="hover:text-gray-100 underline">Estado de nuestros servicios</a>
+            </span>
+            <div class="flex mt-4 justify-center md:mt-0">
+                
+                    <a href="https://twitter.com/ancichile"
+                       target="_blank">
+                        <svg class="text-white w-6 h-6 mx-3"
+                             viewBox="0 0 1200 1227"
+                             fill="currentColor">
+                            <path d="M714.163 519.284L1160.89 0H1055.03L667.137 450.887L357.328 0H0L468.492 681.821L0 1226.37H105.866L515.491 750.218L842.672 1226.37H1200L714.137 519.284H714.163ZM569.165 687.828L521.697 619.934L144.011 79.6944H306.615L611.412 515.685L658.88 583.579L1055.08 1150.3H892.476L569.165 687.854V687.828Z" />
+                        </svg>
+                        <p class="sr-only">Cuenta en Twitter/X</p>
+                    </a>
+                
+                
+                    <a href="https://facebook.com/ancichile"
+                       target="_blank">
+                        <svg class="text-white w-6 h-6 mx-3"
+                             viewBox="0 0 500 500"
+                             fill="currentColor"
+                             version="1.1">
+                            <path d="m500,250C500,111.93,388.07,0,250,0S0,111.93,0,250c0,117.24,80.72,215.62,189.61,242.64v-166.24h-51.55v-76.4h51.55v-32.92c0-85.09,38.51-124.53,122.05-124.53,15.84,0,43.17,3.11,54.35,6.21v69.25c-5.9-.62-16.15-.93-28.88-.93-40.99,0-56.83,15.53-56.83,55.9v27.02h81.66l-14.03,76.4h-67.63v171.77c123.77-14.95,219.7-120.35,219.7-248.17Z" />
+                        </svg>
+                        <p class="sr-only">Página en Facebook</p>
+                    </a>
+                
+                
+                    <a href="https://instagram.com/ancichile"
+                       target="_blank">
+                        <svg class="text-white h-6 w-6 mx-3"
+                             viewBox="0 0 256 256"
+                             version="1.1"
+                             fill="currentColor">
+                            <path d="M127.999746,23.06353 C162.177385,23.06353 166.225393,23.1936027 179.722476,23.8094161 C192.20235,24.3789926 198.979853,26.4642218 203.490736,28.2166477 C209.464938,30.5386501 213.729395,33.3128586 218.208268,37.7917319 C222.687141,42.2706052 225.46135,46.5350617 227.782844,52.5092638 C229.535778,57.0201472 231.621007,63.7976504 232.190584,76.277016 C232.806397,89.7746075 232.93647,93.8226147 232.93647,128.000254 C232.93647,162.177893 232.806397,166.225901 232.190584,179.722984 C231.621007,192.202858 229.535778,198.980361 227.782844,203.491244 C225.46135,209.465446 222.687141,213.729903 218.208268,218.208776 C213.729395,222.687649 209.464938,225.461858 203.490736,227.783352 C198.979853,229.536286 192.20235,231.621516 179.722476,232.191092 C166.227425,232.806905 162.179418,232.936978 127.999746,232.936978 C93.8200742,232.936978 89.772067,232.806905 76.277016,232.191092 C63.7971424,231.621516 57.0196391,229.536286 52.5092638,227.783352 C46.5345536,225.461858 42.2700971,222.687649 37.7912238,218.208776 C33.3123505,213.729903 30.538142,209.465446 28.2166477,203.491244 C26.4637138,198.980361 24.3784845,192.202858 23.808908,179.723492 C23.1930946,166.225901 23.0630219,162.177893 23.0630219,128.000254 C23.0630219,93.8226147 23.1930946,89.7746075 23.808908,76.2775241 C24.3784845,63.7976504 26.4637138,57.0201472 28.2166477,52.5092638 C30.538142,46.5350617 33.3123505,42.2706052 37.7912238,37.7917319 C42.2700971,33.3128586 46.5345536,30.5386501 52.5092638,28.2166477 C57.0196391,26.4642218 63.7971424,24.3789926 76.2765079,23.8094161 C89.7740994,23.1936027 93.8221066,23.06353 127.999746,23.06353 M127.999746,0 C93.2367791,0 88.8783247,0.147348072 75.2257637,0.770274749 C61.601148,1.39218523 52.2968794,3.55566141 44.1546281,6.72008828 C35.7374966,9.99121548 28.5992446,14.3679613 21.4833489,21.483857 C14.3674532,28.5997527 9.99070739,35.7380046 6.71958019,44.1551362 C3.55515331,52.2973875 1.39167714,61.6016561 0.769766653,75.2262718 C0.146839975,88.8783247 0,93.2372872 0,128.000254 C0,162.763221 0.146839975,167.122183 0.769766653,180.774236 C1.39167714,194.398852 3.55515331,203.703121 6.71958019,211.845372 C9.99070739,220.261995 14.3674532,227.400755 21.4833489,234.516651 C28.5992446,241.632547 35.7374966,246.009293 44.1546281,249.28042 C52.2968794,252.444847 61.601148,254.608323 75.2257637,255.230233 C88.8783247,255.85316 93.2367791,256 127.999746,256 C162.762713,256 167.121675,255.85316 180.773728,255.230233 C194.398344,254.608323 203.702613,252.444847 211.844864,249.28042 C220.261995,246.009293 227.400247,241.632547 234.516143,234.516651 C241.632039,227.400755 246.008785,220.262503 249.279912,211.845372 C252.444339,203.703121 254.607815,194.398852 255.229725,180.774236 C255.852652,167.122183 256,162.763221 256,128.000254 C256,93.2372872 255.852652,88.8783247 255.229725,75.2262718 C254.607815,61.6016561 252.444339,52.2973875 249.279912,44.1551362 C246.008785,35.7380046 241.632039,28.5997527 234.516143,21.483857 C227.400247,14.3679613 220.261995,9.99121548 211.844864,6.72008828 C203.702613,3.55566141 194.398344,1.39218523 180.773728,0.770274749 C167.121675,0.147348072 162.762713,0 127.999746,0 Z M127.999746,62.2703115 C91.698262,62.2703115 62.2698034,91.69877 62.2698034,128.000254 C62.2698034,164.301738 91.698262,193.730197 127.999746,193.730197 C164.30123,193.730197 193.729689,164.301738 193.729689,128.000254 C193.729689,91.69877 164.30123,62.2703115 127.999746,62.2703115 Z M127.999746,170.667175 C104.435741,170.667175 85.3328252,151.564259 85.3328252,128.000254 C85.3328252,104.436249 104.435741,85.3333333 127.999746,85.3333333 C151.563751,85.3333333 170.666667,104.436249 170.666667,128.000254 C170.666667,151.564259 151.563751,170.667175 127.999746,170.667175 Z M211.686338,59.6734287 C211.686338,68.1566129 204.809755,75.0337031 196.326571,75.0337031 C187.843387,75.0337031 180.966297,68.1566129 180.966297,59.6734287 C180.966297,51.1902445 187.843387,44.3136624 196.326571,44.3136624 C204.809755,44.3136624 211.686338,51.1902445 211.686338,59.6734287 Z" />
+                        </svg>
+                        <p class="sr-only">Cuenta en Instagram</p>
+                    </a>
+                
+                
+                    <a href="https://cl.linkedin.com/company/ancichile"
+                       target="_blank">
+                        <svg class="text-white w-6 h-6 mx-3"
+                             version="1.1"
+                             viewBox="0 0 76 76"
+                             fill="currentColor">
+                            <path d="m 6.0344 0.7455 c -3.0924 0 -5.5996 2.4472 -5.5996 5.4629 v 65.3242 c 0 3.0167 2.5073 5.4609 5.5996 5.4609 h 64.5684 c 3.0922 0 5.5996 -2.4442 5.5996 -5.4609 v -65.3242 c 0 -3.0157 -2.5074 -5.4629 -5.5996 -5.4629 z m 11.7227 12.7988 c 3.915 0 6.324 2.5708 6.3984 5.9492 c 0 3.3041 -2.4839 5.9492 -6.4746 5.9492 h -0.0742 c -3.8405 0 -6.3242 -2.6452 -6.3242 -5.9492 c 0 -3.3784 2.56 -5.9492 6.4746 -5.9492 z m 33.7363 15.791 c 7.5292 0 13.1738 4.9207 13.1738 15.4961 v 19.7422 h -11.4434 v -18.4199 c 0 -4.6285 -1.6559 -7.7852 -5.7969 -7.7852 c -3.1614 0 -5.0438 2.1296 -5.8711 4.1856 c -0.3022 0.7356 -0.377 1.762 -0.377 2.791 v 19.2285 h -11.4434 c 0 0 0.1502 -31.199 0 -34.4297 h 11.4434 v 4.8789 c 1.5196 -2.3466 4.2352 -5.6875 10.3145 -5.6875 z m -10.3145 5.6875 c -0.0236 0.0365 -0.0531 0.0773 -0.0762 0.1133 h 0.0762 z m -29.2207 -4.8789 h 11.4453 v 34.4297 h -11.4453 z" />
+                        </svg>
+                        <p class="sr-only">Página en LinkedIn</p>
+                    </a>
+                
+                
+                    <a href="https://www.youtube.com/@ancichile"
+                       target="_blank">
+                        <svg class="text-white w-6 h-6 mx-3"
+                             fill="currentColor"
+                             viewBox="0 0 461.001 461.001">
+                            <path d="M365.257,67.393H95.744C42.866,67.393,0,110.259,0,163.137v134.728   c0,52.878,42.866,95.744,95.744,95.744h269.513c52.878,0,95.744-42.866,95.744-95.744V163.137   C461.001,110.259,418.135,67.393,365.257,67.393z M300.506,237.056l-126.06,60.123c-3.359,1.602-7.239-0.847-7.239-4.568V168.607   c0-3.774,3.982-6.22,7.348-4.514l126.06,63.881C304.363,229.873,304.298,235.248,300.506,237.056z" />
+                        </svg>
+                        <p class="sr-only">Página en YouTube</p>
+                    </a>
+                
+                
+                    <a href="https://bsky.app/profile/anci.gob.cl"
+                       target="_blank">
+                        <svg class="text-white w-6 h-6 mx-3"
+                             fill="currentColor"
+                             viewBox="0 0 600 530">
+                            <path d="m135.72 44.03c66.496 49.921 138.02 151.14 164.28 205.46 26.262-54.316 97.782-155.54 164.28-205.46 47.98-36.021 125.72-63.892 125.72 24.795 0 17.712-10.155 148.79-16.111 170.07-20.703 73.984-96.144 92.854-163.25 81.433 117.3 19.964 147.14 86.092 82.697 152.22-122.39 125.59-175.91-31.511-189.63-71.766-2.514-7.3797-3.6904-10.832-3.7077-7.8964-0.0174-2.9357-1.1937 0.51669-3.7077 7.8964-13.714 40.255-67.233 197.36-189.63 71.766-64.444-66.128-34.605-132.26 82.697-152.22-67.108 11.421-142.55-7.4491-163.25-81.433-5.9562-21.282-16.111-152.36-16.111-170.07 0-88.687 77.742-60.816 125.72-24.795z" />
+                        </svg>
+                        <p class="sr-only">Cuenta en Bluesky</p>
+                    </a>
+                
+            </div>
+        </div>
+    </div>
+</footer>
+
+    
+    
+    
+    
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="https://static.anci.gob.cl/js/glide.min.js" type="text/javascript"></script>
+<script src="https://static.anci.gob.cl/js/app.js" type="text/javascript" defer></script>
+<script src="https://static.anci.gob.cl/js/choices.min.js" type="text/javascript" defer></script>
+<script src="https://static.anci.gob.cl/js/simple-datatables.min.js" type="text/javascript" defer></script>
+<script src="https://static.anci.gob.cl/js/lightbox.min.js" type="text/javascript" async defer></script>
+<script type="text/javascript" src="https://static.anci.gob.cl/js/datatables.config.js" defer></script>
+
+    <script defer data-domain="csirt.gob.cl" src="https://analitica.anci.gob.cl/js/script.js"></script>
+    
+<script type="text/javascript" src="https://static.anci.gob.cl/js/print_mode_parent.js"></script>
+
+    
+    
+</body>
+
+
+</html>

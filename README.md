@@ -57,6 +57,9 @@ Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contr
 - Crea un archivo por fuente en `backend/orchestrator/src/app/sources/` (ej. `pdi.py`).
 - Hereda de `DataSource` e implementa `async search(data: SourceInput) -> list[SourceOutput]`.
 - Solo lectura de datos: sin lógica de API, worker ni MCP.
+- Para sitios web, hereda de `WebSource` (`sources/common.py`) e implementa `_fetch()`.
+- Registra el conector en `sources/registry.py` y agrega su caso en `tests/sources/`.
+- Un criterio que no aparece en los datos devuelve `[]`; nunca se ignora.
 - No cambies `base.py` sin acordarlo con el equipo.
 
 ### Redes sociales (TikTok, Instagram, Facebook)
