@@ -59,9 +59,6 @@ function recortar(argumentos: Record<string, unknown>, s: Record<string, unknown
 
 const moviles = (central: string) => FLOTA.filter((s) => s.central === central).length;
 
-const catalogo = await llamar("catalogo_datos", {});
-const ultima = (catalogo.semanas as { ultima: { id: number; anno: number; numero: number; nombre: string } }).ultima;
-
 const argsCb = { comunas: COMUNAS.map((c) => c.nombre), personas: moviles("carabineros") };
 const carabineros = recortar(argsCb, await llamar("plan_despliegue", argsCb));
 
@@ -75,8 +72,29 @@ for (const c of COMUNAS) {
 }
 if (semanas < 1) throw new Error("plan_despliegue no informó semanas con datos");
 
-const desde = ultima.numero - (semanas - 1);
-const texto = semanas === 1 ? `semana ${ultima.numero}/${ultima.anno}` : `semanas ${desde} a ${ultima.numero}/${ultima.anno}`;
+// El período sale de las semanas con datos de serie_semanal (misma ventana que plan_despliegue,
+// 12 semanas): así no se supone que las semanas cargadas sean las que tienen datos.
+type Serie = { comunas: { serie: { semana_id: number; semana: string }[] }[] };
+const serie = (await llamar("serie_semanal", { comunas: COMUNAS.map((c) => c.nombre) })) as unknown as Serie;
+const conDatos = new Map<number, { numero: number; anno: number }>();
+for (const c of serie.comunas) {
+  for (const f of c.serie) {
+    const m = /SEMANA (\d+)\/(\d{4})/.exec(f.semana);
+    if (m) conDatos.set(f.semana_id, { numero: Number(m[1]), anno: Number(m[2]) });
+  }
+}
+const ids = [...conDatos.keys()].sort((a, b) => a - b);
+if (ids.length !== semanas || ids.at(-1)! - ids[0] + 1 !== semanas) {
+  throw new Error(`Semanas con datos no consecutivas o distintas del plan: ${ids.join(", ")} (plan: ${semanas})`);
+}
+const primera = conDatos.get(ids[0])!;
+const ultima = { id: ids.at(-1)!, ...conDatos.get(ids.at(-1)!)! };
+const texto =
+  semanas === 1
+    ? `semana ${ultima.numero}/${ultima.anno}`
+    : primera.anno === ultima.anno
+      ? `semanas ${primera.numero} a ${ultima.numero}/${ultima.anno}`
+      : `semanas ${primera.numero}/${primera.anno} a ${ultima.numero}/${ultima.anno}`;
 
 const plan: PlanDespliegue = {
   id: "plan-las-condes-vitacura",

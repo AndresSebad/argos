@@ -3,6 +3,7 @@
 // la red y las rutas empaquetadas y el plan grabado de plan_despliegue (data/planes/).
 
 import { describe, expect, it } from "vitest";
+import { ESCENARIO_PRINCIPAL, ESCENARIOS_EMPAQUETADOS } from "../data/escenarios/index";
 import type { CodigoComuna, Expediente, Incidente, Senal, Unidad } from "../src/contrato";
 import { armarMoviles, flotaDelPlan, FLOTA, PLAN_TURNO, unidadDeMovil } from "../src/mundo/flota";
 import { posicionesIniciales, rondaDeSector, type PlanDespliegue } from "../src/mundo/plan";
@@ -93,9 +94,16 @@ function unidadesCon(plan: PlanDespliegue | null): Unidad[] {
   return CENTRALES.flatMap((c) => armarMoviles(grafo, c, plan)).map((m) => unidadDeMovil(m, T)!);
 }
 
-/** La unidad que intercepta: la primera propuesta del motor con rol interceptar. */
-async function interceptora(plan: PlanDespliegue | null): Promise<string> {
-  const r = await planTactico(EXPEDIENTE, unidadesCon(plan), null, T0);
+/** Unidades escritas en el escenario principal (las del replay). Solo `unidades`: la verdad no se lee. */
+const UNIDADES_ESCENARIO = (ESCENARIOS_EMPAQUETADOS[ESCENARIO_PRINCIPAL] as { unidades: Unidad[] }).unidades;
+
+/**
+ * La unidad que intercepta: la primera propuesta del motor con rol interceptar. Con
+ * `conEscenario`, el motor ve también las unidades del escenario, como en el replay.
+ */
+async function interceptora(plan: PlanDespliegue | null, conEscenario = false): Promise<string> {
+  const unidades = [...(conEscenario ? UNIDADES_ESCENARIO : []), ...unidadesCon(plan)];
+  const r = await planTactico(EXPEDIENTE, unidades, null, T0);
   const p = r.propuestas_base.find((x) => x.rol === "interceptar");
   expect(p?.unidad, "el motor propone una unidad que intercepta").toBeTruthy();
   return p!.unidad!;
@@ -124,7 +132,7 @@ describe("plan del turno grabado", () => {
     for (const { plan } of PLAN_TURNO.comunas) expect(plan.nivel).toBe("unidad_vecinal");
     const { semana_id_desde, semana_id_hasta, texto } = PLAN_TURNO.periodo;
     expect(semana_id_hasta).toBeGreaterThanOrEqual(semana_id_desde);
-    expect(texto).toMatch(/^semanas? (\d+ a )?\d+\/\d{4}$/);
+    expect(texto).toMatch(/^semanas? (\d+(\/\d{4})? a )?\d+\/\d{4}$/);
     expect(PLAN_TURNO.simulada).toBe(true);
   });
 
@@ -195,7 +203,10 @@ describe("posicionesIniciales", () => {
 
 describe("la unidad que intercepta sale del plan", () => {
   it("en el escenario, la unidad que intercepta parte en el sector que le asignó el plan", async () => {
-    const id = await interceptora(PLAN_TURNO);
+    // Con las unidades del replay y la flota del mundo vivo, la primera que intercepta es la del plan.
+    expect(UNIDADES_ESCENARIO.length).toBeGreaterThan(0);
+    const id = await interceptora(PLAN_TURNO, true);
+    expect(await interceptora(PLAN_TURNO)).toBe(id);
     const s = flotaDelPlan(grafo).find((x) => x.unidad_id === id)!;
     expect(s.fuerza).toBe("carabineros");
     expect(s.sector_plan, "la interceptora tiene sector del plan").toBeDefined();
