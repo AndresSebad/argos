@@ -224,7 +224,8 @@ describe("vista del caso con contexto", () => {
     const con = JSON.stringify(c).length;
 
     expect(con - sin).toBeLessThan(5_000);
-    expect(con).toBeLessThan(25_000);
+    // Margen para campos chicos de la vista (accion de los avisos y cortes: ~70 bytes aquí).
+    expect(con).toBeLessThan(25_500);
   });
 
   it("sin datos de D1, la capa queda vacía y el plan se cita igual", async () => {

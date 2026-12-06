@@ -1306,6 +1306,8 @@ export interface PropuestaCaso {
   motivo: string;
   /** true si esta audiencia puede confirmarla (la central dueña, con la propuesta pendiente). */
   puede_confirmar: boolean;
+  /** Qué hace, si no es "unidad.despachar": "aviso.enviar" (aviso del playbook, sin unidad), etc. */
+  accion?: string;
   /** Nivel de autonomía (D32): "veto" = la ventana de veto; "aprobacion" = espera al operador. */
   autonomia?: string;
   /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */

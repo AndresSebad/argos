@@ -575,6 +575,30 @@ export function verboDecision(d: Pick<DecisionCaso, "resultado" | "cambio"> & Pa
   return d.resultado === "confirmada" ? "Confirmó" : "Cambió";
 }
 
+/** true si la propuesta es un aviso del playbook a otra central (no mueve ninguna unidad). */
+export function esAvisoPlaybook(p: Pick<PropuestaCaso, "accion">): boolean {
+  return p.accion === "aviso.enviar";
+}
+
+/**
+ * Texto de la insignia de una propuesta. Sale de la decisión cuando la hay: lo que ejecutó el
+ * sistema al vencer la ventana (D32) no es «Confirmada» y lo frenado no es «Rechazada». Un aviso
+ * del playbook ya ejecutado dice «Enviado».
+ */
+export function textoEstadoPropuesta(
+  p: Pick<PropuestaCaso, "estado" | "accion">,
+  d?: (Pick<DecisionCaso, "resultado" | "cambio"> & Partial<Pick<DecisionCaso, "decidido_por">>) | null,
+): string {
+  if (esAvisoPlaybook(p) && p.estado === "confirmada") return "Enviado";
+  if (d) {
+    const verbo = verboDecision(d);
+    if (verbo === "Ejecutó sin veto") return "Ejecutada sin veto";
+    if (verbo === "Frenó") return "Frenada";
+    if (verbo === "Rechazó") return "Rechazada";
+  }
+  return ESTADO_PROPUESTA_TEXTO[p.estado] ?? p.estado;
+}
+
 /** Quién decidió: el sistema (D32) o la cuenta, solo si la ve esta central (hack-agents manda null a las otras). */
 export function quienDecidio(d: Pick<DecisionCaso, "central" | "operador"> & Partial<Pick<DecisionCaso, "decidido_por">>): string {
   if (d.decidido_por === "sistema") return "Argos (sistema)";

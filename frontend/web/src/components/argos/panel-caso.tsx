@@ -10,7 +10,7 @@ import {
   cuerpoCambio,
   cuerpoDecision,
   duracion,
-  ESTADO_PROPUESTA_TEXTO,
+  esAvisoPlaybook,
   hace,
   hora,
   nivelDe,
@@ -28,6 +28,7 @@ import {
   segundosVeto,
   sinPrefijoRechazo,
   textoCambio,
+  textoEstadoPropuesta,
   textoMargen,
   textoSectorPlan,
   textoTipo,
@@ -129,7 +130,15 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         {propuestas.length === 0 ? <p className="vacio">Esta central no tiene propuestas vigentes en el caso.</p> : null}
         <ol className="propuestas">
           {propuestas.map((p) => (
-            <Propuesta key={p.id} p={p} incidente={caso.incidente_id} como={como} ahora={ahora} alDecidir={alDecidir} />
+            <Propuesta
+              key={p.id}
+              p={p}
+              decision={caso.decisiones.find((d) => d.propuesta_id === p.id) ?? null}
+              incidente={caso.incidente_id}
+              como={como}
+              ahora={ahora}
+              alDecidir={alDecidir}
+            />
           ))}
         </ol>
         {vencidas.length ? (
@@ -327,12 +336,14 @@ function Volver() {
 
 function Propuesta({
   p,
+  decision,
   incidente,
   como,
   ahora,
   alDecidir,
 }: {
   p: PropuestaCaso;
+  decision: VistaCaso["decisiones"][number] | null;
   incidente: string;
   como: CentralId;
   ahora: number;
@@ -344,6 +355,8 @@ function Propuesta({
   const [enviando, setEnviando] = useState(false);
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const decide = puedeDecidir(p, como);
+  // Un aviso del playbook a otra central no mueve unidades: sin rol ni «sin unidad».
+  const aviso = esAvisoPlaybook(p);
   // D32: despachos y cortes se ejecutan solos al terminar la ventana de veto. Dentro de la
   // ventana, el operador frena (rechazo explícito con motivo) o cambia (otra unidad u otro punto,
   // con el margen recalculado: se ejecuta esa versión). Lo que espera aprobación (cerrar, o todo
@@ -382,11 +395,20 @@ function Propuesta({
   return (
     <li className={`propuesta ${p.estado}`} style={{ "--central": colorCentral(p.central) } as CSSProperties}>
       <div className="cabeza">
-        <span className="rol">{ROL_TEXTO[p.rol]}</span>
-        <span className="quien">
-          {p.unidad ?? "sin unidad"} · {nombreCentral(p.central)}
-        </span>
-        <span className={`estado ${p.estado}`}>{ESTADO_PROPUESTA_TEXTO[p.estado] ?? p.estado}</span>
+        {aviso ? (
+          <>
+            <span className="rol">Aviso del playbook</span>
+            <span className="quien">a {nombreCentral(p.central)}</span>
+          </>
+        ) : (
+          <>
+            <span className="rol">{ROL_TEXTO[p.rol]}</span>
+            <span className="quien">
+              {p.unidad ?? "sin unidad"} · {nombreCentral(p.central)}
+            </span>
+          </>
+        )}
+        <span className={`estado ${p.estado}`}>{textoEstadoPropuesta(p, decision)}</span>
       </div>
       <p className="destino">
         {p.destino.nombre ?? `${p.destino.lat.toFixed(4)}, ${p.destino.lon.toFixed(4)}`}

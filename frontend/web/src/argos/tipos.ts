@@ -95,6 +95,8 @@ export interface PropuestaCaso {
   vence_en: string | null;
   motivo: string;
   puede_confirmar: boolean;
+  /** Qué hace: "aviso.enviar" es un aviso del playbook a otra central, sin unidad. Puede faltar con un hack-agents anterior. */
+  accion?: string;
   /** Nivel de autonomía (D32): "veto" = la ventana de veto; "aprobacion" = espera al operador. */
   autonomia?: string;
   /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */

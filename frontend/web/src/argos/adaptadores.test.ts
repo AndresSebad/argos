@@ -40,6 +40,8 @@ import {
   vence,
   vencidasPara,
   verboDecision,
+  esAvisoPlaybook,
+  textoEstadoPropuesta,
   zonaGeo,
 } from "./adaptadores.ts";
 import type { AlternativasPropuesta, CapaPuntosCalientes, ContextoPlanCaso, EstadoCiudad, IncidenteTablero, Tablero, VistaCaso } from "./tipos.ts";
@@ -268,6 +270,20 @@ describe("vista del caso (#25)", () => {
     assert.equal(verboDecision({ resultado: "confirmada", cambio: null }), "Confirmó");
     assert.equal(quienDecidio({ central: "municipal-13114", operador: null }), "operador de Seguridad Las Condes");
     assert.equal(quienDecidio({ central: "municipal-13114", operador: "ana@muni.cl" }), "ana@muni.cl");
+  });
+
+  test("la insignia dice lo que pasó: sin veto, frenada, rechazada o aviso enviado (D32)", () => {
+    const confirmada = { estado: "confirmada" as const };
+    assert.equal(textoEstadoPropuesta(confirmada, { resultado: "confirmada", cambio: null, decidido_por: "sistema" }), "Ejecutada sin veto");
+    assert.equal(textoEstadoPropuesta(confirmada, { resultado: "confirmada", cambio: null, decidido_por: "operador" }), "Confirmada");
+    assert.equal(textoEstadoPropuesta(confirmada, null), "Confirmada");
+    const rechazada = { estado: "rechazada" as const };
+    assert.equal(textoEstadoPropuesta(rechazada, { resultado: "rechazada", cambio: "Frenada por el operador: ocupada" }), "Frenada");
+    assert.equal(textoEstadoPropuesta(rechazada, { resultado: "rechazada", cambio: "Rechazada por el operador: x" }), "Rechazada");
+    const aviso = { estado: "confirmada" as const, accion: "aviso.enviar" };
+    assert.equal(esAvisoPlaybook(aviso), true);
+    assert.equal(textoEstadoPropuesta(aviso, null), "Enviado");
+    assert.equal(textoEstadoPropuesta({ estado: "pendiente" as const }, null), "Por decidir");
   });
 
   test("las vencidas van aparte y no se pueden decidir", () => {

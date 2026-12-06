@@ -106,6 +106,15 @@ describe("vistaCaso", () => {
     expect(c.propuestas[2]).not.toHaveProperty("ruta");
   });
 
+  it("marca el aviso del playbook con su acción; el despacho no la repite", () => {
+    const c = vistaCaso(general, null, null, AHORA);
+    const accion = new Map(general.propuestas.map((p) => [p.id, p.accion]));
+    for (const p of [...c.propuestas, ...(c.propuestas_vencidas ?? [])]) {
+      expect(p.accion).toBe(accion.get(p.id) === "unidad.despachar" ? undefined : accion.get(p.id));
+    }
+    expect([...c.propuestas, ...(c.propuestas_vencidas ?? [])].some((p) => p.accion === "aviso.enviar")).toBe(true);
+  });
+
   it("Las Condes puede confirmar solo su propuesta pendiente", () => {
     const c = vistaCaso(lasCondes, null, null, AHORA);
     expect(c.audiencia).toBe("municipal-13114");
