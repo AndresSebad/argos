@@ -38,13 +38,23 @@ const init = await rpc("initialize", {
 check(init.serverInfo?.name === "argos", `initialize: ${init.serverInfo?.name} ${init.serverInfo?.version}`);
 check(init.instructions?.includes("Carabineros"), "el servidor entrega instrucciones");
 
+// Ícono oficial: declarado en serverInfo y servido por el Worker (Claude y ChatGPT lo muestran).
+const iconos: { src: string; mimeType?: string }[] = init.serverInfo?.icons ?? [];
+check(iconos.some((i) => i.src.endsWith("/icon.svg")), `serverInfo declara el ícono (${iconos.length} íconos)`);
+for (const icono of iconos) {
+  const r = await fetch(icono.src);
+  check(r.ok && r.headers.get("content-type") === icono.mimeType, `ícono ${icono.src} (${r.status} ${r.headers.get("content-type")})`);
+}
+const favicon = await fetch(new URL("/favicon.ico", URL_MCP));
+check(favicon.ok && favicon.headers.get("content-type") === "image/x-icon", `favicon.ico (${favicon.status})`);
+
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 27, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 28, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 // Las únicas que cambian algo: la alerta simulada, la decisión del operador, el replay de demo,
 // la llamada al denunciante y las dos tools que mueven el mundo vivo.
-const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay", "llamar_denunciante", "mover_patrulla", "reiniciar_mundo"]);
+const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay", "llamar_denunciante", "mover_patrulla", "reiniciar_mundo", "cerrar_caso"]);
 check(
   tools.every((t: any) => t.title && t.annotations?.readOnlyHint === !ESCRITURA.has(t.name)),
   `todas con title; solo ${[...ESCRITURA].join(", ")} no son de solo lectura`,
@@ -103,7 +113,21 @@ check(vistaDelito.delito === "ROBOS POR SORPRESA" && vistaDelito.periodo.semanas
 
 // Estas llaman a Mapbox (necesitan red y MAPBOX_TOKEN).
 const enVivo = (await llamar("mostrar_incidentes", { lugar: "Duble Almeyda con Pedro de Valdivia" })).structuredContent;
-check(enVivo.simulado && enVivo.foco?.precision === "esquina" && enVivo.foco.comuna === "Ñuñoa" && enVivo.foco.cercanos > 0, `mostrar_incidentes con lugar: ${enVivo.foco?.nombre} (${enVivo.foco?.lng}, ${enVivo.foco?.lat}) → ${enVivo.foco?.cercanos} reportes simulados a menos de ${enVivo.foco?.radio_m} m`);
+check(enVivo.simulado === false && enVivo.foco?.precision === "esquina" && enVivo.foco.comuna === "Ñuñoa" && enVivo.foco.cercanos >= 0, `mostrar_incidentes con lugar: ${enVivo.foco?.nombre} (${enVivo.foco?.lng}, ${enVivo.foco?.lat}) → ${enVivo.foco?.cercanos} llamadas a menos de ${enVivo.foco?.radio_m} m`);
+const barrio = (await llamar("mostrar_incidentes", { lugar: "Barrio Bellavista" })).structuredContent;
+check(
+  barrio?.foco?.precision === "barrio" && barrio.cifras_reales_por_comuna?.length === 2 && /Pío Nono/.test(barrio.foco.nota ?? ""),
+  `barrio: ${barrio?.foco?.nombre} (${barrio?.cifras_reales_por_comuna?.map((c) => c.comuna).join(" y ")}), radio ${barrio?.foco?.radio_m} m`,
+);
+const hito = (await llamar("mostrar_incidentes", { lugar: "plaza italia" })).structuredContent;
+check(hito?.foco?.precision === "hito" && /Baquedano/.test(hito.foco.nombre), `hito: "plaza italia" → ${hito?.foco?.nombre}`);
+const prensa = (await llamar("mostrar_incidentes", { lugar: "Plaza Ñuñoa", dias_hechos: 30 })).structuredContent;
+check(
+  prensa?.hechos?.fuente && Array.isArray(prensa.hechos_en_mapa) && prensa.hechos_en_mapa.every((h) => h.origen === "prensa"),
+  `prensa y redes en el lugar: ${prensa?.hechos?.en_la_comuna?.total ?? 0} en ${prensa?.hechos?.en_la_comuna?.comunas?.join(", ")} (${JSON.stringify(prensa?.hechos?.en_la_comuna?.por_tipo ?? {}).slice(0, 80)}), ${prensa?.hechos?.en_el_mapa} con punto en el radio`,
+);
+const balazos = await llamar("hechos_recientes", { comuna: "ñuñoa", tipo: "balazos", dias: 30 });
+check(!balazos.isError && balazos.structuredContent?.tipos?.[0] === "disparos", `hechos_recientes "balazos" en Ñuñoa → disparos: ${balazos.structuredContent?.hechos_totales} hechos`);
 const reales = enVivo.cifras_reales;
 check(reales?.comuna === "ÑUÑOA" && reales.casos > 0 && reales.fuente?.nombre?.includes("Carabineros"), `cifras reales junto al mapa: ${reales?.comuna} ${reales?.casos} casos vs ${reales?.casos_anno_anterior} (${reales?.variacion_pct} %), ${reales?.periodo?.texto}`);
 const porCoords = (await llamar("mostrar_incidentes", { lugar: `${enVivo.foco.lng},${enVivo.foco.lat}` })).structuredContent;
@@ -119,9 +143,12 @@ check(
 );
 
 const vivo = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
-check(vivo.simulado === true && vivo.total === vivo.incidentes.length && vivo.total > 0, `mostrar_incidentes: ${vivo.total} incidentes simulados en ${vivo.ventana_minutos} min`);
-const otraVez = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
-check(otraVez.incidentes[0]?.id === vivo.incidentes[0]?.id, "los incidentes simulados son estables entre llamadas");
+check(
+  vivo.simulado === false && vivo.total === vivo.incidentes.length && vivo.incidentes.every((i) => i.reportado_por === "Llamada a la central"),
+  `mostrar_incidentes: ${vivo.total} llamadas reales en ${vivo.ventana_minutos} min, sin simulados`,
+);
+const delPanel = await llamar("mostrar_incidentes", { minutos: 60, lugar: "-70.6,-33.45", solo_llamadas: true });
+check(!delPanel.isError && delPanel.structuredContent?.simulado === false, "el panel puede seguir mandando solo_llamadas");
 const recursoVivo = await rpc("resources/read", { uri: URI_INCIDENTES });
 const viejo = await rpc("resources/read", { uri: "ui://argos/incidentes.html" });
 check(viejo.contents?.[0]?.text === recursoVivo.contents[0].text, "la URI anterior (sin huella) sigue sirviendo el panel");
@@ -142,6 +169,11 @@ const pc = plan.structuredContent;
 check(
   pc?.zonas?.length === 2 && pc.cobertura_nuestro >= pc.cobertura_actual,
   `plan: ${pc?.zonas?.map((z: any) => `${z.zona}=${z.nuestro_plan}`).join(", ")} · cobertura ${pc?.cobertura_actual} → ${pc?.cobertura_nuestro}`,
+);
+// #31: los casos cerrados se declaran como término aparte (con o sin casos en la D1 local).
+check(
+  pc?.casos_cerrados?.fuente?.nombre === "Caso cerrado en la sala común (simulado)" && typeof pc.casos_cerrados.peso === "number",
+  `plan: casos cerrados ${pc?.casos_cerrados?.aplicado ? `aplicados (${pc.casos_cerrados.casos}, ${pc.casos_cerrados.cambios.length} cambios)` : `no aplicados (${pc?.casos_cerrados?.motivo})`}`,
 );
 
 const sectores = await llamar("plan_despliegue", {
@@ -242,6 +274,13 @@ const sinConfirmarDecision = await llamar("decidir_propuesta", {
   resultado: "aprobar",
 });
 check(sinConfirmarDecision.isError && /confirmación explícita/.test(sinConfirmarDecision.content[0].text), "decidir_propuesta sin confirmación no decide nada");
+const sinConfirmarCierre = await llamar("cerrar_caso", {
+  confirmado_por_operador: false,
+  central: "las condes",
+  motivo: "detenidos en Vitacura",
+  corroborado: true,
+});
+check(sinConfirmarCierre.isError && /No se cerró nada/.test(sinConfirmarCierre.content[0].text), "cerrar_caso sin confirmación no cierra nada");
 const bandejaGeneral = await llamar("bandeja_central", { central: "vista general" });
 check(bandejaGeneral.isError && /no confirma nada/.test(bandejaGeneral.content[0].text), "la vista general no tiene bandeja");
 

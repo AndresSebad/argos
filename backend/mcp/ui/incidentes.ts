@@ -1,8 +1,8 @@
-// Tarjeta "durante" con incidentes en vivo (hoy SIMULADOS, ver src/simulado.ts). Dos preguntas:
+// Tarjeta "durante" con incidentes en vivo. Dos preguntas:
 // - ciudad (`ver_ciudad`): ¿cómo está la ciudad ahora? Gran Santiago, comunas en alerta y los 3
-//   incidentes abiertos más graves.
-// - lugar (`mostrar_incidentes` con `lugar`): ¿qué pasa cerca de X? Radio de 500 m, lo más grave
-//   cerca y las cifras reales de Carabineros de la comuna.
+//   incidentes abiertos más graves (llamadas reales más incidentes SIMULADOS, src/simulado.ts).
+// - lugar (`mostrar_incidentes` con `lugar`): ¿qué pasa cerca de X? Radio del lugar (500 m o el
+//   del barrio), lo más grave cerca y las cifras de Carabineros de la comuna. Solo llamadas reales.
 // Se actualiza sola cada pocos segundos llamando a la misma tool. Un clic en una línea le
 // pregunta al agente (sendMessage); no hay listas ni cajones sobre el mapa.
 import type { App } from "@modelcontextprotocol/ext-apps";
@@ -13,6 +13,7 @@ import {
   aplicarFuentes,
   capital,
   crearApp,
+  esHecho,
   esLlamada,
   type Gravedad,
   hace,
@@ -23,6 +24,7 @@ import {
   leyendaGravedad,
   linea,
   preguntar,
+  seguirTamano,
   Marcadores,
   NOMBRE_GRAVEDAD,
   textoDeError,
@@ -64,10 +66,13 @@ interface Resultado {
   cifras_reales?: CifrasReales;
   incidentes: Incidente[];
   llamadas?: Incidente[];
+  /** Prensa y redes con punto propio (solo mostrar_incidentes). */
+  hechos_en_mapa?: Incidente[];
   fuente: { nombre: string; nota: string };
 }
 
 const CADA_MS = 10_000;
+const diaCorto = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short" });
 const app: App = crearApp("argos-incidentes");
 
 let mapa: mapboxgl.Map | undefined;
@@ -145,6 +150,7 @@ function crearMapa() {
     logoPosition: foco ? "top-right" : "bottom-left",
     cooperativeGestures: true, // dentro del chat, la rueda no debe secuestrar el scroll
   });
+  seguirTamano(mapa);
   if (foco) {
     // De nuevo al cargar: el contenedor puede cambiar de tamaño entre la creación y la carga.
     encuadrarFoco(mapa, foco);
@@ -296,7 +302,8 @@ $("pie-abrir").addEventListener("click", alternarLista);
 function listaLugar(r: Resultado, f: Foco) {
   const ol = $("pie-lista");
   const scroll = ol.scrollTop; // se actualiza cada pocos segundos: no saltar al inicio
-  const enZona = r.incidentes
+  // Llamadas primero, después lo publicado en prensa; dentro de cada una, por gravedad y hora.
+  const enZona = [...r.incidentes, ...(r.hechos_en_mapa ?? [])]
     .filter((i) => (i.distancia_m ?? Infinity) <= f.radio_m)
     .sort((a, b) => Number(esLlamada(b)) - Number(esLlamada(a)) || GRAVEDADES.indexOf(a.gravedad) - GRAVEDADES.indexOf(b.gravedad) || Date.parse(b.reportado_en) - Date.parse(a.reportado_en));
   ol.replaceChildren(
@@ -305,21 +312,24 @@ function listaLugar(r: Resultado, f: Foco) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = `fila-incidente${i.estado === "cerrado" ? " cerrado" : ""}`;
-      const pregunta = `¿Qué más se sabe del ${i.tipo.toLowerCase()} a ${Math.round(i.distancia_m ?? 0)} m de ${f.nombre}? (${i.lng.toFixed(5)},${i.lat.toFixed(5)})`;
+      const pregunta = esHecho(i)
+        ? `¿Qué se sabe de "${i.titulo ?? i.tipo}" (${i.comuna})?`
+        : `¿Qué más se sabe del ${i.tipo.toLowerCase()} a ${Math.round(i.distancia_m ?? 0)} m de ${f.nombre}? (${i.lng.toFixed(5)},${i.lat.toFixed(5)})`;
       b.title = `Preguntar: ${pregunta}`;
       b.addEventListener("click", () => void preguntar(app, pregunta));
       const punto = document.createElement("span");
       punto.className = `punto ${i.gravedad}`;
       const tipo = document.createElement("span");
       tipo.className = "tipo";
-      tipo.textContent = esLlamada(i) ? `📞 ${i.tipo}` : i.tipo;
+      tipo.textContent = esLlamada(i) ? `📞 ${i.tipo}` : esHecho(i) ? `📰 ${i.tipo}` : i.tipo;
       const detalle = document.createElement("span");
       detalle.className = "detalle";
-      detalle.textContent = `a ${Math.round(i.distancia_m ?? 0)} m · ${ESTADOS[i.estado]}`;
+      detalle.textContent = `a ${Math.round(i.distancia_m ?? 0)} m · ${esHecho(i) ? "en prensa, sin verificar" : ESTADOS[i.estado]}`;
       const cuando = document.createElement("time");
       cuando.className = "cuando";
       cuando.dateTime = i.reportado_en;
-      cuando.textContent = horaCorta.format(new Date(i.reportado_en));
+      // Lo de prensa puede ser de días atrás: fecha y no solo hora.
+      cuando.textContent = (esHecho(i) ? diaCorto : horaCorta).format(new Date(i.reportado_en));
       b.append(punto, tipo, detalle, cuando);
       li.append(b);
       return li;
@@ -349,7 +359,7 @@ function render(r: Resultado) {
   }
   if (foco) pieLugar(r); // antes de crear el mapa: el encuadre mide el pie
   if (!mapa) crearMapa();
-  marcadores?.sincronizar(r.incidentes);
+  marcadores?.sincronizar([...r.incidentes, ...(r.hechos_en_mapa ?? [])]);
   if (!foco) {
     dibujarAlertas();
     lineasCiudad(r);

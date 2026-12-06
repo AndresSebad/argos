@@ -87,6 +87,21 @@ describe("puerta de voz con Twilio", () => {
     assert.match(xml, /<Hangup\/>/);
   });
 
+  test("la voz se presenta como Argos al contestar, al rechazar y al despedirse", async () => {
+    const saludo = await (await manejarTwilio(await twilio("/voz/entrante", {}), env, deps())).text();
+    assert.match(saludo, /te habla Argos/);
+    assert.match(saludo, /<Say voice="Polly\.Andres-Neural" language="es-MX">/); // voz de hombre
+    assert.match(saludo, /<Gather/);
+    const rechazo = await (
+      await manejarTwilio(await twilio("/voz/entrante", { From: "+56900000000" }), env, deps())
+    ).text();
+    assert.match(rechazo, /en Argos/);
+    const sinConfigurar = await (
+      await manejarTwilio(await twilio("/voz/entrante", {}), { DB: {} as D1Database }, deps())
+    ).text();
+    assert.match(sinConfigurar, /línea de Argos/);
+  });
+
   test("un número fuera de la lista blanca no entra", async () => {
     const r = await manejarTwilio(await twilio("/voz/entrante", { From: "+56900000000" }), env, deps());
     const xml = await r.text();

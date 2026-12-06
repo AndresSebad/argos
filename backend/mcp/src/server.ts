@@ -28,14 +28,25 @@ import {
   type Zona,
 } from "./prevencion";
 import { comunasConUnidades, FUENTE_UV, REPARTO_NOTA, zonasDeUnidadesVecinales } from "./sectores";
+import {
+  aplicarCasosCerrados,
+  cambiosDelPlan,
+  FUENTE_CASOS_CERRADOS,
+  leerCasosCerrados,
+  PESO_CASOS_CERRADOS,
+  PUNTOS_POR_GRAVEDAD,
+  type UbicacionZona,
+  type ZonaConCerrados,
+} from "./cerrados";
 import { TIPOS_RECURSO, unidadesPorTurno, type Fuerza, type TipoRecurso } from "./recursos";
-import { armarAlertas, LugarAmbiguo, proponer, resolverLugar, TIPOS_SENAL, type SenalEntrada } from "./durante";
+import { armarAlertas, FaltaConfirmacion, LugarAmbiguo, proponer, resolverLugar, TIPOS_SENAL, type SenalEntrada } from "./durante";
 import { estadoCaso, ESCENARIOS, resumenCaso } from "./caso";
 import { clienteRutasMcp } from "./motor_tactico";
 import { CORREDORES, ESCENARIO } from "./escenario";
 import { HORAS_REPLAY } from "./replay";
 import { alertasPorComuna, contarPorGravedad, FUENTE_SIMULADA, type Incidente, incidentesSimulados, masGraves } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
+import { hechoEnMapa, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
 import { ClienteAgentes, type CentralId } from "./agentes_cliente";
 import {
   CENTRALES_MUNDO,
@@ -54,6 +65,7 @@ import {
   exigirConfirmacion,
   horaAIso,
   nombreCentral,
+  nombreComuna,
   OPERADOR_CHAT,
   declararSimulado,
   resolverCentral,
@@ -91,6 +103,14 @@ export const PATRULLAS_URI = `ui://argos/patrullas-${huella(patrullasHtml)}.html
 
 /** "Cerca" de un lugar pedido, para la lista y el círculo del mapa en vivo. */
 const RADIO_CERCA_M = 500;
+/** Días de prensa y redes que se cruzan con un lugar (ingest guarda ~30). */
+const DIAS_HECHOS = 7;
+
+function contarPor(claves: string[]): Record<string, number> {
+  const n: Record<string, number> = {};
+  for (const k of claves) n[k] = (n[k] ?? 0) + 1;
+  return Object.fromEntries(Object.entries(n).sort((a, b) => b[1] - a[1]));
+}
 
 /** Hoy el mapa solo trae límites comunales de la RM (ui/geo/comunas.json). */
 const REGION_MAPA = 13;
@@ -147,12 +167,17 @@ Detalle de los datos de Carabineros:
 - Cuando pidan ver, visualizar o mapear cómo están las comunas, usa primero mostrar_mapa
   (semáforo por comuna). Después explica el criterio y cita el período.
 - Si preguntan por el delito o la seguridad en un lugar concreto (esquina, calle, dirección,
-  barrio), llama SIEMPRE a mostrar_incidentes con \`lugar\`: muestra el mapa en vivo centrado ahí
-  y trae también \`cifras_reales\` (cifras de Carabineros de la comuna). En la respuesta separa las dos cosas:
-  los incidentes del mapa son una DEMO simulada (dilo); las cifras reales son de la comuna
-  completa, no de la calle. La tarjeta solo muestra el mapa y el nombre del lugar: di tú cuántos
-  reportes hay en la zona (\`foco.cercanos\`, a menos de \`foco.radio_m\` m, en
-  \`ventana_minutos\`) y cuál es el más grave (\`mas_graves\`).
+  barrio como "Barrio Bellavista", hito como "Plaza Italia"), llama SIEMPRE a mostrar_incidentes
+  con \`lugar\` (pasa el nombre tal como lo dijo la persona): muestra el mapa en vivo centrado ahí
+  y trae \`cifras_reales\` (cifras de Carabineros de la comuna). Si el lugar cruza un límite
+  comunal trae además \`cifras_reales_por_comuna\` y \`foco.nota\`: da las cifras de cada comuna.
+  Trae tres fuentes; preséntalas por separado y no las sumes: (1) llamadas reales a la central
+  (\`foco.cercanos\`; si es 0, di que no entraron llamadas cerca, no que no pase nada); (2)
+  \`hechos\`: lo publicado en prensa y redes cerca (\`hechos.cerca\`) y en la comuna
+  (\`hechos.en_la_comuna\`), sin verificar: cuenta de qué se habla (balazos, turbazos…) con
+  título, fecha y medio; (3) \`cifras_reales\` de Carabineros, de la comuna completa.
+- "¿Hubo balazos / turbazos / homicidios en <comuna>?" → hechos_recientes con \`comuna\` y \`tipo\`
+  (como lo dijo la persona). Si no trae nada, dilo: no es lo mismo que "no pasó".
 - No agregues riesgos, consejos ni explicaciones que no salgan de los datos (por ejemplo, qué
   delitos "son típicos" en una calle).
 - hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Carabineros.
@@ -206,6 +231,13 @@ const soloLlamadasSchema = z
   .boolean()
   .optional()
   .describe("true: muestra solo las denuncias reales recibidas por teléfono, sin los incidentes simulados.");
+
+const FUENTE_LLAMADAS = {
+  nombre: "Llamadas recibidas por la central (Twilio y agente de voz)",
+  nota:
+    "Solo crímenes que entraron por teléfono y quedaron ubicados. No incluye lo que no se llamó ni " +
+    'lo que se denunció por otras vías. Si precision es "comuna", el punto es el centro de la comuna.',
+} as const;
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -263,7 +295,8 @@ const lugarSchema = z
   .min(3)
   .describe(
     'Lugar en la Región Metropolitana: esquina ("Dublé Almeyda con Pedro de Valdivia"), calle, ' +
-      'dirección ("Irarrázaval 3000"), barrio ("Plaza Ñuñoa") o coordenadas "lng,lat". Tildes opcionales.',
+      'dirección ("Irarrázaval 3000"), barrio ("Barrio Bellavista", "Lastarria"), hito ("Plaza Italia", ' +
+      '"Costanera Center") o coordenadas "lng,lat". Tildes opcionales.',
   );
 
 
@@ -288,6 +321,7 @@ interface ArgsPlan {
   personas?: number;
   escala?: number;
   ultimas?: number;
+  peso_casos_cerrados?: number;
 }
 
 const planSchema = {
@@ -338,7 +372,20 @@ const planSchema = {
         "Menor = cada persona rinde más.",
     ),
   ultimas: ultimasSchema,
+  peso_casos_cerrados: z
+    .number()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe(
+      `Cuánto pesa cada caso cerrado en la sala común frente a un caso de Carabineros de la misma gravedad (default ${PESO_CASOS_CERRADOS}; 0 los deja fuera). ` +
+        "Es un término aparte: no cambia las cifras de Carabineros.",
+    ),
 };
+
+function conCerrados(z: Zona): z is ZonaConCerrados<Zona> {
+  return "daño_carabineros" in z;
+}
 
 function resumenPlan(plan: Plan) {
   return {
@@ -350,7 +397,14 @@ function resumenPlan(plan: Plan) {
       zona: z.zona.nombre,
       id: z.zona.id,
       casos: redondear(z.zona.casos, 1),
-      daño: redondear(z.zona.daño, 1),
+      // Con casos cerrados, `daño` sigue siendo el de Carabineros; el término aparte va al lado.
+      ...(conCerrados(z.zona)
+        ? {
+            daño: redondear(z.zona.daño_carabineros, 1),
+            daño_casos_cerrados: redondear(z.zona.daño_casos_cerrados, 1),
+            daño_total: redondear(z.zona.daño, 1),
+          }
+        : { daño: redondear(z.zona.daño, 1) }),
       ...("centro" in z.zona ? { centro: z.zona.centro } : {}),
       reparto_actual: z.reparto_actual,
       nuestro_plan: z.nuestro_plan,
@@ -429,8 +483,12 @@ async function semaforo(datos: Datos, args: { delito?: string; semanas?: number;
 }
 
 /** Cifras reales (Carabineros) de la comuna de un lugar, para responder junto al mapa en vivo. */
-async function cifrasDeComuna(datos: Datos, comunaId: number | null) {
+async function cifrasDeComunas(datos: Datos, comunaIds: (number | null)[]) {
   const mapa = await semaforo(datos, {});
+  return comunaIds.map((id) => cifrasDeFila(mapa, id));
+}
+
+function cifrasDeFila(mapa: Awaited<ReturnType<typeof semaforo>>, comunaId: number | null) {
   const fila = mapa.comunas.find((c) => c.comuna_id === comunaId);
   return {
     fuente: FUENTE,
@@ -470,7 +528,20 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     }
   };
   const server = new McpServer(
-    { name: "argos", title: "Argos: seguridad por comuna (Carabineros y hechos recientes)", version: "0.1.0" },
+    {
+      name: "argos",
+      title: "Argos: seguridad por comuna (Carabineros y hechos recientes)",
+      version: "0.1.0",
+      // Ícono oficial (lo sirve index.ts). Solo con la URL pública: los hosts piden URLs absolutas.
+      ...(urlPublica && {
+        websiteUrl: urlPublica,
+        icons: [
+          { src: `${urlPublica}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+          { src: `${urlPublica}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] },
+          { src: `${urlPublica}/icon-192.png`, mimeType: "image/png", sizes: ["192x192"] },
+        ],
+      }),
+    },
     { instructions: INSTRUCCIONES },
   );
 
@@ -508,7 +579,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       title: "Hechos recientes por comuna (prensa y redes)",
       description:
         "Úsala para preguntas como \"qué pasó en <comuna>\", \"qué hechos o noticias de delitos hubo " +
-        "esta semana\" o \"hubo balaceras / robos / homicidios en <comuna>\", antes de buscar en la " +
+        "esta semana\" o \"hubo balazos / balaceras / turbazos / homicidios en <comuna>\" (con `tipo`), antes de buscar en la " +
         "web. Hechos recientes publicados en prensa, fuentes web y redes sociales, por comuna y tipo. " +
         "Cada hecho junta las publicaciones que hablan de lo mismo: `hechos_distintos` cuenta " +
         "sucesos y `menciones` cuántas publicaciones los citan (un mismo robo sale en varios " +
@@ -522,6 +593,13 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           "de la comuna, no dónde ocurrió: no lo presentes como dirección.",
       inputSchema: {
         comuna: z.string().optional().describe('Nombre o parte, por ejemplo "condes".'),
+        tipo: z
+          .string()
+          .optional()
+          .describe(
+            'Qué tipo de hecho, como lo diga la persona: "balazos", "balacera", "turbazo", "portonazo", ' +
+              '"homicidios", "robos", "drogas". Sin esto, todos.',
+          ),
         dias: z.number().int().min(1).max(90).optional().describe("Días hacia atrás (default 7)."),
         limite: z
           .number()
@@ -540,10 +618,11 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       },
       annotations: SOLO_LECTURA,
     },
-    seguro(async (args: { comuna?: string; dias?: number; limite?: number; ejemplos?: number }) => {
+    seguro(async (args: { comuna?: string; tipo?: string; dias?: number; limite?: number; ejemplos?: number }) => {
       const dias = args.dias ?? 7;
-      const resumen = await datos.hechosRecientes(dias, args.comuna, args.limite, args.ejemplos);
-      return { dias, ...resumen, fuente: FUENTE_HECHOS };
+      const tipos = args.tipo ? resolverTiposHecho(args.tipo) : undefined;
+      const resumen = await datos.hechosRecientes(dias, args.comuna, args.limite, args.ejemplos, tipos);
+      return { dias, ...(tipos ? { tipos } : {}), ...resumen, fuente: FUENTE_HECHOS };
     }),
   );
 
@@ -705,7 +784,9 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
   );
 
   /** Zonas a cubrir: sectores del usuario si los entrega; si no, comunas con datos de Carabineros. */
-  async function zonasDe(args: ArgsPlan): Promise<{ zonas: Zona[]; fuente: unknown; nivel: string }> {
+  async function zonasDe(
+    args: ArgsPlan,
+  ): Promise<{ zonas: Zona[]; fuente: unknown; nivel: string; ubicaciones?: UbicacionZona[] }> {
     if (args.sectores?.length) {
       const sectores: SectorEntrada[] = [];
       for (const s of args.sectores) {
@@ -733,6 +814,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       }
       return {
         zonas,
+        ubicaciones: zonas.map((z) => ({ comuna: String(comuna.id), centro: z.centro })),
         nivel: "unidad_vecinal",
         fuente: {
           casos: { ...FUENTE, comuna: comuna.nombre, semanas, casos_comuna },
@@ -748,7 +830,60 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       );
     }
     const comunas = await Promise.all(args.comunas.map((c) => datos.resolverComuna(c)));
-    return { zonas: await zonasDeComunas(datos, comunas, args.ultimas ?? 12), nivel: "comuna", fuente: FUENTE };
+    return {
+      zonas: await zonasDeComunas(datos, comunas, args.ultimas ?? 12),
+      ubicaciones: comunas.map((c) => ({ comuna: String(c.id) })),
+      nivel: "comuna",
+      fuente: FUENTE,
+    };
+  }
+
+  /**
+   * Plan con los casos cerrados como término aparte (#31). Calcula el plan solo con Carabineros
+   * (`antes`) y, si hay casos cerrados en esas zonas, el plan con ellos y qué cambió por zona.
+   * Con sectores del usuario no aplica: no hay cómo ubicar un caso en ellos.
+   */
+  async function planConCasosCerrados(
+    args: ArgsPlan,
+    zonas: Zona[],
+    ubicaciones: UbicacionZona[] | undefined,
+    total: number,
+    escala: number | undefined,
+    medida = "personas",
+  ) {
+    const antes = planDe(zonas, total, escala);
+    const peso = args.peso_casos_cerrados ?? PESO_CASOS_CERRADOS;
+    const termino = {
+      fuente: FUENTE_CASOS_CERRADOS,
+      peso,
+      puntos_por_gravedad: PUNTOS_POR_GRAVEDAD,
+      calculo:
+        "Cada caso suma gravedad (1-5 a la escala D11) × recencia (media vida de 2 semanas) × peso al daño de " +
+        "su zona: la de su comuna o, en unidades vecinales, la de centro más cercano al punto del caso.",
+    };
+    if (!ubicaciones) {
+      return { plan: antes, casos_cerrados: { ...termino, aplicado: false, motivo: "Con sectores entregados por la persona no se pueden ubicar los casos cerrados." } };
+    }
+    if (peso === 0) return { plan: antes, casos_cerrados: { ...termino, aplicado: false, motivo: "peso_casos_cerrados = 0." } };
+    const casos = await leerCasosCerrados(env.DB, [...new Set(ubicaciones.map((u) => u.comuna))]);
+    if (!casos.length) {
+      return { plan: antes, casos_cerrados: { ...termino, aplicado: false, casos: 0, motivo: "No hay casos cerrados en estas comunas." } };
+    }
+    const { zonas: conCasos, sin_zona } = aplicarCasosCerrados(zonas, ubicaciones, casos, { peso, ahora: new Date() });
+    const plan = planDe(conCasos, total, escala);
+    const fechas = casos.map((c) => c.ocurrio_en).sort();
+    return {
+      plan,
+      casos_cerrados: {
+        ...termino,
+        aplicado: true,
+        casos: casos.length,
+        simulados: casos.filter((c) => c.simulada).length,
+        periodo: { desde: fechas[0], hasta: fechas[fechas.length - 1] },
+        ...(sin_zona.length ? { sin_zona } : {}),
+        cambios: cambiosDelPlan(antes, plan, medida),
+      },
+    };
   }
 
   server.registerTool(
@@ -762,15 +897,17 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         'las unidades vecinales oficiales de una comuna con casos estimados ("unidades_vecinales"), ' +
         'o comunas con datos de Carabineros ("comunas"), útil para una vista entre comunas o para ' +
         "Carabineros. Devuelve personas por zona y la cobertura del daño esperado de cada reparto. " +
-        "Es una propuesta: no despacha a nadie.",
+        "Si hay casos cerrados y corroborados en la sala común (cerrar_caso), entran como un término " +
+        "aparte del daño (nunca se suman a las cifras de Carabineros) y `casos_cerrados.cambios` dice " +
+        "qué zona subió o bajó y por qué: cítalo así. Es una propuesta: no despacha a nadie.",
       inputSchema: planSchema,
       annotations: SOLO_LECTURA,
     },
     seguro(async (args: ArgsPlan) => {
       const personas = args.personas ?? 120;
-      const { zonas, fuente, nivel } = await zonasDe(args);
-      const plan = planDe(zonas, personas, args.escala);
-      return { nivel, ...resumenPlan(plan), gravedad: GRAVEDAD_NOTA, modelo: MODELO_NOTA, fuente };
+      const { zonas, fuente, nivel, ubicaciones } = await zonasDe(args);
+      const { plan, casos_cerrados } = await planConCasosCerrados(args, zonas, ubicaciones, personas, args.escala);
+      return { nivel, ...resumenPlan(plan), casos_cerrados, gravedad: GRAVEDAD_NOTA, modelo: MODELO_NOTA, fuente };
     }),
   );
 
@@ -802,9 +939,10 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       const fuerza = args.fuerza ?? "seguridad-ciudadana";
       const { crew, label, cobertura } = TIPOS_RECURSO[tipo];
       const { unidades, sobran } = unidadesPorTurno(personas, tipo);
-      const { zonas, fuente, nivel } = await zonasDe(args);
+      const { zonas, fuente, nivel, ubicaciones } = await zonasDe(args);
       // Se optimiza en unidades: la escala (si viene en personas) se pasa a unidades.
-      const plan = planDe(zonas, unidades, args.escala != null ? args.escala / crew : undefined);
+      const escala = args.escala != null ? args.escala / crew : undefined;
+      const { plan, casos_cerrados } = await planConCasosCerrados(args, zonas, ubicaciones, unidades, escala, "unidades");
       const resumen = resumenPlan(plan);
       return {
         nivel,
@@ -824,6 +962,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           unidades_nuestro: nuestro_plan,
           personas_nuestro: nuestro_plan * crew,
         })),
+        casos_cerrados,
         gravedad: GRAVEDAD_NOTA,
         modelo: MODELO_NOTA,
         fuente,
@@ -1250,22 +1389,24 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     }),
   );
 
-  // MCP App "durante": mapa 3D con incidentes en vivo. Hoy SIMULADOS (src/simulado.ts).
+  // MCP App "durante": mapa 3D con incidentes en vivo. Solo datos reales: llamadas recibidas por
+  // la central y, con `lugar`, las cifras de Carabineros de la comuna. Sin incidentes simulados.
   registerAppTool(
     server,
     "mostrar_incidentes",
     {
-      title: "Incidentes en vivo (llamadas reales y simulación)",
+      title: "Incidentes en vivo",
       description:
-        "Monitoreo en vivo: mapa 3D con marcadores de incidentes reportados en los últimos " +
-        "minutos, coloreados por gravedad, que se actualiza solo. Úsala SIEMPRE que pregunten por " +
-        "el delito o la seguridad en un lugar concreto (esquina, calle, dirección, barrio), aunque " +
-        "pidan cifras: con `lugar` centra el mapa ahí, lista primero lo reportado cerca y además " +
-        "devuelve `cifras_reales` (cifras de Carabineros de la comuna donde cae el lugar). Los incidentes del " +
-        "mapa son SIMULADOS (demo), salvo las denuncias recibidas por teléfono (`llamadas`, reportado_por " +
-        "\"Llamada a la central\"), que son REALES: menciónalas primero y como reales, y no presentes " +
-        "los simulados como hechos reales. `solo_llamadas: true` deja solo las denuncias reales. No despacha unidades ni " +
-        "avisa a nadie.",
+        "Monitoreo en vivo: mapa 3D con los crímenes que entraron por llamada a la central en los " +
+        "últimos minutos (cada denuncia sigue 24 horas en el mapa), coloreados por gravedad, que se " +
+        "actualiza solo. Son DENUNCIAS REALES: preséntalas como tales, con hora, tipo y lugar. Úsala SIEMPRE que " +
+        "pregunten por el delito o la seguridad en un lugar concreto (esquina, calle, dirección, " +
+        "barrio como \"Bellavista\" o \"Barrio Yungay\", hito como \"Plaza Italia\"), aunque pidan " +
+        "cifras: con `lugar` centra el mapa ahí, lista lo reportado cerca y devuelve " +
+        "`cifras_reales` (Carabineros, comuna completa; por cada comuna si el barrio cruza un " +
+        "límite). Trae además `hechos`: lo que se publicó en prensa y redes (balazos, turbazos, " +
+        "homicidios…) cerca del lugar y en su comuna, sin verificar; los que tienen punto propio " +
+        "salen en el mapa con otro marcador. No hay datos simulados. No despacha unidades ni avisa a nadie.",
       inputSchema: {
         minutos: z
           .number()
@@ -1275,13 +1416,20 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           .optional()
           .describe("Ventana hacia atrás desde ahora, en minutos (default 60)."),
         lugar: lugarSchema.optional(),
-        solo_llamadas: soloLlamadasSchema,
+        dias_hechos: z
+          .number()
+          .int()
+          .min(1)
+          .max(30)
+          .optional()
+          .describe(`Días hacia atrás para lo publicado en prensa y redes (default ${DIAS_HECHOS}).`),
       },
       // openWorldHint: con `lugar` consulta Mapbox.
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: { ui: { resourceUri: INCIDENTES_URI } },
     },
-    seguro(async (args: { minutos?: number; lugar?: string; solo_llamadas?: boolean }) => {
+    // `solo_llamadas` (lo manda el panel) no hace falta: acá no hay simulados. Zod lo descarta.
+    seguro(async (args: { minutos?: number; lugar?: string; dias_hechos?: number }) => {
       const minutos = args.minutos ?? 60;
       const ahora = Date.now();
       let foco: (Lugar & { radio_m: number; cercanos: number }) | undefined;
@@ -1292,35 +1440,90 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
             `"${args.lugar}" puede ser: ${opciones.map((o) => `${o.nombre} (${o.comuna ?? "fuera de la RM"})`).join("; ")}. Pregunta cuál.`,
           );
         }
-        foco = { ...opciones[0], radio_m: RADIO_CERCA_M, cercanos: 0 };
+        // Un barrio trae su propio radio; una esquina o dirección usa el del servidor.
+        foco = { ...opciones[0], radio_m: opciones[0].radio_m ?? RADIO_CERCA_M, cercanos: 0 };
       }
-      const llamadas = await llamadasEnMapa(ahora - minutos * 60_000, foco);
-      const simulados = args.solo_llamadas ? [] : incidentesSimulados({ ahora, desde: ahora - minutos * 60_000, cerca: foco });
-      const incidentes = [...llamadas, ...simulados];
-      const cerca = (i: Incidente) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M;
-      if (foco) foco.cercanos = incidentes.filter(cerca).length;
-      const porGravedad = contarPorGravedad(incidentes);
+      const incidentes = await llamadasEnMapa(ahora - minutos * 60_000, foco);
+      const cerca = foco ? incidentes.filter((i) => (i.distancia_m ?? Infinity) <= foco.radio_m) : incidentes;
+      if (foco) foco.cercanos = cerca.length;
       // Las actualizaciones del panel piden por coordenadas: no hace falta repetir las cifras de Carabineros.
-      const cifrasReales =
-        foco && foco.precision !== "coordenadas" ? await cifrasDeComuna(datos, foco.comuna_id) : undefined;
+      const comunasFoco = foco?.comunas?.map((c) => c.id) ?? [foco?.comuna_id ?? null];
+      const cifras = foco && foco.precision !== "coordenadas" ? await cifrasDeComunas(datos, comunasFoco) : undefined;
+      // `cifras_reales` es la comuna del punto (la que lee la tarjeta); con varias, todas aparte.
+      const cifrasReales = cifras?.[Math.max(0, comunasFoco.indexOf(foco?.comuna_id ?? null))];
+      // Prensa y redes: al mapa solo lo que tiene punto propio; de la comuna, la lista para el agente.
+      const diasHechos = args.dias_hechos ?? DIAS_HECHOS;
+      const enMapa = (await datos.hechosConPunto({ dias: diasHechos, excluir: NO_DELITOS, precisos: true }))
+        .map((f) => hechoEnMapa(f, foco))
+        .filter((h) => !foco || (h.distancia_m ?? Infinity) <= foco.radio_m);
+      const nombresComunasFoco = foco?.comunas?.map((c) => c.nombre) ?? (foco?.comuna ? [foco.comuna] : []);
+      const deLaComuna =
+        foco && foco.precision !== "coordenadas" && nombresComunasFoco.length
+          ? await datos.hechosConPunto({ dias: diasHechos, comunas: nombresComunasFoco, excluir: NO_DELITOS })
+          : undefined;
+      const hechos = {
+        fuente: FUENTE_HECHOS,
+        dias: diasHechos,
+        en_el_mapa: enMapa.length,
+        ...(foco
+          ? {
+              cerca: enMapa.slice(0, 10).map((h) => ({
+                titulo: h.titulo,
+                tipo: h.tipo,
+                fecha: h.reportado_en,
+                lugar: h.lugar,
+                precision: h.precision,
+                distancia_m: h.distancia_m,
+                url: h.url,
+                menciones: h.menciones,
+              })),
+            }
+          : {}),
+        ...(deLaComuna
+          ? {
+              en_la_comuna: {
+                comunas: nombresComunasFoco,
+                total: deLaComuna.length,
+                por_tipo: contarPor(deLaComuna.map((f) => nombreTipoHecho(f.tipo))),
+                recientes: deLaComuna.slice(0, 8).map((f) => ({
+                  titulo: f.titulo,
+                  tipo: nombreTipoHecho(f.tipo),
+                  fecha: f.fecha.slice(0, 16),
+                  comuna: f.comuna,
+                  lugar: f.lugar,
+                  precision: f.precision ?? "comuna",
+                  url: f.url,
+                  menciones: f.menciones ?? 1,
+                })),
+              },
+            }
+          : {}),
+        limite:
+          "Publicaciones sin verificar (no son delitos confirmados ni se suman a Carabineros). " +
+          "`total` y `por_tipo` cuentan sucesos según ingest, que a veces no junta notas del mismo " +
+          "hecho: si los títulos cuentan lo mismo (mismo lugar, fecha y víctima), dilo como uno. Sin " +
+          "accidentes ni incendios. En el mapa solo las que traen un punto propio (calle, esquina, " +
+          'sector, hito); las de precision "comuna" no dicen dónde pasó, solo en qué comuna.',
+      };
       return {
         modo: foco ? "lugar" : "ciudad",
         ...(cifrasReales ? { cifras_reales: cifrasReales } : {}),
-        simulado: simulados.length > 0,
-        solo_llamadas: args.solo_llamadas === true,
+        ...(cifras && cifras.length > 1 ? { cifras_reales_por_comuna: cifras } : {}),
+        simulado: false,
         generado_en: new Date(ahora).toISOString(),
         ventana_minutos: minutos,
         total: incidentes.length,
-        por_gravedad: porGravedad,
-        mas_graves: foco
-          ? masGravesConLlamadas(llamadas.filter(cerca), simulados.filter(cerca))
-          : masGravesConLlamadas(llamadas, simulados),
+        por_gravedad: contarPorGravedad(incidentes),
+        mas_graves: masGraves(cerca),
         ...(foco ? { foco: { ...foco, fuente: FUENTE_LUGAR } } : {}),
-        llamadas_reales: llamadas.length,
-        llamadas,
+        // Mismo formato que ver_ciudad: acá todo son llamadas.
+        llamadas_reales: incidentes.length,
+        llamadas: incidentes,
         incidentes,
-        fuente: FUENTE_SIMULADA,
-        nota_llamadas: NOTA_LLAMADAS,
+        fuente: FUENTE_LLAMADAS,
+        hechos,
+        // Para el panel: marcadores de prensa, aparte de las llamadas.
+        hechos_en_mapa: enMapa,
       };
     }),
   );
@@ -1349,7 +1552,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     const conHuella = new ResourceTemplate(uri.replace(/-[0-9a-f]{8}\.html$/, "-{huella}.html"), { list: undefined });
     server.registerResource(`${nombre} (huellas anteriores)`, conHuella, { description: `${descripcion}. Alias de ${uri}.`, mimeType: RESOURCE_MIME_TYPE }, leer);
   };
-  panel("Incidentes en vivo (simulados)", INCIDENTES_URI, "Mapa 3D con incidentes simulados en vivo", incidentesHtml);
+  panel("Incidentes en vivo", INCIDENTES_URI, "Mapa 3D con incidentes en vivo (llamadas a la central; en ver_ciudad, también simulados)", incidentesHtml);
   panel("Caso en curso (simulado)", CASO_URI, "Tarjeta del caso: ruta, avistamientos y unidades por fuerza", casoHtml);
   panel("Mapa semáforo de Carabineros", MAPA_URI, "Mapa de comunas coloreado por variación de casos", mapaHtml);
   panel("Patrullas del mundo vivo (simuladas)", PATRULLAS_URI, "Mapa con las patrullas en ronda, moviéndose", patrullasHtml);
@@ -1572,6 +1775,94 @@ function registrarOrquestador(server: McpServer, datos: Datos, agentes: ClienteA
             (propuesta.simulada ? " La unidad y la propuesta son SIMULADAS: no se mueve nada real." : ""),
           simulado: { simulado: propuesta.simulada, simulados: propuesta.simulada ? 1 : 0, total: 1, texto: propuesta.simulada ? "Propuesta simulada (replay de demo)." : "Propuesta en vivo." },
           periodo: { texto: `decidida al ${registrada.hora}`, hora: registrada.hora },
+          limites: LIMITES_AGENTES,
+          fuente: FUENTE_AGENTES,
+        };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "cerrar_caso",
+    {
+      title: "Cerrar un caso",
+      description:
+        "Cierra un incidente abierto de la sala común. Lo decide una PERSONA: úsala SOLO después de " +
+        "que el operador dijo explícitamente en este chat que lo cierra, con confirmado_por_operador = " +
+        "true, su central (sumada al incidente) y el motivo. Si el operador dice que lo ocurrido está " +
+        "corroborado (corroborado = true), el caso queda como hecho (lugar redondeado a ~100 m, " +
+        "marcado como simulado en la demo) y entra al próximo plan_despliegue como un término aparte, " +
+        "sin tocar las cifras de Carabineros. Sin corroborar, se cierra pero no cuenta para el plan. " +
+        "La vista general no cierra. Nunca la llames por tu cuenta. Después, llama a plan_despliegue " +
+        "para mostrar qué cambió.",
+      inputSchema: {
+        confirmado_por_operador: z
+          .boolean()
+          .describe("true solo si el operador pidió cerrar este caso explícitamente en este chat."),
+        incidente: z
+          .string()
+          .optional()
+          .describe('Id ("inc_...") o parte del tipo o la comuna ("portonazo", "las condes"). Si hay uno solo abierto, se puede omitir.'),
+        central: centralSchema.describe("Central del operador que cierra; debe estar sumada al incidente."),
+        motivo: z.string().trim().min(3).max(500).describe('Por qué se cierra ("detenidos en Vitacura", "falsa alarma").'),
+        corroborado: z
+          .boolean()
+          .describe("true si el operador confirma que el hecho ocurrió (pasa al plan de despliegue); false si no."),
+        operador: z
+          .string()
+          .min(1)
+          .max(80)
+          .optional()
+          .describe("Id de la cuenta del operador (no su nombre). Si no se sabe, se omite."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    seguro(
+      async (args: {
+        confirmado_por_operador: boolean;
+        incidente?: string;
+        central: string;
+        motivo: string;
+        corroborado: boolean;
+        operador?: string;
+      }) => {
+        // La confirmación se revisa antes de tocar hack-agents.
+        if (args.confirmado_por_operador !== true) {
+          throw new FaltaConfirmacion(
+            "No se cerró nada: cerrar un caso lo decide una persona. Pregúntale al operador si lo cierra, " +
+              "por qué y si está corroborado, y vuelve a llamar con confirmado_por_operador = true solo si lo confirma en este chat.",
+          );
+        }
+        const central = await resolverCentral(args.central, resolverComuna);
+        if (central.id === "general") {
+          throw new DatoNoEncontrado("La vista general ve todo pero no cierra casos. Lo cierra una central sumada al incidente.");
+        }
+        const [indice, nombres] = await Promise.all([agentes.incidentes(), nombresComunas(datos)]);
+        const id = elegirIncidente(args.incidente, indice, nombres);
+        const cerrado = await agentes.cerrarIncidente(id, {
+          central: central.id,
+          operador: args.operador ?? OPERADOR_CHAT,
+          motivo: args.motivo,
+          corroborado: args.corroborado,
+        });
+        return {
+          incidente: {
+            id: cerrado.id,
+            estado: cerrado.estado,
+            tipo: cerrado.tipo,
+            gravedad: cerrado.gravedad,
+            comuna: nombreComuna(cerrado.comuna_actual, nombres) ?? cerrado.comuna_actual,
+            cerrado_en: cerrado.cerrado_en,
+          },
+          central,
+          corroborado: args.corroborado,
+          plan:
+            args.corroborado
+              ? "Quedó como hecho (lugar redondeado a ~100 m). Entra a plan_despliegue como término aparte: llama a plan_despliegue de su comuna para ver qué cambió."
+              : "No corroborado: se cerró, pero no cuenta para el plan de despliegue.",
+          nota: "El cierre lo decidió el operador. El sistema solo lo registra en el incidente compartido.",
+          simulado: declararSimulado([cerrado]),
+          periodo: { texto: `cerrado al ${cerrado.cerrado_en ?? "momento"}`, hora: cerrado.cerrado_en },
           limites: LIMITES_AGENTES,
           fuente: FUENTE_AGENTES,
         };

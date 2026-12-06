@@ -11,7 +11,8 @@
     "vitrina": "vite --config test/vitrina/vite.config.ts",
     "vitrina:grabar": "bun test/vitrina/grabar.ts",
     "smoke": "bun test/smoke.ts",
-    "rutas:grabar": "bun scripts/grabar-durante.ts"
+    "rutas:grabar": "bun scripts/grabar-durante.ts",
+    "icono": "bun scripts/icono.ts"
   },
   "dependencies": {
     "@mapbox/vector-tile": "2.0.5",

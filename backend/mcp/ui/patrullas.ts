@@ -5,7 +5,7 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import { ESTILO_MAPBOX, configBase } from "./lib/estilo";
-import { $, aplicarFuentes, capital, crearApp, linea, textoDeError, token } from "./lib/tarjeta";
+import { $, aplicarFuentes, capital, crearApp, linea, textoDeError, token, seguirTamano } from "./lib/tarjeta";
 import { dibujarSalidas, prepararInterruptorSalidas } from "./lib/interruptor-salidas";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
@@ -80,6 +80,7 @@ function crearMapa() {
     attributionControl: false,
     cooperativeGestures: true, // dentro del chat, la rueda no debe secuestrar el scroll
   });
+  seguirTamano(mapa);
   mapa.addControl(new mapboxgl.AttributionControl({ compact: true }));
   mapa.on("error", (ev) => console.error("mapbox:", ev.error?.message ?? ev));
   mapa.on("style.load", () => {

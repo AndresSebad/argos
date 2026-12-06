@@ -158,12 +158,14 @@ function twiml(cuerpo: string): Response {
   });
 }
 
-const decir = (texto: string) => `<Say language="${IDIOMA_VOZ}">${xml(texto)}</Say>`;
+/** Voz masculina en español (Amazon Polly vía Twilio). Si Twilio no la tuviera, probar "Polly.Pedro-Neural" (es-US). */
+const VOZ = "Polly.Andres-Neural";
+const decir = (texto: string) => `<Say voice="${VOZ}" language="${IDIOMA_VOZ}">${xml(texto)}</Say>`;
 
 type Paso = "que" | "donde" | "comuna" | "detalles";
 
 const PREGUNTAS: Record<Paso, string> = {
-  que: "Central de seguridad. Cuéntame qué pasó.",
+  que: "Hola, te habla Argos, el servicio de seguridad por comuna. Cuéntame qué pasó.",
   donde: "¿Dónde ocurrió? Dime una esquina, por ejemplo Kennedy con Manquehue, y la comuna si la sabes.",
   comuna: "Hay varias esquinas con ese nombre. ¿En qué comuna fue?",
   detalles: "¿Hacia dónde huyeron, en qué vehículo, sin decir la patente, y viste algún arma?",
@@ -177,7 +179,7 @@ function rutaPaso(paso: Paso, extra: Record<string, string> = {}, intento = 0): 
 /** Pregunta con <Gather>. Si no hay respuesta, vuelve al mismo paso (hasta MAX_INTENTOS) y corta. */
 function preguntar(paso: Paso, extra: Record<string, string> = {}, intento = 0, antes = ""): Response {
   if (intento > MAX_INTENTOS) {
-    return twiml(decir("No te escuché. Vuelve a llamar cuando puedas. Adiós.") + "<Hangup/>");
+    return twiml(decir("No te escuché. Vuelve a llamar a Argos cuando puedas. Adiós.") + "<Hangup/>");
   }
   const accion = xml(rutaPaso(paso, extra));
   const reintento = xml(rutaPaso(paso, extra, intento + 1));
@@ -265,7 +267,7 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
   const token = env.TWILIO_AUTH_TOKEN;
   const permitidos = numerosPermitidos(env.VOZ_NUMEROS);
   if (!token || permitidos.size === 0) {
-    return twiml(decir("Esta línea todavía no está configurada. Adiós.") + "<Hangup/>");
+    return twiml(decir("Esta línea de Argos todavía no está configurada. Adiós.") + "<Hangup/>");
   }
   if (request.method !== "POST") return new Response("Método no permitido", { status: 405 });
 
@@ -282,7 +284,7 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
   // llamada saliente (llamar_denunciante) la persona es To; en una entrante, From.
   const persona = params.Direction?.startsWith("outbound") ? params.To : params.From;
   if (!permitidos.has(soloDigitos(persona ?? ""))) {
-    return twiml(decir("Este número no está autorizado para registrar denuncias. Adiós.") + "<Hangup/>");
+    return twiml(decir("Este número no está autorizado para registrar denuncias en Argos. Adiós.") + "<Hangup/>");
   }
   const callSid = params.CallSid;
   if (!callSid) return new Response("Falta CallSid", { status: 400 });
@@ -370,7 +372,7 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
     const cierre = falta.length
       ? `Quedó registrado. El operador va a revisar lo que falta: ${falta.join(", ")}.`
       : "Quedó registrado con todos los datos.";
-    return twiml(decir(`${cierre} Gracias, la central ya está trabajando en esto. Adiós.`) + "<Hangup/>");
+    return twiml(decir(`${cierre} Gracias, Argos ya está trabajando en esto. Adiós.`) + "<Hangup/>");
   }
 
   return new Response("Paso desconocido", { status: 404 });

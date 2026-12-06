@@ -40,6 +40,19 @@ def test_search_limits_crime_types(config):
     assert match_item(item, config, ["rm-propiedad-vial"])[0].crime_type_id == "robo-domicilio"
 
 
+def test_landmark_alias_and_present_tense(config):
+    # Un post real: no nombra la comuna ni usa "robo". La UDD está en Las Condes.
+    item = wrap(make_item("x_recientes", "Están robando en la UDD"))
+    matches = match_item(item, config, ["rm-propiedad-vial"])
+    assert [(m.commune_id, m.crime_type_id) for m in matches] == [("las-condes", "robo-otros")]
+
+
+def test_landmark_across_communes(config):
+    item = wrap(make_item("x_recientes", "Balacera en el Barrio Bellavista anoche"))
+    communes = {m.commune_id for m in match_item(item, config, ["rm-propiedad-vial"])}
+    assert communes == {"recoleta", "providencia"}
+
+
 def test_no_commune_means_no_match(config):
     item = wrap(make_item("cmf", "Alerta de fraude financiero", "balacera"))
     assert match_item(item, config, ["rm-violentos"]) == []

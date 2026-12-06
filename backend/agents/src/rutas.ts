@@ -13,6 +13,7 @@
 //   GET  /api/incidentes/:id?central=X&t=ISO       VistaIncidente para esa audiencia; con t, rebobinada
 //   GET  /api/incidentes/:id/caso?central=X&t=ISO  VistaCaso: recorte para dibujar el caso (~15 KB)
 //   GET  /api/incidentes/:id/eventos?desde=N&central=X   eventos con seq > N visibles para X
+//   POST /api/incidentes/:id/cerrar                { central, operador, motivo, corroborado, confirmado_por_operador: true } → Incidente
 //   GET  /api/centrales/:id/bandeja                propuestas pendientes de esa central
 //   GET  /api/centrales/:id/unidades               unidades de esa central con su GPS
 //   GET  /api/centrales/:id/llamada                llamada en curso o la última (copiloto)
@@ -50,6 +51,19 @@ const avanzarReplaySchema = z.object({
 });
 
 const tokenLlamadaSchema = z.object({ central: z.string().min(1) });
+
+/** DatosCierre (src/incidente/reglas.ts). Cerrar lo decide una persona: exige la confirmación. */
+const cierreSchema = z.object({
+  central: z.string().min(1),
+  operador: z.string().trim().min(1),
+  motivo: z.string().trim().min(1).max(500),
+  corroborado: z.boolean(),
+  confirmado_por_operador: z.literal(true, {
+    error: "Cerrar un caso lo decide una persona: falta confirmado_por_operador: true",
+  }),
+  /** Solo en replay: hora simulada del cierre. */
+  t: z.string().datetime({ offset: true }).optional(),
+});
 
 /** DatosDecision (src/contrato.ts). "cambiada" exige `cambio`. */
 const decisionSchema = z
@@ -131,6 +145,20 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       if (!v.incidente) throw new ErrorHttp(404, `No hay un incidente ${caso[1]}${t ? ` a las ${t}` : ""}`);
       const [vivas, resultado] = await Promise.all([t ? null : unidadesVivas(env, v), resultadoDe(env, caso[1])]);
       return json(vistaCaso(v, vivas, resultado, new Date().toISOString()));
+    }
+
+    const cierre = ruta.match(/^\/api\/incidentes\/([\w-]+)\/cerrar$/);
+    if (post && cierre) {
+      const datos = cierreSchema.safeParse(await leerJson(request));
+      if (!datos.success) return json({ error: "Cuerpo no válido", detalle: datos.error.issues }, 400);
+      const { confirmado_por_operador: _c, central: c, ...resto } = datos.data;
+      try {
+        return json(await (await incidente(env, cierre[1])).cerrar({ ...resto, central: centralValida(c) }));
+      } catch (error) {
+        if (error instanceof ErrorHttp) throw error;
+        // Lo que rechaza validarCierre (no sumada, vista general, no abierto) es un 409 con su texto.
+        throw new ErrorHttp(409, textoError(error));
+      }
     }
 
     const vista = ruta.match(/^\/api\/incidentes\/([\w-]+)$/);

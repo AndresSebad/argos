@@ -1,12 +1,29 @@
 {
-  "version": 0,
+  "version": 1,
   "schema_version": 1,
   "communes": [
     {
       "id": "santiago",
       "name": "Santiago",
       "aliases": [
-        "Santiago Centro"
+        "Santiago Centro",
+        "Barrio Lastarria",
+        "Barrio Yungay",
+        "Barrio Brasil",
+        "Barrio Meiggs",
+        "Barrio Franklin",
+        "Persa Bío Bío",
+        "Paseo Ahumada",
+        "La Moneda",
+        "Cerro Santa Lucía",
+        "Parque Forestal",
+        "Mercado Central",
+        "Parque O'Higgins",
+        "Estación Mapocho",
+        "Plaza Italia",
+        "Plaza Baquedano",
+        "Barrio República",
+        "Barrio Bellas Artes"
       ],
       "lat": -33.4489,
       "lon": -70.6693,
@@ -30,7 +47,15 @@
     {
       "id": "providencia",
       "name": "Providencia",
-      "aliases": [],
+      "aliases": [
+        "Costanera Center",
+        "Barrio Suecia",
+        "Parque Bustamante",
+        "Barrio Bellavista",
+        "Plaza Italia",
+        "Plaza Baquedano",
+        "Sanhattan"
+      ],
       "lat": -33.4314,
       "lon": -70.6093,
       "radius_km": 3,
@@ -43,7 +68,16 @@
     {
       "id": "las-condes",
       "name": "Las Condes",
-      "aliases": [],
+      "aliases": [
+        "UDD",
+        "Universidad del Desarrollo",
+        "San Carlos de Apoquindo",
+        "Parque Arauco",
+        "Apumanque",
+        "Escuela Militar",
+        "Barrio El Golf",
+        "Pueblito Los Dominicos"
+      ],
       "lat": -33.4085,
       "lon": -70.567,
       "radius_km": 6,
@@ -52,7 +86,10 @@
     {
       "id": "cerrillos",
       "name": "Cerrillos",
-      "aliases": [],
+      "aliases": [
+        "Mall Plaza Oeste",
+        "Plaza Oeste"
+      ],
       "lat": -33.495,
       "lon": -70.716,
       "radius_km": 4,
@@ -62,7 +99,9 @@
       "id": "estacion-central",
       "name": "Estación Central",
       "aliases": [
-        "Estacion Central"
+        "Estacion Central",
+        "USACH",
+        "Barrio Meiggs"
       ],
       "lat": -33.46,
       "lon": -70.699,
@@ -83,7 +122,11 @@
     {
       "id": "la-florida",
       "name": "La Florida",
-      "aliases": [],
+      "aliases": [
+        "Mall Plaza Vespucio",
+        "Plaza Vespucio",
+        "Florida Center"
+      ],
       "lat": -33.5227,
       "lon": -70.598,
       "radius_km": 5,
@@ -172,7 +215,10 @@
     {
       "id": "huechuraba",
       "name": "Huechuraba",
-      "aliases": [],
+      "aliases": [
+        "Ciudad Empresarial",
+        "Mall Plaza Norte"
+      ],
       "radius_km": 3,
       "priority": 3
     },
@@ -220,7 +266,9 @@
     {
       "id": "la-reina",
       "name": "La Reina",
-      "aliases": [],
+      "aliases": [
+        "Plaza Egaña"
+      ],
       "radius_km": 3,
       "priority": 3,
       "exclude": [
@@ -239,7 +287,10 @@
     {
       "id": "lo-barnechea",
       "name": "Lo Barnechea",
-      "aliases": [],
+      "aliases": [
+        "La Dehesa",
+        "Farellones"
+      ],
       "radius_km": 3,
       "priority": 1
     },
@@ -344,7 +395,13 @@
     {
       "id": "recoleta",
       "name": "Recoleta",
-      "aliases": [],
+      "aliases": [
+        "Barrio Bellavista",
+        "Barrio Patronato",
+        "Patronato",
+        "La Vega Central",
+        "Vega Central"
+      ],
       "radius_km": 3,
       "priority": 3
     },
@@ -428,14 +485,21 @@
     {
       "id": "vitacura",
       "name": "Vitacura",
-      "aliases": [],
+      "aliases": [
+        "Parque Bicentenario",
+        "Alonso de Córdova",
+        "Casa Piedra"
+      ],
       "radius_km": 3,
       "priority": 1
     },
     {
       "id": "nunoa",
       "name": "Ñuñoa",
-      "aliases": [],
+      "aliases": [
+        "Estadio Nacional",
+        "Plaza Egaña"
+      ],
       "radius_km": 3,
       "priority": 3
     }
@@ -486,7 +550,11 @@
         "balazos",
         "baleo",
         "tiros",
-        "disparos al aire"
+        "disparos al aire",
+        "disparando",
+        "dispararon",
+        "balearon",
+        "balean"
       ],
       "category": "violento",
       "base_severity": 5,
@@ -552,7 +620,9 @@
         "secuestro",
         "secuestrado",
         "secuestrada",
-        "robo con violencia o intimidacion"
+        "robo con violencia o intimidacion",
+        "asaltando",
+        "asaltaron a"
       ],
       "category": "violento",
       "base_severity": 4,
@@ -797,7 +867,8 @@
         "robo de mochila",
         "robo de bolso",
         "robo de notebook",
-        "lanzazos"
+        "lanzazos",
+        "lanzazo"
       ],
       "search_terms": [
         "carterazo",
@@ -1129,7 +1200,14 @@
         "ladron",
         "ladrones",
         "banda delictual",
-        "portonazo fallido"
+        "portonazo fallido",
+        "robando",
+        "roban",
+        "roba",
+        "intentan robar",
+        "intentaron robar",
+        "me robaron",
+        "nos robaron"
       ],
       "search_terms": [
         "robo"
