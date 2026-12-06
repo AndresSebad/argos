@@ -102,6 +102,10 @@ export function Argos() {
         <span className="operando" title="Identidad de Cloudflare Access: queda como operador en cada decisión.">
           {yo.data ? `Operando como ${yo.data.operador}` : yo.error ? "Sin identidad de Access" : ""}
         </span>
+        {/* Cierra la sesión de Cloudflare Access (endpoint estándar de Access en el mismo dominio). */}
+        <a className="salir" href="/cdn-cgi/access/logout">
+          Salir
+        </a>
         <span className="sello">
           <span className={`en-vivo${tablero.error ? " apagado" : ""}`} aria-hidden="true" />
           <span className="hora">{hora(tablero.data?.generado_en)}</span>
