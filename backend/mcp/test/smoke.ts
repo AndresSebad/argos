@@ -40,10 +40,11 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 20, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 23, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
-// Las únicas que cambian algo: la alerta simulada, la decisión del operador y el replay de demo.
-const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay"]);
+// Las únicas que cambian algo: la alerta simulada, la decisión del operador, el replay de demo
+// y las dos tools que mueven el mundo vivo (mover_patrulla, reiniciar_mundo).
+const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "mover_patrulla", "reiniciar_mundo"]);
 check(
   tools.every((t: any) => t.title && t.annotations?.readOnlyHint === !ESCRITURA.has(t.name)),
   `todas con title; solo ${[...ESCRITURA].join(", ")} no son de solo lectura`,
@@ -57,8 +58,10 @@ check(/^ui:\/\/leystop\/incidentes-[0-9a-f]{8}\.html$/.test(URI_INCIDENTES ?? ""
 const URI_CASO = uriDe("replay_incidente");
 check(uriDe("ver_ciudad") === URI_INCIDENTES, "ver_ciudad abre la tarjeta de incidentes");
 check(/^ui:\/\/leystop\/caso-[0-9a-f]{8}\.html$/.test(URI_CASO ?? ""), `replay_incidente abre la tarjeta del caso (${URI_CASO})`);
+const URI_PATRULLAS = uriDe("patrullas");
+check(/^ui:\/\/leystop\/patrullas-[0-9a-f]{8}\.html$/.test(URI_PATRULLAS ?? ""), `patrullas abre el panel de patrullas (${URI_PATRULLAS})`);
 const { resources } = await rpc("resources/list");
-check([URI_MAPA, URI_INCIDENTES, URI_CASO].every((u) => resources.some((r: any) => r.uri === u)), "resources/list publica las mismas URI");
+check([URI_MAPA, URI_INCIDENTES, URI_CASO, URI_PATRULLAS].every((u) => resources.some((r: any) => r.uri === u)), "resources/list publica las mismas URI");
 
 const recurso = await rpc("resources/read", { uri: URI_MAPA });
 const html = recurso.contents[0];
@@ -116,6 +119,8 @@ check(viejo.contents?.[0]?.text === recursoVivo.contents[0].text, "la URI anteri
 check(/content="pk\./.test(recursoVivo.contents[0].text), `recurso incidentes: ${recursoVivo.contents[0].text.length} bytes`);
 const recursoCaso = await rpc("resources/read", { uri: URI_CASO });
 check(/content="pk\./.test(recursoCaso.contents[0].text) && recursoCaso.contents[0]._meta?.ui?.csp, `recurso caso: ${recursoCaso.contents[0].text.length} bytes`);
+const recursoPatrullas = await rpc("resources/read", { uri: URI_PATRULLAS });
+check(/content="pk\./.test(recursoPatrullas.contents[0].text) && recursoPatrullas.contents[0]._meta?.ui?.csp, `recurso patrullas: ${recursoPatrullas.contents[0].text.length} bytes`);
 
 const daño = await llamar("dano_esperado", { comuna: "Las Condes" });
 check(daño.structuredContent?.daño > 0, `dano_esperado: ${daño.structuredContent?.daño} puntos en ${daño.structuredContent?.semanas} semanas`);
@@ -197,6 +202,32 @@ if (sala.isError) {
     const ver = await llamar("ver_incidente", { incidente: sc.incidentes_activos[0].id, central: "las condes" });
     check(!ver.isError && ver.structuredContent?.bitacora && ver.structuredContent?.simulado, `ver_incidente ${sc.incidentes_activos[0].id}: ${ver.structuredContent?.bitacora?.total} eventos`);
   }
+}
+
+// Patrullas del mundo vivo (T24): sin confirmación, mover no hace nada.
+const sinConfirmarMover = await llamar("mover_patrulla", {
+  confirmado_por_operador: false,
+  central: "las condes",
+  unidad: "lc-r1",
+});
+check(sinConfirmarMover.isError && /confirmación explícita/.test(sinConfirmarMover.content[0].text), "mover_patrulla sin confirmación no mueve nada");
+const sinConfirmarReiniciar = await llamar("reiniciar_mundo", { confirmado_por_operador: false });
+check(sinConfirmarReiniciar.isError && /confirmación explícita/.test(sinConfirmarReiniciar.content[0].text), "reiniciar_mundo sin confirmación no reinicia nada");
+
+const patrullas = await llamar("patrullas");
+if (patrullas.isError) {
+  check(/hack-agents/.test(patrullas.content[0].text), `patrullas sin hack-agents: "${patrullas.content[0].text.slice(0, 80)}…"`);
+} else {
+  const pt = patrullas.structuredContent;
+  check(
+    pt.total > 0 && pt.simulado?.simulado === true && pt.unidades.every((u: any) => u.simulado),
+    `patrullas: ${pt.total} unidades (${pt.en_ronda} en ronda, ${pt.con_mision} con misión), ${pt.fuente?.nombre ?? "sin fuente"}`,
+  );
+  const conCentral = await llamar("patrullas", { central: "las condes" });
+  check(
+    !conCentral.isError && conCentral.structuredContent?.unidades?.every((u: any) => u.central === "municipal-13114"),
+    `patrullas filtrada por central: ${conCentral.structuredContent?.total ?? "?"} unidades de Las Condes`,
+  );
 }
 
 console.log("\nTodo bien.");

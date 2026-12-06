@@ -9,6 +9,7 @@ import { z } from "zod";
 import mapaHtml from "../dist-ui/mapa.html";
 import incidentesHtml from "../dist-ui/incidentes.html";
 import casoHtml from "../dist-ui/caso.html";
+import patrullasHtml from "../dist-ui/patrullas.html";
 import {
   DatoNoEncontrado,
   Datos,
@@ -33,7 +34,14 @@ import { CORREDORES, ESCENARIO } from "./escenario";
 import { estadoReplay, HORAS_REPLAY } from "./replay";
 import { alertasPorComuna, contarPorGravedad, FUENTE_SIMULADA, incidentesSimulados, masGraves } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
-import { ClienteAgentes } from "./agentes_cliente";
+import { ClienteAgentes, type CentralId } from "./agentes_cliente";
+import {
+  CENTRALES_MUNDO,
+  conMision,
+  estadoTexto,
+  resumenUnidad,
+  unidadesDelMundo,
+} from "./patrullas";
 import {
   ESCENARIO_DEMO,
   FUENTE_AGENTES,
@@ -44,6 +52,9 @@ import {
   exigirCentralQueDecide,
   exigirConfirmacion,
   horaAIso,
+  nombreCentral,
+  OPERADOR_CHAT,
+  declararSimulado,
   resolverCentral,
   resumirBandeja,
   resumirCiudad,
@@ -71,6 +82,7 @@ function huella(texto: string): string {
 export const MAPA_URI = `ui://leystop/mapa-${huella(mapaHtml)}.html`;
 export const INCIDENTES_URI = `ui://leystop/incidentes-${huella(incidentesHtml)}.html`;
 export const CASO_URI = `ui://leystop/caso-${huella(casoHtml)}.html`;
+export const PATRULLAS_URI = `ui://leystop/patrullas-${huella(patrullasHtml)}.html`;
 
 /** "Cerca" de un lugar pedido, para la lista y el círculo del mapa en vivo. */
 const RADIO_CERCA_M = 500;
@@ -151,7 +163,11 @@ Detalle de Ley STOP (Carabineros):
   iniciar_replay) habla con el orquestador: incidentes COMPARTIDOS entre centrales (todas ven el
   mismo expediente; no hay traspaso). Di siempre qué es simulado (campo simulado) y cita la
   fuente y la hora. decidir_propuesta solo con la aprobación explícita del operador en este chat
-  y desde la central dueña de la unidad; la vista general no confirma nada.`;
+  y desde la central dueña de la unidad; la vista general no confirma nada.
+- Mundo vivo (patrullas, mover_patrulla, reiniciar_mundo): las patrullas de las municipalidades
+  de D23 y de Carabineros recorren su sector todo el tiempo. Di siempre que es simulado.
+  mover_patrulla y reiniciar_mundo solo con la aprobación explícita del operador en este chat;
+  la vista general no mueve nada. Nada de eso mete crímenes: eso solo lo hace la llamada.`;
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -1056,6 +1072,7 @@ export function crearServidor(env: Env): McpServer {
   panel("Incidentes en vivo (simulados)", INCIDENTES_URI, "Mapa 3D con incidentes simulados en vivo", incidentesHtml);
   panel("Caso en curso (simulado)", CASO_URI, "Tarjeta del caso: ruta, avistamientos y unidades por fuerza", casoHtml);
   panel("Mapa semáforo Ley STOP", MAPA_URI, "Mapa de comunas coloreado por variación de casos", mapaHtml);
+  panel("Patrullas del mundo vivo (simuladas)", PATRULLAS_URI, "Mapa con las patrullas en ronda, moviéndose", patrullasHtml);
 
   registrarPalantir(server, datos, new ClienteAgentes(env.AGENTS));
 
@@ -1320,6 +1337,166 @@ function registrarPalantir(server: McpServer, datos: Datos, agentes: ClienteAgen
           "Las propuestas llegan a bandeja_central de cada central.",
         limites: LIMITES_AGENTES,
         fuente: FUENTE_AGENTES,
+      };
+    }),
+  );
+
+  // ─── Patrullas del mundo vivo (T24) ────────────────────────────────────────
+
+  const nombreCentralDe = (nombres: NombresComunas) => (id: CentralId) => nombreCentral(id, nombres);
+
+  registerAppTool(
+    server,
+    "patrullas",
+    {
+      title: "Patrullas en ronda",
+      description:
+        "Abre el mapa con la posición, el estado (en ronda, asignada en ruta, en atención) y la " +
+        "central de cada patrulla del mundo vivo (las municipalidades de D23 y Carabineros) a la " +
+        "hora actual, moviéndose. Con `central` filtra por una central; sin ella trae todas. No " +
+        "despacha nada: para mover una unidad usa mover_patrulla con la confirmación del operador. " +
+        "Todo es SIMULADO: dilo al mostrarlo.",
+      inputSchema: {
+        central: centralSchema.optional().describe("Central a consultar (omitir para todas las del mundo)."),
+      },
+      annotations: SOLO_LECTURA,
+      _meta: { ui: { resourceUri: PATRULLAS_URI } },
+    },
+    seguro(async (args: { central?: string }) => {
+      let centrales: CentralId[] = [...CENTRALES_MUNDO];
+      if (args.central?.trim()) {
+        const central = await resolverCentral(args.central, resolverComuna);
+        if (central.id === "general") {
+          throw new DatoNoEncontrado(
+            "La vista general no tiene unidades propias. Pide una central concreta (carabineros o una municipalidad) o omite `central` para todas.",
+          );
+        }
+        centrales = [central.id];
+      }
+      const nombres = await nombresComunas(datos);
+      const { unidades, actualizado_en } = await unidadesDelMundo(agentes, centrales, nombreCentralDe(nombres));
+      return {
+        actualizado_en,
+        total: unidades.length,
+        unidades,
+        con_mision: unidades.filter((u) => conMision(u.estado)).length,
+        en_ronda: unidades.filter((u) => !conMision(u.estado)).length,
+        simulado: declararSimulado(unidades.map((u) => ({ simulada: u.simulado }))),
+        fuente: FUENTE_AGENTES,
+        limites: LIMITES_AGENTES,
+      };
+    }),
+  );
+
+  server.registerTool(
+    "mover_patrulla",
+    {
+      title: "Mover una patrulla",
+      description:
+        "Mandar una patrulla a un punto (o devolverla a su ronda). Solo mueve unidades de la " +
+        "central que decide: la vista general no mueve nada. Exige confirmado_por_operador = true " +
+        "y que el operador lo dijo explícitamente en este chat; sin eso no hace nada. No mete " +
+        "crímenes ni avisa a nadie. Todo es SIMULADO.",
+      inputSchema: {
+        confirmado_por_operador: z
+          .boolean()
+          .describe("true solo si el operador aprobó este movimiento explícitamente en este chat."),
+        central: centralSchema.describe("La central dueña de la unidad."),
+        unidad: z.string().min(1).describe('Id de la unidad ("lc-r1", "cb-r2"…), como lo da patrullas.'),
+        punto: z
+          .object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })
+          .optional()
+          .describe("Destino de la unidad (lat/lon). Omitelo para devolverla a su ronda."),
+        volver_a_ronda: z
+          .boolean()
+          .optional()
+          .describe("true para devolver la unidad a su ronda. Si se omite y no hay punto, vuelve a su ronda."),
+        operador: z.string().min(1).max(80).optional().describe("Id de la cuenta del operador (no su nombre)."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    seguro(
+      async (args: {
+        confirmado_por_operador: boolean;
+        central: string;
+        unidad: string;
+        punto?: { lat: number; lon: number };
+        volver_a_ronda?: boolean;
+        operador?: string;
+      }) => {
+        exigirConfirmacion(args);
+        const central = await resolverCentral(args.central, resolverComuna);
+        exigirCentralQueDecide(central);
+        const unidades = await agentes.unidadesDe(central.id);
+        const destino = unidades.find((u) => u.id === args.unidad.trim());
+        if (!destino) {
+          const ids = unidades.map((u) => u.id).join(", ");
+          throw new DatoNoEncontrado(
+            `"${args.unidad}" no es una patrulla de ${central.nombre}. Unidades: ${ids || "(ninguna)"}.`,
+          );
+        }
+        const operador = args.operador?.trim() || OPERADOR_CHAT;
+        const volver = args.volver_a_ronda === true || args.punto == null;
+        const actualizada = volver
+          ? await agentes.liberarMovil(central.id, destino.id, operador)
+          : await agentes.despacharMovil(central.id, destino.id, {
+              lat: args.punto!.lat,
+              lon: args.punto!.lon,
+              operador,
+            });
+        return {
+          central,
+          unidad: resumenUnidad(actualizada, nombreCentralDe(await nombresComunas(datos))),
+          movimiento: volver ? "vuelta a la ronda" : "despacho a punto",
+          nota: volver
+            ? "La unidad volvió a su ronda. El mundo sigue en ronda para las demás."
+            : `La unidad va al punto pedido (${args.punto!.lat.toFixed(5)}, ${args.punto!.lon.toFixed(5)}).`,
+          simulado: declararSimulado([{ simulada: actualizada.simulada }]),
+          fuente: FUENTE_AGENTES,
+          limites: LIMITES_AGENTES,
+        };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "reiniciar_mundo",
+    {
+      title: "Reiniciar el mundo",
+      description:
+        "Devuelve todas las patrullas con misión a su ronda: el mundo vuelve a arrancar con " +
+        "todas las unidades en ronda y sin crímenes (las llamadas siguen siendo la única puerta " +
+        "para meter crímenes). Solo para nosotros: exige confirmado_por_operador = true y que el " +
+        "operador lo dijo explícitamente en este chat. Todo es SIMULADO.",
+      inputSchema: {
+        confirmado_por_operador: z
+          .boolean()
+          .describe("true solo si el operador aprobó reiniciar el mundo en este chat."),
+        operador: z.string().min(1).max(80).optional().describe("Id de la cuenta del operador (no su nombre)."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    },
+    seguro(async (args: { confirmado_por_operador: boolean; operador?: string }) => {
+      exigirConfirmacion(args);
+      const operador = args.operador?.trim() || OPERADOR_CHAT;
+      const liberadas: { central: string; unidad: string; simulada: boolean }[] = [];
+      for (const central of CENTRALES_MUNDO) {
+        const unidades = await agentes.unidadesDe(central);
+        for (const u of unidades.filter((x) => conMision(x.estado))) {
+          const actualizada = await agentes.liberarMovil(central, u.id, operador);
+          liberadas.push({ central, unidad: actualizada.id, simulada: actualizada.simulada });
+        }
+      }
+      return {
+        liberadas,
+        total: liberadas.length,
+        nota:
+          liberadas.length === 0
+            ? "El mundo ya estaba en ronda: ninguna unidad tenía misión."
+            : `${liberadas.length} unidad(es) volvieron a su ronda. Las demás siguen en ronda.`,
+        simulado: declararSimulado(liberadas),
+        fuente: FUENTE_AGENTES,
+        limites: LIMITES_AGENTES,
       };
     }),
   );

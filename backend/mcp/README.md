@@ -17,7 +17,7 @@ muestra dentro del chat.
 
 ## Tools
 
-Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`, `decidir_propuesta` e `iniciar_replay`.
+Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`, `decidir_propuesta`, `iniciar_replay`, `mover_patrulla` y `reiniciar_mundo`.
 Cada panel es un recurso `ui://leystop/<panel>-<huella>.html`; `bun run build:ui` compila uno por uno.
 La huella cambia con el HTML: así Claude y ChatGPT, que guardan el panel por URI, piden la versión
 nueva después de cada deploy sin reconectar el conector.
@@ -56,6 +56,9 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `bandeja_central` | Propuestas pendientes de una central (Carabineros, PDI o la seguridad municipal de una comuna) |
 | `decidir_propuesta` | Aprobar o cambiar UNA propuesta. Exige `confirmado_por_operador: true` y la central dueña; la vista general no decide |
 | `iniciar_replay` | Arranca el replay de demo Las Condes → Vitacura en hack-agents. Todo lo que genera es simulado |
+| `patrullas` | Mundo vivo (simulado): posición, estado y central de cada patrulla en ronda (municipalidades de D23 y Carabineros), moviéndose (MCP App) |
+| `mover_patrulla` | Mundo vivo: manda una patrulla a un punto o la devuelve a su ronda. Exige `confirmado_por_operador: true` y la central dueña; no mete crímenes |
+| `reiniciar_mundo` | Mundo vivo: devuelve todas las patrullas con misión a su ronda. Exige `confirmado_por_operador: true`; solo para nosotros |
 
 Los nombres de tools son solo ASCII (`dano_esperado`, sin ñ): Claude y ChatGPT exigen
 `^[a-zA-Z0-9_-]{1,64}$`. La escala de gravedad está validada (D11). El modelo de cobertura sigue
@@ -68,8 +71,10 @@ Las comunas y los delitos se pueden pasar por nombre o por parte del nombre
 
 La extracción la hace el modelo del host (Claude o ChatGPT): lee la llamada transcrita y llena
 los campos de `proponer_respuesta`. El escenario (lugares, corredor de huida, unidades,
-centrales y eventos) está en `src/escenario.ts` y es **simulado**: las esquinas están
-geocodificadas y un test verifica que cada punto cae en su comuna según `ui/geo/comunas.json`.
+centrales, rondas y eventos) vive en `src/escenarios/las-condes-vitacura.json`, validado con zod
+al cargar (`src/escenarios/esquema.ts`) y leído por `src/escenario.ts`. Es **simulado**: las
+esquinas están geocodificadas y un test verifica que cada punto cae en su comuna según
+`ui/geo/comunas.json`.
 La lógica está en `src/durante.ts` y el estado del replay en `src/replay.ts`, con el mismo
 contrato de `Incidente` que `src/simulado.ts`; la tarjeta es `ui/caso.ts`. En el host de prueba:
 `?panel=caso&hasta=21:07`. El servidor no guarda estado: `enviar_alerta` arma y devuelve la alerta, pero
@@ -111,6 +116,7 @@ bun run smoke       # prueba de humo: initialize, tools, recurso UI y cada tool
 bun test test/sala.test.ts test/agentes_cliente.test.ts   # lógica de las tools de hack-agents
 bun run host        # host de prueba en http://localhost:5174 que muestra el mapa
                     # (?delito=sorpresa para el semáforo, ?panel=ciudad, ?panel=caso&hasta=21:07,
+                    #  ?panel=patrullas[&central=las condes] para las patrullas del mundo vivo,
                     #  ?lugar=Dublé Almeyda con Pedro de Valdivia para la tarjeta de un lugar)
 ```
 
