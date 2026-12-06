@@ -4,6 +4,7 @@ from typing import Any
 
 from app.classifiers import build_classifier
 from app.core.config import settings
+from app.pipeline.extractor import LlmExtractor
 from app.pipeline.workflow import IngestRun
 from app.platform.ports import Platform, StepRunner
 from app.repositories.r2_store import IngestStore
@@ -20,4 +21,5 @@ async def run_ingest(
         run_id=run_id,
         params=params,
         hechos=platform.hechos,
+        extractor_factory=LlmExtractor if settings.llm_enabled else None,
     ).run()

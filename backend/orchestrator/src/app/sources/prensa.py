@@ -1,4 +1,5 @@
-"""Noticias de prensa nacional (RSS públicos): La Tercera, ADN Radio y Cooperativa.
+"""Noticias de prensa nacional (RSS públicos): La Tercera, ADN Radio, Cooperativa, La Cuarta,
+Publimetro y La Nación.
 
 Trae lo último de cada medio; el filtro por comuna y delito lo hace quien consulta
 (`SourceInput` o el matcher de ingest). Un medio caído no detiene a los demás.
@@ -17,6 +18,10 @@ FEEDS = {
     "La Tercera": "https://www.latercera.com/arc/outboundfeeds/rss/?outputType=xml",
     "ADN Radio": "https://www.adnradio.cl/arc/outboundfeeds/rss/",
     "Cooperativa": "https://www.cooperativa.cl/noticias/site/tax/port/all/rss_3___1.xml",
+    # La Cuarta publica ~100 notas por feed, muchas policiales de la RM
+    "La Cuarta": "https://www.lacuarta.com/arc/outboundfeeds/rss/?outputType=xml",
+    "Publimetro": "https://www.publimetro.cl/arc/outboundfeeds/rss/?outputType=xml",
+    "La Nación": "https://www.lanacion.cl/feed/",
 }
 
 

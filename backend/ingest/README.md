@@ -16,6 +16,7 @@ wrangler workflows trigger (manual)        POST /api/ingest/run (manual)
           ├─ query:{fuente}:{n}     fuentes con buscador: lotes de comuna × delito
           │      └─ dedupe contra state/seen/ y escribe raw/
           ├─ match:{n}              comuna (declarada, coordenadas o texto) × delito (palabras clave)
+          │                         + MATCH_MODEL=llm: un LLM confirma hecho, comuna, tipo y fecha
           ├─ classify:{n}           SEVERITY_MODEL: none (defecto: gravedad null) | rules | jev | clef | clef-flash
           ├─ publish                filas -> D1 del MCP (tabla hechos) y stream INCIDENTS_STREAM -> Parquet en R2
           └─ checkpoint             cursores, búsquedas, seen y runs/{id}/summary.json
@@ -30,8 +31,10 @@ Comunas: las 52 de la Región Metropolitana.
 
 `seed/search_config.json`, validada por `app/pipeline/config_schema.py`:
 
-- `communes`: id, nombre, alias, punto y radio, prioridad (1 = primero).
-- `crime_types`: palabras clave, categoría y `base_severity`.
+- `communes`: id, nombre, alias, `exclude` (homónimos que no son la comuna: "San Pedro de la
+  Paz", "Santiago de Chile"), punto y radio, prioridad (1 = primero; hoy las 4 comunas de D23).
+- `crime_types`: `keywords` (amplias, etiquetan), `search_terms` (3 palabras sueltas para
+  buscadores), categoría y `base_severity`.
 - `searches`: qué comunas × delitos se cruzan, contra qué fuentes y cada cuánto. `"*"` cubre
   todas las fuentes `feed`; las de pago por consulta (redes sociales) se nombran explícitamente.
 - `sources`: `feed` o `query`, y presupuesto (`max_queries_per_run`, `combos_per_query`).
@@ -52,6 +55,20 @@ Se cambia sin deploy con `PUT /api/ingest/config` (sube `version` y guarda histo
 
 `incidents` tiene una fila por ítem × comuna × tipo de delito y no lleva nombres, RUT ni
 patentes (eso queda solo en `raw/`).
+
+## Comuna y tipo con LLM (opcional)
+
+Las reglas etiquetan por palabras y se equivocan con "Santiago" (la ciudad), juicios por hechos
+de hace años o notas donde la comuna es solo donde detuvieron al autor. Con `MATCH_MODEL=llm` y
+`LLM_API_KEY`, cada candidato (las reglas vieron comuna o delito) pasa por un LLM en lotes de 12
+que devuelve `es_hecho`, `comuna`, `tipos` y `fecha`. Lo descartado queda en `unmatched/` con
+la razón del modelo. Los hechos de más de 60 días no entran. Si una llamada falla, ese lote se
+queda con las reglas.
+
+El LLM solo extrae (D21); la gravedad sigue en `SEVERITY_MODEL`. La API es la de chat
+compatible con OpenAI: Mistral por defecto (`mistral-small-latest`), Inkling cambiando
+`LLM_BASE_URL` y `LLM_MODEL`. `LLM_API_KEY` va como secret (`wrangler secret put LLM_API_KEY`).
+Sin la clave, `MATCH_MODEL=llm` se queda en reglas.
 
 ## Gravedad y MCP
 
@@ -82,9 +99,15 @@ El servicio reusa `backend/orchestrator/src/app/{sources,clients,utils}` sin mov
 `make ingest-sync-sources` los copia a `src/app/` (ignorados por git). Todos los targets
 `ingest-*` lo hacen solos.
 
-- Feed: todo lo de `sources/registry.py` salvo `autoseguro` (solo genera un enlace manual):
-  Fiscalía, CMF, CSIRT, Transporte Informa y prensa (RSS de La Tercera, ADN Radio y Cooperativa).
-  Se miran los últimos 30 días (7 en prensa); lo ya visto no se repite.
+- Feed: todo lo de `sources/registry.py` salvo `autoseguro` y `csirt`: Fiscalía, CMF,
+  Transporte Informa y prensa (RSS de La Tercera, ADN Radio, Cooperativa, La Cuarta, Publimetro
+  y La Nación). Se miran los últimos 30 días (7 en prensa); lo ya visto no se repite.
+- `google_news` (query, gratis): **la fuente que más aporta**. Una consulta por comuna × 4
+  delitos (`when:30d "Vitacura" (homicidio OR balacera OR ...)`): 52 comunas = 104 consultas por
+  corrida, hasta 100 notas cada una. Solo medios chilenos (`.cl` y una lista de `.com`). Google
+  corta las consultas de más de ~12 términos y, si pierde el `when:`, devuelve notas de hace
+  años: por eso la ventana va primero y `search_terms` tiene pocas palabras. Búsquedas del seed:
+  `d23-prensa` (las 4 comunas de D23, cada 15 min) y `rm-prensa` (las 52, cada hora).
 - Query: `x`, `tiktok`, `instagram` y `facebook` vía treg, solo si hay `TREG_TOKEN`. Una
   llamada por combinación comuna × delito, con las palabras clave unidas con OR. Cada llamada
   cuesta hasta USD 0,05 y **no se reintenta**. La búsqueda `rm-redes-violentos` del seed usa X y
