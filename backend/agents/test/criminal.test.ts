@@ -214,6 +214,12 @@ describe("crimen por llamada (#38)", () => {
     expect(sin.lat).not.toBeNull();
   });
 
+  it("la descripción libre no deja en la Señal el nombre de la víctima ni su teléfono", async () => {
+    const s = await senalDeCrimen(crimen({ descripcion: "La víctima es Juana Pérez Soto, su fono 9 8765 4321, fijo 22 345 6789" }));
+    expect(s.extracto).not.toMatch(/Juana|Pérez|8765|345 6789/);
+    expect(s.extracto).toContain("[persona]");
+  });
+
   it("con precisión comuna no usa el centro de la comuna como punto del crimen", async () => {
     const lugar = { ...crimen().lugar, texto: "algún lugar de Las Condes", nombre: null, lat: -33.41, lon: -70.55, precision: "comuna" as const };
     expect(crimenLlamadaSchema.safeParse(crimen({ lugar })).success).toBe(true);
