@@ -107,3 +107,14 @@ def test_hechos_rows_carry_location():
     # Sin ubicación: centinelas que el INSERT convierte en NULL
     assert filas_hechos([row], {})[0][11:15] == (-999, -999, "", "")
     assert insert_sql(ROWS_PER_INSERT).count("?") <= 100
+
+
+def test_generic_places_are_not_geocoded():
+    from app.pipeline.geo import clean_place, is_generic_place
+
+    for generico in ("colegio", "el Cesfam", "un edificio", "zona industrial", "casa", "la calle"):
+        assert is_generic_place(generico) and clean_place(generico) is None
+    for propio in ("La Legua", "Av. Pajaritos 1234", "Colegio Villa España", "Mall Plaza Sur",
+                   "Bajos de Mena", "Ruta 68", "Plaza de Maipú"):
+        assert not is_generic_place(propio), propio
+    assert clean_place("Av. Pajaritos 1234") == "Av. Pajaritos"

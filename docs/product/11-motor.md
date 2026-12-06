@@ -36,7 +36,7 @@ El motor es la máquina que alimenta las dos fases de la demo (antes y durante).
 
 Lo único que las dos fases comparten. Su trabajo:
 
-- **Ingestar** datos de las fuentes existentes (X vía treg, Google Maps, CMF, CSIRT, Fiscalía, Transporte, Autoseguro). En vivo, de treg solo se usa X (D27): TikTok, Instagram y Facebook existen como fuentes, pero quedan fuera.
+- **Ingestar** datos de las fuentes existentes (X vía treg, Google Maps, CMF, CSIRT, Fiscalía, Transporte, Autoseguro). En vivo, de treg solo se usa X (D31): TikTok, Instagram y Facebook existen como fuentes, pero quedan fuera.
 - **Consolidar** cada fuente en un hecho: tipo, gravedad, fuente, si fue denunciado, lugar y hora.
 - **Clasificar** cada hecho: tipo de delito, gravedad, presencia de armas. Hoy es un stub; luego es LLM.
 - **Resultar**: la base de hechos — la única fuente de verdad para ambas partes.

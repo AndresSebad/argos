@@ -283,7 +283,7 @@ export const CONFIG = {
 
   /**
    * treg (lo llama hack-api). Ver docs/architecture/orquestador.md#costos.
-   * Decisión D27 (cerrada): en modo vivo, de treg se usa SOLO X. Nada de TikTok, Instagram
+   * Decisión D31 (cerrada): en modo vivo, de treg se usa SOLO X. Nada de TikTok, Instagram
    * ni Facebook. hackapi.ts filtra `sources` con esta lista.
    */
   treg: {

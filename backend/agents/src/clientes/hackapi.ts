@@ -27,7 +27,7 @@ export type EnvHackApi = EnvCache & Partial<Pick<Env, "HACK_API" | "HACK_API_TOK
 
 /**
  * app/schemas/social.py: SocialSourceName. hack-api acepta más redes, pero los agentes solo
- * usan X (D27, cerrada): buscarEnRedes() filtra con CONFIG.treg.redes.
+ * usan X (D31, cerrada): buscarEnRedes() filtra con CONFIG.treg.redes.
  */
 export type RedSocial = "x" | "instagram" | "instagram_places" | "tiktok" | "facebook";
 
@@ -107,7 +107,7 @@ export interface OpcionesTreg {
 // ─── Llamadas ────────────────────────────────────────────────────────────────
 
 /**
- * POST /api/social/search. Solo X: `sources` se filtra con CONFIG.treg.redes (D27).
+ * POST /api/social/search. Solo X: `sources` se filtra con CONFIG.treg.redes (D31).
  * Con `query` hack-api usa treg.x.search.posts; con `username`, treg.x.user.posts.
  * Envía las cabeceras de treg (sin cascada y con tope de precio). PENDIENTE en hack-api:
  * leerlas y pasarlas a treg (hoy usa un tope fijo de USD 0,05 y no manda Waterfall).
@@ -188,7 +188,7 @@ async function pedir<T>(env: EnvHackApi, ruta: string, cuerpo: unknown, tope_usd
   return (await respuesta.json()) as T;
 }
 
-/** Deja solo las redes habilitadas (D27: solo X). Sin pedido o sin coincidencias: todas las habilitadas. */
+/** Deja solo las redes habilitadas (D31: solo X). Sin pedido o sin coincidencias: todas las habilitadas. */
 export function redesHabilitadas(pedidas: RedSocial[] | undefined): RedSocial[] {
   const habilitadas: readonly RedSocial[] = CONFIG.treg.redes;
   const filtradas = (pedidas ?? []).filter((r) => habilitadas.includes(r));

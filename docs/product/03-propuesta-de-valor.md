@@ -19,7 +19,7 @@ Una sola base con todos los hechos de la zona, sin importar de dónde vengan.
 | Fuente | Denuncia formal, Carabineros, Seguridad Ciudadana, red social, prensa, Google Maps |
 | ¿Denunciado? | Sí / no. Lo no denunciado es la cifra negra |
 
-Las fuentes de redes sociales que ya existen alimentan la parte no denunciada. En vivo, de treg solo se usa X (D27), más Google Maps.
+Las fuentes de redes sociales que ya existen alimentan la parte no denunciada. En vivo, de treg solo se usa X (D31), más Google Maps.
 
 ### 2. Plan de despliegue optimizado (antes del delito)
 

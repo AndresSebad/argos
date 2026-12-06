@@ -16,6 +16,7 @@ redondean a 3 decimales (~100 m): el foco es territorial, no la casa de alguien.
 
 import asyncio
 import re
+import unicodedata
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
 
@@ -114,11 +115,42 @@ _HOUSE_NUMBER = re.compile(r"(?<!ruta )(?<!ruta)\b(?:n[°º]\s*)?\d{2,6}\b(?!\s+
 _CORNER = re.compile(r"\s+(?:con|y|esquina|esq\.?|&)\s+", re.IGNORECASE)
 
 
+# Lugares que no identifican un punto ("el colegio", "un edificio"): el geocodificador los
+# pondría en cualquier sitio de la comuna y el mapa mostraría una precisión falsa.
+GENERIC_PLACES = {
+    "casa", "departamento", "depto", "edificio", "condominio", "vivienda", "domicilio", "colegio",
+    "liceo", "escuela", "jardin infantil", "cesfam", "consultorio", "hospital", "clinica",
+    "farmacia", "minimarket", "supermercado", "almacen", "botilleria", "local", "negocio",
+    "tienda", "restaurante", "bar", "discoteque", "discoteca", "mall", "metro", "estacion",
+    "paradero", "calle", "avenida", "pasaje", "plaza", "parque", "cite", "villa", "poblacion",
+    "sector", "barrio", "zona industrial", "automotora", "bodega", "parcela", "via publica",
+    "autopista", "ruta", "carretera", "cancha", "estadio", "iglesia", "comisaria", "cerro",
+    "rio", "canal", "puente", "feria", "cerca", "centro", "gimnasio", "hotel", "banco",
+}
+_ARTICLES = {"el", "la", "los", "las", "un", "una", "de", "del", "en", "frente", "a", "al"}
+
+
+def is_generic_place(lugar: str | None) -> bool:
+    """True si el lugar es solo un tipo de sitio, sin nombre que lo identifique."""
+    palabras = [
+        p
+        for p in unicodedata.normalize("NFD", (lugar or "").lower())
+        .encode("ascii", "ignore")
+        .decode()
+        .replace(",", " ")
+        .split()
+        if p not in _ARTICLES
+    ]
+    if not palabras:
+        return True
+    return " ".join(palabras) in GENERIC_PLACES or all(p in GENERIC_PLACES for p in palabras)
+
+
 def clean_place(lugar: str | None) -> str | None:
     if not lugar:
         return None
     text = " ".join(_HOUSE_NUMBER.sub(" ", lugar).split()).strip(" ,.-")
-    return text or None
+    return None if not text or is_generic_place(text) else text
 
 
 class Geocoder:
