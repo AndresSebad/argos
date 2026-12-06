@@ -49,7 +49,8 @@ export const FUENTE_HECHOS = {
     "Son publicaciones sin verificar, no delitos confirmados: un mismo suceso puede aparecer " +
     "varias veces. gravedad_maxima viene vacía (null) hasta que se integre el clasificador; " +
     "cuando exista irá de 1 a 5 y no es la escala del daño esperado. " +
-    "No sumar con las cifras de Ley STOP.",
+    "No sumar con las cifras de Ley STOP. Los títulos van sin @usuarios, RUT, teléfonos ni " +
+    "patentes, y las publicaciones de redes sociales no llevan enlace.",
 } as const;
 
 const COLS_COMUNA = "id, nombre, provincia, region_id, region";
@@ -111,7 +112,27 @@ export class Datos {
         gravedad_maxima: number | null;
         ultima_fecha: string;
       }>();
-    return results;
+    // Hasta 3 ejemplos por grupo (lo más reciente). Una base sin las columnas nuevas no los tiene.
+    const ejemplos = new Map<string, { titulo: string; url: string | null; fecha: string }[]>();
+    try {
+      const { results: filas } = await this.db
+        .prepare(
+          `SELECT comuna, tipo, fuente, titulo, url, substr(fecha, 1, 16) AS fecha
+           FROM hechos WHERE substr(fecha, 1, 10) >= ? ${filtro} AND titulo IS NOT NULL
+           GROUP BY item_id, comuna, tipo ORDER BY fecha DESC LIMIT 600`,
+        )
+        .bind(desde, ...(comuna ? [`%${normalizar(comuna)}%`] : []))
+        .all<{ comuna: string; tipo: string; fuente: string; titulo: string; url: string | null; fecha: string }>();
+      for (const f of filas) {
+        const clave = `${f.comuna}|${f.tipo}|${f.fuente}`;
+        const lista = ejemplos.get(clave) ?? [];
+        if (lista.length < 3) lista.push({ titulo: f.titulo, url: f.url, fecha: f.fecha });
+        ejemplos.set(clave, lista);
+      }
+    } catch {
+      // sin columnas titulo/url todavía
+    }
+    return results.map((r) => ({ ...r, ejemplos: ejemplos.get(`${r.comuna}|${r.tipo}|${r.fuente}`) ?? [] }));
   }
 
   async delitos(): Promise<string[]> {
