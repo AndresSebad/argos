@@ -9,6 +9,8 @@ dependencies = [
     "python-dotenv>=1.0.1",
     # Fijado: con 0.29.0 las llamadas HTTPS fallan en el Python Worker
     "httpx==0.28.1",
+    # Pyodide no trae zonas horarias; las fuentes usan America/Santiago
+    "tzdata>=2025.2",
 ]
 
 [dependency-groups]
