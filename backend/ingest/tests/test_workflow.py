@@ -89,3 +89,32 @@ def test_skips_without_config_or_with_lock(config):
     assert asyncio.run(store.acquire_lock("otra", NOW))
     summary, _ = run(store, sink, {"fiscalia": FakeSource([])})
     assert summary["status"] == "skipped" and "lock" in summary["reason"]
+
+
+def test_publish_writes_hechos_without_texts(config):
+    class Hechos:
+        def __init__(self):
+            self.filas = []
+
+        async def save(self, filas):
+            self.filas.extend(filas)
+
+    sources = {"fiscalia": FakeSource([make_item("fiscalia", "Balacera en Maipú deja heridos")])}
+    _, store, sink = setup(config, sources)
+    hechos = Hechos()
+    asyncio.run(
+        IngestRun(
+            InlineStep(),
+            store,
+            sink,
+            RulesClassifier(now=NOW),
+            run_id="run-h",
+            params={"trigger": "manual"},
+            sources_factory=lambda client: sources,
+            now=lambda: NOW,
+            hechos=hechos,
+        ).run()
+    )
+    [fila] = hechos.filas
+    assert fila[1:6] == ("maipu", "Maipú", "MAIPU", "disparos", "fiscalia")
+    assert None not in fila and not any("Balacera" in str(v) for v in fila)

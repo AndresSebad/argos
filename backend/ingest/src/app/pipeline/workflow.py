@@ -28,7 +28,8 @@ from app.pipeline.models import (
     make_item_id,
 )
 from app.pipeline.planner import PlanState, SearchState, build_plan, query_input
-from app.platform.ports import IncidentSink, StepRunner
+from app.platform.ports import HechosSink, IncidentSink, StepRunner
+from app.repositories.hechos import filas_hechos
 from app.repositories.r2_store import IngestStore, SourceCursor
 from app.services.sources import build_ingest_sources
 from app.sources.base import DataSource, SourceInput
@@ -66,10 +67,12 @@ class IngestRun:
         sources_factory: SourcesFactory = build_ingest_sources,
         client_factory: Callable[[], httpx.AsyncClient] = create_http_client,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        hechos: HechosSink | None = None,
     ) -> None:
         self.step = step
         self.store = store
         self.sink = sink
+        self.hechos = hechos
         self.classifier = classifier
         self.run_id = run_id
         self.params = params or {}
@@ -336,6 +339,9 @@ class IngestRun:
                     )
         for chunk in _chunks(rows, PUBLISH_BATCH):
             await self.sink.send(chunk)
+        if self.hechos is not None and rows:
+            names = {c.id: c.name for c in config.communes}
+            await self.hechos.save(filas_hechos(rows, names))
         return len(rows)
 
     async def _checkpoint(self, plan: dict[str, Any], runs: list[SourceRun]) -> bool:

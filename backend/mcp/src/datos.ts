@@ -43,6 +43,14 @@ export function variacion(actual: number | null, anterior: number | null): numbe
 
 export class DatoNoEncontrado extends Error {}
 
+export const FUENTE_HECHOS = {
+  nombre: "Publicaciones recolectadas por ingest (fuentes web y redes sociales)",
+  nota:
+    "Son publicaciones sin verificar, no delitos confirmados: un mismo suceso puede aparecer " +
+    "varias veces. gravedad va de 1 a 5 y no es la escala del daño esperado. " +
+    "No sumar con las cifras de Ley STOP.",
+} as const;
+
 const COLS_COMUNA = "id, nombre, provincia, region_id, region";
 
 export class Datos {
@@ -76,6 +84,33 @@ export class Datos {
       );
     }
     return s;
+  }
+
+  /** Conteos de la tabla `hechos` (la escribe ingest). Sin textos ni enlaces. */
+  async hechosRecientes(dias: number, comuna?: string) {
+    const existe = await this.db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hechos'")
+      .first();
+    if (!existe) return [];
+    const desde = new Date(Date.now() - dias * 86_400_000).toISOString().slice(0, 10);
+    const filtro = comuna ? "AND comuna_busqueda LIKE ?" : "";
+    const { results } = await this.db
+      .prepare(
+        `SELECT comuna, tipo, fuente, COUNT(DISTINCT item_id) AS publicaciones,
+                MAX(gravedad) AS gravedad_maxima, MAX(substr(fecha, 1, 10)) AS ultima_fecha
+         FROM hechos WHERE substr(fecha, 1, 10) >= ? ${filtro}
+         GROUP BY comuna, tipo, fuente ORDER BY gravedad_maxima DESC, publicaciones DESC LIMIT 200`,
+      )
+      .bind(desde, ...(comuna ? [`%${normalizar(comuna)}%`] : []))
+      .all<{
+        comuna: string;
+        tipo: string;
+        fuente: string;
+        publicaciones: number;
+        gravedad_maxima: number;
+        ultima_fecha: string;
+      }>();
+    return results;
   }
 
   async delitos(): Promise<string[]> {

@@ -34,6 +34,7 @@ from app.platform.cloudflare import (
     BindingAiRunner,
     BindingWorkflowLauncher,
     CloudflareStep,
+    D1HechosSink,
     R2ObjectStore,
     StreamIncidentSink,
     py,
@@ -45,11 +46,13 @@ from app.runner import run_ingest
 def cloudflare_platform(bindings) -> Platform:
     ai = getattr(bindings, "AI", None)
     workflow = getattr(bindings, "INGEST_WORKFLOW", None)
+    db = getattr(bindings, "DB", None)
     return Platform(
         store=R2ObjectStore(bindings.INGEST_BUCKET),
         sink=StreamIncidentSink(bindings.INCIDENTS_STREAM),
         ai=BindingAiRunner(ai) if ai is not None else None,
         launcher=BindingWorkflowLauncher(workflow) if workflow is not None else None,
+        hechos=D1HechosSink(db) if db is not None else None,
     )
 
 

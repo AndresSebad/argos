@@ -26,6 +26,10 @@
   // "stream" es el id que devuelve `wrangler basin pipelines setup` (ver infra/setup.sh)
   "pipelines": [{ "binding": "INCIDENTS_STREAM", "stream": "1f7826b3f77b4455b5d7c54f359eb826" }],
   "ai": { "binding": "AI" },
+  // Misma D1 que lee hack-mcp (tabla `hechos`)
+  "d1_databases": [
+    { "binding": "DB", "database_name": "leystop", "database_id": "8a9d0fbf-aa79-4281-8a3d-84f76e8dd86f" }
+  ],
   "env": {
     "preview": {
       "name": "hack-ingest-preview",
@@ -48,7 +52,10 @@
       "pipelines": [
         { "binding": "INCIDENTS_STREAM", "stream": "522788624c6f43919731b80225aab8ce" }
       ],
-      "ai": { "binding": "AI" }
+      "ai": { "binding": "AI" },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "leystop-preview", "database_id": "5fb01644-2d04-4e21-8a40-938650e596bd" }
+      ]
     }
   }
 }

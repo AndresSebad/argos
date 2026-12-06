@@ -38,9 +38,16 @@ class StepRunner(Protocol):
     async def do(self, name: str, fn: Callable[[], Awaitable[Any]]) -> Any: ...
 
 
+class HechosSink(Protocol):
+    """D1 que lee el MCP."""
+
+    async def save(self, filas: list[tuple[Any, ...]]) -> None: ...
+
+
 @dataclass
 class Platform:
     store: ObjectStore
     sink: IncidentSink
     ai: AiRunner | None
     launcher: WorkflowLauncher | None
+    hechos: HechosSink | None = None

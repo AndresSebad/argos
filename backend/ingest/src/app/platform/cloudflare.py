@@ -7,6 +7,8 @@ from typing import Any
 from js import JSON, Object  # type: ignore[import-not-found]
 from pyodide.ffi import to_js  # type: ignore[import-not-found]
 
+from app.repositories.hechos import INSERT, SCHEMA
+
 
 def js(value: Any) -> Any:
     """dict de Python -> objeto JS plano."""
@@ -59,6 +61,17 @@ class StreamIncidentSink:
 
     async def send(self, rows: list[dict[str, Any]]) -> None:
         await self._stream.send(js(rows))
+
+
+class D1HechosSink:
+    def __init__(self, db: Any) -> None:
+        self._db = db
+
+    async def save(self, filas: list[tuple[Any, ...]]) -> None:
+        await self._db.prepare(SCHEMA).run()
+        for start in range(0, len(filas), 100):
+            batch = [self._db.prepare(INSERT).bind(*f) for f in filas[start : start + 100]]
+            await self._db.batch(to_js(batch))
 
 
 class BindingAiRunner:

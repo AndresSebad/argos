@@ -19,4 +19,5 @@ async def run_ingest(
         build_classifier(settings.severity_model, platform.ai),
         run_id=run_id,
         params=params,
+        hechos=platform.hechos,
     ).run()

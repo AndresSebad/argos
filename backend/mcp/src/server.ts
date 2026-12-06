@@ -7,7 +7,14 @@ import {
 import { z } from "zod";
 // Lo genera `bun run build:ui` (vite + singlefile).
 import panelHtml from "../dist-ui/panel.html";
-import { DatoNoEncontrado, Datos, FUENTE, type Semana, variacion } from "./datos";
+import {
+  DatoNoEncontrado,
+  Datos,
+  FUENTE,
+  FUENTE_HECHOS,
+  type Semana,
+  variacion,
+} from "./datos";
 import { dañoEsperado, planDespliegue } from "./prevencion";
 import {
   asignarRecursos,
@@ -31,7 +38,8 @@ const INSTRUCCIONES = `Datos semanales de seguridad por comuna de Chile, de Ley 
   Carabineros: no incluyen lo que no se denuncia.
 - No hay datos por sector, calle ni hora: el nivel más fino es comuna × semana.
 - Usa catalogo_datos para saber qué semanas y regiones están cargadas antes de concluir que algo falta.
-- Usa mostrar_panel cuando la persona quiera ver gráficos.`;
+- Usa mostrar_panel cuando la persona quiera ver gráficos.
+- hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Ley STOP.`;
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -141,6 +149,30 @@ export function crearServidor(env: Env): McpServer {
         regiones,
         delitos,
         fuente: FUENTE,
+      };
+    }),
+  );
+
+  server.registerTool(
+    "hechos_recientes",
+    {
+      title: "Publicaciones recientes sobre delitos",
+      description:
+        "Cuántas publicaciones recientes (fuentes web y redes sociales) mencionan cada tipo de " +
+        "hecho por comuna. No son delitos confirmados ni cifras oficiales: no sumarlas con Ley " +
+        "STOP. Solo conteos, sin textos ni enlaces.",
+      inputSchema: {
+        comuna: z.string().optional().describe('Nombre o parte, por ejemplo "condes".'),
+        dias: z.number().int().min(1).max(90).optional().describe("Días hacia atrás (default 7)."),
+      },
+      annotations: SOLO_LECTURA,
+    },
+    seguro(async (args: { comuna?: string; dias?: number }) => {
+      const dias = args.dias ?? 7;
+      return {
+        dias,
+        hechos: await datos.hechosRecientes(dias, args.comuna),
+        fuente: FUENTE_HECHOS,
       };
     }),
   );
