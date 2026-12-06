@@ -8,40 +8,61 @@
 // cámara sigue al caso cuando su caja crece (rutas, patrullas con misión), salvo que el operador
 // haya movido el mapa.
 
-import type { ExpressionSpecification, GeoJSONSource, Map as MapaMapbox, Marker, MapMouseEvent, Popup } from "mapbox-gl";
-import { useEffect, useRef, useState } from "react";
+import type { ExpressionSpecification, GeoJSONSource, LayerSpecification, Map as MapaMapbox, Marker, Popup } from "mapbox-gl";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import {
   type Coleccion,
   cajaCaso,
   calorGeo,
-  claseMovil,
   colorCentral,
-  detalleCalor,
   duracion,
-  ESTADO_UNIDAD_TEXTO,
   favoritaDe,
   giroReciente,
   type IncidenteVista,
   NIVEL_TEXTO,
-  nombreCentral,
+  porNivel,
   porcentaje,
   puntoRotulo,
   recorridoGeo,
   rutasCasoGeo,
   rutasCiudadGeo,
-  sosafeGeo,
-  textoGiro,
   tramosGeo,
   VACIA,
-  zonaGeo,
 } from "@/argos/adaptadores";
-import { COLOR, COMUNAS_D23, configBase, ESTILO_MAPBOX, FUENTE_MAPA, registrarFuentesMapa, VISTA_INICIAL } from "@/argos/estilo";
+import {
+  ANCHO_CASCO_CIUDAD,
+  ANCHO_CASCO_RUTA,
+  ANCHO_RUTA,
+  ANCHO_RUTA_CIUDAD,
+  anchoRutaPor,
+  claseUnidad,
+  colorComunaExpr,
+  comunasCaso,
+  horaCorta,
+  leyendaMapaCaso,
+  OPACIDAD_RUTA,
+  origenSenal,
+  popupIntercepcion,
+  popupRuta,
+  popupUnidad,
+  RADIO_HECHO,
+  rutasConRotulo,
+  sumarSegundos,
+  textoChipGiro,
+  textoIntercepcion,
+  zonaGeoMCP,
+} from "@/argos/capas";
+import { capaEdificios, COLOR, COMUNAS_D23, configBase, ESTILO_MAPBOX, FUENTE_MAPA, registrarFuentesMapa, VISTA_INICIAL } from "@/argos/estilo";
 import comunas from "@/argos/geo/comunas.json";
-import type { CentralId, GiroRuta, MovilPublico, ReporteSosafe, VistaCaso } from "@/argos/tipos";
+import { icono } from "@/argos/iconos";
+import { contenidoPopup, tarjetaIncidente, tarjetaPrensa, tarjetaSosafe } from "@/argos/tarjeta-mapa";
+import type { CentralId, GiroRuta, MovilPublico, Nivel, ReporteSosafe, RutaResumen, VistaCaso } from "@/argos/tipos";
 import { nombreUnidad, siglaUnidad } from "@/argos/unidades";
 
+import { Icono } from "./icono";
 import "./mapa.css";
+import "./mapa-marco.css";
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 
@@ -50,7 +71,8 @@ const ZOOM_SIN_SIGLA = 11.5;
 /** Zoom máximo del encuadre del caso: se ve el barrio y las rutas a la vez. */
 const ZOOM_CASO = 14;
 /** Margen del encuadre: arriba deja la leyenda; a la derecha, los controles del mapa. */
-const MARGEN_ENCUADRE = { top: 90, bottom: 50, left: 50, right: 70 };
+const MARGEN_ENCUADRE = { top: 54, bottom: 60, left: 50, right: 70 };
+const INCLINACION_CASO = { pitch: 45, bearing: -15 };
 /** Dos fichas de patrulla a menos de esto (px) se separan en vertical. */
 const SEPARACION_PX = 20;
 
@@ -73,13 +95,18 @@ interface Props {
   /** Códigos de comuna con alertas de vigías activas. */
   alertas: string[];
   caso: VistaCaso | null;
-  /** Capa de calor del caso (hechos recientes cerca, #26). */
+  /** Visibilidad inicial de los hechos recientes del caso. */
   verCalor: boolean;
   foco: Foco | null;
   alAbrirCaso: (id: string) => void;
 }
 
 type LngLat = [number, number];
+const menosMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function contenidoFicha({ titulo, lineas }: { titulo: string; lineas: string[] }) {
+  return contenidoPopup(titulo, ...lineas);
+}
 
 /** Metros entre dos puntos (aproximación equirectangular, sobra para < 50 km). */
 function metros(a: LngLat, b: LngLat): number {
@@ -101,7 +128,13 @@ interface Tramo {
  * de más de 1 km se aplica directo.
  */
 class Marcadores<T extends { id: string; lng: number; lat: number }> {
-  private actuales = new Map<string, { marcador: Marker; hijo: HTMLElement; desplazamiento: number }>();
+  private actuales = new Map<string, {
+    marcador: Marker;
+    hijo: HTMLElement;
+    dato: T;
+    contenido?: HTMLElement;
+    desplazamiento: number;
+  }>();
   private tramos = new Map<string, Tramo>();
   private cuadro = 0;
   /** Se llama en cada cuadro mientras algo se mueve (para los trazos que salen de la patrulla). */
@@ -110,7 +143,7 @@ class Marcadores<T extends { id: string; lng: number; lat: number }> {
   constructor(
     private crear: (lngLat: LngLat, el: HTMLElement) => Marker,
     private pintar: (hijo: HTMLElement, dato: T) => void,
-    private alClic?: (dato: T) => void,
+    private tarjeta: { crear: () => Popup; contenido: (dato: T) => HTMLElement },
     /** El offset con que se crea el marcador: despejar lo corre desde aquí. */
     private base: [number, number] = [0, 0],
   ) {}
@@ -127,7 +160,35 @@ class Marcadores<T extends { id: string; lng: number; lat: number }> {
         const el = document.createElement("div");
         const hijo = document.createElement("div");
         el.appendChild(hijo);
-        m = { marcador: this.crear(hacia, el).addTo(mapa), hijo, desplazamiento: 0 };
+        const marcador = this.crear(hacia, el);
+        const registro = { marcador, hijo, dato: d, desplazamiento: 0 };
+        const popup = this.tarjeta.crear();
+        popup.on("open", () => {
+          this.actualizarPopup(registro);
+          if (document.activeElement !== el) return;
+          const boton = popup.getElement()?.querySelector<HTMLButtonElement>(".popup-abrir");
+          if (boton) {
+            boton.focus({ preventScroll: true });
+            boton.onkeydown = (e) => {
+              if (e.key !== "Escape") return;
+              popup.remove();
+              el.focus({ preventScroll: true });
+            };
+          }
+        });
+        popup.on("close", () => el.setAttribute("aria-expanded", "false"));
+        // Espacio activa el botón del marcador sin desplazar la página.
+        el.addEventListener("keydown", (e) => {
+          if (e.key === " ") {
+            e.preventDefault();
+            if (!e.repeat) marcador.togglePopup();
+          } else if (e.key === "Escape" && popup.isOpen()) {
+            e.stopPropagation();
+            popup.remove();
+          }
+        });
+        marcador.setPopup(popup).addTo(mapa);
+        m = registro;
         this.actuales.set(d.id, m);
         this.tramos.set(d.id, { desde: hacia, hacia, t0: ahora, dur: 0 });
       } else {
@@ -140,14 +201,10 @@ class Marcadores<T extends { id: string; lng: number; lat: number }> {
           else mover = true;
         }
       }
+      m.dato = d;
       this.pintar(m.hijo, d);
-      if (this.alClic) {
-        const clic = this.alClic;
-        m.hijo.onclick = (e) => {
-          e.stopPropagation();
-          clic(d);
-        };
-      }
+      m.marcador.getElement().setAttribute("aria-label", m.hijo.ariaLabel || m.hijo.textContent || "Ver detalle");
+      if (m.marcador.getPopup()?.isOpen()) this.actualizarPopup(m);
     }
     for (const [id, m] of this.actuales) {
       if (!vistos.has(id)) {
@@ -157,6 +214,20 @@ class Marcadores<T extends { id: string; lng: number; lat: number }> {
       }
     }
     if (mover) this.animar();
+  }
+
+  private actualizarPopup(m: { marcador: Marker; dato: T; contenido?: HTMLElement }) {
+    const contenido = this.tarjeta.contenido(m.dato);
+    if (m.contenido?.isEqualNode(contenido)) return;
+    m.contenido = contenido;
+    m.marcador.getPopup()?.setDOMContent(contenido);
+  }
+
+  abrir(id: string): boolean {
+    const m = this.actuales.get(id)?.marcador;
+    if (!m) return false;
+    if (!m.getPopup()?.isOpen()) m.togglePopup();
+    return true;
   }
 
   /** Posición dibujada ahora (la interpolada), o null si no existe. */
@@ -204,12 +275,6 @@ class Marcadores<T extends { id: string; lng: number; lat: number }> {
     });
   }
 
-  vaciar() {
-    for (const m of this.actuales.values()) m.marcador.remove();
-    this.actuales.clear();
-    this.tramos.clear();
-  }
-
   detener() {
     if (this.cuadro) cancelAnimationFrame(this.cuadro);
     this.cuadro = 0;
@@ -244,20 +309,19 @@ function despejar(grupos: readonly { fichas(): Ficha[] }[]) {
 }
 
 /** Corre los textos que se tocan: primero patrullas, después intercepciones y rótulos de ruta. */
-function despejarTextos(c: { unidades: { fichas(): Ficha[] }; puntos: { fichas(): Ficha[] }; rotulos: { fichas(): Ficha[] } } | null) {
-  if (c) despejar([c.unidades, c.puntos, c.rotulos]);
+function despejarTextos(c: Record<"unidades" | "puntos" | "rotulos" | "senales", { fichas(): Ficha[] }> | null) {
+  if (c) despejar([c.unidades, c.puntos, c.rotulos, c.senales]);
 }
 
-type Unidad = { id: string; central: string; lng: number; lat: number; estado: string; en_plan: boolean; en_escena: boolean; mision: boolean };
+type Unidad = { id: string; central: CentralId; lng: number; lat: number; estado: string; en_plan: boolean; en_escena: boolean; mision: boolean; llega_en?: string | null };
 type Punto = VistaCaso["puntos"][number] & { lng: number; central: CentralId | null };
-type SalidaSinUnidad = { id: string; lng: number; lat: number; detalle: string };
-type Rotulo = { id: string; lng: number; lat: number; texto: string; favorita: boolean };
+type SalidaSinUnidad = { id: string; lng: number; lat: number; lineas: string[] };
+type Rotulo = Pick<RutaResumen, "id" | "probabilidad" | "duracion_s"> & { lng: number; lat: number; favorita: boolean };
+type Avistamiento = { id: string; lng: number; lat: number; hora: string; origen: string; ultimo: boolean };
 type Cierre = { id: string; lng: number; lat: number; titulo: string };
 /** Lo que publica D2 en la vista del caso. Puede faltar con un hack-agents anterior. */
 type FinalCaso = { resultado: "atrapado" | "escapado"; hora: string; unidad: string | null; central: CentralId | null; lat: number; lon: number };
-type Mision = { unidad: string; central: CentralId; destino: LngLat };
-
-const MEDIO = "middle";
+type Mision = { unidad: string; central: CentralId; destino: LngLat; llega_en: string | null };
 
 /** Pasos del trazo de misión: el hueco avanza y el trazo parece fluir hacia el destino. */
 const PASOS_TRAZO: number[][] = [
@@ -272,14 +336,6 @@ const PASOS_TRAZO: number[][] = [
 ];
 
 /**
- * Rutas predichas (A3): la favorita (la más probable) va destacada, punteada larga y con halo; las
- * demás, rojo tenue punteado. Lo visto (recorrido) es la única línea roja continua. Con el caso
- * cerrado, todas bajan.
- */
-const RUTAS_ABIERTO = { alternativas: 0.45, favorita: 1, halo: 0.22 } as const;
-const RUTAS_CERRADO = { alternativas: 0.12, favorita: 0.15, halo: 0 } as const;
-const ANCHO_FAVORITA = 4.5;
-/**
  * Cuánto dura el trazo fantasma de la favorita anterior y el chip que explica el giro. El chip se
  * ve mientras la vista del caso (hora del servidor) esté a menos de CHIP_GIRO_S del giro.
  */
@@ -288,237 +344,114 @@ const CHIP_GIRO_S = 12;
 const ES_FAVORITA: ExpressionSpecification = ["==", ["get", "favorita"], true];
 const NO_FAVORITA: ExpressionSpecification = ["!=", ["get", "favorita"], true];
 
-/** Fuentes y capas propias. Idempotente: se llama en cada `style.load`. */
+/** Fuentes y capas propias. Se vuelven a registrar si cambia el estilo base. */
 function agregarCapas(m: MapaMapbox) {
   const fuente = (id: string, datos: unknown = VACIA) => {
     if (!m.getSource(id)) m.addSource(id, { type: "geojson", data: datos as Coleccion });
   };
-  const capa = (def: Parameters<MapaMapbox["addLayer"]>[0]) => {
-    if (!m.getLayer(def.id)) m.addLayer({ slot: MEDIO, ...def } as Parameters<MapaMapbox["addLayer"]>[0]);
+  const capa = (def: LayerSpecification) => {
+    if (!m.getLayer(def.id)) m.addLayer({ slot: "middle", ...def });
   };
+  const redondeada = { "line-cap": "round", "line-join": "round" } as const;
+  const porProbabilidad = { ...redondeada, "line-sort-key": ["get", "p"] as ExpressionSpecification };
+  const comunasVacias: ExpressionSpecification = ["in", ["get", "id"], ["literal", []]];
+  const zonaMenor: ExpressionSpecification = ["boolean", ["get", "menor"], false];
 
+  capaEdificios(m);
   fuente("comunas", comunas);
-  fuente("calor");
-  fuente("zona");
-  fuente("tramos");
-  fuente("rutas-caso");
-  fuente("ruta-fantasma");
-  fuente("recorrido");
-  fuente("rutas-vivas");
-  fuente("sosafe");
-  fuente("misiones");
-  fuente("destinos");
+  for (const id of ["prensa", "zona", "tramos", "rutas-caso", "ruta-fantasma", "recorrido", "rutas-vivas", "misiones", "destinos"]) fuente(id);
 
-  // Puntos calientes del caso (#26): calor de un solo tono (oro) bajo todo lo demás. El mapa base
-  // sigue monocromo; el color es solo de la capa. De cerca, un punto por coordenada con su detalle.
   capa({
-    id: "calor",
-    type: "heatmap",
-    source: "calor",
-    maxzoom: 16,
-    paint: {
-      "heatmap-weight": ["interpolate", ["linear"], ["get", "n"], 1, 0.6, 5, 1],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 11, 1.6, 15, 2.6],
-      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 11, 20, 15, 40],
-      "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0.75, 16, 0.25],
-      "heatmap-color": [
-        "interpolate",
-        ["linear"],
-        ["heatmap-density"],
-        0,
-        "rgba(240, 183, 38, 0)",
-        0.2,
-        "rgba(240, 183, 38, 0.3)",
-        0.5,
-        "rgba(240, 183, 38, 0.5)",
-        0.8,
-        "rgba(240, 183, 38, 0.7)",
-        1,
-        "rgba(255, 214, 102, 0.8)",
-      ],
-    },
+    id: "comunas-area", type: "fill", source: "comunas", filter: comunasVacias,
+    paint: { "fill-color": colorComunaExpr(), "fill-opacity": 0.05, "fill-emissive-strength": 1 },
   });
   capa({
-    id: "calor-punto",
-    type: "circle",
-    source: "calor",
-    minzoom: 13.5,
-    paint: {
-      "circle-radius": ["interpolate", ["linear"], ["get", "n"], 1, 3, 5, 6],
-      "circle-color": COLOR.oro,
-      "circle-opacity": ["interpolate", ["linear"], ["zoom"], 13.5, 0, 14.5, 0.85],
-      "circle-stroke-width": 0.5,
-      "circle-stroke-color": COLOR.fondo,
-      "circle-emissive-strength": 1,
-    },
-  });
-  capa({ id: "zona-area", type: "fill", source: "zona", paint: { "fill-color": COLOR.azul, "fill-opacity": 0.07, "fill-emissive-strength": 1 } });
-  capa({
-    id: "zona-borde",
-    type: "line",
-    source: "zona",
-    paint: { "line-color": COLOR.azul, "line-width": 1, "line-opacity": 0.6, "line-dasharray": [2, 2], "line-emissive-strength": 1 },
+    id: "comunas-borde", type: "line", source: "comunas", filter: comunasVacias,
+    paint: { "line-emissive-strength": 1 },
   });
   capa({
-    id: "alertas-area",
-    type: "fill",
-    source: "comunas",
-    filter: ["in", ["get", "id"], ["literal", []]],
+    id: "alertas-area", type: "fill", source: "comunas", filter: comunasVacias,
     paint: { "fill-color": COLOR.rojo, "fill-opacity": 0.1, "fill-emissive-strength": 1 },
   });
   capa({
-    id: "comunas-borde",
-    type: "line",
-    source: "comunas",
-    filter: ["in", ["get", "id"], ["literal", COMUNAS_D23]],
-    paint: { "line-color": COLOR.borde, "line-width": 1.5, "line-opacity": 0.8, "line-emissive-strength": 1 },
+    id: "alertas-borde", type: "line", source: "comunas", filter: comunasVacias,
+    paint: { "line-color": COLOR.rojo, "line-width": 1.5, "line-opacity": 0.8, "line-emissive-strength": 1 },
   });
   capa({
-    id: "alertas-borde",
-    type: "line",
-    source: "comunas",
-    filter: ["in", ["get", "id"], ["literal", []]],
-    paint: { "line-color": COLOR.rojo, "line-width": 1.5, "line-emissive-strength": 1 },
+    id: "zona-area", type: "fill", source: "zona",
+    paint: { "fill-color": COLOR.azul, "fill-opacity": ["case", zonaMenor, 0.14, 0.05], "fill-emissive-strength": 1 },
   });
   capa({
-    id: "tramos",
-    type: "line",
-    source: "tramos",
-    paint: { "line-color": COLOR.naranjo, "line-width": 6, "line-opacity": 0.35, "line-emissive-strength": 1 },
-  });
-  // Alternativas: rojo tenue punteado, más fino cuanto menos probable.
-  capa({
-    id: "rutas-caso",
-    type: "line",
-    source: "rutas-caso",
-    filter: NO_FAVORITA,
-    layout: { "line-cap": "round", "line-join": "round" },
+    id: "zona-borde", type: "line", source: "zona",
     paint: {
-      "line-color": COLOR.rojo,
-      "line-width": ["interpolate", ["linear"], ["get", "peso"], 0, 1.2, 1, 2.4],
-      "line-opacity": RUTAS_ABIERTO.alternativas,
-      "line-opacity-transition": { duration: 800 },
-      "line-dasharray": [1.2, 2],
-      "line-emissive-strength": 1,
-    },
-  });
-  // La favorita anterior, unos segundos después de un giro: gris claro que se apaga.
-  capa({
-    id: "ruta-fantasma",
-    type: "line",
-    source: "ruta-fantasma",
-    layout: { "line-cap": "round", "line-join": "round" },
-    paint: {
-      "line-color": COLOR.baja,
-      "line-width": 3,
-      "line-opacity": 0,
-      "line-dasharray": [1, 1.6],
-      "line-emissive-strength": 1,
-    },
-  });
-  // La favorita: halo difuso debajo y trazo punteado largo encima (no continuo: continuo es lo visto).
-  capa({
-    id: "ruta-favorita-halo",
-    type: "line",
-    source: "rutas-caso",
-    filter: ES_FAVORITA,
-    layout: { "line-cap": "round", "line-join": "round" },
-    paint: {
-      "line-color": COLOR.rojo,
-      "line-width": 13,
-      "line-blur": 7,
-      "line-opacity": RUTAS_ABIERTO.halo,
-      "line-opacity-transition": { duration: 800 },
+      "line-color": COLOR.azul,
+      "line-width": ["case", zonaMenor, 1.5, 1],
+      "line-opacity": ["case", zonaMenor, 0.9, 0.45],
+      "line-dasharray": [2, 2],
       "line-emissive-strength": 1,
     },
   });
   capa({
-    id: "ruta-favorita",
-    type: "line",
-    source: "rutas-caso",
-    filter: ES_FAVORITA,
-    layout: { "line-cap": "butt", "line-join": "round" },
+    id: "rutas-vivas-casco", type: "line", source: "rutas-vivas", layout: porProbabilidad,
+    paint: { "line-color": "#000", "line-width": ANCHO_CASCO_CIUDAD, "line-opacity": 0.6, "line-emissive-strength": 1 },
+  });
+  capa({
+    id: "rutas-vivas", type: "line", source: "rutas-vivas", layout: porProbabilidad,
+    paint: { "line-color": COLOR.rojo, "line-width": ANCHO_RUTA_CIUDAD, "line-opacity": OPACIDAD_RUTA, "line-emissive-strength": 1 },
+  });
+  capa({
+    id: "rutas-casco", type: "line", source: "rutas-caso", layout: porProbabilidad,
+    paint: { "line-color": "#000", "line-width": ANCHO_CASCO_RUTA, "line-opacity": 0.6, "line-emissive-strength": 1 },
+  });
+  capa({
+    id: "rutas-caso", type: "line", source: "rutas-caso", filter: NO_FAVORITA, layout: porProbabilidad,
+    paint: { "line-color": COLOR.rojo, "line-width": ANCHO_RUTA, "line-opacity": OPACIDAD_RUTA, "line-emissive-strength": 1 },
+  });
+  capa({
+    id: "ruta-fantasma", type: "line", source: "ruta-fantasma", layout: redondeada,
+    paint: { "line-color": COLOR.baja, "line-width": 3, "line-opacity": 0, "line-dasharray": [1, 1.6], "line-emissive-strength": 1 },
+  });
+  capa({
+    id: "ruta-favorita", type: "line", source: "rutas-caso", filter: ES_FAVORITA, layout: redondeada,
+    paint: { "line-color": COLOR.rojo, "line-width": ANCHO_RUTA, "line-opacity": 1, "line-emissive-strength": 1 },
+  });
+  capa({
+    id: "tramos", type: "line", source: "tramos", layout: redondeada,
+    paint: { "line-color": COLOR.oro, "line-width": 3, "line-dasharray": [0.4, 1.8], "line-emissive-strength": 1 },
+  });
+  capa({
+    id: "recorrido", type: "line", source: "recorrido", layout: redondeada,
+    paint: { "line-color": "#fff", "line-width": 1.5, "line-opacity": 0.8, "line-emissive-strength": 1 },
+  });
+  capa({
+    id: "misiones-casco", type: "line", source: "misiones", layout: redondeada,
+    paint: { "line-color": "#000", "line-width": 5, "line-opacity": 0.6, "line-emissive-strength": 1 },
+  });
+  capa({
+    id: "misiones", type: "line", source: "misiones", layout: { "line-join": "round" },
     paint: {
-      "line-color": COLOR.rojo,
-      "line-width": ANCHO_FAVORITA,
-      "line-opacity": RUTAS_ABIERTO.favorita,
-      "line-opacity-transition": { duration: 800 },
-      "line-dasharray": [2.4, 1],
-      "line-emissive-strength": 1,
+      "line-color": ["get", "color"], "line-width": 2.5, "line-opacity": 0.9,
+      "line-dasharray": PASOS_TRAZO[0], "line-emissive-strength": 1,
     },
   });
   capa({
-    id: "recorrido",
-    type: "line",
-    source: "recorrido",
-    layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": COLOR.rojo, "line-width": 4, "line-emissive-strength": 1, "line-color-transition": { duration: 800 } },
-  });
-  // Misión de cada patrulla despachada: trazo fino del color de su central, de la patrulla al destino.
-  capa({
-    id: "misiones",
-    type: "line",
-    source: "misiones",
-    layout: { "line-cap": "butt", "line-join": "round" },
+    id: "destinos", type: "circle", source: "destinos",
     paint: {
-      "line-color": ["get", "color"],
-      "line-width": 2,
-      "line-opacity": 0.9,
-      "line-dasharray": PASOS_TRAZO[0],
-      "line-emissive-strength": 1,
+      "circle-radius": 6, "circle-color": "transparent", "circle-stroke-width": 1.5,
+      "circle-stroke-color": ["get", "color"], "circle-stroke-opacity": 0.85, "circle-emissive-strength": 1,
     },
   });
   capa({
-    id: "destinos",
-    type: "circle",
-    source: "destinos",
+    id: "prensa", type: "circle", source: "prensa",
     paint: {
-      "circle-radius": 9,
-      "circle-color": "rgba(0,0,0,0)",
-      "circle-stroke-width": 1.5,
-      "circle-stroke-color": ["get", "color"],
-      "circle-stroke-opacity": 0.85,
-      "circle-emissive-strength": 1,
-    },
-  });
-  capa({
-    id: "rutas-vivas",
-    type: "line",
-    source: "rutas-vivas",
-    layout: { "line-cap": "round", "line-join": "round" },
-    paint: {
-      "line-color": COLOR.rojo,
-      "line-width": 2.5,
-      "line-opacity": ["+", 0.4, ["*", 0.6, ["get", "p"]]],
-      "line-dasharray": [1.5, 1.5],
-      "line-emissive-strength": 1,
-    },
-  });
-  capa({
-    id: "sosafe",
-    type: "circle",
-    source: "sosafe",
-    paint: {
-      // Anillo hueco: reporte ciudadano sin verificar (los incidentes van rellenos).
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3.5, 15, 6],
-      "circle-color": COLOR.fondo,
-      "circle-opacity": 0.8,
-      "circle-stroke-width": 1.5,
-      "circle-stroke-color": ["match", ["get", "gravedad"], "alta", COLOR.alta, "media", COLOR.media, COLOR.baja],
-      "circle-emissive-strength": 1,
+      "circle-radius": RADIO_HECHO, "circle-color": "transparent", "circle-stroke-width": 2,
+      "circle-stroke-color": COLOR.baja, "circle-stroke-opacity": 0.8, "circle-emissive-strength": 1,
     },
   });
 }
-
 
 function fijar(m: MapaMapbox, id: string, datos: Coleccion) {
   (m.getSource(id) as GeoJSONSource | undefined)?.setData(datos as Parameters<GeoJSONSource["setData"]>[0]);
-}
-
-/** "3:10" (minutos:segundos), para rótulos cortos con cifras tabulares. */
-function reloj(segundos: number): string {
-  const s = Math.max(0, Math.round(Math.abs(segundos)));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 /**
@@ -535,13 +468,20 @@ function misionesDe(c: VistaCaso): Mision[] {
   for (const p of c.propuestas) {
     if (!p.unidad || p.accion === "aviso.enviar") continue;
     if (p.estado !== "confirmada" && p.estado !== "cambiada") continue;
-    porUnidad.set(p.unidad, { unidad: p.unidad, central: p.central, destino: [p.destino.lon, p.destino.lat] });
+    const decision = c.decisiones.find((d) => d.propuesta_id === p.id && d.resultado === "confirmada");
+    porUnidad.set(p.unidad, {
+      unidad: p.unidad, central: p.central, destino: [p.destino.lon, p.destino.lat],
+      llega_en: decision ? sumarSegundos(decision.hora, p.eta_s) : null,
+    });
   }
   for (const d of c.decisiones) {
     if (!d.cambio_a || d.resultado === "frenada" || d.resultado === "rechazada") continue;
     const original = c.propuestas.find((p) => p.id === d.propuesta_id);
     if (original?.unidad) porUnidad.delete(original.unidad);
-    porUnidad.set(d.cambio_a.unidad, { unidad: d.cambio_a.unidad, central: d.central, destino: [d.cambio_a.destino.lon, d.cambio_a.destino.lat] });
+    porUnidad.set(d.cambio_a.unidad, {
+      unidad: d.cambio_a.unidad, central: d.central, destino: [d.cambio_a.destino.lon, d.cambio_a.destino.lat],
+      llega_en: sumarSegundos(d.cambio_a.calculado_en, d.cambio_a.eta_unidad_s),
+    });
   }
   const estado = new Map(c.unidades.map((u) => [u.id, u.estado] as const));
   return [...porUnidad.values()].filter((m) => {
@@ -558,7 +498,7 @@ function cierreDe(c: VistaCaso): Cierre | null {
   const unidadId = final?.unidad ?? null;
   const quien = unidadId ? `${nombreUnidad(unidadId)} · ` : "";
   if (final && Number.isFinite(final.lat) && Number.isFinite(final.lon)) {
-    return { id: "cierre", lng: final.lon, lat: final.lat, titulo: `${quien}Atrapado a las ${final.hora.slice(11, 16)}` };
+    return { id: "cierre", lng: final.lon, lat: final.lat, titulo: [`${quien}Atrapado`, horaCorta(final.hora)].filter(Boolean).join(" · ") };
   }
   const enEscena = c.unidades.find((u) => (unidadId ? u.id === unidadId : u.en_plan && u.estado === "ocupada"));
   if (enEscena) return { id: "cierre", lng: enEscena.lon, lat: enEscena.lat, titulo: `${nombreUnidad(enEscena.id)} · Atrapado` };
@@ -603,10 +543,13 @@ function origenDe(c: VistaCaso): LngLat | null {
 
 export function MapaArgos(props: Props) {
   const contenedor = useRef<HTMLDivElement>(null);
+  const leyenda = useRef<HTMLUListElement>(null);
   const mapa = useRef<MapaMapbox | null>(null);
   const mapbox = useRef<typeof import("mapbox-gl").default | null>(null);
   const capas = useRef<{
     incidentes: Marcadores<IncidenteVista & { lng: number; lat: number }>;
+    sosafe: Marcadores<ReporteSosafe>;
+    senales: Marcadores<Avistamiento>;
     unidades: Marcadores<Unidad>;
     puntos: Marcadores<Punto>;
     salidas: Marcadores<SalidaSinUnidad>;
@@ -615,6 +558,7 @@ export function MapaArgos(props: Props) {
     cierre: Marcadores<Cierre>;
   } | null>(null);
   const popup = useRef<Popup | null>(null);
+  const ultimoFoco = useRef<string | null>(null);
   /** Encuadre del caso: con qué clave y qué caja se encuadró por última vez. */
   const encuadre = useRef<{ id: string; clave: string | null; caja: [LngLat, LngLat] | null } | null>(null);
   /** El operador arrastró o hizo zoom: la cámara deja de seguir al caso hasta cambiar de caso. */
@@ -625,17 +569,22 @@ export function MapaArgos(props: Props) {
   /** Última lectura de patrullas (para que el deslizamiento dure lo que tarda la próxima). */
   const lectura = useRef<{ dato: unknown; t: number; dur: number }>({ dato: null, t: 0, dur: 2000 });
   const alAbrir = useRef(props.alAbrirCaso);
+  const reportes = useRef(props.sosafe);
   /** Último giro de la favorita ya mostrado ("incidente:hora") y los timers de su efecto. */
   const giroVisto = useRef<string | null>(null);
   const timersGiro = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const [listo, setListo] = useState(false);
+  const [listo, setListo] = useState(0);
+  const [mostrarSosafe, setMostrarSosafe] = useState(props.verSosafe);
+  const [mostrarPrensa, setMostrarPrensa] = useState(props.verCalor);
+  const [leyendaAbierta, setLeyendaAbierta] = useState(false);
 
   const [fallo, setFallo] = useState<string | null>(null);
   const sinToken = !TOKEN.startsWith("pk.");
 
   useEffect(() => {
     alAbrir.current = props.alAbrirCaso;
-  }, [props.alAbrirCaso]);
+    reportes.current = props.sosafe;
+  }, [props.alAbrirCaso, props.sosafe]);
 
   // Los timers del giro (fantasma, chip) no sobreviven al mapa.
   useEffect(() => {
@@ -659,69 +608,113 @@ export function MapaArgos(props: Props) {
       const m = new mapboxgl.Map({
         container: contenedor.current,
         style: ESTILO_MAPBOX,
-        config: configBase({ show3dObjects: false }),
+        config: configBase({ show3dBuildings: false }),
         localFontFamily: FUENTE_MAPA,
         center: VISTA_INICIAL.center,
         zoom: VISTA_INICIAL.zoom,
         attributionControl: false,
         language: "es",
+        locale: {
+          "Map.Title": "Mapa",
+          "NavigationControl.ZoomIn": "Acercar",
+          "NavigationControl.ZoomOut": "Alejar",
+          "NavigationControl.ResetBearing": "Volver al norte",
+          "AttributionControl.ToggleAttribution": "Ver atribución",
+        },
       });
-      m.addControl(new mapboxgl.NavigationControl({ showCompass: true, visualizePitch: true }), "bottom-right");
+      m.addControl(new mapboxgl.NavigationControl({ showCompass: true, visualizePitch: true }), "top-right");
       m.addControl(new mapboxgl.AttributionControl({ compact: true }), "bottom-right");
       const marcador = (opciones: ConstructorParameters<typeof mapboxgl.Marker>[0]) => (lngLat: LngLat, el: HTMLElement) =>
         new mapboxgl.Marker({ element: el, ...opciones }).setLngLat(lngLat);
+      const crearPopup = (offset = 14, className?: string) => {
+        const p = new mapboxgl.Popup({ offset, className, closeButton: false, maxWidth: "260px" });
+        p.on("open", () => {
+          popup.current?.remove();
+          popup.current = p;
+        });
+        p.on("close", () => {
+          if (popup.current === p) popup.current = null;
+        });
+        return p;
+      };
+      const ficha = <T,>(contenido: (dato: T) => HTMLElement) => ({ crear: crearPopup, contenido });
       const unidades = new Marcadores<Unidad>(marcador({}), (hijo, u) => {
-        hijo.className = `patrulla ${claseMovil(u.estado)}${u.en_plan ? "" : " fuera-plan"}${u.en_escena ? " en-escena" : ""}${u.mision ? " con-destino" : ""}`;
-        hijo.style.setProperty("--central", colorCentral(u.central));
+        hijo.className = claseUnidad(u);
+        hijo.style.setProperty("--fuerza", colorCentral(u.central));
         hijo.textContent = siglaUnidad(u.id);
-        hijo.title = `${nombreUnidad(u.id)} (${u.id}) · ${nombreCentral(u.central)} · ${ESTADO_UNIDAD_TEXTO[u.estado] ?? u.estado}`;
-      });
+        hijo.ariaLabel = nombreUnidad(u.id);
+        if (hijo.parentElement) hijo.parentElement.style.zIndex = u.mision ? "3" : "1";
+      }, ficha((u: Unidad) => contenidoFicha(popupUnidad(u))));
       capas.current = {
         incidentes: new Marcadores(
           marcador({}),
           (hijo, i) => {
-            hijo.className = `marcador ${i.nivel} vivo${i.estado === "cerrado" ? " cerrado" : ""}${i.estado === "nuevo" ? " nuevo" : ""}`;
-            hijo.title = `${i.tipo} · ${i.comuna} · ${NIVEL_TEXTO[i.nivel]} · abre el caso`;
+            const llamada = i.llamadas > 0;
+            const cerrada = i.estado === "cerrado";
+            hijo.className = `marcador ${i.nivel}${cerrada ? " cerrado" : ""}${llamada ? " llamada" : ""}${i.estado === "nuevo" ? " nuevo" : ""}`;
+            if (llamada && !hijo.firstChild) hijo.append(icono("llamada"));
+            else if (!llamada) hijo.replaceChildren();
+            hijo.ariaLabel = `${llamada ? "Llamada: " : ""}${i.tipo}, ${i.comuna}`;
+            if (hijo.parentElement) hijo.parentElement.style.zIndex = llamada && !cerrada ? "4" : "2";
           },
-          (i) => alAbrir.current(i.id),
+          ficha((i: IncidenteVista & { lng: number; lat: number }) => tarjetaIncidente(i, reportes.current, () => alAbrir.current(i.id))),
         ),
+        sosafe: new Marcadores(marcador({}), (hijo, r: ReporteSosafe) => {
+          hijo.className = `marcador ${r.gravedad} sosafe`;
+          hijo.ariaLabel = `SoSafe: ${r.tipo}`;
+        }, ficha(tarjetaSosafe)),
         unidades,
         puntos: new Marcadores(
           marcador({ anchor: "left", offset: [-5, 0] }),
           (hijo, p) => {
-          const antes = p.margen_s == null ? null : p.margen_s >= 0;
-          hijo.className = "punto-intercepcion con-unidad";
-          if (p.central) hijo.style.setProperty("--central", colorCentral(p.central));
-          const sigla = siglaUnidad(p.unidad ?? "");
-          hijo.textContent =
-            p.margen_s != null ? `${sigla} llega ${reloj(p.margen_s)} ${antes ? "antes" : "después"}` : `${sigla} llega en ${reloj(p.eta_unidad_s ?? 0)}`;
-          hijo.title = `Punto de intercepción en ${p.ruta}: ${nombreUnidad(p.unidad ?? "")} llega en ${duracion(p.eta_unidad_s)}, el auto en ${duracion(p.eta_auto_s)}`;
+            hijo.className = "intercepcion-etiqueta";
+            const punto = document.createElement("span");
+            punto.className = "intercepcion";
+            const etiqueta = document.createElement("span");
+            etiqueta.className = "etiqueta";
+            etiqueta.style.setProperty("--fuerza", colorCentral(p.central ?? ""));
+            etiqueta.textContent = textoIntercepcion(p);
+            hijo.replaceChildren(punto, etiqueta);
           },
-          undefined,
+          ficha((p: Punto) => contenidoFicha(popupIntercepcion(p))),
           [-5, 0],
         ),
-        salidas: new Marcadores(marcador({}), (hijo, s) => {
-          hijo.className = "salida-sin-unidad";
-          hijo.title = s.detalle;
-        }),
+        salidas: new Marcadores(marcador({}), (hijo, s: SalidaSinUnidad) => {
+          hijo.className = "intercepcion candidata";
+          hijo.ariaLabel = `Salida sin unidad · ${s.lineas[0]}`;
+        }, ficha((s: SalidaSinUnidad) => contenidoPopup("Salida sin unidad", ...s.lineas))),
         rotulos: new Marcadores(
           marcador({ anchor: "left", offset: [6, 0] }),
           (hijo, r) => {
-            hijo.className = `rotulo-ruta${r.favorita ? " favorita" : ""}`;
-            hijo.textContent = r.texto;
-            hijo.title = r.favorita ? "La ruta más probable según el motor" : "Ruta alternativa";
+            hijo.className = `etiqueta ruta${r.favorita ? " favorita" : ""}`;
+            const probabilidad = document.createElement("b");
+            probabilidad.textContent = porcentaje(r.probabilidad);
+            hijo.replaceChildren(`${r.id} `, probabilidad);
           },
-          undefined,
+          ficha((r: Rotulo) => contenidoFicha(popupRuta(r, r.favorita))),
           [6, 0],
         ),
-        auto: new Marcadores(marcador({}), (hijo, a) => {
-          hijo.className = "auto";
-          hijo.title = `Último avistamiento (${a.hora}): lo visto, no la posición real`;
-        }),
+        senales: new Marcadores(
+          marcador({ anchor: "top", offset: [0, 8] }),
+          (hijo, s) => {
+            hijo.className = `etiqueta avistamiento${s.ultimo ? " ultimo" : ""}`;
+            hijo.textContent = s.hora || s.origen;
+            hijo.ariaLabel = [s.origen, s.hora].filter(Boolean).join(" · ");
+          },
+          ficha((s: Avistamiento) => contenidoPopup([s.hora, s.origen].filter(Boolean).join(" · "))),
+          [0, 8],
+        ),
+        auto: new Marcadores(marcador({}), (hijo) => {
+          hijo.className = "estimada";
+          hijo.ariaLabel = "Último punto visto";
+        }, ficha((a: { id: string; lng: number; lat: number; hora: string }) => contenidoPopup(
+          ["Último punto visto", horaCorta(a.hora)].filter(Boolean).join(" · "),
+          "Posición observada en una señal del caso.",
+        ))),
         cierre: new Marcadores(marcador({}), (hijo, c) => {
           hijo.className = "marca-cierre";
-          hijo.title = c.titulo;
-        }),
+          hijo.ariaLabel = c.titulo;
+        }, ficha((c: Cierre) => contenidoPopup(c.titulo))),
       };
 
       // El trazo de misión sale de donde se dibuja la patrulla (interpolada), no de la última lectura.
@@ -735,7 +728,7 @@ export function MapaArgos(props: Props) {
 
       m.on("style.load", () => {
         agregarCapas(m);
-        setListo(true);
+        setListo((v) => v + 1);
       });
       m.on("error", (e) => {
         const texto = (e as { error?: { message?: string; status?: number } }).error;
@@ -760,39 +753,24 @@ export function MapaArgos(props: Props) {
       ajustarFichas();
       // El trazo de misión fluye hacia el destino (un paso cada 80 ms).
       reloj80 = setInterval(() => {
-        if (!m.getLayer("misiones") || misiones.current.length === 0) return;
+        if (!m.getLayer("misiones") || misiones.current.length === 0 || menosMovimiento()) return;
         pasoTrazo = (pasoTrazo + 1) % PASOS_TRAZO.length;
         m.setPaintProperty("misiones", "line-dasharray", PASOS_TRAZO[pasoTrazo]);
       }, 80);
 
-      const verReporte = (e: MapMouseEvent) => {
-        const f = m.queryRenderedFeatures(e.point, { layers: ["sosafe"] })[0] as unknown as
-          | { geometry: { type: string; coordinates: LngLat }; properties: { tipo: string; texto: string } }
-          | undefined;
-        if (!f || f.geometry.type !== "Point") return;
-        const p = f.properties;
-        popup.current?.remove();
-        popup.current = new mapboxgl.Popup({ closeButton: false, maxWidth: "260px" })
+      m.on("click", "prensa", (e) => {
+        const f = e.features?.[0] as unknown as {
+          geometry: { type: string; coordinates: LngLat };
+          properties: { n: number; tipos: string; ultima: string };
+        } | undefined;
+        if (f?.geometry.type !== "Point" || !f.properties) return;
+        crearPopup(12, "popup-prensa")
           .setLngLat(f.geometry.coordinates)
-          .setDOMContent(contenidoPopup(p.tipo, `${p.texto || "Sin texto"} · SoSafe`))
-          .addTo(m);
-      };
-      m.on("click", "sosafe", verReporte);
-      m.on("click", "calor-punto", (e: MapMouseEvent) => {
-        const f = m.queryRenderedFeatures(e.point, { layers: ["calor-punto"] })[0] as unknown as
-          | { geometry: { type: string; coordinates: LngLat }; properties: { n: number; tipos: string; ultima: string } }
-          | undefined;
-        if (!f || f.geometry.type !== "Point") return;
-        popup.current?.remove();
-        popup.current = new mapboxgl.Popup({ closeButton: false, maxWidth: "260px" })
-          .setLngLat(f.geometry.coordinates)
-          .setDOMContent(contenidoPopup(f.properties.tipos || "Hecho reciente", detalleCalor(f.properties)))
+          .setDOMContent(tarjetaPrensa(f.properties))
           .addTo(m);
       });
-      m.on("mouseenter", "calor-punto", () => (m.getCanvas().style.cursor = "pointer"));
-      m.on("mouseleave", "calor-punto", () => (m.getCanvas().style.cursor = ""));
-      m.on("mouseenter", "sosafe", () => (m.getCanvas().style.cursor = "pointer"));
-      m.on("mouseleave", "sosafe", () => (m.getCanvas().style.cursor = ""));
+      m.on("mouseenter", "prensa", () => (m.getCanvas().style.cursor = "pointer"));
+      m.on("mouseleave", "prensa", () => (m.getCanvas().style.cursor = ""));
       mapa.current = m;
     });
     return () => {
@@ -805,7 +783,7 @@ export function MapaArgos(props: Props) {
     };
   }, [sinToken]);
 
-  const { vista, incidentes, moviles, sosafe, verSosafe, alertas, caso, verCalor, foco } = props;
+  const { vista, incidentes, moviles, sosafe, alertas, caso, foco } = props;
 
   // Capas de la ciudad.
   useEffect(() => {
@@ -813,7 +791,7 @@ export function MapaArgos(props: Props) {
     if (!listo || !m) return;
     const ciudad = vista === "ciudad";
     fijar(m, "rutas-vivas", ciudad ? rutasCiudadGeo(incidentes) : VACIA);
-    fijar(m, "sosafe", ciudad && verSosafe ? sosafeGeo(sosafe) : VACIA);
+    capas.current?.sosafe.sincronizar(ciudad && mostrarSosafe ? sosafe : [], m);
     const ids = ciudad ? alertas.map(Number) : [];
     m.setFilter("alertas-area", ["in", ["get", "id"], ["literal", ids]]);
     m.setFilter("alertas-borde", ["in", ["get", "id"], ["literal", ids]]);
@@ -821,7 +799,7 @@ export function MapaArgos(props: Props) {
       ciudad ? incidentes.filter((i): i is IncidenteVista & { lng: number; lat: number } => i.lng != null && i.lat != null) : [],
       m,
     );
-  }, [listo, vista, incidentes, sosafe, verSosafe, alertas]);
+  }, [listo, vista, incidentes, sosafe, mostrarSosafe, alertas]);
 
   // Patrullas: las del tablero en la ciudad; en el caso, las de la vista (con en_plan). Se deslizan
   // entre lecturas: la interpolación dura lo que tarda la próxima lectura.
@@ -830,7 +808,8 @@ export function MapaArgos(props: Props) {
     const capasMapa = capas.current;
     if (!listo || !m || !capasMapa) return;
     const enCaso = vista === "caso" && caso;
-    const conMision = new Set(enCaso ? misionesDe(caso).map((x) => x.unidad) : []);
+    const conMision = new Map(enCaso ? misionesDe(caso).map((x) => [x.unidad, x] as const) : []);
+    const enEscena = new Set(moviles.filter((u) => u.en_escena).map((u) => u.id));
     const lista: Unidad[] = enCaso
       ? caso.unidades.map((u) => ({
           id: u.id,
@@ -839,10 +818,11 @@ export function MapaArgos(props: Props) {
           lat: u.lat,
           estado: u.estado,
           en_plan: u.en_plan,
-          en_escena: false,
+          en_escena: enEscena.has(u.id),
           mision: conMision.has(u.id),
+          llega_en: conMision.get(u.id)?.llega_en,
         }))
-      : moviles.map((u) => ({ id: u.id, central: u.central, lng: u.lon, lat: u.lat, estado: u.estado, en_plan: true, en_escena: u.en_escena, mision: false }));
+      : moviles.map((u) => ({ id: u.id, central: u.central, lng: u.lon, lat: u.lat, estado: u.estado, en_plan: true, en_escena: u.en_escena, mision: u.estado === "asignada" || u.estado === "en_ruta" }));
     // Duración del deslizamiento: lo que tardó la última lectura nueva (tablero o caso).
     const dato = enCaso ? caso : moviles;
     const l = lectura.current;
@@ -851,7 +831,7 @@ export function MapaArgos(props: Props) {
       const dur = l.t ? Math.min(6000, Math.max(800, ahora - l.t)) : l.dur;
       lectura.current = { dato, t: ahora, dur };
     }
-    capasMapa.unidades.sincronizar(lista, m, lectura.current.dur * 1.05);
+    capasMapa.unidades.sincronizar(lista, m, menosMovimiento() ? 0 : lectura.current.dur * 1.05);
     despejarTextos(capas.current);
   }, [listo, vista, moviles, caso]);
 
@@ -864,8 +844,13 @@ export function MapaArgos(props: Props) {
     // Atrapado: la zona, los huecos y las intercepciones ya no dicen nada; queda lo visto y la captura.
     const cierre = c ? cierreDe(c) : null;
     const vivo = c && !cierre ? c : null;
-    fijar(m, "calor", c && verCalor ? calorGeo(c) : VACIA);
-    fijar(m, "zona", vivo ? zonaGeo(vivo) : VACIA);
+    fijar(m, "zona", vivo ? zonaGeoMCP(vivo) : VACIA);
+    const ids = c ? comunasCaso(c) : COMUNAS_D23;
+    m.setFilter("comunas-area", ["in", ["get", "id"], ["literal", c ? ids : []]]);
+    m.setFilter("comunas-borde", ["in", ["get", "id"], ["literal", ids]]);
+    m.setPaintProperty("comunas-borde", "line-color", c ? colorComunaExpr() : COLOR.borde);
+    m.setPaintProperty("comunas-borde", "line-width", c ? 1.5 : 1);
+    m.setPaintProperty("comunas-borde", "line-opacity", c ? 0.7 : 0.8);
     fijar(m, "rutas-caso", c ? rutasCasoGeo(c) : VACIA);
     fijar(m, "tramos", vivo ? tramosGeo(vivo) : VACIA);
     fijar(m, "recorrido", c ? recorridoGeo(c) : VACIA);
@@ -877,7 +862,7 @@ export function MapaArgos(props: Props) {
     if (capasCaso) fijar(m, "misiones", trazosMision(vigentes, capasCaso.unidades));
     fijar(m, "destinos", destinosGeo(vigentes));
     // Llegada: la unidad que iba en misión pasa a ocupada → pulso en su destino.
-    if (c && gl) {
+    if (c && gl && !menosMovimiento()) {
       const estado = new Map(c.unidades.map((u) => [u.id, u.estado] as const));
       for (const [id, mision] of destinoPrevio.current) {
         if (!vigentes.some((v) => v.unidad === id) && estado.get(id) === "ocupada") pulsoLlegada(gl, m, mision);
@@ -895,15 +880,15 @@ export function MapaArgos(props: Props) {
       vivo ? vivo.puntos.filter((p) => p.unidad).map((p) => ({ ...p, lng: p.lon, central: centralDe.get(p.unidad!) ?? null })) : [],
       m,
     );
-    // Salidas sin unidad: una por coordenada, como rombo hueco; el detalle va en el title.
+    // Salidas sin unidad: una por coordenada, con un detalle por ruta.
     const salidas = new Map<string, SalidaSinUnidad>();
     for (const p of vivo?.puntos ?? []) {
       if (p.unidad) continue;
       const id = `${p.lon.toFixed(4)},${p.lat.toFixed(4)}`;
       const linea = `${p.ruta}: el auto llegaría en ${duracion(p.eta_auto_s)}`;
       const s = salidas.get(id);
-      if (s) s.detalle += `\n${linea}`;
-      else salidas.set(id, { id, lng: p.lon, lat: p.lat, detalle: `Salida sin unidad asignada\n${linea}` });
+      if (s) s.lineas.push(linea);
+      else salidas.set(id, { id, lng: p.lon, lat: p.lat, lineas: [linea] });
     }
     capasCaso?.salidas.sincronizar([...salidas.values()], m);
 
@@ -911,12 +896,12 @@ export function MapaArgos(props: Props) {
     const fav = c ? favoritaDe(c) : null;
     const dibujables = c ? c.rutas.filter((r) => r.polilinea.length > 1) : [];
     capasCaso?.rotulos.sincronizar(
-      dibujables.map((r) => {
+      rutasConRotulo(dibujables).map((r) => {
         const [lng, lat] = puntoRotulo(
           r.polilinea,
           dibujables.filter((x) => x.id !== r.id).map((x) => x.polilinea),
         );
-        return { id: r.id, lng, lat, texto: `${r.id} · ${porcentaje(r.probabilidad)}`, favorita: r.id === fav };
+        return { id: r.id, lng, lat, probabilidad: r.probabilidad, duracion_s: r.duracion_s, favorita: r.id === fav };
       }),
       m,
     );
@@ -927,21 +912,32 @@ export function MapaArgos(props: Props) {
       const clave = `${c.incidente_id}:${giro.hora}`;
       if (giroVisto.current !== clave) {
         giroVisto.current = clave;
-        if (!cierre && giroReciente(giro, c.generado_en)) {
+        if (!cierre && !menosMovimiento() && giroReciente(giro, c.generado_en)) {
           efectoGiro(gl, m, giro, timersGiro.current);
         }
       }
     }
     const ultimo = c?.ultimo_avistamiento;
+    capasCaso?.senales.sincronizar(
+      c?.senales.flatMap((s) => s.lat == null || s.lon == null ? [] : [{
+        id: s.id,
+        lng: s.lon,
+        lat: s.lat,
+        hora: horaCorta(s.hora),
+        origen: origenSenal(s),
+        ultimo: s.id === ultimo?.senal_id,
+      }]) ?? [],
+      m,
+    );
     capasCaso?.auto.sincronizar(ultimo && !cierre ? [{ id: "auto", lng: ultimo.lon, lat: ultimo.lat, hora: ultimo.hora }] : [], m);
 
     // Cierre (atrapado): rombo en el punto de captura, recorrido visto en verde y rutas predichas apagadas.
     capasCaso?.cierre.sincronizar(cierre ? [cierre] : [], m);
-    const op = cierre ? RUTAS_CERRADO : RUTAS_ABIERTO;
-    m.setPaintProperty("rutas-caso", "line-opacity", op.alternativas);
-    m.setPaintProperty("ruta-favorita", "line-opacity", op.favorita);
-    m.setPaintProperty("ruta-favorita-halo", "line-opacity", op.halo);
-    m.setPaintProperty("recorrido", "line-color", cierre ? COLOR.verde : COLOR.rojo);
+    m.setPaintProperty("rutas-casco", "line-opacity", cierre ? 0.08 : 0.6);
+    m.setPaintProperty("rutas-caso", "line-opacity", cierre ? 0.12 : OPACIDAD_RUTA);
+    m.setPaintProperty("ruta-favorita", "line-opacity", cierre ? 0.15 : 1);
+    m.setPaintProperty("recorrido", "line-color", cierre ? COLOR.verde : "#fff");
+    m.setPaintProperty("recorrido", "line-width", cierre ? 2.5 : 1.5);
     contenedor.current?.classList.toggle("caso-cerrado", cierre != null);
     despejarTextos(capas.current);
 
@@ -956,49 +952,72 @@ export function MapaArgos(props: Props) {
       const e = encuadre.current;
       if (clave !== e.clave && !usuarioMovio.current) {
         e.clave = clave;
-        if (c.rutas.length === 0) {
-          const origen = origenDe(c);
-          if (origen && !e.caja) m.easeTo({ center: origen, zoom: ZOOM_CASO, pitch: 0, bearing: 0, duration: 1200 });
-        } else {
-          const b = cajaEncuadre(c, vigentes);
-          if (b && (!e.caja || !contiene(e.caja, b))) {
+        const b = cajaEncuadre(c, vigentes);
+        const duracion = menosMovimiento() ? 0 : 1200;
+        if (b && (b[0][0] !== b[1][0] || b[0][1] !== b[1][1])) {
+          if (!e.caja || !contiene(e.caja, b)) {
             e.caja = b;
-            m.fitBounds(b, { padding: MARGEN_ENCUADRE, maxZoom: ZOOM_CASO, duration: 1200, easing: suave });
+            const alto = leyenda.current?.offsetHeight ?? 0;
+            const padding = { ...MARGEN_ENCUADRE, top: Math.max(MARGEN_ENCUADRE.top, alto + 24) };
+            m.fitBounds(b, { ...INCLINACION_CASO, padding, maxZoom: ZOOM_CASO, duration: duracion, easing: suave });
           }
+        } else {
+          const origen = origenDe(c);
+          if (origen && !e.caja) m.easeTo({ center: origen, zoom: ZOOM_CASO, ...INCLINACION_CASO, duration: duracion });
         }
       }
     } else if (vista === "ciudad" && encuadre.current) {
       encuadre.current = null;
       usuarioMovio.current = false;
-      m.easeTo({ ...VISTA_INICIAL, pitch: 0, bearing: 0, duration: 900 });
+      m.easeTo({ ...VISTA_INICIAL, pitch: 0, bearing: 0, duration: menosMovimiento() ? 0 : 900 });
     }
-  }, [listo, vista, caso, verCalor]);
+  }, [listo, vista, caso]);
 
-  // El popup del vuelo es de la ciudad: al abrir un caso (o volver) se cierra.
+  // La prensa llega agrupada por punto, solo en la vista del caso.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!listo || !m) return;
+    fijar(m, "prensa", vista === "caso" && caso && mostrarPrensa ? calorGeo(caso) : VACIA);
+    if (!mostrarPrensa && popup.current?.getElement()?.classList.contains("popup-prensa")) popup.current.remove();
+  }, [listo, vista, caso, mostrarPrensa]);
+
+  // Cierra la ficha al pasar de un caso a otro o volver a la ciudad.
   useEffect(() => {
     popup.current?.remove();
     popup.current = null;
-  }, [vista]);
+  }, [vista, caso?.incidente_id]);
 
   // Foco pedido desde la lista (un reporte de SoSafe).
   useEffect(() => {
     const m = mapa.current;
     const gl = mapbox.current;
-    if (!listo || !m || !gl || !foco) return;
-    m.flyTo({ center: [foco.lng, foco.lat], zoom: foco.zoom ?? Math.max(m.getZoom(), 14.5), duration: 900 });
+    if (!listo || !m || !gl || !foco || vista !== "ciudad" || ultimoFoco.current === foco.id) return;
+    ultimoFoco.current = foco.id;
+    m.flyTo({ center: [foco.lng, foco.lat], zoom: foco.zoom ?? Math.max(m.getZoom(), 14.5), duration: menosMovimiento() ? 0 : 900 });
     popup.current?.remove();
+    if (capas.current?.sosafe.abrir(foco.id.replace(/-\d+$/, "")) ||
+        capas.current?.incidentes.abrir(foco.id.replace(/-llamada$/, ""))) return;
     popup.current = new gl.Popup({ closeButton: false, maxWidth: "260px" })
       .setLngLat([foco.lng, foco.lat])
       .setDOMContent(contenidoPopup(foco.titulo, foco.detalle))
       .addTo(m);
-  }, [listo, foco]);
+  }, [listo, foco, vista]);
 
   // Chip del giro: se deriva de la vista (sin estado propio) y se apaga solo con el tiempo del caso.
   const giroCaso = vista === "caso" && caso?.giro_ruta ? caso.giro_ruta : null;
   const chip =
     caso && giroCaso && !cierreDe(caso) && giroReciente(giroCaso, caso.generado_en, CHIP_GIRO_S)
-      ? { clave: `${caso.incidente_id}:${giroCaso.hora}`, ...textoGiro(giroCaso) }
+      ? { clave: `${caso.incidente_id}:${giroCaso.hora}`, ...textoChipGiro(giroCaso) }
       : null;
+
+  const enCaso = vista === "caso";
+  const piezas = enCaso && caso ? leyendaMapaCaso(caso, cierreDe(caso) != null) : [];
+  const niveles = !enCaso ? porNivel(incidentes.filter((i) => i.estado !== "cerrado")) : null;
+  const hayLlamadas = !enCaso && incidentes.some((i) => i.llamadas > 0 && i.estado !== "cerrado");
+  const hayRutasCiudad = !enCaso && incidentes.some((i) => i.ruta && i.estado !== "cerrado");
+  const hayLeyenda = piezas.length > 0 || (niveles && Object.values(niveles).some(Boolean)) || (!enCaso && moviles.length > 0);
+  const prensa = enCaso && (caso?.puntos_calientes?.puntos.length ?? 0) > 0;
+  const interruptor = prensa || (!enCaso && sosafe.length > 0);
 
   if (sinToken) {
     return (
@@ -1008,8 +1027,37 @@ export function MapaArgos(props: Props) {
     );
   }
   return (
-    <div className="mapa-marco">
+    <div className={`mapa-marco${interruptor ? " con-interruptor" : ""}`}>
       <div ref={contenedor} className="mapa" />
+      {hayLeyenda ? (
+        <>
+          <button type="button" className="capa-boton-leyenda" aria-expanded={leyendaAbierta} aria-controls="leyenda-mapa"
+            onClick={() => setLeyendaAbierta((v) => !v)}>
+            Leyenda
+          </button>
+          <ul id="leyenda-mapa" ref={leyenda} className={`capa-leyenda${leyendaAbierta ? " abierta" : ""}`} aria-label="Leyenda del mapa">
+            {piezas.map((p) => (
+              <li key={p.clave}><span className={`muestra-mapa ${p.muestra}`} aria-hidden="true" style={{ "--fuerza": p.color } as CSSProperties} />{p.texto}</li>
+            ))}
+            {niveles ? (Object.keys(niveles) as Nivel[]).map((n) => niveles[n] > 0 && (
+              <li key={n}><span className={`muestra-mapa gravedad ${n}`} aria-hidden="true" />{NIVEL_TEXTO[n]} <b>{niveles[n]}</b></li>
+            )) : null}
+            {hayLlamadas ? <li><Icono nombre="llamada" />Llamada</li> : null}
+            {!enCaso && moviles.length > 0 ? <li><span className="muestra-mapa fuerza" aria-hidden="true" />Patrullas <b>{moviles.length}</b></li> : null}
+            {hayRutasCiudad ? <li><span className="muestra-mapa ruta" aria-hidden="true" />Ruta probable</li> : null}
+          </ul>
+        </>
+      ) : null}
+      {prensa ? (
+        <button type="button" className="capa-interruptor" aria-pressed={mostrarPrensa} onClick={() => setMostrarPrensa((v) => !v)}>
+          <Icono nombre="prensa" />Prensa
+        </button>
+      ) : null}
+      {!enCaso && sosafe.length > 0 ? (
+        <button type="button" className="capa-interruptor" aria-pressed={mostrarSosafe} onClick={() => setMostrarSosafe((v) => !v)}>
+          <Icono nombre="app" />SoSafe <b>{sosafe.length}</b>
+        </button>
+      ) : null}
       {fallo ? <p className="aviso-mapa">{fallo}</p> : null}
       {chip ? (
         <p className="chip-giro" role="status" key={chip.clave}>
@@ -1090,11 +1138,11 @@ function efectoGiro(gl: typeof import("mapbox-gl").default | null, m: MapaMapbox
   m.setPaintProperty("ruta-fantasma", "line-opacity-transition", { duration: 0 });
   m.setPaintProperty("ruta-fantasma", "line-opacity", 0.8);
   m.setPaintProperty("ruta-favorita", "line-width-transition", { duration: 0 });
-  m.setPaintProperty("ruta-favorita", "line-width", ANCHO_FAVORITA * 2.2);
+  m.setPaintProperty("ruta-favorita", "line-width", anchoRutaPor(2.2));
   timers.push(
     setTimeout(() => {
       m.setPaintProperty("ruta-favorita", "line-width-transition", { duration: 900 });
-      m.setPaintProperty("ruta-favorita", "line-width", ANCHO_FAVORITA);
+      m.setPaintProperty("ruta-favorita", "line-width", ANCHO_RUTA);
     }, 150),
     setTimeout(() => {
       m.setPaintProperty("ruta-fantasma", "line-opacity-transition", { duration: FANTASMA_MS - 1000 });
@@ -1103,14 +1151,4 @@ function efectoGiro(gl: typeof import("mapbox-gl").default | null, m: MapaMapbox
     setTimeout(() => fijar(m, "ruta-fantasma", VACIA), FANTASMA_MS + 200),
   );
   if (gl && g.senal && g.senal.lat !== null && g.senal.lon !== null) pulsoSenal(gl, m, [g.senal.lon, g.senal.lat]);
-}
-
-function contenidoPopup(titulo: string, detalle: string): HTMLElement {
-  const div = document.createElement("div");
-  const t = document.createElement("strong");
-  t.textContent = titulo;
-  const d = document.createElement("span");
-  d.textContent = detalle;
-  div.append(t, d);
-  return div;
 }
