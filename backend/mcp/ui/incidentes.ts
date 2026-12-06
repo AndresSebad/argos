@@ -201,6 +201,7 @@ function crearMapa() {
   mapa.on("error", (ev) => console.error("mapbox:", ev.error?.message ?? ev));
   mapa.on("style.load", () => {
     estiloListo = true;
+    dibujarLimites();
     dibujarFoco();
     dibujarAlertas();
     if (mapa) patrullas.conectar(mapa);
@@ -240,6 +241,20 @@ function dibujarFoco() {
     el.setAttribute("aria-label", foco.nombre);
     pin = new mapboxgl.Marker({ element: el }).setLngLat([foco.lng, foco.lat]).addTo(mapa);
   }
+}
+
+/** Límites de todas las comunas: borde blanco fino, para ver dónde termina cada una. Va antes que
+ * las alertas y el foco, que quedan encima. */
+function dibujarLimites() {
+  if (!mapa || !estiloListo || mapa.getSource("limites")) return;
+  mapa.addSource("limites", { type: "geojson", data: limites });
+  mapa.addLayer({
+    id: "limites-borde",
+    type: "line",
+    slot: "middle",
+    source: "limites",
+    paint: { "line-emissive-strength": 1, "line-color": "#ffffff", "line-width": 1, "line-opacity": 0.55 },
+  });
 }
 
 /** Comunas en alerta: borde rojo y un relleno tenue. */
