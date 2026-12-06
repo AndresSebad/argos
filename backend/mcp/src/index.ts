@@ -11,6 +11,15 @@ export default {
     if (pathname === "/mcp/health") {
       return Promise.resolve(Response.json({ ok: true, servidor: "leystop" }));
     }
+    // Webhook de Twilio Voice ("A call comes in"). Reemplaza al TwiML Bin, que no existe en
+    // cuentas trial. Por ahora solo saluda; la conversación con el agente viene después.
+    if (pathname === "/voz/entrante") {
+      const twiml =
+        '<?xml version="1.0" encoding="UTF-8"?><Response>' +
+        '<Say language="es-MX">Hola, central de seguridad. Esta es una prueba.</Say>' +
+        "</Response>";
+      return Promise.resolve(new Response(twiml, { headers: { "Content-Type": "text/xml" } }));
+    }
     // El handler se arma por petición para cerrar sobre `env` (D1). Sin notificaciones
     // ni suscripciones, no hay estado que compartir entre peticiones.
     const handler = createMcpHandler(() => crearServidor(env), { route: "/mcp" });
