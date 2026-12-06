@@ -158,7 +158,9 @@ function twiml(cuerpo: string): Response {
   });
 }
 
-const decir = (texto: string) => `<Say language="${IDIOMA_VOZ}">${xml(texto)}</Say>`;
+/** Voz masculina en español (Amazon Polly vía Twilio). Si Twilio no la tuviera, probar "Polly.Pedro-Neural" (es-US). */
+const VOZ = "Polly.Andres-Neural";
+const decir = (texto: string) => `<Say voice="${VOZ}" language="${IDIOMA_VOZ}">${xml(texto)}</Say>`;
 
 type Paso = "que" | "donde" | "comuna" | "detalles";
 
