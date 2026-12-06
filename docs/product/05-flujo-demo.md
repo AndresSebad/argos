@@ -24,6 +24,37 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 | La llamada (wow) | Central de Las Condes + Carabineros + central de Vitacura | La llamada abre un caso que las tres fuerzas ven en vivo, antes del cruce de comuna | 45 s |
 | El círculo se cierra | — | La patrulla que corta la ruta es la que puso el plan | 15 s |
 
+## Prompts exactos (para ensayar)
+
+Lo que se escribe en el chat, tal cual, y lo que debe verse. Los números entre corchetes son los del escenario (Las Condes → Vitacura, turno de noche).
+
+### Momento 1 — El turno empieza (director)
+
+> **Prompt:** «El turno de hoy es de noche. Arma el plan de despliegue para Las Condes y Vitacura con los casos de los sectores de la comuna.»
+>
+> **Debe verse:** Claude llama a `plan_despliegue` (con los casos por delito de los sectores). El panel del mapa muestra el reparto por cantidad al lado del reparto por daño esperado, con la fuente y el período de Ley STOP citados. Una unidad queda en un sector con pocos casos pero graves — es la que va a cortar la ruta en el momento 3. Las posiciones iniciales del caso salen de este plan (#30).
+
+### Momento 2 — La llamada (wow)
+
+> **La llamada no se escribe: suena.** Un compañero llama a nuestro número desde la sala, en altavoz: portonazo en Av. Kennedy, auto gris, dos personas, arma a la vista, huyen hacia el poniente.
+>
+> **Debe verse:** el caso se arma solo (agente de voz, transcripción en vivo). En el panel de `estado_caso` aparecen la transcripción, lo extraído y la ruta probable, con la fuente y la hora. Las tres fuerzas (central de Las Condes, Carabineros y central de Vitacura) ven el mismo caso. La propuesta sale sola (el sistema despacha tras la ventana de veto de D32): el operador ve «se despacha en N s» y puede frenar o cambiarla.
+>
+> **Prompt del operador (si pregunta):** «¿Cómo va el caso?» → `estado_caso` (con `hora` si quiere un momento del caso).
+
+### Momento 3 — El círculo se cierra
+
+> **Prompt:** «Cierra el caso.» (lo cierra una persona)
+>
+> **Debe verse:** el mapa marca la unidad que cortó la ruta — es la del plan del momento 1. El caso se guarda como hecho simulado y el plan del próximo turno se recalcula (`cerrar_caso`).
+
+---
+
+**Respaldo (Plan B):** si se cae la llamada o la red, el mismo caso corre en replay:
+
+> **Prompt:** «Inicia el replay del caso Las Condes → Vitacura.» → `iniciar_replay`.
+> Luego, cuando hace falta: «Avanza el replay.» → `avanzar_replay` (al siguiente evento o a una hora).
+
 ---
 
 ## El mundo vivo (D22, D27 a D30)
@@ -31,7 +62,7 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 La demo no es un guion que se reproduce: es un sistema que está corriendo.
 
 - **Siempre corriendo, sin crímenes.** Las patrullas de Carabineros y de Seguridad Ciudadana de cada comuna recorren en bucle una ronda por calles reales, dentro del sector que les asignó el plan del turno (D27). Son simuladas y el panel lo dice.
-- **Un crimen solo entra por una llamada.** Llamamos a un número de Twilio desde un teléfono de la lista blanca. Un agente de voz extrae qué pasó, dónde, el vehículo, el arma y hacia dónde huyeron, y registra el crimen en el mapa (D29). No hay crímenes por defecto ni otra puerta.
+- **Un crimen solo entra por una llamada (o un WhatsApp).** Llamamos a un número de Twilio desde un teléfono de la lista blanca, o le escribimos por WhatsApp (texto, nota de voz o ubicación). Un agente de voz extrae qué pasó, dónde, el vehículo, el arma y hacia dónde huyeron, y registra el crimen en el mapa (D29). No hay crímenes por defecto ni otra puerta.
 - **El criminal decide solo.** El auto simulado sortea su ruta entre las rutas probables del motor, con un desvío mínimo: a veces no toma la más probable (D30). El sistema no lo sabe; solo ve las señales que llegan.
 - **El sistema coordina solo; la persona supervisa.** Elige la patrulla más cercana y el punto de intercepción y la despacha tras una ventana de veto corta; el operador puede frenarla o cambiarla (D32). La central vecina se suma antes del cruce (D19).
 - **El estado vive en `hack-agents`** (D28), con Durable Objects que se despiertan cuando llega algo, sin una máquina prendida. El MCP lo lee y le manda las decisiones del operador.
@@ -73,6 +104,7 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 **Estado:** el detalle del orquestador está en [12-orquestador.md](12-orquestador.md).
 
 - ✅ Número con el agente de ElevenLabs: lista blanca y registro del crimen en plena llamada (`backend/mcp/src/voz.ts`, [#36](https://github.com/AndresSebad/hack-infra-future-26/issues/36)).
+- ✅ Puerta de Twilio sin agente externo: llamada entrante o saliente (`llamar_denunciante`) con extracción por Mistral, y WhatsApp con texto, notas de voz (Voxtral) y ubicación (`backend/mcp/src/voz-twilio.ts`, `backend/mcp/src/whatsapp-twilio.ts`). Las denuncias aparecen en `ver_ciudad` y `mostrar_incidentes` como reales. ❌ El WhatsApp necesita registrar el número como sender de WhatsApp en Twilio (el sandbox ya no está en la consola nueva).
 - ✅ Mundo vivo: patrullas simuladas de las tres fuerzas en ronda por calles reales ([#37](https://github.com/AndresSebad/hack-infra-future-26/issues/37)), el crimen de la llamada entra al mundo ([#38](https://github.com/AndresSebad/hack-infra-future-26/issues/38)), el criminal sortea su ruta ([#39](https://github.com/AndresSebad/hack-infra-future-26/issues/39)) y la captura ([#42](https://github.com/AndresSebad/hack-infra-future-26/issues/42)).
 - ✅ Motor táctico: rutas probables que se actualizan con cada señal, zona de búsqueda con isócronas e intercepción con margen por unidad ([#17](https://github.com/AndresSebad/hack-infra-future-26/issues/17) a [#21](https://github.com/AndresSebad/hack-infra-future-26/issues/21)), más el agente de IA que ajusta las probabilidades de las rutas ([#45](https://github.com/AndresSebad/hack-infra-future-26/issues/45)).
 - ✅ Orquestador e incidente compartido entre centrales en `hack-agents`. La central vecina se suma según D19, con umbrales configurables (**[POR DEFINIR]**, `backend/agents/src/config.ts`).
