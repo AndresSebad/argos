@@ -24,6 +24,37 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 | La llamada (wow) | Central de Las Condes + Carabineros + central de Vitacura | La llamada abre un caso que las tres fuerzas ven en vivo, antes del cruce de comuna | 45 s |
 | El círculo se cierra | — | La patrulla que corta la ruta es la que puso el plan | 15 s |
 
+## Prompts exactos (para ensayar)
+
+Lo que se escribe en el chat, tal cual, y lo que debe verse. Los números entre corchetes son los del escenario (Las Condes → Vitacura, turno de noche).
+
+### Momento 1 — El turno empieza (director)
+
+> **Prompt:** «El turno de hoy es de noche. Arma el plan de despliegue para Las Condes y Vitacura con los casos de los sectores de la comuna.»
+>
+> **Debe verse:** Claude llama a `plan_despliegue` (con los casos por delito de los sectores). El panel del mapa muestra el reparto por cantidad al lado del reparto por daño esperado, con la fuente y el período de Ley STOP citados. Una unidad queda en un sector con pocos casos pero graves — es la que va a cortar la ruta en el momento 3. Las posiciones iniciales del caso salen de este plan (#30).
+
+### Momento 2 — La llamada (wow)
+
+> **La llamada no se escribe: suena.** Un compañero llama a nuestro número desde la sala, en altavoz: portonazo en Av. Kennedy, auto gris, dos personas, arma a la vista, huyen hacia el poniente.
+>
+> **Debe verse:** el caso se arma solo (agente de voz, transcripción en vivo). En el panel de `estado_caso` aparecen la transcripción, lo extraído y la ruta probable, con la fuente y la hora. Las tres fuerzas (central de Las Condes, Carabineros y central de Vitacura) ven el mismo caso. La propuesta sale sola (el sistema despacha tras la ventana de veto de D32): el operador ve «se despacha en N s» y puede frenar o cambiarla.
+>
+> **Prompt del operador (si pregunta):** «¿Cómo va el caso?» → `estado_caso` (con `hora` si quiere un momento del caso).
+
+### Momento 3 — El círculo se cierra
+
+> **Prompt:** «Cierra el caso.» (lo cierra una persona)
+>
+> **Debe verse:** el mapa marca la unidad que cortó la ruta — es la del plan del momento 1. El caso se guarda como hecho simulado y el plan del próximo turno se recalcula (`cerrar_caso`).
+
+---
+
+**Respaldo (Plan B):** si se cae la llamada o la red, el mismo caso corre en replay:
+
+> **Prompt:** «Inicia el replay del caso Las Condes → Vitacura.» → `iniciar_replay`.
+> Luego, cuando hace falta: «Avanza el replay.» → `avanzar_replay` (al siguiente evento o a una hora).
+
 ---
 
 ## El mundo vivo (D22, D27 a D30)
