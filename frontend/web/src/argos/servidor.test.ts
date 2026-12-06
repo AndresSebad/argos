@@ -197,6 +197,56 @@ describe("manejarArgos", () => {
     assert.match((await sinBinding.json()).error, /AGENTS/);
   });
 
+  test("si hack-agents se cuelga: 504 legible al vencer la espera y aborta la petición", async () => {
+    let abortada = false;
+    const colgado = agentes(
+      (req) =>
+        new Promise<Response>(() => {
+          req.signal.addEventListener("abort", () => (abortada = true));
+        }),
+    );
+    const espera = { leer: 30, decidir: 60 };
+    const t0 = Date.now();
+    const r = (await silencio(() => manejarArgos(pedir("/api/argos/tablero"), colgado.env, Date.now(), espera)))!;
+    assert.equal(r.status, 504);
+    assert.match((await r.json()).error, /hack-agents.*tardó/);
+    assert.ok(Date.now() - t0 < 1_000);
+    assert.ok(abortada);
+
+    // También si responde la cabecera pero el cuerpo no termina de llegar.
+    const lento = agentes(() => new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "application/json" } }));
+    const r2 = (await silencio(() => manejarArgos(pedir("/api/argos/ciudad"), lento.env, Date.now(), espera)))!;
+    assert.equal(r2.status, 504);
+
+    const decision = (await silencio(() =>
+      manejarArgos(
+        pedir("/api/argos/centrales/carabineros/propuestas/pro_1/decision", {
+          method: "POST",
+          headers: { "cf-access-authenticated-user-email": "op@argos.test" },
+          body: JSON.stringify({ resultado: "confirmada" }),
+        }),
+        colgado.env,
+        Date.now(),
+        espera,
+      ),
+    ))!;
+    assert.equal(decision.status, 504);
+  });
+
+  test("decisión demasiado grande: 413 sin llamar a hack-agents", async () => {
+    const { env, pedidos } = agentes(() => Response.json({}));
+    const r = (await manejarArgos(
+      pedir("/api/argos/centrales/carabineros/propuestas/pro_1/decision", {
+        method: "POST",
+        headers: { "cf-access-authenticated-user-email": "op@argos.test" },
+        body: JSON.stringify({ resultado: "confirmada", relleno: "x".repeat(20_000) }),
+      }),
+      env,
+    ))!;
+    assert.equal(r.status, 413);
+    assert.equal(pedidos.length, 0);
+  });
+
   test("rutas desconocidas y métodos", async () => {
     const { env } = agentes(() => Response.json({}));
     assert.equal((await manejarArgos(pedir("/api/argos/dios"), env))!.status, 404);

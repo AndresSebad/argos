@@ -23,7 +23,9 @@
 // - Sin el mapa: modo demo, como antes. Cualquier operador decide por cualquier central y elige la
 //   audiencia con «Ver como». /yo lo dice (modo "demo") y la web lo muestra en el caso.
 //
-// Si hack-agents falla o no responde: 502 con { error } legible. Nunca sale la verdad del criminal
+// Si hack-agents falla o no responde: 502 con { error } legible. Si tarda más de ESPERA_AGENTES_MS
+// (8 s al leer, 15 s al decidir): 504 con { error } legible, para que la web lo muestre y reintente
+// en vez de quedar congelada esperando. Nunca sale la verdad del criminal
 // ni una patente: además de lo que ya filtra hack-agents, aquí se borran esas claves.
 
 import { normalizarDecision } from "./adaptadores.ts";
@@ -149,32 +151,81 @@ function json(datos: unknown, estado = 200): Response {
 
 const error = (mensaje: string, estado: number) => json({ error: mensaje }, estado);
 
-/** Llama a hack-agents y devuelve su JSON depurado. Sus errores 4xx pasan con su texto; el resto, 502. */
-async function reenviar(env: EnvArgos, ruta: string, init?: { metodo: "POST"; cuerpo: unknown }): Promise<Response> {
-  if (!env.AGENTS) {
-    return error("hack-web no tiene el service binding AGENTS: el orquestador de Argos no está conectado.", 502);
-  }
-  let respuesta: Response;
+/** Tope del cuerpo de una decisión (caracteres). Una decisión real ocupa menos de 1 KB. */
+export const MAXIMO_CUERPO = 16_000;
+
+/** Cuánto se espera a hack-agents (respuesta y cuerpo) antes de responder 504. */
+export const ESPERA_AGENTES_MS = { leer: 8_000, decidir: 15_000 } as const;
+
+class Demora extends Error {}
+
+/** `trabajo` o, si pasan `ms`, Demora (y aborta `control` para soltar la petición en curso). */
+async function aTiempo<T>(trabajo: Promise<T>, ms: number, control: AbortController): Promise<T> {
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const corte = new Promise<never>((_, rechazar) => {
+    reloj = setTimeout(() => {
+      control.abort();
+      rechazar(new Demora());
+    }, ms);
+  });
   try {
-    respuesta = await env.AGENTS.fetch(
-      new Request(`https://hack-agents${ruta}`, {
-        method: init?.metodo ?? "GET",
-        headers: init ? { "content-type": "application/json" } : { accept: "application/json" },
-        body: init ? JSON.stringify(init.cuerpo) : undefined,
-      }),
-    );
-  } catch (e) {
-    console.error("argos: hack-agents no respondió", e);
-    return error("El orquestador de Argos (hack-agents) no respondió. Vuelve a intentar en unos segundos.", 502);
+    return await Promise.race([trabajo, corte]);
+  } finally {
+    clearTimeout(reloj);
   }
+}
+
+/** Pide a hack-agents y lee su JSON (null si no trae JSON). */
+async function pedirAgentes(agentes: Agentes, ruta: string, init: { metodo: "POST"; cuerpo: unknown } | undefined, signal: AbortSignal) {
+  const respuesta = await agentes.fetch(
+    new Request(`https://hack-agents${ruta}`, {
+      method: init?.metodo ?? "GET",
+      headers: init ? { "content-type": "application/json" } : { accept: "application/json" },
+      body: init ? JSON.stringify(init.cuerpo) : undefined,
+      signal,
+    }),
+  );
   let datos: unknown = null;
   try {
     datos = await respuesta.json();
   } catch {
-    // Sin JSON: se trata como error abajo.
+    // Sin JSON: se trata como error.
+  }
+  return { respuesta, datos };
+}
+
+/**
+ * Llama a hack-agents y devuelve su JSON depurado. Sus errores 4xx pasan con su texto; si tarda
+ * más de `espera` ms, 504; el resto, 502. Los logs no llevan el cuerpo ni la consulta.
+ */
+async function reenviar(
+  env: EnvArgos,
+  ruta: string,
+  init?: { metodo: "POST"; cuerpo: unknown },
+  espera: number = init ? ESPERA_AGENTES_MS.decidir : ESPERA_AGENTES_MS.leer,
+): Promise<Response> {
+  if (!env.AGENTS) {
+    return error("hack-web no tiene el service binding AGENTS: el orquestador de Argos no está conectado.", 502);
+  }
+  const control = new AbortController();
+  let respuesta: Response;
+  let datos: unknown;
+  try {
+    ({ respuesta, datos } = await aTiempo(pedirAgentes(env.AGENTS, ruta, init, control.signal), espera, control));
+  } catch (e) {
+    const donde = ruta.split("?")[0];
+    if (e instanceof Demora) {
+      console.error(`argos: hack-agents tardó más de ${espera} ms en ${donde}`);
+      return error(
+        `El orquestador de Argos (hack-agents) tardó más de ${Math.round(espera / 1000)} s. Vuelve a intentar en unos segundos.`,
+        504,
+      );
+    }
+    console.error(`argos: hack-agents no respondió en ${donde}:`, e instanceof Error ? e.message : String(e));
+    return error("El orquestador de Argos (hack-agents) no respondió. Vuelve a intentar en unos segundos.", 502);
   }
   if (respuesta.ok && datos !== null) return json(depurar(datos));
-  const suyo = datos && typeof datos === "object" && "error" in datos ? String((datos as { error: unknown }).error) : null;
+  const suyo = datos && typeof datos === "object" && "error" in datos ? String((datos as { error: unknown }).error).slice(0, 300) : null;
   if (respuesta.status >= 400 && respuesta.status < 500) {
     return error(suyo ?? `hack-agents respondió ${respuesta.status}.`, respuesta.status);
   }
@@ -183,7 +234,13 @@ async function reenviar(env: EnvArgos, ruta: string, init?: { metodo: "POST"; cu
 }
 
 /** Atiende /api/argos/*. Para otras rutas devuelve null (worker.ts sigue con las suyas). */
-export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date.now()): Promise<Response | null> {
+export async function manejarArgos(
+  request: Request,
+  env: EnvArgos,
+  ahora = Date.now(),
+  espera: { leer: number; decidir: number } = ESPERA_AGENTES_MS,
+): Promise<Response | null> {
+  const leer = (rutaAgentes: string) => reenviar(env, rutaAgentes, undefined, espera.leer);
   const url = new URL(request.url);
   const ruta = url.pathname.replace(/\/+$/, "");
   if (ruta !== PREFIJO && !ruta.startsWith(`${PREFIJO}/`)) return null;
@@ -192,9 +249,11 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
   const decision = DECISION.exec(ruta);
   if (decision) {
     if (request.method !== "POST") return error("Usa POST para decidir una propuesta.", 405);
+    const texto = await request.text().catch(() => "");
+    if (texto.length > MAXIMO_CUERPO) return error("La decisión es demasiado grande.", 413);
     let cuerpo: unknown = null;
     try {
-      cuerpo = await request.json();
+      cuerpo = JSON.parse(texto);
     } catch {
       // Se informa abajo.
     }
@@ -207,10 +266,12 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
     }
     const datos = normalizarDecision(cuerpo, operador);
     if (!datos.ok) return error(datos.error, 400);
-    return reenviar(env, `/api/centrales/${decision[1]}/propuestas/${decision[2]}/decision`, {
-      metodo: "POST",
-      cuerpo: datos.datos,
-    });
+    return reenviar(
+      env,
+      `/api/centrales/${decision[1]}/propuestas/${decision[2]}/decision`,
+      { metodo: "POST", cuerpo: datos.datos },
+      espera.decidir,
+    );
   }
 
   if (!get) return error("Método no permitido.", 405);
@@ -220,8 +281,8 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
     return operador ? json({ operador, ...centralDe(operador, env) }) : error(SIN_ACCESS, 401);
   }
 
-  if (ruta === `${PREFIJO}/tablero`) return reenviar(env, "/api/tablero");
-  if (ruta === `${PREFIJO}/ciudad`) return reenviar(env, "/api/ciudad");
+  if (ruta === `${PREFIJO}/tablero`) return leer("/api/tablero");
+  if (ruta === `${PREFIJO}/ciudad`) return leer("/api/ciudad");
 
   const caso = CASO.exec(ruta);
   if (caso) {
@@ -233,7 +294,7 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
     if (central) q.set("central", central);
     if (t) q.set("t", t);
     const qs = q.toString();
-    return reenviar(env, `/api/incidentes/${caso[1]}/caso${qs ? `?${qs}` : ""}`);
+    return leer(`/api/incidentes/${caso[1]}/caso${qs ? `?${qs}` : ""}`);
   }
 
   const alternativas = ALTERNATIVAS.exec(ruta);
@@ -244,11 +305,11 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
     const prohibida = audienciaProhibida(central, centralDe(operadorDe(request, env), env));
     if (prohibida) return error(prohibida, 403);
     const q = new URLSearchParams({ central, propuesta });
-    return reenviar(env, `/api/incidentes/${alternativas[1]}/alternativas?${q.toString()}`);
+    return leer(`/api/incidentes/${alternativas[1]}/alternativas?${q.toString()}`);
   }
 
   const bandeja = BANDEJA.exec(ruta);
-  if (bandeja) return reenviar(env, `/api/centrales/${bandeja[1]}/bandeja`);
+  if (bandeja) return leer(`/api/centrales/${bandeja[1]}/bandeja`);
 
   if (ruta === `${PREFIJO}/sosafe`) {
     return json(await leerSosafe(env.SOSAFE, desdeSosafe(url.searchParams.get("desde"), ahora)));
