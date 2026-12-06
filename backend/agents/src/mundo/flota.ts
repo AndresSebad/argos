@@ -106,6 +106,9 @@ const ESTADO_POR_FASE: Record<FaseMovil, Unidad["estado"]> = {
   vuelta: "disponible",
 };
 
+/** Puntos del circuito de ronda que viajan con cada unidad (el mapa lo dibuja al elegirla). */
+const PUNTOS_RONDA = 120;
+
 /** La Unidad del contrato para un móvil a la hora `t`. */
 export function unidadDeMovil(m: Movil, t: number): Unidad | null {
   const s = FLOTA.find((x) => x.unidad_id === m.unidad_id);
@@ -123,6 +126,7 @@ export function unidadDeMovil(m: Movil, t: number): Unidad | null {
     actualizada_en: new Date(t).toISOString(),
     simulada: true,
     mundo_vivo: true,
+    ronda: simplificarLinea(m.ronda.geometria, PUNTOS_RONDA),
     // Solo con misión: así las unidades en ronda quedan iguales que antes.
     ...(resto && m.mision
       ? {

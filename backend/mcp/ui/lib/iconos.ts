@@ -36,7 +36,13 @@ export const ICONOS = {
     '<circle cx="256" cy="256" r="24"/><path d="M256 48C141.31 48 48 141.31 48 256s93.31 208 208 208 208-93.31 208-208S370.69 48 256 48zm48 256l-160 64 64-160 160-64z"/>',
   ),
   /** Asignación automática de patrullas (flash-sharp). */
-  rayo: svg('<path d="M432 208H288l32-192L80 304h144l-32 192z"/>'),
+  /**
+   * Asignación automática. Ionicons no tiene un robot: este se dibujó a mano con el mismo trazo
+   * "sharp" (formas rectas y rellenas, 512×512).
+   */
+  robot: svg(
+    '<path fill-rule="evenodd" d="M232 40h48v48h-12v40h164v288H80V128h164V88h-12zM160 208v64h64v-64zm128 0v64h64v-64zM176 320v32h160v-32zM32 224h32v96H32zm416 0h32v96h-32z"/>',
+  ),
   confirmar: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="44" d="M416 128L192 384l-96-96"/></svg>',
   cambiar:
     '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="32" d="M304 48l112 112-112 112M398.87 160H96M208 464L96 352l112-112M114 352h302"/></svg>',

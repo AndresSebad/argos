@@ -7,7 +7,7 @@
 // (lib/marco.ts): hora arriba, pie con el título y la lista; un clic en una fila le pregunta al
 // agente (sendMessage).
 // Encima, las patrullas del mundo vivo (simuladas, incidentes-patrullas.ts): se asignan a mano desde
-// el popup de cada llamada o solas con el botón del rayo, junto al de volver al norte; al tocar un
+// el popup de cada llamada o solas con el botón del robot, junto al de volver al norte; al tocar un
 // incidente se dibuja la ruta de su patrulla.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
@@ -73,7 +73,7 @@ interface Resultado {
   llamadas?: Incidente[];
   /** Prensa y redes con punto propio (solo mostrar_incidentes). */
   hechos_en_mapa?: Incidente[];
-  /** Reportes de vecinos en SoSafe (solo mostrar_incidentes). */
+  /** Reportes de vecinos en SoSafe (ver_ciudad y mostrar_incidentes). */
   sosafe_en_mapa?: Incidente[];
   fuente: { nombre: string; nota: string };
 }
@@ -103,7 +103,7 @@ const botonAuto = document.createElement("button");
 botonAuto.type = "button";
 botonAuto.id = "asignar";
 botonAuto.className = "asignar";
-botonAuto.innerHTML = ICONOS.rayo;
+botonAuto.innerHTML = ICONOS.robot;
 marco.pie.querySelector("#norte")!.after(botonAuto);
 const patrullas = new PatrullasEnMapa(app, {
   boton: botonAuto,
@@ -111,9 +111,13 @@ const patrullas = new PatrullasEnMapa(app, {
 });
 let ultimo: Resultado | undefined;
 /** Todo lo que va al mapa como incidente: llamadas, prensa y SoSafe. */
-const enMapa = (r: Resultado) => [...patrullas.marcar(r.incidentes), ...(r.hechos_en_mapa ?? []), ...(r.sosafe_en_mapa ?? [])];
-/** Automático: solo las llamadas de la ventana de la tarjeta (no las de hace un día). */
-const revisarAuto = () => ultimo && void patrullas.revisarAuto(ultimo.incidentes, Date.parse(ultimo.generado_en) - minutos * 60_000);
+const enMapa = (r: Resultado) => [...patrullas.marcar(r.incidentes), ...(r.hechos_en_mapa ?? []), ...patrullas.marcar(r.sosafe_en_mapa ?? [])];
+/** Automático: las llamadas y los reportes de SoSafe de la ventana de la tarjeta (no los de hace un día). */
+const revisarAuto = () =>
+  ultimo && void patrullas.revisarAuto([...ultimo.incidentes, ...(ultimo.sosafe_en_mapa ?? [])], Date.parse(ultimo.generado_en) - minutos * 60_000);
+/** En la lista de la ciudad: los reportes de SoSafe de las últimas horas, los graves primero. */
+const HORAS_SOSAFE_LISTA = 3;
+const SOSAFE_EN_LISTA = 5;
 patrullas.alCambiarAuto = revisarAuto;
 // Cuando llega una patrulla, su llamada queda resuelta: el marcador y el popup lo dicen.
 patrullas.alResolver = () => ultimo && marcadores?.sincronizar(enMapa(ultimo));
@@ -285,6 +289,22 @@ function listaCiudad(r: Resultado) {
           fecha: i.reportado_en,
         },
         `¿Qué más pasa cerca del ${i.tipo.toLowerCase()} en ${i.comuna}? (${i.lng.toFixed(5)},${i.lat.toFixed(5)})`,
+      ),
+    );
+  }
+  // SoSafe: lo que reportan los vecinos ahora (señal temprana; se le puede mandar una patrulla).
+  const desde = ahora - HORAS_SOSAFE_LISTA * 3_600_000;
+  const vecinos = patrullas
+    .marcar(r.sosafe_en_mapa ?? [])
+    .filter((i) => i.estado !== "cerrado" && Date.parse(i.reportado_en) >= desde)
+    .sort((a, b) => GRAVEDADES.indexOf(a.gravedad) - GRAVEDADES.indexOf(b.gravedad) || Date.parse(b.reportado_en) - Date.parse(a.reportado_en))
+    .slice(0, SOSAFE_EN_LISTA);
+  for (const i of vecinos) {
+    filas.push(
+      fila(
+        app,
+        { punto: i.gravedad, icono: iconoDe(i), tipo: i.tipo, detalle: `${i.comuna} · SoSafe`, cuando: hace(i.reportado_en, ahora), fecha: i.reportado_en },
+        `¿Qué dice el reporte de SoSafe ${i.id} (${i.tipo}, ${i.comuna})? ¿Mando una patrulla?`,
       ),
     );
   }

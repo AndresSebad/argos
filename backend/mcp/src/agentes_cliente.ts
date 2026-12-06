@@ -128,6 +128,8 @@ export interface Unidad {
   mundo_vivo?: boolean;
   /** Misión en curso (yendo o atendiendo). Solo los móviles del mundo vivo. */
   mision?: MisionUnidad | null;
+  /** Circuito de su ronda por calles. Solo los móviles del mundo vivo. */
+  ronda?: Polilinea;
 }
 
 /** A dónde va una unidad del mundo vivo y por dónde (MisionUnidad de hack-agents). */
