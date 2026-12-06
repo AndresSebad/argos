@@ -2,17 +2,57 @@ import { afterEach, expect, it, vi } from "vitest";
 import { IncidenteAgent } from "../src/agentes/incidente";
 import { MundoAgent } from "../src/agentes/mundo";
 import type { EventoCualquiera, Expediente, Unidad } from "../src/contrato";
+import type { Env } from "../src/env";
 import { crearEvento, type DatosEventoCualquiera } from "../src/eventos";
 import { aplicarEvento, EXPEDIENTE_VACIO } from "../src/incidente/reducir";
+import { manejarFetch } from "../src/rutas";
+import { incidente as incidenteStub } from "../src/stubs";
 import { decision, INC, INICIO, incidente, propuesta, T } from "./ayudas-mundo";
 
 vi.mock("agents", () => ({ Agent: class {}, callable: () => () => undefined }));
 vi.mock("agents/workflows", () => ({ AgentWorkflow: class {} }));
 vi.mock("../src/stubs", () => ({
-  central: vi.fn(), incidente: async () => ({ agregarHallazgo: vi.fn() }), orquestador: vi.fn(), especialista: vi.fn(),
+  central: vi.fn(), incidente: vi.fn(async () => ({ agregarHallazgo: vi.fn() })), orquestador: vi.fn(), especialista: vi.fn(),
 }));
 
 afterEach(() => vi.useRealTimers());
+
+it("el cierre HTTP de un caso sin centrales sumadas exige confirmación del operador", async () => {
+  const estado: Expediente = {
+    ...EXPEDIENTE_VACIO,
+    incidente: incidente({ tipo: "otro", comuna_actual: null, centrales: [] }),
+  };
+  const eventos: EventoCualquiera[] = [];
+  const agente: IncidenteAgent = Object.assign(Object.create(IncidenteAgent.prototype), {
+    name: INC,
+    state: estado,
+    env: { MODO: "replay" },
+    anotar(datos: DatosEventoCualquiera) {
+      const evento = crearEvento(datos, this.state.ultimo_seq + 1) as EventoCualquiera;
+      eventos.push(evento);
+      this.state = aplicarEvento(this.state, evento);
+      return evento;
+    },
+    notificarOrquestador: vi.fn(),
+  });
+  const stub = { cerrar: agente.cerrar.bind(agente) };
+  vi.mocked(incidenteStub).mockResolvedValueOnce(stub as Awaited<ReturnType<typeof incidenteStub>>);
+
+  const cerrar = (confirmado: boolean) => manejarFetch(new Request(`https://agents.test/api/incidentes/${INC}/cerrar`, {
+    method: "POST",
+    body: JSON.stringify({ central: "carabineros", operador: "op-1", motivo: "falsa alarma", corroborado: false, confirmado_por_operador: confirmado }),
+  }), {} as Env, {} as ExecutionContext);
+
+  expect((await cerrar(false)).status).toBe(400);
+  expect(agente.state.incidente?.estado).toBe("abierto");
+  expect(eventos).toEqual([]);
+
+  const respuesta = await cerrar(true);
+  const cuerpo = await respuesta.json();
+  expect(respuesta.status, JSON.stringify(cuerpo)).toBe(200);
+  expect(cuerpo).toMatchObject({ estado: "cerrado", centrales: [] });
+  expect(eventos).toMatchObject([{ tipo: "incidente.cerrado", actor: { central: "carabineros", tipo: "humano" } }]);
+});
 
 it("cerrar un segundo antes del vencimiento cancela la propuesta sin mover la unidad", async () => {
   vi.useFakeTimers();

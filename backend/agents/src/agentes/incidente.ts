@@ -508,7 +508,8 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   }
 
   /**
-   * Cierra el incidente. Solo una persona de una central sumada (pasa por el supervisor).
+   * Cierra el incidente. Pasa por el supervisor y exige un operador de una central sumada,
+   * o de una central de seguridad si todavía no se ha sumado ninguna.
    * Emite incidente.cerrado, guarda lo corroborado como hecho en D1 (hechos_cerrados), avisa
    * al orquestador, detiene los especialistas y termina el playbook.
    */

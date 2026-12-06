@@ -26,7 +26,7 @@ import type {
   Unidad,
   VeredictoSupervisor,
 } from "../contrato";
-import { CENTRAL_CARABINEROS, CENTRAL_GENERAL, comunaDeCentral, idCentralMunicipal } from "../ids";
+import { CENTRAL_CARABINEROS, CENTRAL_GENERAL, CENTRAL_PDI, comunaDeCentral, idCentralMunicipal } from "../ids";
 import { evaluarAccion } from "../supervisor";
 
 /** Datos para cerrar un incidente. Solo una persona cierra. */
@@ -287,16 +287,23 @@ export function validarDecision(
 // ─── Cierre ──────────────────────────────────────────────────────────────────
 
 /**
- * Valida el cierre: lo hace una persona de una central sumada (no la vista general), y pasa
- * por el supervisor (incidente.cerrar exige aprobación de una persona: la persona que cierra
- * es esa aprobación).
+ * Valida el cierre y consulta al supervisor. Si hay centrales sumadas, cierra un operador de
+ * una de ellas. Si la lista está vacía, puede cerrar un operador de una central de seguridad.
  */
 export function validarCierre(exp: Expediente, datos: DatosCierre, actor: Actor): ResultadoValidacion<VeredictoSupervisor> {
   const inc = exp.incidente;
   if (!inc) return { ok: false, motivo: "El incidente no está abierto" };
   if (!datos.operador) return { ok: false, motivo: "Cerrar exige el ID del operador" };
   if (datos.central === CENTRAL_GENERAL) return { ok: false, motivo: "La vista general no cierra incidentes" };
-  if (!yaSumada(inc, datos.central)) return { ok: false, motivo: `${datos.central} no está sumada al incidente` };
+  if (inc.centrales.length > 0 && !yaSumada(inc, datos.central)) {
+    return { ok: false, motivo: `${datos.central} no está sumada al incidente` };
+  }
+  if (inc.centrales.length === 0) {
+    const comuna = comunaDeCentral(datos.central);
+    const centralConocida = datos.central === CENTRAL_CARABINEROS || datos.central === CENTRAL_PDI ||
+      COMUNAS_SANTIAGO.some((c) => c.codigo === comuna);
+    if (!centralConocida) return { ok: false, motivo: `${datos.central} no es una central de seguridad reconocida` };
+  }
   const veredicto = evaluarAccion(
     { tipo: "incidente.cerrar", incidente_id: inc.id, actor, motivo: datos.motivo, corroborado: datos.corroborado },
     { incidente_del_agente: inc.id, incidente: inc },

@@ -662,6 +662,19 @@ describe("reglas: cierre y hecho", () => {
     expect(validarCierre(EXPEDIENTE_VACIO, datos, actorHumano("municipal-13114")).ok).toBe(false);
   });
 
+  it("una central de seguridad puede cerrar un incidente sin centrales sumadas", () => {
+    const expediente = exp();
+    expediente.incidente = { ...expediente.incidente!, comuna_actual: null, centrales: [] };
+    for (const central of ["municipal-13114", "carabineros", "pdi"]) {
+      const v = validarCierre(expediente, { ...datos, central }, actorHumano(central));
+      expect(v.ok && v.valor).toMatchObject({ resultado: "aprobacion", central_aprueba: central });
+    }
+    for (const central of ["general", "central-desconocida", "municipal-00000"]) {
+      expect(validarCierre(expediente, { ...datos, central }, actorHumano(central)).ok).toBe(false);
+    }
+    expect(validarCierre(expediente, { ...datos, operador: "" }, actorHumano(datos.central)).ok).toBe(false);
+  });
+
   it("solo lo corroborado pasa a hecho", () => {
     expect(hechoDeCierre(exp(), { ...datos, corroborado: false }, min(20))).toBeNull();
     const h = hechoDeCierre(exp(), datos, min(20))!;

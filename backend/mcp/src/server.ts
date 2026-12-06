@@ -2103,7 +2103,8 @@ function registrarOrquestador(
       description:
         "Cierra un incidente abierto de la sala común. Lo decide una PERSONA: úsala SOLO después de " +
         "que el operador dijo explícitamente en este chat que lo cierra, con confirmado_por_operador = " +
-        "true, su central (sumada al incidente) y el motivo. Si el operador dice que lo ocurrido está " +
+        "true, su central y el motivo. Si hay centrales sumadas, solo una de ellas puede cerrar. " +
+        "Si no hay ninguna, puede cerrar una central de seguridad. Si el operador dice que lo ocurrido está " +
         "corroborado (corroborado = true), el caso queda como hecho (lugar redondeado a ~100 m) " +
         "y entra al próximo plan_despliegue como un término aparte, " +
         "sin tocar las cifras de Carabineros. Sin corroborar, se cierra pero no cuenta para el plan. " +
@@ -2117,7 +2118,7 @@ function registrarOrquestador(
           .string()
           .optional()
           .describe('Id ("inc_...") o parte del tipo o la comuna ("portonazo", "las condes"). Si hay uno solo abierto, se puede omitir.'),
-        central: centralSchema.describe("Central del operador que cierra; debe estar sumada al incidente."),
+        central: centralSchema.describe("Central del operador que cierra. Si hay centrales sumadas, usa una de ellas."),
         motivo: z.string().trim().min(3).max(500).describe('Por qué se cierra ("detenidos en Vitacura", "falsa alarma").'),
         corroborado: z
           .boolean()
@@ -2149,7 +2150,7 @@ function registrarOrquestador(
         }
         const central = await resolverCentral(args.central, resolverComuna);
         if (central.id === "general") {
-          throw new DatoNoEncontrado("La vista general ve todo pero no cierra casos. Lo cierra una central sumada al incidente.");
+          throw new DatoNoEncontrado("La vista general no cierra casos. Indica la central de seguridad del operador.");
         }
         const [indice, nombres] = await Promise.all([agentes.incidentes(), nombresComunas(datos)]);
         const id = elegirIncidente(args.incidente, indice, nombres);
