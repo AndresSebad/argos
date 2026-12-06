@@ -106,14 +106,16 @@ describe("sorteo del criminal (D30)", () => {
     expect(primera / 1000).toBeLessThan(ajustadas[0] + 0.05);
   });
 
-  it("el auto va al ritmo que el motor le estima a su ruta (largo / segundos)", () => {
-    const h = trazarHuida(rutas, 7)!;
+  it("con velocidad_desde_ruta, el auto va al ritmo que el motor le estima a su ruta (largo / segundos)", () => {
+    const conRitmo = { ...CONFIG.criminal, velocidad_desde_ruta: true } as unknown as typeof CONFIG.criminal;
+    const h = trazarHuida(rutas, 7, conRitmo)!;
+    expect(trazarHuida(rutas, 7)!.velocidad_kmh).toBeUndefined();
     const r = rutas.find((x) => x.id === h.ruta_inicial)!;
     const esperado = (largoM(r.polilinea) / r.segundos) * 3.6;
     expect(h.velocidad_kmh).toBeCloseTo(Math.min(60, Math.max(25, esperado)), 0);
-    const sin = trazarHuida(rutas.map((x) => ({ id: x.id, probabilidad: x.probabilidad, polilinea: x.polilinea })), 7)!;
+    const sin = trazarHuida(rutas.map((x) => ({ id: x.id, probabilidad: x.probabilidad, polilinea: x.polilinea })), 7, conRitmo)!;
     expect(sin.velocidad_kmh).toBeUndefined();
-    expect(velocidadDe(sin)).toBe(40);
+    expect(velocidadDe(sin)).toBe(CONFIG.criminal.velocidad_auto_kmh);
   });
 
   it("la posición es función del tiempo y termina al final de la ruta", () => {
