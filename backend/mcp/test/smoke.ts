@@ -42,8 +42,8 @@ const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
 check(nombres.length === 23, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
-// Las únicas que cambian algo: la alerta simulada, la decisión del operador y el replay de demo.
-const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay"]);
+// Las únicas que cambian algo: la alerta simulada, la decisión del operador, el replay de demo y la llamada al denunciante.
+const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay", "llamar_denunciante"]);
 check(
   tools.every((t: any) => t.title && t.annotations?.readOnlyHint === !ESCRITURA.has(t.name)),
   `todas con title; solo ${[...ESCRITURA].join(", ")} no son de solo lectura`,
