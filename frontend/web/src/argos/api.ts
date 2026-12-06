@@ -58,13 +58,25 @@ async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
 
 const leer = <T>(ruta: string) => pedir<T>(ruta);
 
+/**
+ * Tras un error, SWR deja de refrescar y reintenta con espera exponencial (hasta minutos): la
+ * ciudad queda congelada tras una caída corta de hack-agents. Aquí se reintenta cada 2,5 s fijos.
+ */
+const REINTENTO_MS = 2_500;
+const reintentoCorto = {
+  errorRetryInterval: REINTENTO_MS,
+  onErrorRetry: (_e: unknown, _k: string, _c: unknown, revalidar: (o: { retryCount: number }) => void, { retryCount }: { retryCount: number }) => {
+    setTimeout(() => revalidar({ retryCount }), REINTENTO_MS);
+  },
+};
+
 export function useTablero() {
-  return useSWR<Tablero, ErrorArgos>("/tablero", leer, { refreshInterval: refrescoTablero, keepPreviousData: true });
+  return useSWR<Tablero, ErrorArgos>("/tablero", leer, { refreshInterval: refrescoTablero, keepPreviousData: true, ...reintentoCorto });
 }
 
 export function useCaso(id: string | null, central: CentralId) {
   const clave = id ? `/incidentes/${encodeURIComponent(id)}/caso?central=${encodeURIComponent(central)}` : null;
-  return useSWR<VistaCaso, ErrorArgos>(clave, leer, { refreshInterval: refrescoCaso, keepPreviousData: true });
+  return useSWR<VistaCaso, ErrorArgos>(clave, leer, { refreshInterval: refrescoCaso, keepPreviousData: true, ...reintentoCorto });
 }
 
 /**
