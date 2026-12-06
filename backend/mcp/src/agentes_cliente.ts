@@ -84,6 +84,15 @@ export interface Incidente {
   simulada: boolean;
 }
 
+/** Datos para cerrar un incidente (DatosCierre de hack-agents). */
+export interface DatosCierre {
+  central: CentralId;
+  operador: string;
+  motivo: string;
+  /** Solo lo corroborado pasa a hechos_cerrados y al plan de despliegue. */
+  corroborado: boolean;
+}
+
 export interface ResumenIncidente {
   id: string;
   version: number;
@@ -349,6 +358,14 @@ export class ClienteAgentes {
   eventos(id: string, desde: number, central: CentralId): Promise<Evento[]> {
     const q = new URLSearchParams({ desde: String(desde), central });
     return this.pedir("GET", `/api/incidentes/${encodeURIComponent(id)}/eventos?${q}`);
+  }
+
+  /**
+   * POST /api/incidentes/:id/cerrar → Incidente. Lo decide una persona: el cuerpo lleva
+   * confirmado_por_operador: true y hack-agents lo vuelve a exigir.
+   */
+  cerrarIncidente(id: string, datos: DatosCierre): Promise<Incidente> {
+    return this.pedir("POST", `/api/incidentes/${encodeURIComponent(id)}/cerrar`, { ...datos, confirmado_por_operador: true });
   }
 
   /** GET /api/centrales/:id/bandeja → propuestas pendientes de esa central. */

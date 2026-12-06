@@ -28,8 +28,18 @@ import {
   type Zona,
 } from "./prevencion";
 import { comunasConUnidades, FUENTE_UV, REPARTO_NOTA, zonasDeUnidadesVecinales } from "./sectores";
+import {
+  aplicarCasosCerrados,
+  cambiosDelPlan,
+  FUENTE_CASOS_CERRADOS,
+  leerCasosCerrados,
+  PESO_CASOS_CERRADOS,
+  PUNTOS_POR_GRAVEDAD,
+  type UbicacionZona,
+  type ZonaConCerrados,
+} from "./cerrados";
 import { TIPOS_RECURSO, unidadesPorTurno, type Fuerza, type TipoRecurso } from "./recursos";
-import { armarAlertas, LugarAmbiguo, proponer, resolverLugar, TIPOS_SENAL, type SenalEntrada } from "./durante";
+import { armarAlertas, FaltaConfirmacion, LugarAmbiguo, proponer, resolverLugar, TIPOS_SENAL, type SenalEntrada } from "./durante";
 import { estadoCaso, ESCENARIOS, resumenCaso } from "./caso";
 import { clienteRutasMcp } from "./motor_tactico";
 import { CORREDORES, ESCENARIO } from "./escenario";
@@ -54,6 +64,7 @@ import {
   exigirConfirmacion,
   horaAIso,
   nombreCentral,
+  nombreComuna,
   OPERADOR_CHAT,
   declararSimulado,
   resolverCentral,
@@ -288,6 +299,7 @@ interface ArgsPlan {
   personas?: number;
   escala?: number;
   ultimas?: number;
+  peso_casos_cerrados?: number;
 }
 
 const planSchema = {
@@ -338,7 +350,20 @@ const planSchema = {
         "Menor = cada persona rinde más.",
     ),
   ultimas: ultimasSchema,
+  peso_casos_cerrados: z
+    .number()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe(
+      `Cuánto pesa cada caso cerrado en la sala común frente a un caso de Carabineros de la misma gravedad (default ${PESO_CASOS_CERRADOS}; 0 los deja fuera). ` +
+        "Es un término aparte: no cambia las cifras de Carabineros.",
+    ),
 };
+
+function conCerrados(z: Zona): z is ZonaConCerrados<Zona> {
+  return "daño_carabineros" in z;
+}
 
 function resumenPlan(plan: Plan) {
   return {
@@ -350,7 +375,14 @@ function resumenPlan(plan: Plan) {
       zona: z.zona.nombre,
       id: z.zona.id,
       casos: redondear(z.zona.casos, 1),
-      daño: redondear(z.zona.daño, 1),
+      // Con casos cerrados, `daño` sigue siendo el de Carabineros; el término aparte va al lado.
+      ...(conCerrados(z.zona)
+        ? {
+            daño: redondear(z.zona.daño_carabineros, 1),
+            daño_casos_cerrados: redondear(z.zona.daño_casos_cerrados, 1),
+            daño_total: redondear(z.zona.daño, 1),
+          }
+        : { daño: redondear(z.zona.daño, 1) }),
       ...("centro" in z.zona ? { centro: z.zona.centro } : {}),
       reparto_actual: z.reparto_actual,
       nuestro_plan: z.nuestro_plan,
@@ -705,7 +737,9 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
   );
 
   /** Zonas a cubrir: sectores del usuario si los entrega; si no, comunas con datos de Carabineros. */
-  async function zonasDe(args: ArgsPlan): Promise<{ zonas: Zona[]; fuente: unknown; nivel: string }> {
+  async function zonasDe(
+    args: ArgsPlan,
+  ): Promise<{ zonas: Zona[]; fuente: unknown; nivel: string; ubicaciones?: UbicacionZona[] }> {
     if (args.sectores?.length) {
       const sectores: SectorEntrada[] = [];
       for (const s of args.sectores) {
@@ -733,6 +767,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       }
       return {
         zonas,
+        ubicaciones: zonas.map((z) => ({ comuna: String(comuna.id), centro: z.centro })),
         nivel: "unidad_vecinal",
         fuente: {
           casos: { ...FUENTE, comuna: comuna.nombre, semanas, casos_comuna },
@@ -748,7 +783,60 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       );
     }
     const comunas = await Promise.all(args.comunas.map((c) => datos.resolverComuna(c)));
-    return { zonas: await zonasDeComunas(datos, comunas, args.ultimas ?? 12), nivel: "comuna", fuente: FUENTE };
+    return {
+      zonas: await zonasDeComunas(datos, comunas, args.ultimas ?? 12),
+      ubicaciones: comunas.map((c) => ({ comuna: String(c.id) })),
+      nivel: "comuna",
+      fuente: FUENTE,
+    };
+  }
+
+  /**
+   * Plan con los casos cerrados como término aparte (#31). Calcula el plan solo con Carabineros
+   * (`antes`) y, si hay casos cerrados en esas zonas, el plan con ellos y qué cambió por zona.
+   * Con sectores del usuario no aplica: no hay cómo ubicar un caso en ellos.
+   */
+  async function planConCasosCerrados(
+    args: ArgsPlan,
+    zonas: Zona[],
+    ubicaciones: UbicacionZona[] | undefined,
+    total: number,
+    escala: number | undefined,
+    medida = "personas",
+  ) {
+    const antes = planDe(zonas, total, escala);
+    const peso = args.peso_casos_cerrados ?? PESO_CASOS_CERRADOS;
+    const termino = {
+      fuente: FUENTE_CASOS_CERRADOS,
+      peso,
+      puntos_por_gravedad: PUNTOS_POR_GRAVEDAD,
+      calculo:
+        "Cada caso suma gravedad (1-5 a la escala D11) × recencia (media vida de 2 semanas) × peso al daño de " +
+        "su zona: la de su comuna o, en unidades vecinales, la de centro más cercano al punto del caso.",
+    };
+    if (!ubicaciones) {
+      return { plan: antes, casos_cerrados: { ...termino, aplicado: false, motivo: "Con sectores entregados por la persona no se pueden ubicar los casos cerrados." } };
+    }
+    if (peso === 0) return { plan: antes, casos_cerrados: { ...termino, aplicado: false, motivo: "peso_casos_cerrados = 0." } };
+    const casos = await leerCasosCerrados(env.DB, [...new Set(ubicaciones.map((u) => u.comuna))]);
+    if (!casos.length) {
+      return { plan: antes, casos_cerrados: { ...termino, aplicado: false, casos: 0, motivo: "No hay casos cerrados en estas comunas." } };
+    }
+    const { zonas: conCasos, sin_zona } = aplicarCasosCerrados(zonas, ubicaciones, casos, { peso, ahora: new Date() });
+    const plan = planDe(conCasos, total, escala);
+    const fechas = casos.map((c) => c.ocurrio_en).sort();
+    return {
+      plan,
+      casos_cerrados: {
+        ...termino,
+        aplicado: true,
+        casos: casos.length,
+        simulados: casos.filter((c) => c.simulada).length,
+        periodo: { desde: fechas[0], hasta: fechas[fechas.length - 1] },
+        ...(sin_zona.length ? { sin_zona } : {}),
+        cambios: cambiosDelPlan(antes, plan, medida),
+      },
+    };
   }
 
   server.registerTool(
@@ -762,15 +850,17 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         'las unidades vecinales oficiales de una comuna con casos estimados ("unidades_vecinales"), ' +
         'o comunas con datos de Carabineros ("comunas"), útil para una vista entre comunas o para ' +
         "Carabineros. Devuelve personas por zona y la cobertura del daño esperado de cada reparto. " +
-        "Es una propuesta: no despacha a nadie.",
+        "Si hay casos cerrados y corroborados en la sala común (cerrar_caso), entran como un término " +
+        "aparte del daño (nunca se suman a las cifras de Carabineros) y `casos_cerrados.cambios` dice " +
+        "qué zona subió o bajó y por qué: cítalo así. Es una propuesta: no despacha a nadie.",
       inputSchema: planSchema,
       annotations: SOLO_LECTURA,
     },
     seguro(async (args: ArgsPlan) => {
       const personas = args.personas ?? 120;
-      const { zonas, fuente, nivel } = await zonasDe(args);
-      const plan = planDe(zonas, personas, args.escala);
-      return { nivel, ...resumenPlan(plan), gravedad: GRAVEDAD_NOTA, modelo: MODELO_NOTA, fuente };
+      const { zonas, fuente, nivel, ubicaciones } = await zonasDe(args);
+      const { plan, casos_cerrados } = await planConCasosCerrados(args, zonas, ubicaciones, personas, args.escala);
+      return { nivel, ...resumenPlan(plan), casos_cerrados, gravedad: GRAVEDAD_NOTA, modelo: MODELO_NOTA, fuente };
     }),
   );
 
@@ -802,9 +892,10 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       const fuerza = args.fuerza ?? "seguridad-ciudadana";
       const { crew, label, cobertura } = TIPOS_RECURSO[tipo];
       const { unidades, sobran } = unidadesPorTurno(personas, tipo);
-      const { zonas, fuente, nivel } = await zonasDe(args);
+      const { zonas, fuente, nivel, ubicaciones } = await zonasDe(args);
       // Se optimiza en unidades: la escala (si viene en personas) se pasa a unidades.
-      const plan = planDe(zonas, unidades, args.escala != null ? args.escala / crew : undefined);
+      const escala = args.escala != null ? args.escala / crew : undefined;
+      const { plan, casos_cerrados } = await planConCasosCerrados(args, zonas, ubicaciones, unidades, escala, "unidades");
       const resumen = resumenPlan(plan);
       return {
         nivel,
@@ -824,6 +915,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           unidades_nuestro: nuestro_plan,
           personas_nuestro: nuestro_plan * crew,
         })),
+        casos_cerrados,
         gravedad: GRAVEDAD_NOTA,
         modelo: MODELO_NOTA,
         fuente,
@@ -1572,6 +1664,94 @@ function registrarOrquestador(server: McpServer, datos: Datos, agentes: ClienteA
             (propuesta.simulada ? " La unidad y la propuesta son SIMULADAS: no se mueve nada real." : ""),
           simulado: { simulado: propuesta.simulada, simulados: propuesta.simulada ? 1 : 0, total: 1, texto: propuesta.simulada ? "Propuesta simulada (replay de demo)." : "Propuesta en vivo." },
           periodo: { texto: `decidida al ${registrada.hora}`, hora: registrada.hora },
+          limites: LIMITES_AGENTES,
+          fuente: FUENTE_AGENTES,
+        };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "cerrar_caso",
+    {
+      title: "Cerrar un caso",
+      description:
+        "Cierra un incidente abierto de la sala común. Lo decide una PERSONA: úsala SOLO después de " +
+        "que el operador dijo explícitamente en este chat que lo cierra, con confirmado_por_operador = " +
+        "true, su central (sumada al incidente) y el motivo. Si el operador dice que lo ocurrido está " +
+        "corroborado (corroborado = true), el caso queda como hecho (lugar redondeado a ~100 m, " +
+        "marcado como simulado en la demo) y entra al próximo plan_despliegue como un término aparte, " +
+        "sin tocar las cifras de Carabineros. Sin corroborar, se cierra pero no cuenta para el plan. " +
+        "La vista general no cierra. Nunca la llames por tu cuenta. Después, llama a plan_despliegue " +
+        "para mostrar qué cambió.",
+      inputSchema: {
+        confirmado_por_operador: z
+          .boolean()
+          .describe("true solo si el operador pidió cerrar este caso explícitamente en este chat."),
+        incidente: z
+          .string()
+          .optional()
+          .describe('Id ("inc_...") o parte del tipo o la comuna ("portonazo", "las condes"). Si hay uno solo abierto, se puede omitir.'),
+        central: centralSchema.describe("Central del operador que cierra; debe estar sumada al incidente."),
+        motivo: z.string().trim().min(3).max(500).describe('Por qué se cierra ("detenidos en Vitacura", "falsa alarma").'),
+        corroborado: z
+          .boolean()
+          .describe("true si el operador confirma que el hecho ocurrió (pasa al plan de despliegue); false si no."),
+        operador: z
+          .string()
+          .min(1)
+          .max(80)
+          .optional()
+          .describe("Id de la cuenta del operador (no su nombre). Si no se sabe, se omite."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    seguro(
+      async (args: {
+        confirmado_por_operador: boolean;
+        incidente?: string;
+        central: string;
+        motivo: string;
+        corroborado: boolean;
+        operador?: string;
+      }) => {
+        // La confirmación se revisa antes de tocar hack-agents.
+        if (args.confirmado_por_operador !== true) {
+          throw new FaltaConfirmacion(
+            "No se cerró nada: cerrar un caso lo decide una persona. Pregúntale al operador si lo cierra, " +
+              "por qué y si está corroborado, y vuelve a llamar con confirmado_por_operador = true solo si lo confirma en este chat.",
+          );
+        }
+        const central = await resolverCentral(args.central, resolverComuna);
+        if (central.id === "general") {
+          throw new DatoNoEncontrado("La vista general ve todo pero no cierra casos. Lo cierra una central sumada al incidente.");
+        }
+        const [indice, nombres] = await Promise.all([agentes.incidentes(), nombresComunas(datos)]);
+        const id = elegirIncidente(args.incidente, indice, nombres);
+        const cerrado = await agentes.cerrarIncidente(id, {
+          central: central.id,
+          operador: args.operador ?? OPERADOR_CHAT,
+          motivo: args.motivo,
+          corroborado: args.corroborado,
+        });
+        return {
+          incidente: {
+            id: cerrado.id,
+            estado: cerrado.estado,
+            tipo: cerrado.tipo,
+            gravedad: cerrado.gravedad,
+            comuna: nombreComuna(cerrado.comuna_actual, nombres) ?? cerrado.comuna_actual,
+            cerrado_en: cerrado.cerrado_en,
+          },
+          central,
+          corroborado: args.corroborado,
+          plan:
+            args.corroborado
+              ? "Quedó como hecho (lugar redondeado a ~100 m). Entra a plan_despliegue como término aparte: llama a plan_despliegue de su comuna para ver qué cambió."
+              : "No corroborado: se cerró, pero no cuenta para el plan de despliegue.",
+          nota: "El cierre lo decidió el operador. El sistema solo lo registra en el incidente compartido.",
+          simulado: declararSimulado([cerrado]),
+          periodo: { texto: `cerrado al ${cerrado.cerrado_en ?? "momento"}`, hora: cerrado.cerrado_en },
           limites: LIMITES_AGENTES,
           fuente: FUENTE_AGENTES,
         };

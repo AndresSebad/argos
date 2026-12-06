@@ -40,11 +40,11 @@ check(init.instructions?.includes("Carabineros"), "el servidor entrega instrucci
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 27, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 28, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 // Las únicas que cambian algo: la alerta simulada, la decisión del operador, el replay de demo,
 // la llamada al denunciante y las dos tools que mueven el mundo vivo.
-const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay", "llamar_denunciante", "mover_patrulla", "reiniciar_mundo"]);
+const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay", "llamar_denunciante", "mover_patrulla", "reiniciar_mundo", "cerrar_caso"]);
 check(
   tools.every((t: any) => t.title && t.annotations?.readOnlyHint === !ESCRITURA.has(t.name)),
   `todas con title; solo ${[...ESCRITURA].join(", ")} no son de solo lectura`,
@@ -142,6 +142,11 @@ const pc = plan.structuredContent;
 check(
   pc?.zonas?.length === 2 && pc.cobertura_nuestro >= pc.cobertura_actual,
   `plan: ${pc?.zonas?.map((z: any) => `${z.zona}=${z.nuestro_plan}`).join(", ")} · cobertura ${pc?.cobertura_actual} → ${pc?.cobertura_nuestro}`,
+);
+// #31: los casos cerrados se declaran como término aparte (con o sin casos en la D1 local).
+check(
+  pc?.casos_cerrados?.fuente?.nombre === "Caso cerrado en la sala común (simulado)" && typeof pc.casos_cerrados.peso === "number",
+  `plan: casos cerrados ${pc?.casos_cerrados?.aplicado ? `aplicados (${pc.casos_cerrados.casos}, ${pc.casos_cerrados.cambios.length} cambios)` : `no aplicados (${pc?.casos_cerrados?.motivo})`}`,
 );
 
 const sectores = await llamar("plan_despliegue", {
@@ -242,6 +247,13 @@ const sinConfirmarDecision = await llamar("decidir_propuesta", {
   resultado: "aprobar",
 });
 check(sinConfirmarDecision.isError && /confirmación explícita/.test(sinConfirmarDecision.content[0].text), "decidir_propuesta sin confirmación no decide nada");
+const sinConfirmarCierre = await llamar("cerrar_caso", {
+  confirmado_por_operador: false,
+  central: "las condes",
+  motivo: "detenidos en Vitacura",
+  corroborado: true,
+});
+check(sinConfirmarCierre.isError && /No se cerró nada/.test(sinConfirmarCierre.content[0].text), "cerrar_caso sin confirmación no cierra nada");
 const bandejaGeneral = await llamar("bandeja_central", { central: "vista general" });
 check(bandejaGeneral.isError && /no confirma nada/.test(bandejaGeneral.content[0].text), "la vista general no tiene bandeja");
 
