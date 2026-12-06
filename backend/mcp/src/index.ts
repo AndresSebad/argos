@@ -3,6 +3,9 @@ import { createMcpHandler } from "agents/mcp/server";
 import { crearServidor, type Env } from "./server";
 import { manejarVoz } from "./voz";
 import { esRutaTwilio, manejarTwilio, type TwilioEnv } from "./voz-twilio";
+import { esRutaDios, manejarDios } from "./dios";
+// Página del modo dios (#39). La genera `bun run build:ui`. No es un recurso ui:// del MCP.
+import diosHtml from "../dist-ui/dios.html";
 
 export default {
   fetch(request: Request, env: Env & TwilioEnv, ctx: ExecutionContext): Promise<Response> {
@@ -10,6 +13,9 @@ export default {
     if (pathname === "/mcp/health") {
       return Promise.resolve(Response.json({ ok: true, servidor: "leystop" }));
     }
+    // Modo dios (#39): la ruta real del criminal, solo para el equipo durante el ensayo. Página
+    // aparte, fuera del MCP: no es tool ni recurso, así que nunca llega al chat ni al operador.
+    if (esRutaDios(pathname)) return manejarDios(request, env, diosHtml);
     // Puerta de voz con Twilio (D29): "A call comes in" del número y los pasos de la conversación.
     // Funciona en cuentas trial (<Gather input="speech">). Va antes del enrutador de ElevenLabs.
     if (esRutaTwilio(pathname)) return manejarTwilio(request, env);

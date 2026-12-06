@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:ui": "PANEL=mapa vite build && PANEL=incidentes vite build && PANEL=caso vite build && PANEL=patrullas vite build",
+    "build:ui": "PANEL=mapa vite build && PANEL=incidentes vite build && PANEL=caso vite build && PANEL=patrullas vite build && PANEL=dios vite build",
     "dev": "bun run build:ui && wrangler dev --port 8788",
     "deploy": "bun run build:ui && wrangler deploy",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui && tsc --noEmit -p test/host && tsc --noEmit -p test/vitrina",
