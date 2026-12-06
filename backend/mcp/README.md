@@ -119,6 +119,10 @@ Piezas:
   `_meta.ui.csp`, para que el host deje cargar el mapa base.
 - **`mapbox-gl` fijo en 3.25.0:** desde ~3.28 el mapa se queda en el primer cuadro dentro de un
   iframe `srcdoc` (como lo monta el host). Probar antes de subir la versión.
+- **Sin workers en algunos hosts:** Mapbox dibuja en un Web Worker `blob:`, y la CSP de algunos
+  hosts (Claude) no lo permite: el panel carga pero el mapa queda en blanco. `ui/lib/mapbox.ts`
+  lo detecta y corre el código del worker en la página. Probar con
+  `http://localhost:5174/?csp=estricta&worker=no` (CSP como la arma el host, sin `worker-src blob:`).
 
 ## Incidentes en vivo (demo simulada)
 

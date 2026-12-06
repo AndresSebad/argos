@@ -9,7 +9,7 @@ import {
 } from "@modelcontextprotocol/ext-apps";
 // Fijado en 3.25.0: desde ~3.28 el mapa se queda en el primer cuadro dentro de un iframe
 // srcdoc (así lo monta el host) y nunca termina de cargar.
-import mapboxgl from "mapbox-gl";
+import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -242,5 +242,7 @@ app.addEventListener("toolresult", (resultado) => {
 });
 app.addEventListener("hostcontextchanged", (ctx) => aplicarContexto(ctx));
 
+// Antes de conectar: decide si Mapbox puede usar workers en este host (ver lib/mapbox.ts).
+await prepararMapbox();
 await app.connect();
 aplicarContexto(app.getHostContext());
