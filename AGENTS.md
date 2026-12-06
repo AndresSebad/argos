@@ -74,4 +74,6 @@ Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
 - **Decisiones abiertas:** lo marcado **[POR DEFINIR]** está en
   [08-decisiones-abiertas.md](docs/product/08-decisiones-abiertas.md). No lo resuelvas por tu
   cuenta en el código; pregunta o deja la opción configurable.
+- **Mapas:** Mapbox siempre en estilo **monocromo** (Standard con `theme: "monochrome"`, ver
+  `backend/mcp/ui/lib/estilo.ts`). El color queda solo para nuestros datos.
 - **Idioma:** documentación, nombres de tools y textos para el usuario en español.

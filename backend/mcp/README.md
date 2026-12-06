@@ -117,6 +117,9 @@ Piezas:
   o si Mapbox lo rechaza, el mapa se dibuja igual sobre un fondo liso.
 - **CSP:** el recurso declara `api.mapbox.com`, `events.mapbox.com` y `*.tiles.mapbox.com` en
   `_meta.ui.csp`, para que el host deje cargar el mapa base.
+- **Mapa base siempre monocromo:** todos los paneles usan Mapbox Standard con `theme: "monochrome"`
+  (`ui/lib/estilo.ts`); el color es solo de nuestros datos. Las capas propias van en un slot de
+  Standard y llevan `*-emissive-strength: 1` para que de noche no se oscurezcan.
 - **Mapbox GL desde su CDN:** los paneles cargan `mapbox-gl.js` desde `api.mapbox.com` (versión en
   `ui/*.html`); el paquete npm queda solo para los tipos. Así cada panel pesa ~500 KB y no 2 MB.
 - **`mapbox-gl` fijo en 3.25.0:** desde ~3.28 el mapa se queda en el primer cuadro dentro de un

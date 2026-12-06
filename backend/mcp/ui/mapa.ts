@@ -10,6 +10,7 @@ import {
 // Fijado en 3.25.0: desde ~3.28 el mapa se queda en el primer cuadro dentro de un iframe
 // srcdoc (así lo monta el host) y nunca termina de cargar.
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
+import { ESTILO_MAPBOX, configBase, presetDeLuz } from "./lib/estilo";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -79,7 +80,7 @@ function estiloBase(): string | mapboxgl.StyleSpecification {
       layers: [{ id: "fondo", type: "background", paint: { "background-color": color("fondo") } }],
     };
   }
-  return tema === "dark" ? "mapbox://styles/mapbox/dark-v11" : "mapbox://styles/mapbox/light-v11";
+  return ESTILO_MAPBOX;
 }
 
 function crearMapa() {
@@ -87,6 +88,8 @@ function crearMapa() {
   mapa = new mapboxgl.Map({
     container: "mapa",
     style: estiloBase(),
+    // Monocromo, plano y sin 3D: el color es solo del semáforo.
+    ...(sinMapaBase ? {} : { config: configBase(tema, { show3dObjects: false }) }),
     // Abre encuadrado en Gran Santiago: las comunas rurales son enormes y taparían la ciudad.
     bounds: GRAN_SANTIAGO,
     fitBoundsOptions: { padding: 16 },
@@ -121,15 +124,19 @@ const GRAN_SANTIAGO: mapboxgl.LngLatBoundsLike = [-70.82, -33.62, -70.5, -33.34]
 
 function agregarCapas() {
   if (!mapa) return;
+  if (mapa.getSource("comunas")) return;
   mapa.addSource("comunas", { type: "geojson", data: limites });
-  // Antes de las etiquetas del mapa base, para que los nombres de calles queden encima.
-  const etiquetas = mapa.getStyle().layers.find((l) => l.type === "symbol")?.id;
+  // Bajo las etiquetas del mapa base, para que los nombres de calles queden encima: en Standard
+  // con el slot "middle"; en el fondo liso (sin mapa base) no hay etiquetas.
+  const debajo = sinMapaBase ? {} : { slot: "middle" };
   mapa.addLayer(
     {
       id: "comunas-relleno",
       type: "fill",
+      ...debajo,
       source: "comunas",
       paint: {
+        "fill-emissive-strength": 1,
         "fill-color": [
           "match",
           ["coalesce", ["feature-state", "estado"], "sin_datos"],
@@ -141,16 +148,15 @@ function agregarCapas() {
         "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.85, 0.6],
       },
     },
-    etiquetas,
   );
   mapa.addLayer(
     {
       id: "comunas-borde",
       type: "line",
+      ...debajo,
       source: "comunas",
-      paint: { "line-color": color("borde"), "line-width": 1 },
+      paint: { "line-emissive-strength": 1, "line-color": color("borde"), "line-width": 1 },
     },
-    etiquetas,
   );
   pintar();
 }
@@ -223,7 +229,8 @@ function aplicarContexto(ctx: McpUiHostContext | undefined) {
   if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
   if (ctx.theme && ctx.theme !== tema) {
     tema = ctx.theme;
-    mapa?.setStyle(estiloBase()); // dispara style.load → agregarCapas
+    // Standard cambia de día a noche sin recargar el estilo; las capas propias se mantienen.
+    if (!sinMapaBase) mapa?.setConfigProperty("basemap", "lightPreset", presetDeLuz(tema));
   }
 }
 
