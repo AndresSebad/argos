@@ -87,7 +87,7 @@
   "vars": {
     "MODO": "replay",
     // Endpoint OpenAI-compatible de Inkling 2 Mini (Thinking Machines). Confirmar URL y modelo.
-    "LLM_BASE_URL": "",
+    "LLM_BASE_URL": "https://inkling.velum.sh/v1",
     "LLM_MODEL": "inkling-2-mini",
     // D20: rutas por calle. "mixto": primero la fixture y, si no hay (el crimen del mundo vivo
     // puede ser en cualquier esquina), Mapbox con caché en memoria. También "fixtures" (sin red)
@@ -103,7 +103,7 @@
       "workers_dev": false,
       "vars": {
         "MODO": "replay",
-        "LLM_BASE_URL": "",
+        "LLM_BASE_URL": "https://inkling.velum.sh/v1",
         "LLM_MODEL": "inkling-2-mini",
         "RUTAS_PROVEEDOR": "mixto",
         "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"

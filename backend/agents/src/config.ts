@@ -315,6 +315,8 @@ export const CONFIG = {
     /** Reintentos si la salida no es JSON válido. */
     reintentos: 1,
     temperatura: 0,
+    /** Inkling razona antes de responder y esos tokens cuentan en max_tokens: "low" deja espacio para el JSON. */
+    reasoning_effort: "low" as "none" | "minimal" | "low" | "medium" | "high",
     timeout_ms: 30000,
     /** Pedir response_format json_object. Depende del proveedor; si falla, solo prompt. */
     usar_response_format: false,

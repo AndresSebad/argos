@@ -83,6 +83,7 @@ export async function chat(env: EnvLLM, mensajes: MensajeChat[], opciones: Opcio
     messages: mensajes,
     max_tokens: opciones.max_tokens ?? CONFIG.llm.max_tokens_salida,
     temperature: opciones.temperatura ?? CONFIG.llm.temperatura,
+    reasoning_effort: CONFIG.llm.reasoning_effort,
   };
   if (opciones.json && CONFIG.llm.usar_response_format) cuerpo.response_format = { type: "json_object" };
 
