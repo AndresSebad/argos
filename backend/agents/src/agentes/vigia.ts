@@ -4,17 +4,20 @@
 // Mira las Señales de su comuna (de la Queue, vía src/cola.ts) y aplica reglas locales que el
 // orquestador no ve: concentración, fuera de lo normal, señal sin incidente (CONFIG.vigia).
 // Cuando una regla se cumple, emite vigia.alerta al OrquestadorAgent y a la CentralAgent de su
-// comuna. No usa LLM ni consulta fuentes. La línea base de "fuera de lo normal" sale de su
-// propia historia o, si no tiene, de los casos de Carabineros en D1.
+// comuna. No consulta fuentes. La línea base de "fuera de lo normal" sale de su propia historia
+// o, si no tiene, de los casos de Carabineros en D1.
+// Con CONFIG.agentes_ia.vigia, el agente de IA (T29) da una segunda opinión en texto cuando la P
+// de Jev de las señales de la alerta queda entre 0,5 y 0,8 (D16). La alerta sale igual.
 
 import { Agent, callable } from "agents";
-import { COMUNAS_SANTIAGO } from "../config";
+import { COMUNAS_SANTIAGO, CONFIG } from "../config";
 import type { AlertaVigia, EstadoVigia, Senal, TipoIncidente } from "../contrato";
 import type { Env } from "../env";
 import { idCentralMunicipal } from "../ids";
 import { esDescartable } from "../orquestador/recepcion";
 import { central, orquestador } from "../stubs";
 import { diaHoraLocal, lineaBase, priorLeyStop, type ConteoHora } from "../vigia/linea-base";
+import { conSegundaOpinion } from "../vigia/opinion";
 import { PARAMETROS_VIGIA } from "../vigia/parametros";
 import {
   estadoVigia,
@@ -85,6 +88,7 @@ export class VigiaAgent extends Agent<Env, EstadoVigia> {
     const turno = this.cadena.then(async () => {
       this.asegurarTablas();
       this.sql`DELETE FROM vig_senales WHERE simulada = 1`;
+      this.sql`DELETE FROM vig_senales_ia WHERE simulada = 1`;
       this.sql`DELETE FROM vig_alertas`;
       this.sql`DELETE FROM vig_reloj`;
       await this.publicarEstado();
@@ -112,6 +116,10 @@ export class VigiaAgent extends Agent<Env, EstadoVigia> {
     const r = registroDesdeSenal(senal);
     this.sql`INSERT INTO vig_senales (id, tipo, sector, t_ms, fuente_raiz, simulada, estado)
       VALUES (${r.id}, ${r.tipo}, ${r.sector}, ${r.t_ms}, ${r.fuente_raiz}, ${r.simulada ? 1 : 0}, ${r.estado})`;
+    if (CONFIG.agentes_ia.vigia) {
+      this.sql`INSERT OR IGNORE INTO vig_senales_ia (id, t_ms, simulada, senal)
+        VALUES (${r.id}, ${r.t_ms}, ${r.simulada ? 1 : 0}, ${JSON.stringify(senal)})`;
+    }
     if (r.tipo) this.sumarConteo(r.t_ms, r.tipo);
     this.moverReloj(r.t_ms);
 
@@ -159,7 +167,7 @@ export class VigiaAgent extends Agent<Env, EstadoVigia> {
   /** Guarda las alertas nuevas y las manda al orquestador y a la central de la comuna. */
   private async emitir(candidatas: AlertaCandidata[]): Promise<AlertaVigia[]> {
     const guardadas = this.sql<{ clave: string }>`SELECT clave FROM vig_alertas`;
-    const nuevas = soloNuevas(candidatas, guardadas);
+    const nuevas = await this.conOpinion(soloNuevas(candidatas, guardadas));
     for (const c of nuevas) {
       this.sql`INSERT OR IGNORE INTO vig_alertas (clave, id, vigente_hasta_ms, alerta)
         VALUES (${c.clave}, ${c.alerta.id}, ${c.vigente_hasta_ms}, ${JSON.stringify(c.alerta)})`;
@@ -178,6 +186,23 @@ export class VigiaAgent extends Agent<Env, EstadoVigia> {
       }
     }
     return nuevas.map((c) => c.alerta);
+  }
+
+  /**
+   * Segunda opinión del agente de IA (T29) en las alertas nuevas cuya P de Jev queda en la banda
+   * "señal" de D16. Apagada con CONFIG.agentes_ia.vigia = false. La alerta sale igual.
+   */
+  private async conOpinion(nuevas: AlertaCandidata[]): Promise<AlertaCandidata[]> {
+    if (!CONFIG.agentes_ia.vigia) return nuevas;
+    const salida: AlertaCandidata[] = [];
+    for (const c of nuevas) {
+      const senales = c.alerta.senales
+        .map((id) => this.sql<{ senal: string }>`SELECT senal FROM vig_senales_ia WHERE id = ${id}`[0]?.senal)
+        .filter((x): x is string => typeof x === "string")
+        .map((x) => JSON.parse(x) as Senal);
+      salida.push({ ...c, alerta: await conSegundaOpinion(this.env, c.alerta, senales) });
+    }
+    return salida;
   }
 
   /** Actualiza el state (para useAgent) y avisa al orquestador (vigia.estado para el mapa). */
@@ -221,12 +246,16 @@ export class VigiaAgent extends Agent<Env, EstadoVigia> {
     this.sql`CREATE TABLE IF NOT EXISTS vig_alertas (
       clave TEXT PRIMARY KEY, id TEXT NOT NULL, vigente_hasta_ms INTEGER NOT NULL, alerta TEXT NOT NULL)`;
     this.sql`CREATE TABLE IF NOT EXISTS vig_reloj (k INTEGER PRIMARY KEY, senal_ms INTEGER, real_ms INTEGER)`;
+    // La Señal completa, solo para la segunda opinión del agente de IA (T29).
+    this.sql`CREATE TABLE IF NOT EXISTS vig_senales_ia (
+      id TEXT PRIMARY KEY, t_ms INTEGER NOT NULL, simulada INTEGER NOT NULL, senal TEXT NOT NULL)`;
     this.tablasListas = true;
   }
 
   private registros(ahora: number): RegistroVigia[] {
     const desde = ahora - PARAMETROS_VIGIA.retencion_min * 60_000;
     this.sql`DELETE FROM vig_senales WHERE t_ms < ${desde}`;
+    this.sql`DELETE FROM vig_senales_ia WHERE t_ms < ${desde}`;
     this.sql`DELETE FROM vig_alertas WHERE vigente_hasta_ms < ${desde}`;
     return this.sql<FilaRegistro>`SELECT * FROM vig_senales ORDER BY t_ms`.map((f) => ({
       id: f.id,

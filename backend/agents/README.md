@@ -9,8 +9,9 @@ Diseño: [arquitectura del orquestador](../../docs/architecture/orquestador.md) 
 
 ## Reglas
 
-- **Jev decide, el LLM escribe.** Solo los especialistas y el copiloto usan el LLM (Inkling 2
-  Mini). La ingesta, los vigías y el orquestador son reglas más Jev.
+- **Jev decide, el LLM escribe.** Los especialistas y el copiloto usan el LLM (Inkling 2 Mini).
+  La ingesta, los vigías y el orquestador deciden con reglas más Jev; los agentes de IA de la
+  capa T27 solo agregan texto o propuestas con aprobación (ver "Capa de agentes de IA").
 - **El sistema propone, una persona decide.** Toda acción pasa por `src/supervisor.ts`.
   Despachar una unidad o cortar una ruta espera la aprobación de la central dueña.
 - **Incidente compartido.** Un incidente, un expediente, visto en vivo por todas las centrales
@@ -150,9 +151,23 @@ El algoritmo decide con reglas y Jev; el agente de IA propone sobre ese conjunto
 con contexto cualitativo. La persona decide siempre.
 
 **Dónde va.** `src/agentes/capa.ts` (`decidir` / `salida`). Los sub-issues la usan: vigía
-(`src/vigia/agente.ts`, T29), unión (`src/orquestador/agente.ts`, T30) y asignación
-(`src/tactico/agente.ts`, T31) — ya implementados; rutas (`src/tactico/agente.ts`, T28) queda
-pendiente.
+(`src/vigia/agente.ts`, T29), unión (`src/orquestador/agente.ts`, T30), asignación y rutas
+(`src/tactico/agente.ts`, T31 y T28).
+
+**En qué flujo entra (T33).** Cada agente tiene su bandera en `CONFIG.agentes_ia`. Apagada, el
+flujo queda igual que sin agente. En el camino caliente usa razonamiento `low` y un tope de
+`timeout_ms` (8 s); después, la regla.
+
+| Agente | Flujo | Cuándo | Qué agrega | Bandera |
+|---|---|---|---|---|
+| Vigía (T29) | `VigiaAgent.emitir` → `src/vigia/opinion.ts` | Alerta nueva con la P de Jev de sus señales entre 0,5 y 0,8 (D16) | `AlertaVigia.segunda_opinion` (`es_hecho`, texto). La alerta sale igual | `vigia: true` |
+| Unión (T30) | `decidirSenal` (`deps.narrar`) → `src/orquestador/narrativa.ts` | La regla no decide y Jev une | `EvaluacionUnion.justificacion` y `RazonUnion.justificacion`. El veredicto y `RazonUnion.texto` no cambian | `union: true` |
+| Asignación (T31) | Paso `plan-N` del playbook → `src/playbooks/agentes-ia.ts` | Cada plan con propuestas | Propuestas extra con aprobación por `IncidenteAgent.proponer` (mismo camino que el plan). Solo unidades y puntos de la asignación | `asignacion: false` |
+| Rutas (T28) | `armarPlan` → `OpcionesPlan.ajustarRutas` del motor compartido | Cada plan | Ajusta la distribución (no elige una ruta) y lo anota en `notas`. Plan, zona, intercepción y D19 usan la distribución completa | `rutas: false` |
+
+Asignación y rutas quedan apagadas para la demo: suman propuestas a la bandeja o cambian el
+plan. Sin respuesta válida (replay sin caché, error o tope), cada flujo sigue con la regla o la
+heurística. Las tools del MCP no leen los campos nuevos.
 
 **Qué hace.** Envuelve `pedirJson` (zod) con presupuesto, caché por hash, fallback determinista
 y `origen` (red/cache/fallback). Cada salida dice `origen`, `simulada` y la justificación
@@ -231,7 +246,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/clientes/**` | Caché por hash, Jev, LLM, hack-api y ElevenLabs |
 | `src/workflows/ingesta.ts`, `src/cron.ts`, `src/ingesta/**` | Rondas de ingesta |
 | `src/perfiles/**`, `data/perfiles/**`, `scripts/perfiles.ts` | Perfiles de zona (OSM) y reconocimiento de comuna |
-| `src/agentes/capa.ts` | Capa de agentes de IA (T27): `decidir` + `salida` |
+| `src/agentes/capa.ts` | Capa de agentes de IA (T27): `decidir` + `salida`. Cableo en `src/vigia/opinion.ts`, `src/orquestador/narrativa.ts` y `src/playbooks/agentes-ia.ts` (T33) |
 | `src/agentes/orquestador.ts`, `src/orquestador/**`, `src/cola.ts` | Orquestador y consumer de la Queue |
 | `src/agentes/vigia.ts`, `src/vigia/**` | Vigías de comuna |
 | `src/agentes/incidente.ts`, `src/incidente/**`, `src/supervisor.ts` | Expediente con bitácora y supervisor |

@@ -11,7 +11,7 @@
 // ("dudoso") y Jev desempata con "¿la señal describe el mismo hecho que el incidente?".
 
 import { CONFIG } from "../config";
-import type { Punto, RazonUnion, ResumenIncidente, RutaEnResumen, Senal, TipoIncidente, Vehiculo } from "../contrato";
+import type { NarrativaIA, Punto, RazonUnion, ResumenIncidente, RutaEnResumen, Senal, TipoIncidente, Vehiculo } from "../contrato";
 import { msSenal } from "./eco";
 import { distanciaM, largoPolilinea, puntoALoLargo } from "./geo";
 import { PARAMETROS_ORQUESTADOR } from "./parametros";
@@ -37,6 +37,11 @@ export interface EvaluacionUnion {
   mismo_tipo: boolean;
   /** P(mismo hecho) según las reglas. Es el respaldo si Jev no responde. */
   p_reglas: number;
+  /**
+   * Narrativa del agente de IA (T30) cuando Jev desempató. Solo explica: el veredicto sigue
+   * siendo de la regla y de Jev. Ausente si el agente no respondió (vale la razón de la regla).
+   */
+  justificacion?: NarrativaIA;
 }
 
 export interface ParametrosUnion {

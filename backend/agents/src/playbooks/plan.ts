@@ -5,7 +5,7 @@
 // D19 e intercepcion). Aquí solo se adapta la salida de planTactico() a lo que necesita el playbook.
 
 import type { CentralId, Expediente, PayloadsEvento, PlanTactico, PlanTurno, Propuesta, Unidad } from "../contrato";
-import { planTactico, type ClienteRutas, type Supuestos } from "../tactico";
+import { planTactico, type ClienteRutas, type OpcionesPlan, type Supuestos } from "../tactico";
 import type { TipoPlan } from "./definiciones";
 
 export interface EntradaPlan {
@@ -20,6 +20,8 @@ export interface EntradaPlan {
   plan_turno?: PlanTurno[] | null;
   /** Cliente de rutas (clienteRutas(env)). Por defecto, fixtures: sin red. */
   cliente?: ClienteRutas;
+  /** Agente de rutas (T28): ajusta la distribución sin elegir una ruta. Por defecto, ninguno. */
+  ajustarRutas?: OpcionesPlan["ajustarRutas"];
 }
 
 export interface SalidaPlan {
@@ -41,6 +43,7 @@ export async function armarPlan(entrada: EntradaPlan): Promise<SalidaPlan | null
   if (!entrada.expediente.incidente) return null;
   const r = await planTactico(entrada.expediente, entrada.unidades, entrada.plan_turno ?? null, entrada.ahora, {
     cliente: entrada.cliente,
+    ajustarRutas: entrada.ajustarRutas,
   });
   if (!r.prediccion.rutas.length && !r.zona) return null;
   // Un plan de zona (persona o teléfono) no corta rutas: sus propuestas son de búsqueda.

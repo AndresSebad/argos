@@ -349,6 +349,16 @@ export interface RazonUnion {
   /** Noul "la señal describe el mismo hecho que el incidente". Null si no se preguntó. */
   jev_p: number | null;
   texto: string;
+  /** Narrativa del agente de IA cuando Jev desempató (T30). No cambia el veredicto. */
+  justificacion?: NarrativaIA;
+}
+
+/** Texto de un agente de IA sobre una decisión de la regla o de Jev (T33). No decide nada. */
+export interface NarrativaIA {
+  texto: string;
+  /** "red" (vivo) o "cache" (replay). Sin respuesta válida no hay narrativa. */
+  origen: OrigenRespuesta;
+  simulada: boolean;
 }
 
 /** Un incidente cerrado o un dato histórico. Alimenta la prevención. */
@@ -589,6 +599,11 @@ export interface AlertaVigia {
   texto: string;
   emitida_en: string;
   simulada: boolean;
+  /**
+   * Segunda opinión del agente de IA (T29), solo si la P de Jev de las señales queda en la banda
+   * "señal" de D16 (0,5 a 0,8). La alerta sale igual: el agente no la quita ni avisa solo.
+   */
+  segunda_opinion?: NarrativaIA & { es_hecho: boolean };
 }
 
 export interface EstadoVigia {

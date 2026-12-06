@@ -36,6 +36,8 @@ export interface OpcionesChat {
   json?: boolean;
   /** Razonamiento de Inkling. No entra en la clave de la caché. Por defecto CONFIG.llm.reasoning_effort. */
   razonamiento?: NivelRazonamiento;
+  /** Tope de la llamada en ms. No entra en la clave de la caché. Por defecto CONFIG.llm.timeout_ms. */
+  timeout_ms?: number;
   /** Para pruebas: reemplaza fetch. */
   fetch?: typeof fetch;
 }
@@ -98,7 +100,7 @@ export async function chat(env: EnvLLM, mensajes: MensajeChat[], opciones: Opcio
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${env.LLM_API_KEY}` },
     body: JSON.stringify(cuerpo),
-    signal: AbortSignal.timeout(CONFIG.llm.timeout_ms),
+    signal: AbortSignal.timeout(opciones.timeout_ms ?? CONFIG.llm.timeout_ms),
   });
   if (!respuesta.ok) throw new Error(`LLM respondió ${respuesta.status}`);
   const datos = (await respuesta.json()) as {
@@ -122,7 +124,7 @@ export async function chatConCache(
   opciones: OpcionesChat = {},
   empaquetada?: Readonly<Record<string, unknown>>,
 ): Promise<{ respuesta: RespuestaChat | null; origen: OrigenRespuesta; clave: string }> {
-  const { fetch: _f, razonamiento: _r, ...resto } = opciones;
+  const { fetch: _f, razonamiento: _r, timeout_ms: _t, ...resto } = opciones;
   const r = await conCache<RespuestaChat | null>(env, {
     servicio: "llm",
     entrada: { modelo: env.LLM_MODEL ?? "", mensajes, ...resto },
