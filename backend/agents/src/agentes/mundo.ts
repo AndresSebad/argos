@@ -16,13 +16,14 @@
 //   con misión el punto nuevo que calculó el motor (src/mundo/reobjetivo.ts). Mira solo el
 //   expediente, nunca la ruta sorteada (D30). La unidad sigue al punto viejo hasta que el
 //   operador confirma.
-// - estado(): lo público. dios(): la verdad, solo con X-Modo-Dios (src/rutas.ts).
+// - estado(): lo público. tablero(): lo público con rutas, propuestas pendientes y llamadas
+//   (src/mundo/tablero.ts). dios(): la verdad, solo con X-Modo-Dios (src/rutas.ts).
 //
 // Sin crimen no pasa nada: nada abre incidentes solo.
 
 import { Agent, type Connection } from "agents";
 import { CONFIG } from "../config";
-import type { Coordenada, Expediente, Propuesta, ResumenIncidente, Senal, Unidad } from "../contrato";
+import type { Coordenada, Expediente, Propuesta, ResumenIncidente, Senal, Tablero, Unidad } from "../contrato";
 import {
   autoEnMundo,
   revisarCriminal,
@@ -40,6 +41,7 @@ import { MARCA_CERCANA, plazoAprobacionS, proponerMasCercana } from "../mundo/ce
 import { planFinal } from "../mundo/final";
 import { FLOTA } from "../mundo/flota";
 import { proponerReobjetivo } from "../mundo/reobjetivo";
+import { armarTablero, type RegistroLlamada } from "../mundo/tablero";
 import { central, incidente, orquestador } from "../stubs";
 import { clienteRutas, parametrosDeConfig, rutasProbables } from "../tactico";
 import { senalDeCrimen, turnoCrimen, type CrimenLlamada, type TurnoCrimen } from "../voz/crimen";
@@ -86,6 +88,8 @@ const CLAVE_ACTIVOS = "activos";
 const CLAVE_TICK = "tick_ms";
 /** Centrales con móviles en el mundo vivo. */
 const CENTRALES_MUNDO = [...new Set(FLOTA.map((s) => s.central))];
+/** Centrales que tienen bandeja propia (general y samu no deciden propuestas). */
+const CENTRAL_CON_BANDEJA = /^(carabineros|pdi|municipal-\d{5})$/;
 
 export class MundoAgent extends Agent<Env, Record<string, never>> {
   initialState: Record<string, never> = {};
@@ -403,18 +407,39 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
 
   /** Lo público: móviles e incidentes abiertos. Sin la verdad. */
   async estado(): Promise<EstadoMundo> {
-    let indice: ResumenIncidente[] = [];
-    try {
-      indice = (await (await orquestador(this.env)).indiceIncidentes()) as ResumenIncidente[];
-    } catch (e) {
-      console.error("MundoAgent: no se pudo leer el índice de incidentes", e);
-    }
-    const finales: Record<string, FinalPublico> = {};
-    const lista = await this.ctx.storage.list<RegistroCrimen>({ prefix: "crimen:" });
-    for (const r of lista.values()) {
-      if (r.incidente_id && r.final) finales[r.incidente_id] = { resultado: r.final.resultado, en_escena: r.final.en_escena ?? [] };
-    }
+    const [indice, { finales }] = await Promise.all([this.indice(), this.publicoDeCrimenes()]);
     return estadoPublico(await this.unidades(), indice, new Date().toISOString(), finales);
+  }
+
+  /**
+   * El tablero de la ciudad (GET /api/tablero): lo mismo que estado() más la ruta más probable,
+   * las propuestas pendientes y las llamadas de cada incidente. Nunca lee la huida sorteada.
+   */
+  async tablero(): Promise<Tablero> {
+    const indice = await this.indice();
+    const centrales = new Set<string>(CENTRALES_MUNDO);
+    for (const i of indice) for (const c of i.centrales) if (CENTRAL_CON_BANDEJA.test(c)) centrales.add(c);
+    const [unidades, bandejas, { finales, registros }] = await Promise.all([
+      this.unidades(),
+      Promise.all(
+        [...centrales].map(async (id) => {
+          try {
+            return (await (await central(this.env, id)).bandeja()) as Propuesta[];
+          } catch (e) {
+            console.error(`MundoAgent: no se pudo leer la bandeja de ${id}`, e);
+            return [];
+          }
+        }),
+      ),
+      this.publicoDeCrimenes(),
+    ]);
+    return armarTablero(unidades, indice, registros, finales, bandejas.flat(), new Date().toISOString());
+  }
+
+  /** Final público de un incidente (atrapado o escapado), o null si sigue o no es del mundo. */
+  async resultadoDe(incidenteId: string): Promise<FinalPublico["resultado"] | null> {
+    const { finales } = await this.publicoDeCrimenes();
+    return finales[incidenteId]?.resultado ?? null;
   }
 
   /** La verdad (modo dios): cada crimen con su huida y dónde va el auto ahora. */
@@ -439,6 +464,29 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
   }
 
   // ─── Ayudas ──────────────────────────────────────────────────────────────
+
+  /** Índice de incidentes abiertos del orquestador. Vacío si no responde. */
+  private async indice(): Promise<ResumenIncidente[]> {
+    try {
+      return (await (await orquestador(this.env)).indiceIncidentes()) as ResumenIncidente[];
+    } catch (e) {
+      console.error("MundoAgent: no se pudo leer el índice de incidentes", e);
+      return [];
+    }
+  }
+
+  /** Lo único que sale de los crímenes guardados: el final público y el par llamada → incidente. */
+  private async publicoDeCrimenes(): Promise<{ finales: Record<string, FinalPublico>; registros: RegistroLlamada[] }> {
+    const finales: Record<string, FinalPublico> = {};
+    const registros: RegistroLlamada[] = [];
+    const lista = await this.ctx.storage.list<RegistroCrimen>({ prefix: "crimen:" });
+    for (const r of lista.values()) {
+      if (!r.incidente_id) continue;
+      registros.push({ incidente_id: r.incidente_id, crimen_id: r.crimen.id });
+      if (r.final) finales[r.incidente_id] = { resultado: r.final.resultado, en_escena: r.final.en_escena ?? [] };
+    }
+    return { finales, registros };
+  }
 
   /** Unidades de todas las centrales con móviles (posición a la hora actual). */
   private async unidades(): Promise<Unidad[]> {

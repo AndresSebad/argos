@@ -1,5 +1,5 @@
-import { Sala } from "@/components/sala/sala";
+import { Argos } from "@/components/argos/argos";
 
 export default function Home() {
-  return <Sala />;
+  return <Argos />;
 }

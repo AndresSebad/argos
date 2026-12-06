@@ -1,0 +1,32 @@
+{
+ "incidentes_activos": [],
+ "unidades": [],
+ "vigias": [
+  {
+   "comuna": "13114",
+   "senales_ultima_hora": 1,
+   "alertas_activas": [],
+   "actualizado_en": "2026-12-06T08:57:34.011Z"
+  },
+  {
+   "comuna": "13115",
+   "senales_ultima_hora": 0,
+   "alertas_activas": [],
+   "actualizado_en": "1970-01-01T00:00:00.000Z"
+  },
+  {
+   "comuna": "13123",
+   "senales_ultima_hora": 0,
+   "alertas_activas": [],
+   "actualizado_en": "1970-01-01T00:00:00.000Z"
+  },
+  {
+   "comuna": "13132",
+   "senales_ultima_hora": 0,
+   "alertas_activas": [],
+   "actualizado_en": "1970-01-01T00:00:00.000Z"
+  }
+ ],
+ "series": [],
+ "actualizado_en": "2026-12-06T08:57:34.011Z"
+}

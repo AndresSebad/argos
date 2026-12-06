@@ -1,0 +1,79 @@
+// Cliente de /api/argos/* en el navegador. Rutas relativas: mismo dominio en local (rewrites de
+// next.config.ts) y en Cloudflare (worker.ts). Los errores traen el texto de { error }.
+
+import useSWR from "swr";
+
+import type { CentralId, CuerpoDecision, EstadoCiudad, ReporteSosafe, Tablero, VistaCaso } from "./tipos";
+
+/** Refresco de lo que se mueve (patrullas, caso). */
+export const CADA_MS = 5_000;
+const SOSAFE_CADA_MS = 60_000;
+const CIUDAD_CADA_MS = 30_000;
+
+export class ErrorArgos extends Error {
+  constructor(
+    readonly estado: number,
+    mensaje: string,
+  ) {
+    super(mensaje);
+    this.name = "ErrorArgos";
+  }
+}
+
+async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/argos${ruta}`, { cache: "no-store", ...init });
+  } catch {
+    throw new ErrorArgos(0, "Sin conexión con hack-web.");
+  }
+  let datos: unknown = null;
+  try {
+    datos = await res.json();
+  } catch {
+    // Sin JSON: el mensaje sale del estado.
+  }
+  if (!res.ok) {
+    const texto =
+      datos && typeof datos === "object" && "error" in datos
+        ? String((datos as { error: unknown }).error)
+        : res.status >= 500
+          ? "El orquestador de Argos (hack-agents) no responde."
+          : `Error ${res.status}.`;
+    throw new ErrorArgos(res.status, texto);
+  }
+  return datos as T;
+}
+
+const leer = <T>(ruta: string) => pedir<T>(ruta);
+
+export function useTablero() {
+  return useSWR<Tablero, ErrorArgos>("/tablero", leer, { refreshInterval: CADA_MS, keepPreviousData: true });
+}
+
+export function useCaso(id: string | null, central: CentralId) {
+  const clave = id ? `/incidentes/${encodeURIComponent(id)}/caso?central=${encodeURIComponent(central)}` : null;
+  return useSWR<VistaCaso, ErrorArgos>(clave, leer, { refreshInterval: CADA_MS, keepPreviousData: true });
+}
+
+export function useCiudad() {
+  return useSWR<EstadoCiudad, ErrorArgos>("/ciudad", leer, { refreshInterval: CIUDAD_CADA_MS });
+}
+
+export function useSosafe() {
+  // Sin `desde`: el servidor usa las últimas 48 h.
+  return useSWR<ReporteSosafe[], ErrorArgos>("/sosafe", leer, { refreshInterval: SOSAFE_CADA_MS });
+}
+
+/** Quién opera: el correo de Cloudflare Access (o el operador local en dev). 401 si no hay. */
+export function useYo() {
+  return useSWR<{ operador: string }, ErrorArgos>("/yo", leer, { revalidateOnFocus: false, shouldRetryOnError: false });
+}
+
+/** Solo se llama con el clic del operador en Confirmar o Rechazar. hack-web pone el operador. */
+export function decidir(central: CentralId, propuesta: string, datos: CuerpoDecision) {
+  return pedir<{ propuesta_id: string; resultado: string; hora: string; operador: string }>(
+    `/centrales/${encodeURIComponent(central)}/propuestas/${encodeURIComponent(propuesta)}/decision`,
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos) },
+  );
+}

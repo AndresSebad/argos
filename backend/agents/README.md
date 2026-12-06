@@ -203,6 +203,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `GET /api/incidentes` | Índice de incidentes abiertos |
 | `GET /api/incidentes/:id?central=X&t=ISO` | Expediente para esa audiencia. Con `t`, rebobinado a esa hora |
 | `GET /api/incidentes/:id/eventos?desde=N&central=X` | Eventos con `seq > N` visibles para esa central |
+| `GET /api/incidentes/:id/caso?central=X&t=ISO` | `VistaCaso`: recorte para dibujar el caso (~15 KB): señales, rutas, zona, puntos, propuestas y unidades. Sin patente ni ruta real |
 | `GET /api/centrales/:id/bandeja` | Propuestas pendientes de la central |
 | `GET /api/centrales/:id/unidades` | Unidades de la central con su GPS, más sus móviles en ronda a la hora actual |
 | `POST /api/centrales/:id/moviles/:uid/despacho` | `{ lat, lon, operador, incidente_id? }`: orden del operador. El móvil sale de su ronda por calles, atiende y vuelve. 404 si no es un móvil de esa central |
@@ -216,6 +217,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `POST /api/llamada/token` | `{ central }`: token de un solo uso de ElevenLabs Scribe |
 | `POST /voz/crimen` | `CrimenLlamada` de hack-mcp (D29) → `ResultadoCrimen`. 400 con `detalle` si no es válido |
 | `GET /api/mundo/estado` | Móviles e incidentes abiertos, sin la ruta del criminal |
+| `GET /api/tablero` | `Tablero`: móviles e incidentes abiertos con la ruta más probable (≤80 puntos), las propuestas pendientes y las llamadas que los abrieron. Sin la verdad del criminal |
 | `GET /api/mundo/dios` | La verdad del criminal. Pide `X-Modo-Dios: <MODO_DIOS_CLAVE>`: 401 con otra clave, 404 sin la var |
 
 ## Mapa de archivos

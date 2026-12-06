@@ -106,6 +106,7 @@ export function resumenDe(exp: Expediente): ResumenIncidente | null {
     ruta_probable: inc.ruta_probable,
     rutas_probables: rutasParaUnion(exp),
     ultima_senal_en: ultimaSenal,
+    abierto_en: inc.abierto_en,
     centrales: inc.centrales.map((c) => c.central),
     unidades_pedidas: [...new Set(unidades)],
     origen: inc.origen,

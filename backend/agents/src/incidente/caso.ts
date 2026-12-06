@@ -1,0 +1,218 @@
+// Vista del caso para dibujar (GET /api/incidentes/:id/caso). Dueño: incidente. Puro.
+//
+// Recorte del expediente de una audiencia (~15 KB en vez de ~85 KB): lo visto (señales y su
+// recorrido) y lo previsto por el motor (rutas probables, zona, puntos de intercepción), más las
+// propuestas que esperan al operador. No usa plan, hallazgos, consultas, especialistas, mensajes,
+// razones de unión ni propuesta.ruta (hoy vacía o en línea recta).
+//
+// Nunca sale: la patente (ni como campo ni en el texto) ni la ruta real del auto. Esta vista
+// solo lee el expediente; la verdad del criminal vive en MundoAgent y no llega aquí.
+
+import type { Polilinea, Unidad, VistaCaso, VistaIncidente } from "../contrato";
+import { limpiarTexto } from "../especialistas/privacidad";
+
+export const FUENTE_CASO = "Orquestador de Argos: expediente del incidente (simulado)";
+
+export const LIMITES_CASO =
+  "Señales y recorrido: lo que se vio, en orden de hora. Rutas, zona y puntos: predicción del motor " +
+  "táctico, no la ruta real del auto (esa no se publica). Rutas con 5 decimales; zona con 1 de cada 2 " +
+  "vértices. Las propuestas esperan la decisión del operador de la central dueña: nada se despacha " +
+  "solo y la vista general no confirma. Sin la placa del vehículo ni datos personales.";
+
+/** Largo máximo del texto de una señal. */
+const TEXTO_MAX = 140;
+
+/** Patentes chilenas (ABCD12, AB·CD·12, BB-1234...). Se ocultan en todo texto que sale. */
+const PLACA = String.raw`(?:[A-Z]{2}[\s·.-]?[A-Z]{2}[\s·.-]?\d{2}|[A-Z]{2,4}[\s·-]?\d{2,4})`;
+/**
+ * La placa con su rótulo ("patente BBCL-23", "PPU: BBCL23"; con rótulo también en minúsculas, como
+ * la dicta una transcripción: "patente bbcl 23") y la placa sola en mayúsculas.
+ */
+const PATENTES: readonly RegExp[] = [
+  new RegExp(String.raw`\b(?:patente|ppu|placa)\s*:?\s*${PLACA}\b`, "gi"),
+  new RegExp(String.raw`\b${PLACA}\b`, "g"),
+];
+
+/** Quita patentes, RUT, teléfonos, correos y nombres de privados. */
+export function textoSeguro(texto: string): string {
+  let salida = texto;
+  for (const p of PATENTES) salida = salida.replace(p, "[placa omitida]");
+  return limpiarTexto(salida);
+}
+
+function recortar(texto: string, max = TEXTO_MAX): string {
+  const t = texto.replace(/\s+/g, " ").trim();
+  return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}…`;
+}
+
+const r5 = (n: number) => Math.round(n * 1e5) / 1e5;
+
+/** Coordenadas [lon, lat] con 5 decimales (~1 m). */
+export function redondearLinea(linea: Polilinea): Polilinea {
+  return linea.map((c) => [r5(c[0]), r5(c[1])]);
+}
+
+/** Un vértice de cada `paso` y el anillo cerrado (el último punto igual al primero). */
+export function aligerarAnillo(anillo: Polilinea, paso = 2): Polilinea {
+  if (anillo.length === 0) return [];
+  const primero = anillo[0];
+  const ultimo = anillo[anillo.length - 1];
+  const cerrado = anillo.length > 1 && primero[0] === ultimo[0] && primero[1] === ultimo[1];
+  const abierto = cerrado ? anillo.slice(0, -1) : anillo;
+  let salida = abierto.filter((_, i) => i % paso === 0);
+  if (salida.length < 3) salida = abierto;
+  const linea = redondearLinea(salida);
+  return [...linea, [...linea[0]]];
+}
+
+/** Hora de una señal: la del hecho si se sabe; si no, la de llegada. */
+const horaDe = (s: { ocurrio_en: string | null; recibida_en: string }) => s.ocurrio_en ?? s.recibida_en;
+
+/**
+ * Arma la vista del caso. `vivas`: unidades de ahora (null con `t` o si no se pudieron leer; se
+ * usan las del expediente). `resultado`: final de la persecución según MundoAgent.
+ */
+export function vistaCaso(v: VistaIncidente, vivas: Unidad[] | null, resultado: VistaCaso["resultado"], ahora: string): VistaCaso {
+  const inc = v.incidente;
+  if (!inc) throw new Error("El expediente no tiene incidente abierto");
+
+  const senales = [...v.senales]
+    .filter((s) => inc.senales.length === 0 || inc.senales.includes(s.id))
+    .sort((a, b) => Date.parse(horaDe(a)) - Date.parse(horaDe(b)));
+
+  const recorrido: Polilinea = [];
+  for (const s of senales) {
+    if (s.lat === null || s.lon === null) continue;
+    const p = [r5(s.lon), r5(s.lat)];
+    const previo = recorrido[recorrido.length - 1];
+    if (!previo || previo[0] !== p[0] || previo[1] !== p[1]) recorrido.push(p);
+  }
+
+  const ultimaConPunto = [...senales].reverse().find((s) => s.lat !== null && s.lon !== null);
+  const ultimo_avistamiento = v.zona
+    ? { ...v.zona.ultimo_avistamiento, lat: r5(v.zona.ultimo_avistamiento.lat), lon: r5(v.zona.ultimo_avistamiento.lon) }
+    : ultimaConPunto
+      ? { lat: r5(ultimaConPunto.lat as number), lon: r5(ultimaConPunto.lon as number), hora: horaDe(ultimaConPunto), senal_id: ultimaConPunto.id }
+      : null;
+
+  const rutas = [...(v.prediccion?.rutas ?? [])]
+    .filter((r) => r.polilinea.length > 0)
+    .sort((a, b) => b.probabilidad - a.probabilidad)
+    .map((r) => ({ id: r.id, probabilidad: r.probabilidad, duracion_s: r.duracion_s ?? null, polilinea: redondearLinea(r.polilinea) }));
+
+  const zona = v.zona
+    ? {
+        velocidad_kmh: v.zona.velocidad_estimada,
+        isocronas: v.zona.isocronas
+          .filter((i) => (i.poligono[0]?.length ?? 0) > 0)
+          .sort((a, b) => a.minutos - b.minutos)
+          .map((i) => ({ minutos: i.minutos, anillo: aligerarAnillo(i.poligono[0]) })),
+      }
+    : null;
+
+  const puntos = v.puntos.map((p) => ({
+    id: p.id,
+    ruta: p.ruta,
+    lat: r5(p.lat),
+    lon: r5(p.lon),
+    eta_auto_s: p.eta_auto,
+    unidad: p.unidad,
+    eta_unidad_s: p.eta_unidad,
+    margen_s: p.margen,
+  }));
+
+  const confirmables = new Set(v.puede_confirmar);
+  const propuestas = v.propuestas.map((p) => ({
+    id: p.id,
+    central: p.central,
+    unidad: p.unidad,
+    rol: p.rol,
+    destino: { lat: r5(p.destino.lat), lon: r5(p.destino.lon), nombre: p.destino.nombre === null ? null : textoSeguro(p.destino.nombre) },
+    eta_s: p.eta,
+    margen_s: p.margen,
+    estado: p.estado,
+    vence_en: p.vence_en,
+    motivo: textoSeguro(p.motivo),
+    puede_confirmar: confirmables.has(p.id) && p.estado === "pendiente",
+  }));
+
+  const enPlan = new Set<string>([
+    ...puntos.flatMap((p) => (p.unidad ? [p.unidad] : [])),
+    ...propuestas.flatMap((p) => (p.unidad ? [p.unidad] : [])),
+    ...inc.centrales.flatMap((c) => c.unidades),
+  ]);
+  const usarVivas = vivas !== null && vivas.length > 0;
+  const unidades = [...(usarVivas ? vivas : v.unidades)]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((u) => ({
+      id: u.id,
+      central: u.central,
+      fuerza: u.fuerza,
+      comuna: u.comuna,
+      lat: r5(u.lat),
+      lon: r5(u.lon),
+      estado: u.estado,
+      en_plan: enPlan.has(u.id),
+      actualizada_en: u.actualizada_en,
+      simulada: u.simulada,
+    }));
+
+  return {
+    incidente_id: inc.id,
+    version: inc.version,
+    audiencia: v.audiencia,
+    t: v.t,
+    generado_en: ahora,
+    incidente: {
+      estado: inc.estado,
+      tipo: inc.tipo,
+      prioridad: inc.prioridad,
+      gravedad: inc.gravedad,
+      arma: inc.arma,
+      vehiculo: inc.vehiculo
+        ? {
+            color: inc.vehiculo.color,
+            marca_modelo: inc.vehiculo.marca_modelo === null ? null : textoSeguro(inc.vehiculo.marca_modelo),
+            descripcion: inc.vehiculo.descripcion === null ? null : textoSeguro(inc.vehiculo.descripcion),
+          }
+        : null,
+      huida: inc.huida ? { direccion: inc.huida.direccion, punto: inc.huida.punto === null ? null : textoSeguro(inc.huida.punto) } : null,
+      comuna_actual: inc.comuna_actual,
+      abierto_en: inc.abierto_en,
+      origen: inc.origen,
+      fuentes_independientes: inc.fuentes_independientes,
+      centrales: inc.centrales.map((c) => ({ central: c.central, motivo: textoSeguro(c.motivo), no_confirmado: c.no_confirmado, unidades: [...c.unidades] })),
+    },
+    senales: senales.map((s) => ({
+      id: s.id,
+      puerta: s.puerta,
+      fuente: s.fuente,
+      hora: horaDe(s),
+      lat: s.lat === null ? null : r5(s.lat),
+      lon: s.lon === null ? null : r5(s.lon),
+      texto: recortar(textoSeguro(s.extracto)),
+    })),
+    recorrido,
+    ultimo_avistamiento,
+    rutas,
+    zona,
+    puntos,
+    sin_cobertura: v.sin_cobertura.map((s) => ({ ruta: s.ruta, comuna: s.comuna, central: s.central, tramo: redondearLinea(s.tramo) })),
+    propuestas,
+    decisiones: v.decisiones.map((d) => ({
+      propuesta_id: d.propuesta_id,
+      central: d.central,
+      resultado: d.resultado,
+      cambio: d.cambio === null ? null : textoSeguro(d.cambio),
+      hora: d.hora,
+      operador: d.operador,
+    })),
+    unidades,
+    unidades_vivas: usarVivas,
+    resultado,
+    fuente_tiempos: v.plan?.fuente_tiempos ?? "Sin plan táctico todavía",
+    fuente: FUENTE_CASO,
+    limites: LIMITES_CASO,
+    simulado: true,
+  };
+}

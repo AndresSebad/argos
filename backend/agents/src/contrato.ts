@@ -11,6 +11,7 @@
 // - Sin RUT, teléfonos ni nombres de privados. El foco es territorial.
 
 import { z } from "zod";
+import type { MovilPublico } from "./criminal/vistas";
 
 // ─── Territorio y geometría ──────────────────────────────────────────────────
 
@@ -308,6 +309,8 @@ export interface ResumenIncidente {
   rutas_probables?: RutaEnResumen[];
   /** Hora de la última señal unida. La ventana de la regla de unión cuenta desde aquí. */
   ultima_senal_en: string;
+  /** Hora en que se abrió. Opcional: las filas guardadas antes de este campo no la traen. */
+  abierto_en?: string;
   centrales: CentralId[];
   /** Unidades que piden los planes del incidente (para conflicto.recurso). */
   unidades_pedidas: string[];
@@ -1138,3 +1141,137 @@ export const mensajeSenalesSchema = z.object({
   senal: senalSchema,
   origen: z.enum(["ingesta", "copiloto", "replay", "voz", "mundo"]),
 }) satisfies z.ZodType<MensajeSenales>;
+
+// ─── Tablero de la ciudad y vista del caso (dashboard Argos) ─────────────────
+
+/** Una ruta probable del motor, lista para dibujar (5 decimales). Es una predicción, no la ruta real. */
+export interface RutaDibujo {
+  id: string;
+  probabilidad: number;
+  duracion_s: number | null;
+  polilinea: Polilinea;
+}
+
+/** Un incidente abierto en el tablero de la ciudad (GET /api/tablero). */
+export interface IncidenteTablero {
+  id: string;
+  tipo: TipoIncidente | null;
+  prioridad: Prioridad | null;
+  gravedad: Gravedad | null;
+  arma: boolean | null;
+  comuna_actual: CodigoComuna | null;
+  /** Último punto de las señales (no la verdad). */
+  lat: number | null;
+  lon: number | null;
+  abierto_en: string | null;
+  ultima_senal_en: string;
+  centrales: CentralId[];
+  /** IDs de las llamadas que lo abrieron o corrigieron (crimen.id = ID de la llamada en el MCP). */
+  llamadas: string[];
+  /** La ruta más probable del motor, con 80 puntos o menos. Null si aún no hay plan. */
+  ruta_principal: RutaDibujo | null;
+  /** Cuántas rutas probables hay. */
+  rutas: number;
+  /** Propuestas pendientes en las bandejas: esperan la decisión de la central dueña. */
+  pendientes: { id: string; central: CentralId; unidad: string | null; rol: RolUnidad; vence_en: string | null }[];
+  /** Final de la persecución. Null mientras sigue. */
+  resultado: "atrapado" | "escapado" | null;
+  /** Unidades que quedaron en la escena. */
+  en_escena: string[];
+  simulada: boolean;
+}
+
+/** El tablero de la ciudad: móviles vivos e incidentes abiertos. Sin la verdad del criminal. */
+export interface Tablero {
+  generado_en: string;
+  fuente: string;
+  limites: string;
+  simulado: true;
+  /** Igual que /api/mundo/estado. */
+  moviles: MovilPublico[];
+  incidentes: IncidenteTablero[];
+}
+
+/**
+ * Recorte del expediente para dibujar el caso (GET /api/incidentes/:id/caso). Lo visto (señales)
+ * y lo previsto (rutas, zona, puntos). Sin patente, sin la ruta real del auto.
+ */
+export interface VistaCaso {
+  incidente_id: string;
+  version: number;
+  audiencia: Audiencia;
+  /** Hora del último evento aplicado al expediente (con `t`, la del rebobinado). */
+  t: string | null;
+  generado_en: string;
+  incidente: {
+    estado: EstadoIncidente;
+    tipo: TipoIncidente | null;
+    prioridad: Prioridad | null;
+    gravedad: Gravedad | null;
+    arma: boolean | null;
+    /** Sin patente. */
+    vehiculo: { color: string | null; marca_modelo: string | null; descripcion: string | null } | null;
+    huida: { direccion: DireccionHuida; punto: string | null } | null;
+    comuna_actual: CodigoComuna | null;
+    abierto_en: string;
+    origen: Puerta;
+    fuentes_independientes: number;
+    centrales: { central: CentralId; motivo: string; no_confirmado: boolean; unidades: string[] }[];
+  };
+  /** Texto de 140 caracteres o menos, sin patente ni datos personales. */
+  senales: { id: string; puerta: Puerta; fuente: string; hora: string; lat: number | null; lon: number | null; texto: string }[];
+  /** Puntos de las señales en orden de hora: lo VISTO, no la verdad. */
+  recorrido: Polilinea;
+  ultimo_avistamiento: { lat: number; lon: number; hora: string; senal_id: string } | null;
+  /** Ordenadas por probabilidad, de mayor a menor. */
+  rutas: RutaDibujo[];
+  /** Isócronas con 1 de cada 2 vértices; cada anillo cerrado. */
+  zona: { velocidad_kmh: number; isocronas: { minutos: number; anillo: Polilinea }[] } | null;
+  puntos: {
+    id: string;
+    ruta: string;
+    lat: number;
+    lon: number;
+    eta_auto_s: number;
+    unidad: string | null;
+    eta_unidad_s: number | null;
+    margen_s: number | null;
+  }[];
+  sin_cobertura: { ruta: string; comuna: CodigoComuna; central: CentralId; tramo: Polilinea }[];
+  /** Las propuestas de esta audiencia ("general" ve todas y no confirma nada). */
+  propuestas: {
+    id: string;
+    central: CentralId;
+    unidad: string | null;
+    rol: RolUnidad;
+    destino: { lat: number; lon: number; nombre: string | null };
+    eta_s: number | null;
+    margen_s: number | null;
+    estado: EstadoPropuesta;
+    vence_en: string | null;
+    motivo: string;
+    /** true si esta audiencia puede confirmarla (la central dueña, con la propuesta pendiente). */
+    puede_confirmar: boolean;
+  }[];
+  decisiones: { propuesta_id: string; central: CentralId; resultado: ResultadoDecision; cambio: string | null; hora: string; operador: string }[];
+  unidades: {
+    id: string;
+    central: CentralId;
+    fuerza: TipoFuerza;
+    comuna: CodigoComuna | null;
+    lat: number;
+    lon: number;
+    estado: EstadoUnidad;
+    /** Aparece en un punto, una propuesta o las unidades de una central sumada. */
+    en_plan: boolean;
+    actualizada_en: string;
+    simulada: boolean;
+  }[];
+  /** true: posición de ahora (centrales); false: la del expediente (con `t` o sin centrales). */
+  unidades_vivas: boolean;
+  resultado: "atrapado" | "escapado" | null;
+  fuente_tiempos: string;
+  fuente: string;
+  limites: string;
+  simulado: true;
+}

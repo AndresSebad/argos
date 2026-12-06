@@ -1,0 +1,203 @@
+// Contrato que la web lee de hack-agents por /api/argos/* (worker.ts). Copia de los tipos de
+// backend/agents/src/contrato.ts (Tablero, VistaCaso, Propuesta, EstadoCiudad): la web no importa
+// del backend. Coordenadas como [lon, lat], igual que el contrato.
+//
+// Nunca llegan aquí la verdad del criminal (ruta sorteada, posición real, semilla) ni patentes:
+// hack-agents no las publica y worker.ts borra esas claves por si acaso.
+
+export type Coordenada = [lon: number, lat: number];
+export type Polilinea = Coordenada[];
+
+export type CentralId = string;
+export type CodigoComuna = string;
+export type TipoFuerza = "seguridad_municipal" | "carabineros" | "pdi";
+export type Prioridad = "baja" | "media" | "alta" | "critica" | "maxima" | "serie";
+/** Escala de hack-agents (1 a 5). La web la pasa a 4 niveles con `nivelDe`. */
+export type GravedadOrquestador = 1 | 2 | 3 | 4 | 5;
+export type RolUnidad = "seguir" | "observar" | "interceptar" | "cubrir";
+export type EstadoUnidad = "disponible" | "asignada" | "en_ruta" | "ocupada" | "fuera_de_servicio";
+export type EstadoPropuesta = "pendiente" | "confirmada" | "cambiada" | "vencida" | "bloqueada";
+export type ResultadoDecision = "confirmada" | "cambiada";
+export type Puerta = "llamada" | "monitoreo";
+export type Resultado = "atrapado" | "escapado" | null;
+
+/** Niveles de gravedad de las tarjetas de Argos (paleta de Ignacio). */
+export type Nivel = "critica" | "alta" | "media" | "baja";
+
+/** Un móvil del mundo vivo, sin la verdad del criminal (igual que /api/mundo/estado). */
+export interface MovilPublico {
+  id: string;
+  central: CentralId;
+  fuerza: TipoFuerza;
+  comuna: CodigoComuna | null;
+  lat: number;
+  lon: number;
+  fase: string;
+  estado: EstadoUnidad;
+  en_escena: boolean;
+  simulada: boolean;
+}
+
+export interface RutaResumen {
+  id: string;
+  probabilidad: number;
+  duracion_s: number | null;
+  polilinea: Polilinea;
+}
+
+export interface IncidenteTablero {
+  id: string;
+  tipo: string | null;
+  prioridad: Prioridad | null;
+  gravedad: GravedadOrquestador | null;
+  arma: boolean | null;
+  comuna_actual: CodigoComuna | null;
+  /** Último punto de las señales (no la verdad). */
+  lat: number | null;
+  lon: number | null;
+  abierto_en: string | null;
+  ultima_senal_en: string;
+  centrales: CentralId[];
+  /** Ids de las llamadas que abrieron o sumaron señales al incidente. */
+  llamadas: string[];
+  ruta_principal: RutaResumen | null;
+  rutas: number;
+  pendientes: { id: string; central: CentralId; unidad: string | null; rol: RolUnidad; vence_en: string | null }[];
+  resultado: Resultado;
+  en_escena: string[];
+  simulada: boolean;
+}
+
+/** GET /api/tablero de hack-agents. */
+export interface Tablero {
+  generado_en: string;
+  fuente: string;
+  limites: string;
+  simulado: true;
+  moviles: MovilPublico[];
+  incidentes: IncidenteTablero[];
+}
+
+export interface PropuestaCaso {
+  id: string;
+  central: CentralId;
+  unidad: string | null;
+  rol: RolUnidad;
+  destino: { lat: number; lon: number; nombre: string | null };
+  eta_s: number | null;
+  margen_s: number | null;
+  estado: EstadoPropuesta;
+  vence_en: string | null;
+  motivo: string;
+  puede_confirmar: boolean;
+}
+
+export interface UnidadCaso {
+  id: string;
+  central: CentralId;
+  fuerza: TipoFuerza;
+  comuna: CodigoComuna | null;
+  lat: number;
+  lon: number;
+  estado: EstadoUnidad;
+  en_plan: boolean;
+  actualizada_en: string;
+  simulada: boolean;
+}
+
+/** GET /api/incidentes/:id/caso?central=X&t=ISO de hack-agents. */
+export interface VistaCaso {
+  incidente_id: string;
+  version: number;
+  audiencia: string;
+  t: string | null;
+  generado_en: string;
+  incidente: {
+    estado: "abierto" | "cerrado";
+    tipo: string | null;
+    prioridad: Prioridad | null;
+    gravedad: GravedadOrquestador | null;
+    arma: boolean | null;
+    vehiculo: { color: string | null; marca_modelo: string | null; descripcion: string | null } | null;
+    huida: { direccion: string; punto: string | null } | null;
+    comuna_actual: CodigoComuna | null;
+    abierto_en: string;
+    origen: Puerta;
+    fuentes_independientes: number;
+    centrales: { central: CentralId; motivo: string; no_confirmado: boolean; unidades: string[] }[];
+  };
+  senales: { id: string; puerta: Puerta; fuente: string; hora: string; lat: number | null; lon: number | null; texto: string }[];
+  /** Puntos de las señales en orden de hora: lo visto, no la verdad. */
+  recorrido: Polilinea;
+  ultimo_avistamiento: { lat: number; lon: number; hora: string; senal_id: string } | null;
+  rutas: RutaResumen[];
+  zona: { velocidad_kmh: number; isocronas: { minutos: number; anillo: Polilinea }[] } | null;
+  puntos: {
+    id: string;
+    ruta: string;
+    lat: number;
+    lon: number;
+    eta_auto_s: number;
+    unidad: string | null;
+    eta_unidad_s: number | null;
+    margen_s: number | null;
+  }[];
+  sin_cobertura: { ruta: string; comuna: CodigoComuna; central: CentralId; tramo: Polilinea }[];
+  propuestas: PropuestaCaso[];
+  decisiones: {
+    propuesta_id: string;
+    central: CentralId;
+    resultado: ResultadoDecision;
+    cambio: string | null;
+    hora: string;
+    operador: string;
+  }[];
+  unidades: UnidadCaso[];
+  unidades_vivas: boolean;
+  resultado: Resultado;
+  fuente_tiempos: string;
+  fuente: string;
+  limites: string;
+  simulado: true;
+}
+
+/** Alerta de un vigía comunal (GET /api/ciudad). */
+export interface AlertaVigia {
+  id: string;
+  comuna: CodigoComuna;
+  regla: string;
+  sector: string | null;
+  tipo: string | null;
+  senales: string[];
+  texto: string;
+  emitida_en: string;
+  simulada: boolean;
+}
+
+/** Lo que la web usa de EstadoCiudad (GET /api/ciudad). */
+export interface EstadoCiudad {
+  vigias: { comuna: CodigoComuna; senales_ultima_hora: number; alertas_activas: AlertaVigia[]; actualizado_en: string }[];
+  actualizado_en: string;
+}
+
+/** Cuerpo de POST /api/centrales/:c/propuestas/:p/decision (DatosDecision de hack-agents). */
+export interface DatosDecision {
+  resultado: ResultadoDecision;
+  operador: string;
+  cambio?: string | null;
+}
+
+/** Lo que manda la web a /api/argos/.../decision: hack-web agrega el operador (Cloudflare Access). */
+export type CuerpoDecision = Omit<DatosDecision, "operador">;
+
+/** Un reporte ciudadano de SoSafe ya limpio (GET /api/argos/sosafe). No está verificado. */
+export interface ReporteSosafe {
+  id: string;
+  tipo: string;
+  gravedad: Nivel;
+  lng: number;
+  lat: number;
+  reportado_en: string;
+  texto: string;
+  fuente: string;
+}
