@@ -54,7 +54,7 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 4. **Vitacura ya está dentro.** Antes de que el auto cruce, la central de Vitacura aparece en el mismo caso, con la ruta, el auto y el arma. **Hoy**, el móvil de Las Condes se detiene en el límite y el caso se pierde.
 5. *Opcional:* tras la confirmación, una voz le habla a la patrulla por radio: «Patrulla 3, corta en Kennedy con Alonso de Córdova» (D24).
 
-**Caso real de base:** el ejemplo de la frontera Las Condes–Vitacura que contó Lavín. **[POR VALIDAR]** buscando casos públicos parecidos en [#32](https://github.com/AndresSebad/hack-infra-future-26/issues/32).
+**Caso real de base:** el ejemplo de la frontera Las Condes–Vitacura que contó Lavín, más casos de prensa de huidas que cruzan comunas en el sector oriente ([02-caso-frontera.md](../research/02-caso-frontera.md)). Ojo: la prensa muestra móviles municipales que cruzan sin coordinación, no que se detengan en el límite.
 
 **Qué se necesita:** número de teléfono con el agente de ElevenLabs, orquestador mínimo (un incidente, sin vigías), panel de la vista del caso que se actualiza solo, incidente compartido entre centrales y unidades simuladas de las tres fuerzas. El detalle del orquestador está en [12-orquestador.md](12-orquestador.md).
 
