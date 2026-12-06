@@ -40,7 +40,7 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 6, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 8, `tools: ${nombres.join(", ")}`);
 check(tools.every((t: any) => t.title && t.annotations?.readOnlyHint === true), "todas con title y readOnlyHint");
 const panel = tools.find((t: any) => t.name === "mostrar_panel");
 check(panel?._meta?.ui?.resourceUri === "ui://leystop/panel.html", "mostrar_panel apunta al recurso UI");
@@ -68,6 +68,12 @@ check(desglose.delitos.length >= 20 && desglose.total > 0, `desglose ${desglose.
 
 const vista = await llamar("mostrar_panel", { comunas: ["Las Condes", "Vitacura"] });
 check(vista.structuredContent?.desglose?.delitos?.length > 0, "mostrar_panel trae serie y desglose");
+
+const daño = await llamar("daño_esperado", { comuna: "Las Condes" });
+check(daño.structuredContent?.daño > 0, `daño_esperado: ${daño.structuredContent?.daño} puntos en ${daño.structuredContent?.semanas} semanas`);
+
+const plan = await llamar("plan_despliegue", { comunas: ["Las Condes", "Vitacura"] });
+check(plan.structuredContent?.comunas?.length === 2, `plan: ${plan.structuredContent?.comunas?.map((c: any) => `${c.comuna}=${c.nuestro_plan}`).join(", ")}`);
 
 const error = await llamar("serie_semanal", { comunas: ["San"] });
 check(error.isError && /varias comunas/.test(error.content[0].text), `nombre ambiguo: "${error.content[0].text.slice(0, 70)}…"`);

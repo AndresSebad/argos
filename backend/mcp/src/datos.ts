@@ -225,6 +225,32 @@ export class Datos {
     return results;
   }
 
+  /** Casos por delito y semana de una comuna, en orden ascendente. */
+  async desglosePorSemana(
+    comunaId: number,
+    desde?: number,
+    hasta?: number,
+  ): Promise<{ semana_id: number; delito: string; casos: number }[]> {
+    const condiciones = ["comuna_id = ?"];
+    const valores: unknown[] = [comunaId];
+    if (desde != null) {
+      condiciones.push("semana_id >= ?");
+      valores.push(desde);
+    }
+    if (hasta != null) {
+      condiciones.push("semana_id <= ?");
+      valores.push(hasta);
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT semana_id, delito, casos FROM delitos_semana
+         WHERE ${condiciones.join(" AND ")} ORDER BY semana_id, delito`,
+      )
+      .bind(...valores)
+      .all<{ semana_id: number; delito: string; casos: number | null }>();
+    return results.map((r) => ({ semana_id: r.semana_id, delito: r.delito, casos: r.casos ?? 0 }));
+  }
+
   async desglose(
     comunaId: number,
     semanaId: number,

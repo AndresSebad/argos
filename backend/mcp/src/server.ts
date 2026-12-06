@@ -8,6 +8,7 @@ import { z } from "zod";
 // Lo genera `bun run build:ui` (vite + singlefile).
 import panelHtml from "../dist-ui/panel.html";
 import { DatoNoEncontrado, Datos, FUENTE, type Semana, variacion } from "./datos";
+import { dañoEsperado, planDespliegue } from "./prevencion";
 
 export interface Env {
   DB: D1Database;
@@ -252,6 +253,86 @@ export function crearServidor(env: Env): McpServer {
         semana_id: semana.id,
         total: filas.reduce((suma, f) => suma + (f.casos ?? 0), 0),
         delitos: filas.map((f) => ({ ...f, variacion_pct: variacion(f.casos, f.casos_anno_anterior) })),
+        fuente: FUENTE,
+      };
+    }),
+  );
+
+  server.registerTool(
+    "daño_esperado",
+    {
+      title: "Daño esperado por comuna",
+      description:
+        "Calcula el daño esperado de una comuna: casos ponderados por gravedad (4 niveles) y recencia " +
+        "(media vida 2 semanas). Devuelve el total y el desglose por delito.",
+      inputSchema: {
+        comuna: z.string().min(1).describe("Nombre o id de la comuna."),
+        ultimas: ultimasSchema,
+      },
+      annotations: SOLO_LECTURA,
+    },
+    seguro(async (args: { comuna: string; ultimas?: number }) => {
+      const comuna = await datos.resolverComuna(args.comuna);
+      const daño = await dañoEsperado(datos, comuna, args.ultimas ?? 12);
+      return {
+        comuna: daño.comuna,
+        comuna_id: daño.comuna_id,
+        region: daño.region,
+        semanas: daño.semanas,
+        casos: daño.casos,
+        daño: Math.round(daño.daño * 10) / 10,
+        por_delito: daño.por_delito.map((f) => ({
+          delito: f.delito,
+          casos: f.casos,
+          gravedad: f.gravedad,
+          puntos: Math.round(f.puntos * 10) / 10,
+        })),
+        fuente: FUENTE,
+      };
+    }),
+  );
+
+  server.registerTool(
+    "plan_despliegue",
+    {
+      title: "Plan de despliegue",
+      description:
+        "Asigna N personas a comunas según el daño esperado (gravedad × frecuencia × recencia), " +
+        "comparado con el reparto actual (por cantidad de casos). Devuelve el plan, el reparto actual " +
+        "y la cobertura de ambos.",
+      inputSchema: {
+        comunas: comunasSchema,
+        personas: z
+          .number()
+          .int()
+          .min(1)
+          .max(500)
+          .optional()
+          .describe("Personas disponibles en el turno (default 120)."),
+        ultimas: ultimasSchema,
+      },
+      annotations: SOLO_LECTURA,
+    },
+    seguro(async (args: { comunas: string[]; personas?: number; ultimas?: number }) => {
+      const personas = args.personas ?? 120;
+      const comunas = await Promise.all(args.comunas.map((c) => datos.resolverComuna(c)));
+      const plan = await planDespliegue(datos, comunas, personas, args.ultimas ?? 12);
+      return {
+        personas,
+        ultimas: args.ultimas ?? 12,
+        comunas: plan.map((c) => ({
+          comuna: c.comuna,
+          comuna_id: c.comuna_id,
+          region: c.region,
+          casos: c.casos,
+          daño: Math.round(c.daño * 10) / 10,
+          reparto_actual: c.reparto_actual,
+          nuestro_plan: c.nuestro_plan,
+          cobertura_actual: Math.round(c.cobertura_actual * 1000) / 1000,
+          cobertura_nuestro: Math.round(c.cobertura_nuestro * 1000) / 1000,
+        })),
+        total_casos: plan.reduce((s, c) => s + c.casos, 0),
+        total_daño: Math.round(plan.reduce((s, c) => s + c.daño, 0) * 10) / 10,
         fuente: FUENTE,
       };
     }),
