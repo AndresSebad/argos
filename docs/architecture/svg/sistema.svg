@@ -90,8 +90,8 @@
   <text x="406" y="515" class="body">Casos corroborados</text>
 
   <rect x="388" y="550" width="236" height="51" class="box"/>
-  <text x="406" y="582" class="name">D1 · sosafe</text>
-  <text x="609" y="581" text-anchor="end" class="body">MCP y web</text>
+  <text x="406" y="573" class="name">D1 · sosafe</text>
+  <text x="406" y="594" class="body">Consultas de MCP y web</text>
 
   <rect x="724" y="480" width="424" height="121" class="box"/>
   <text x="744" y="514" class="name">Modelos</text>
