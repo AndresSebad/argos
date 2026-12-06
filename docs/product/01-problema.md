@@ -23,7 +23,7 @@ El **después** del delito (investigación, seguimiento judicial, atención a la
 ## Por qué ahora
 
 - **Hay voluntad política de coordinarse.** Según Lavín, el recelo entre Carabineros y Seguridad Ciudadana empezó a ceder, pero no existe la herramienta que haga la coordinación fácil.
-- **Las redes sociales son la primera fuente de reportes ciudadanos.** Ya tenemos fuentes funcionando (TikTok, Instagram, Facebook, X, Google Maps) para medir la cifra negra.
+- **Las redes sociales son la primera fuente de reportes ciudadanos.** Ya tenemos fuentes funcionando (TikTok, Instagram, Facebook, X, Google Maps) para medir la cifra negra. En vivo, de treg solo se usa X (D24).
 - **Los agentes de IA ya pueden escuchar, resumir y proponer acciones en segundos**, lo que hace posible coordinar en vivo a varias fuerzas.
 - **La Ley 21.719** (vigente desde diciembre de 2026) obliga a tratar bien los datos personales desde el principio: es buen momento para diseñar algo que cumpla por diseño.
 
@@ -33,5 +33,5 @@ El **después** del delito (investigación, seguimiento judicial, atención a la
 
 - **Cobertura ponderada por gravedad:** qué parte del daño esperado de la comuna queda cubierta por el plan de patrullaje, comparado con el reparto actual por cantidad de denuncias. *(P1)*
 - **Tiempo de respuesta:** minutos desde el primer aviso hasta que llega la unidad más cercana, sin importar de qué fuerza sea. *(P2)*
-- **Traspasos entre jurisdicciones:** porcentaje de incidentes que cruzan un límite comunal y que otra fuerza toma a tiempo. *(P2)*
+- **Coordinación entre jurisdicciones:** porcentaje de incidentes que cruzan un límite comunal en que la central vecina ya está en el incidente compartido antes del cruce. *(P2)*
 - **Cifra negra capturada:** cantidad de hechos que el sistema detecta y que no tienen denuncia formal. *(P3)*

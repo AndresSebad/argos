@@ -3,14 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:ui": "PANEL=mapa vite build && PANEL=incidentes vite build && PANEL=caso vite build",
+    "build:ui": "PANEL=mapa vite build && PANEL=incidentes vite build && PANEL=caso vite build && PANEL=patrullas vite build",
     "dev": "bun run build:ui && wrangler dev --port 8788",
     "deploy": "bun run build:ui && wrangler deploy",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui && tsc --noEmit -p test/host && tsc --noEmit -p test/vitrina",
     "host": "vite --config test/host/vite.config.ts",
     "vitrina": "vite --config test/vitrina/vite.config.ts",
     "vitrina:grabar": "bun test/vitrina/grabar.ts",
-    "smoke": "bun test/smoke.ts"
+    "smoke": "bun test/smoke.ts",
+    "rutas:grabar": "bun scripts/grabar-durante.ts"
   },
   "dependencies": {
     "@mapbox/vector-tile": "2.0.5",

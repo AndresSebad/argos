@@ -40,11 +40,14 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 17, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 26, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
+// Las únicas que cambian algo: la alerta simulada, la decisión del operador, el replay de demo,
+// la llamada al denunciante y las dos tools que mueven el mundo vivo.
+const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay", "llamar_denunciante", "mover_patrulla", "reiniciar_mundo"]);
 check(
-  tools.every((t: any) => t.title && t.annotations?.readOnlyHint === (t.name !== "enviar_alerta")),
-  "todas con title; solo enviar_alerta no es de solo lectura",
+  tools.every((t: any) => t.title && t.annotations?.readOnlyHint === !ESCRITURA.has(t.name)),
+  `todas con title; solo ${[...ESCRITURA].join(", ")} no son de solo lectura`,
 );
 // Las URI de los paneles llevan una huella del HTML (ui://leystop/mapa-<huella>.html).
 const uriDe = (nombre: string) => tools.find((t: any) => t.name === nombre)?._meta?.ui?.resourceUri as string | undefined;
@@ -55,8 +58,10 @@ check(/^ui:\/\/leystop\/incidentes-[0-9a-f]{8}\.html$/.test(URI_INCIDENTES ?? ""
 const URI_CASO = uriDe("replay_incidente");
 check(uriDe("ver_ciudad") === URI_INCIDENTES, "ver_ciudad abre la tarjeta de incidentes");
 check(/^ui:\/\/leystop\/caso-[0-9a-f]{8}\.html$/.test(URI_CASO ?? ""), `replay_incidente abre la tarjeta del caso (${URI_CASO})`);
+const URI_PATRULLAS = uriDe("patrullas");
+check(/^ui:\/\/leystop\/patrullas-[0-9a-f]{8}\.html$/.test(URI_PATRULLAS ?? ""), `patrullas abre el panel de patrullas (${URI_PATRULLAS})`);
 const { resources } = await rpc("resources/list");
-check([URI_MAPA, URI_INCIDENTES, URI_CASO].every((u) => resources.some((r: any) => r.uri === u)), "resources/list publica las mismas URI");
+check([URI_MAPA, URI_INCIDENTES, URI_CASO, URI_PATRULLAS].every((u) => resources.some((r: any) => r.uri === u)), "resources/list publica las mismas URI");
 
 const recurso = await rpc("resources/read", { uri: URI_MAPA });
 const html = recurso.contents[0];
@@ -117,6 +122,8 @@ check(otraHuella.contents?.[0]?.text === recursoVivo.contents[0].text, "una huel
 check(/content="pk\./.test(recursoVivo.contents[0].text), `recurso incidentes: ${recursoVivo.contents[0].text.length} bytes`);
 const recursoCaso = await rpc("resources/read", { uri: URI_CASO });
 check(/content="pk\./.test(recursoCaso.contents[0].text) && recursoCaso.contents[0]._meta?.ui?.csp, `recurso caso: ${recursoCaso.contents[0].text.length} bytes`);
+const recursoPatrullas = await rpc("resources/read", { uri: URI_PATRULLAS });
+check(/content="pk\./.test(recursoPatrullas.contents[0].text) && recursoPatrullas.contents[0]._meta?.ui?.csp, `recurso patrullas: ${recursoPatrullas.contents[0].text.length} bytes`);
 
 const daño = await llamar("dano_esperado", { comuna: "Las Condes" });
 check(daño.structuredContent?.daño > 0, `dano_esperado: ${daño.structuredContent?.daño} puntos en ${daño.structuredContent?.semanas} semanas`);
@@ -169,5 +176,69 @@ check(enviada.structuredContent?.destinatarios?.length === 2, `enviar_alerta: ${
 
 const error = await llamar("serie_semanal", { comunas: ["San"] });
 check(error.isError && /varias comunas/.test(error.content[0].text), `nombre ambiguo: "${error.content[0].text.slice(0, 70)}…"`);
+
+// Palantir Santiago (hack-agents por service binding AGENTS).
+const sinConfirmarDecision = await llamar("decidir_propuesta", {
+  confirmado_por_operador: false,
+  central: "vitacura",
+  propuesta_id: "pro_x",
+  resultado: "aprobar",
+});
+check(sinConfirmarDecision.isError && /confirmación explícita/.test(sinConfirmarDecision.content[0].text), "decidir_propuesta sin confirmación no decide nada");
+const bandejaGeneral = await llamar("bandeja_central", { central: "vista general" });
+check(bandejaGeneral.isError && /no confirma nada/.test(bandejaGeneral.content[0].text), "la vista general no tiene bandeja");
+
+const sala = await llamar("estado_ciudad");
+if (sala.isError) {
+  // Sin hack-agents (dev local sin el Worker): el error debe decirlo claro.
+  check(/hack-agents/.test(sala.content[0].text), `estado_ciudad sin hack-agents: "${sala.content[0].text.slice(0, 80)}…"`);
+  const verSin = await llamar("ver_incidente");
+  check(verSin.isError && /hack-agents/.test(verSin.content[0].text), "ver_incidente sin hack-agents responde un error claro");
+} else {
+  const sc = sala.structuredContent;
+  check(sc.fuente?.nombre?.includes("hack-agents") && sc.simulado && sc.periodo, `estado_ciudad: ${sc.conteo.incidentes_activos} incidentes, ${sc.conteo.alertas_vigia} alertas (${sc.simulado.texto})`);
+  const rep = await llamar("iniciar_replay");
+  check(rep.isError ? /hack-agents/.test(rep.content[0].text) : rep.structuredContent?.simulado?.simulado === true, `iniciar_replay: ${rep.isError ? rep.content[0].text.slice(0, 80) : rep.structuredContent.replay.estado}`);
+  // D22: sin reloj. Avanza al siguiente evento y luego hasta una hora.
+  const av = await llamar("avanzar_replay");
+  check(
+    av.isError ? /hack-agents/.test(av.content[0].text) : av.structuredContent?.inyectados?.length > 0 && av.structuredContent?.simulado?.simulado === true,
+    `avanzar_replay: ${av.isError ? av.content[0].text.slice(0, 80) : `${av.structuredContent.inyectados.length} eventos, siguiente ${av.structuredContent.siguiente?.hora ?? "fin"}`}`,
+  );
+  const malaHora = await llamar("avanzar_replay", { hasta: "ayer" });
+  check(malaHora.isError, "avanzar_replay rechaza una hora que no es HH:MM:SS");
+  const bandeja = await llamar("bandeja_central", { central: "sc-vitacura" });
+  check(bandeja.isError ? /hack-agents/.test(bandeja.content[0].text) : bandeja.structuredContent?.central?.id === "municipal-13132", `bandeja_central Vitacura: ${bandeja.isError ? bandeja.content[0].text.slice(0, 80) : `${bandeja.structuredContent.total} pendientes`}`);
+  if (sc.incidentes_activos.length) {
+    const ver = await llamar("ver_incidente", { incidente: sc.incidentes_activos[0].id, central: "las condes" });
+    check(!ver.isError && ver.structuredContent?.bitacora && ver.structuredContent?.simulado, `ver_incidente ${sc.incidentes_activos[0].id}: ${ver.structuredContent?.bitacora?.total} eventos`);
+  }
+}
+
+// Patrullas del mundo vivo (T24): sin confirmación, mover no hace nada.
+const sinConfirmarMover = await llamar("mover_patrulla", {
+  confirmado_por_operador: false,
+  central: "las condes",
+  unidad: "lc-r1",
+});
+check(sinConfirmarMover.isError && /confirmación explícita/.test(sinConfirmarMover.content[0].text), "mover_patrulla sin confirmación no mueve nada");
+const sinConfirmarReiniciar = await llamar("reiniciar_mundo", { confirmado_por_operador: false });
+check(sinConfirmarReiniciar.isError && /confirmación explícita/.test(sinConfirmarReiniciar.content[0].text), "reiniciar_mundo sin confirmación no reinicia nada");
+
+const patrullas = await llamar("patrullas");
+if (patrullas.isError) {
+  check(/hack-agents/.test(patrullas.content[0].text), `patrullas sin hack-agents: "${patrullas.content[0].text.slice(0, 80)}…"`);
+} else {
+  const pt = patrullas.structuredContent;
+  check(
+    pt.total > 0 && pt.simulado?.simulado === true && pt.unidades.every((u: any) => u.simulado),
+    `patrullas: ${pt.total} unidades (${pt.en_ronda} en ronda, ${pt.con_mision} con misión), ${pt.fuente?.nombre ?? "sin fuente"}`,
+  );
+  const conCentral = await llamar("patrullas", { central: "las condes" });
+  check(
+    !conCentral.isError && conCentral.structuredContent?.unidades?.every((u: any) => u.central === "municipal-13114"),
+    `patrullas filtrada por central: ${conCentral.structuredContent?.total ?? "?"} unidades de Las Condes`,
+  );
+}
 
 console.log("\nTodo bien.");

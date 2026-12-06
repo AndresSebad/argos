@@ -1,0 +1,140 @@
+// Patrulla más cercana a un crimen (D29, D16; #38). El agente propone, la persona decide.
+//
+// Con las posiciones actuales de los móviles (CentralAgent.unidades(), mundo vivo de #37) y la
+// matriz de tiempos del cliente de rutas (D20: Mapbox o fixtures), elige el móvil disponible
+// con menor ETA al lugar del crimen y arma UNA Propuesta normal para la central dueña. Al
+// confirmarla, CentralAgent.decidirPropuesta despacha el móvil con su misión (asignarMision).
+//
+// Si el playbook ya propone ese móvil en el incidente, no se duplica: se devuelve la suya.
+// Puro salvo el cliente de rutas, que se inyecta.
+
+import { CONFIG } from "../config";
+import type { Propuesta, Punto, RolUnidad, TipoAccion, Unidad } from "../contrato";
+import { idDeterminista } from "../ids";
+import { conParametros, distanciaM, FUENTE_RUTAS, rolesPermitidos, type ClienteRutas } from "../tactico";
+import { parametrosDeConfig } from "../tactico";
+
+/** Marca de las propuestas de este módulo (va al inicio del motivo). */
+export const MARCA_CERCANA = "Patrulla más cercana";
+
+/** Velocidad supuesta de un móvil en emergencia si no hay matriz (km/h) y factor de calle. Simulado. */
+const ESTIMACION = { velocidad_kmh: 35, factor_calle: 1.4 } as const;
+
+export interface EtaUnidad {
+  unidad: Unidad;
+  eta_s: number;
+  /** "matriz": tiempos por calle del cliente de rutas. "estimada": distancia recta × factor. */
+  fuente: "matriz" | "estimada";
+}
+
+/** ETA de cada unidad al punto. Sin matriz (o sin fixture), una estimación por distancia. */
+export async function etasAlPunto(cliente: ClienteRutas, unidades: readonly Unidad[], destino: Punto): Promise<EtaUnidad[]> {
+  if (!unidades.length) return [];
+  const d: number[] = [destino.lon, destino.lat];
+  let segundos: (number | null)[] | null = null;
+  try {
+    const r = await cliente.matriz(unidades.map((u) => [u.lon, u.lat]), [d]);
+    if (r.ok) segundos = r.segundos.map((fila) => fila[0] ?? null);
+  } catch {
+    segundos = null;
+  }
+  return unidades.map((u, i) => {
+    const s = segundos?.[i];
+    if (s !== null && s !== undefined && s >= 0) return { unidad: u, eta_s: Math.round(s), fuente: "matriz" as const };
+    const m = distanciaM([u.lon, u.lat], d) * ESTIMACION.factor_calle;
+    return { unidad: u, eta_s: Math.round(m / (ESTIMACION.velocidad_kmh / 3.6)), fuente: "estimada" as const };
+  });
+}
+
+/** Rol y acción según la fuerza y el arma: interceptar (cortar) si se puede; si no, seguir o el primero permitido. */
+export function rolPara(u: Pick<Unidad, "fuerza">, arma: boolean | null): { rol: RolUnidad; accion: TipoAccion } | null {
+  const roles = rolesPermitidos(u.fuerza, arma, conParametros(parametrosDeConfig()));
+  if (!roles.length) return null;
+  const rol: RolUnidad = roles.includes("interceptar") ? "interceptar" : roles.includes("seguir") ? "seguir" : roles[0];
+  return { rol, accion: rol === "interceptar" ? "ruta.cortar" : "unidad.despachar" };
+}
+
+export interface EntradaCercana {
+  incidente: { id: string; version: number; arma: boolean | null; simulada: boolean };
+  /** Lugar del crimen. */
+  destino: Punto & { nombre: string | null };
+  unidades: readonly Unidad[];
+  /** Propuestas que ya tiene el incidente (del playbook o de antes). */
+  propuestas: readonly Propuesta[];
+  evidencia: string[];
+  ahora: string;
+  cliente: ClienteRutas;
+  plazo_s?: number;
+}
+
+export type ResultadoCercana =
+  | { accion: "proponer"; propuesta: Propuesta; eta: EtaUnidad }
+  /** El playbook (o una propuesta anterior) ya pide ese móvil: no se duplica. */
+  | { accion: "ya_propuesta"; propuesta_id: string; eta: EtaUnidad }
+  | { accion: "sin_unidad"; texto: string };
+
+/** Veces que se vuelve a proponer si un plan nuevo venció la anterior. */
+const MAX_INTENTOS = 3;
+
+const VIGENTE = new Set<Propuesta["estado"]>(["pendiente", "confirmada"]);
+
+/**
+ * La propuesta para el móvil disponible con menor ETA al crimen. Una sola por incidente: si ya
+ * hay una propuesta vigente (pendiente o confirmada) sobre ese móvil, o una nuestra que el
+ * operador cambió, no se propone otra.
+ */
+export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCercana> {
+  const candidatas = e.unidades.filter((u) => u.estado === "disponible" && rolPara(u, e.incidente.arma));
+  const etas = (await etasAlPunto(e.cliente, candidatas, e.destino)).sort(
+    (a, b) => a.eta_s - b.eta_s || (a.unidad.id < b.unidad.id ? -1 : 1),
+  );
+  const mejor = etas[0];
+  if (!mejor) return { accion: "sin_unidad", texto: "No hay móviles disponibles con un rol permitido para este crimen." };
+
+  const previa = e.propuestas.find(
+    (p) =>
+      (p.unidad === mejor.unidad.id && VIGENTE.has(p.estado)) ||
+      (p.motivo.startsWith(MARCA_CERCANA) && (VIGENTE.has(p.estado) || p.estado === "cambiada")),
+  );
+  if (previa) return { accion: "ya_propuesta", propuesta_id: previa.id, eta: mejor };
+
+  const intento = e.propuestas.filter((p) => p.motivo.startsWith(MARCA_CERCANA)).length;
+  if (intento >= MAX_INTENTOS) return { accion: "sin_unidad", texto: `Ya se propuso la patrulla más cercana ${intento} veces.` };
+  const { rol, accion } = rolPara(mejor.unidad, e.incidente.arma)!;
+  const plazo_s = e.plazo_s ?? 180;
+  const minutos = Math.max(1, Math.round(mejor.eta_s / 60));
+  const fuente = mejor.fuente === "matriz" ? FUENTE_RUTAS : "estimación por distancia (sin matriz)";
+  return {
+    accion: "proponer",
+    eta: mejor,
+    propuesta: {
+      id: await idDeterminista("pro", `${e.incidente.id}:cercana:${mejor.unidad.id}:${intento}`),
+      incidente_id: e.incidente.id,
+      central: mejor.unidad.central,
+      unidad: mejor.unidad.id,
+      rol,
+      destino: e.destino,
+      ruta: [],
+      eta: mejor.eta_s,
+      margen: null,
+      motivo:
+        `${MARCA_CERCANA}: ${mejor.unidad.id} llega en ~${minutos} min al lugar del crimen (ETA: ${fuente}). ` +
+        `Simulado. Confírmalo o cámbialo: nada sale sin tu decisión.`,
+      evidencia: e.evidencia,
+      accion,
+      autonomia: "aprobacion",
+      estado: "pendiente",
+      version_plan: e.incidente.version,
+      creada_en: e.ahora,
+      vence_en: new Date(Date.parse(e.ahora) + plazo_s * 1000).toISOString(),
+      simulada: e.incidente.simulada,
+    },
+  };
+}
+
+/** Plazo de aprobación en segundos (CONFIG.aprobacion.plazo, "3 minutes"). */
+export function plazoAprobacionS(): number {
+  const m = /^(\d+)\s*(second|minute|hour)s?$/.exec(CONFIG.aprobacion.plazo);
+  if (!m) return 180;
+  return Number(m[1]) * (m[2] === "second" ? 1 : m[2] === "minute" ? 60 : 3600);
+}

@@ -36,7 +36,7 @@ El motor es la máquina que alimenta las dos fases de la demo (antes y durante).
 
 Lo único que las dos fases comparten. Su trabajo:
 
-- **Ingestar** datos de las fuentes existentes (TikTok/Instagram/Facebook/X vía treg, Google Maps, CMF, CSIRT, Fiscalía, Transporte, Autoseguro).
+- **Ingestar** datos de las fuentes existentes (X vía treg, Google Maps, CMF, CSIRT, Fiscalía, Transporte, Autoseguro). En vivo, de treg solo se usa X (D31): TikTok, Instagram y Facebook existen como fuentes, pero quedan fuera.
 - **Consolidar** cada fuente en un hecho: tipo, gravedad, fuente, si fue denunciado, lugar y hora.
 - **Clasificar** cada hecho: tipo de delito, gravedad, presencia de armas. Hoy es un stub; luego es LLM.
 - **Resultar**: la base de hechos — la única fuente de verdad para ambas partes.
@@ -53,7 +53,7 @@ Lo único que las dos fases comparten. Su trabajo:
 
 - **Pregunta que responde:** *"¿quién va y quién lo sigue si cruza a otra comuna?"*
 - **Entrada:** un incidente (texto/audio transcrito) + posiciones de unidades de todas las fuerzas + mapa.
-- **Salida:** extracción (qué pasó, dónde, hacia dónde, vehículo, arma) + propuesta (unidad más cercana, quién corta la ruta, a quién traspasar el caso) + alerta compartida + estado del replay.
+- **Salida:** extracción (qué pasó, dónde, hacia dónde, vehículo, arma) + propuesta (unidad más cercana, quién corta la ruta, qué central vecina sumar al incidente) + incidente compartido + estado del replay.
 - **Frecuencia:** *por evento* — en segundos, cuando entra el incidente. No hay schedule.
 - **Lo que no hace:** no despacha solo. El operador confirma o cambia la propuesta.
 - **Cómo está hecho (MCP):** el modelo del host extrae el incidente del texto; `proponer_respuesta` predice la ruta por el corredor de huida (40 km/h, distancia por calles = 1,3 × línea recta), detecta el cruce de comuna y elige unidades: la municipal más cercana sigue (a distancia si hay arma), Carabineros corta la ruta donde alcanza a llegar antes que el vehículo, y una unidad de la comuna vecina espera en el cruce. `enviar_alerta` exige `confirmado_por_operador: true`. Escenario simulado en `backend/mcp/src/escenario.ts`.

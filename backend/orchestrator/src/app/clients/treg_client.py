@@ -5,6 +5,7 @@ Cada herramienta se llama con POST/GET https://treg.to/call/<tool-id>. Las herra
 proveedor tal cual. Catálogo: https://treg.to/catalog/search?q=<tarea>
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 import httpx
@@ -16,12 +17,44 @@ from app.core.logger import logger
 BASE_URL = "https://treg.to"
 # Tope por llamada en USD: si un proveedor falla, treg prueba el siguiente hasta este monto
 MAX_COST_PER_CALL = "0.05"
+# Encabezados de ruteo que el llamador (p. ej. hack-agents) puede pasar a treg
+WATERFALL_HEADER = "X-Treg-Route-Waterfall"
+MAX_COST_HEADER = "X-Treg-Route-Max-Cost"
+
+
+def route_headers(headers: Mapping[str, str]) -> dict[str, str]:
+    """Encabezados de ruteo válidos que vienen del llamador.
+
+    - X-Treg-Route-Waterfall: "0" o "1". Con "0" treg no prueba el proveedor siguiente.
+    - X-Treg-Route-Max-Cost: un monto en USD. Solo puede bajar el tope, nunca subirlo.
+
+    Un valor inválido se ignora y queda el comportamiento de siempre.
+    """
+    lower = {key.lower(): value for key, value in headers.items()}
+    route: dict[str, str] = {}
+    waterfall = lower.get(WATERFALL_HEADER.lower(), "").strip()
+    if waterfall in {"0", "1"}:
+        route[WATERFALL_HEADER] = waterfall
+    try:
+        max_cost = float(lower.get(MAX_COST_HEADER.lower(), ""))
+    except ValueError:
+        max_cost = None
+    if max_cost is not None and 0 < max_cost <= float(MAX_COST_PER_CALL):
+        route[MAX_COST_HEADER] = f"{max_cost:g}"
+    return route
 
 
 class TregClient:
-    def __init__(self, http: httpx.AsyncClient, settings: Settings) -> None:
+    def __init__(
+        self,
+        http: httpx.AsyncClient,
+        settings: Settings,
+        route: Mapping[str, str] | None = None,
+    ) -> None:
         self._http = http
         self._settings = settings
+        # Encabezados de ruteo ya validados con route_headers()
+        self._route = dict(route or {})
 
     async def call(
         self,
@@ -36,7 +69,8 @@ class TregClient:
 
         headers = {
             "X-Treg-Token": self._settings.treg_token,
-            "X-Treg-Route-Max-Cost": MAX_COST_PER_CALL,
+            MAX_COST_HEADER: MAX_COST_PER_CALL,
+            **self._route,
         }
         try:
             response = await self._http.request(

@@ -1,0 +1,1140 @@
+// Ontología y contrato con el front. Fuente: docs/product/12-orquestador.md, secciones
+// "Ontología" y "Contrato con el front". Si cambias un tipo aquí, cambia el doc y avisa al
+// front: el replay y el modo en vivo usan este mismo contrato.
+//
+// Convenciones:
+// - Fechas: string ISO 8601 con zona (ej. "2026-12-06T21:04:00-03:00"). En replay, hora simulada.
+// - Coordenadas: orden GeoJSON [lon, lat]. Los objetos con `lat` y `lon` sueltos usan grados.
+// - Tiempos (eta, margen): segundos. Distancias: metros. Velocidad: km/h.
+// - Probabilidades y confianza: 0 a 1.
+// - Todo lo simulado lleva `simulada: true`, y el front lo marca en pantalla.
+// - Sin RUT, teléfonos ni nombres de privados. El foco es territorial.
+
+import { z } from "zod";
+
+// ─── Territorio y geometría ──────────────────────────────────────────────────
+
+/** Código único territorial de la comuna (CUT), como texto. Ej. "13114" = Las Condes. */
+export type CodigoComuna = string;
+
+export interface Comuna {
+  codigo: CodigoComuna;
+  nombre: string;
+}
+
+/**
+ * [lon, lat], orden GeoJSON. Siempre 2 números. Es number[] y no una tupla porque los stubs
+ * RPC de Durable Objects convierten las tuplas en arreglos y el tipo dejaría de calzar.
+ */
+export type Coordenada = number[];
+/** Línea de coordenadas en orden de recorrido. */
+export type Polilinea = Coordenada[];
+/** Polígono GeoJSON: anillo exterior primero y luego los huecos. */
+export type Poligono = Coordenada[][];
+
+export interface Punto {
+  lat: number;
+  lon: number;
+}
+
+// ─── Fuerzas, centrales y actores ────────────────────────────────────────────
+
+export type TipoFuerza = "seguridad_municipal" | "carabineros" | "pdi";
+
+/** Una fuerza. La seguridad municipal tiene comuna; Carabineros y PDI no tienen límite comunal. */
+export interface Fuerza {
+  tipo: TipoFuerza;
+  comuna: CodigoComuna | null;
+}
+
+/**
+ * ID de una central. Convención (ver src/ids.ts):
+ * - "municipal-<codigo>" para la seguridad municipal de una comuna (ej. "municipal-13114")
+ * - "carabineros", "pdi"
+ * - "samu": solo recibe avisos (el playbook Disparos avisa al SAMU)
+ * - "general" para la vista general (mando metropolitano: ve todo, no confirma nada)
+ * Es también el nombre del CentralAgent.
+ */
+export type CentralId = string;
+
+export type TipoCentral = "municipal" | "carabineros" | "pdi" | "samu" | "general";
+
+/** La central de monitoreo de una fuerza. Un incidente puede tener varias. */
+export interface Central {
+  id: CentralId;
+  tipo: TipoCentral;
+  nombre: string;
+  fuerza: Fuerza | null;
+  comuna: CodigoComuna | null;
+}
+
+/**
+ * Nivel de autonomía de una acción (tabla "Niveles de autonomía"):
+ * - "solo": el sistema la hace solo (investigar, actualizar el incidente).
+ * - "no_confirmado": el sistema la hace sin pedir permiso, con la marca "no confirmado".
+ * - "aprobacion": solo una persona, en su propia central.
+ * - "humano": la hizo una persona.
+ */
+export type NivelAutonomia = "solo" | "no_confirmado" | "aprobacion" | "humano";
+
+/**
+ * Rol de quien produce un evento. Libre para especialistas ("especialista:patente").
+ * Valores fijos: orquestador, vigia, ingesta, copiloto, supervisor, playbook, tactico,
+ * replay, operador.
+ */
+export type RolActor = string;
+
+export interface Actor {
+  tipo: "agente" | "humano";
+  rol: RolActor;
+  /** Central desde la que actúa (operador o copiloto). Null si es del sistema. */
+  central: CentralId | null;
+  autonomia: NivelAutonomia;
+}
+
+// ─── Clasificación ───────────────────────────────────────────────────────────
+
+/** Tipos de incidente. Jev elige uno (Choice). Cada tipo tiene su playbook. */
+export const TIPOS_INCIDENTE = [
+  "robo_vehiculo", // portonazo, encerrona, robo de auto
+  "robo_telefono",
+  "disparos",
+  "secuestro",
+  "robo_sin_urgencia",
+  "nino_perdido",
+  "otro",
+] as const;
+export type TipoIncidente = (typeof TIPOS_INCIDENTE)[number];
+
+/** Playbooks: uno por tipo de incidente, más "banda" (serie de incidentes). */
+export type TipoPlaybook = TipoIncidente | "banda";
+
+/**
+ * Gravedad 1 a 5 (Jev Score), la misma escala provisional del ingest.
+ * POR DEFINIR D11: hoy conviven dos escalas; esta sigue a backend/ingest.
+ */
+export type Gravedad = 1 | 2 | 3 | 4 | 5;
+
+/** Prioridad del playbook (tabla "Playbooks y agentes especialistas"). */
+export type Prioridad = "baja" | "media" | "alta" | "critica" | "maxima" | "serie";
+
+/** Lo que Jev respondió sobre una señal. Cada valor trae su probabilidad. */
+export interface ClasificacionJev {
+  /** Noul: "¿describe un hecho delictual reciente?". */
+  es_delito: number;
+  tipo: TipoIncidente | null;
+  tipo_p: number | null;
+  gravedad: Gravedad | null;
+  gravedad_p: number | null;
+  /** Noul: "¿hay un arma?". */
+  arma_p: number | null;
+  /** De dónde salió: Jev, la caché del replay o las reglas de respaldo. */
+  origen: OrigenRespuesta;
+}
+
+/** De dónde salió una respuesta de un servicio externo. */
+export type OrigenRespuesta = "red" | "cache" | "fallback";
+
+// ─── Datos del hecho ─────────────────────────────────────────────────────────
+
+/** Descripción de un vehículo. En lo simulado, la patente es ficticia. */
+export interface Vehiculo {
+  marca_modelo: string | null;
+  color: string | null;
+  patente: string | null;
+  descripcion: string | null;
+}
+
+export type DireccionHuida =
+  | "norte"
+  | "sur"
+  | "oriente"
+  | "poniente"
+  | "nororiente"
+  | "norponiente"
+  | "suroriente"
+  | "surponiente"
+  | "desconocido";
+
+export interface Huida {
+  direccion: DireccionHuida;
+  /** Texto del lugar tal como se dijo ("Av. Kennedy al poniente"). */
+  punto: string | null;
+  lat: number | null;
+  lon: number | null;
+  hora: string | null;
+}
+
+/**
+ * Lo que el LLM extrae del texto libre (copiloto o especialista). Jev no extrae texto.
+ * Si un dato no se menciona, va null y su nombre en `incertidumbre`. No se inventa.
+ */
+export interface DatosExtraidos {
+  tipo: TipoIncidente | null;
+  arma: boolean | null;
+  vehiculo: Vehiculo | null;
+  ocupantes: number | null;
+  huida: Huida | null;
+  /** Lugar del hecho tal como se dijo. La comuna la decide el perfil de zona, no el LLM. */
+  lugar: string | null;
+  incertidumbre: string[];
+}
+
+// ─── Señal ───────────────────────────────────────────────────────────────────
+
+/** Por dónde entró la señal: alguien avisa (llamada) o el sistema mira (monitoreo). */
+export type Puerta = "llamada" | "monitoreo";
+
+/** Un dato que entra por una puerta. */
+export interface Senal {
+  id: string;
+  puerta: Puerta;
+  /** Fuente: "llamada", "x", "fiscalia", "transporte"... De treg solo se usa X (D31). */
+  fuente: string;
+  url: string | null;
+  /** Extracto del texto. Sin RUT, teléfonos ni nombres de privados. */
+  extracto: string;
+  /** Comuna reconocida con los perfiles de zona. Null si no se pudo decidir. */
+  comuna: CodigoComuna | null;
+  /** Si `comuna` es null: las comunas posibles según los hitos del texto. Si no, []. */
+  comunas_posibles: CodigoComuna[];
+  lat: number | null;
+  lon: number | null;
+  /** Hora del hecho (no la de publicación). Null si el texto no la dice. */
+  ocurrio_en: string | null;
+  recibida_en: string;
+  /** Qué tan seguros estamos de que es verdad antes de verificarla (0 a 1). */
+  confianza: number;
+  /**
+   * Eco de fuente: ID de la primera señal con el mismo relato. Una copia lleva el ID del
+   * original; una señal original lleva su propio ID. Dos señales son independientes si
+   * tienen distinta `fuente_raiz`.
+   */
+  fuente_raiz: string;
+  clasificacion: ClasificacionJev | null;
+  /** Datos que extrajo el LLM (llamada) o que trae la fuente. */
+  datos: DatosExtraidos | null;
+  simulada: boolean;
+}
+
+/** Mensaje de la Queue "senales". */
+export interface MensajeSenales {
+  senal: Senal;
+  /** "voz": crimen de la llamada (D29, vía hack-mcp). "mundo": avistamiento en terreno simulado. */
+  origen: "ingesta" | "copiloto" | "replay" | "voz" | "mundo";
+}
+
+// ─── Incidente ───────────────────────────────────────────────────────────────
+
+export type EstadoIncidente = "abierto" | "cerrado";
+
+/** Una central sumada al incidente compartido. Nunca hay "traspaso": todas ven lo mismo. */
+export interface CentralSumada {
+  central: CentralId;
+  motivo: string;
+  sumada_en: string;
+  /** true si la sumó el sistema sin confirmación ("un incidente puede entrar a tu comuna"). */
+  no_confirmado: boolean;
+  /** IDs de las unidades de esa central asignadas al incidente. */
+  unidades: string[];
+}
+
+/** Por campo del incidente: IDs de las señales y hallazgos que respaldan el dato. */
+export type Procedencia = Partial<Record<CampoIncidente, string[]>>;
+
+export type CampoIncidente =
+  | "tipo"
+  | "gravedad"
+  | "arma"
+  | "vehiculo"
+  | "huida"
+  | "comuna_actual"
+  | "ruta_probable";
+
+/** Un hecho en curso, con sus señales unidas. Un incidente, un expediente. */
+export interface Incidente {
+  id: string;
+  /** Sube con cada cambio. Las decisiones dicen sobre qué versión se tomaron. */
+  version: number;
+  estado: EstadoIncidente;
+  tipo: TipoIncidente | null;
+  gravedad: Gravedad | null;
+  prioridad: Prioridad | null;
+  arma: boolean | null;
+  vehiculo: Vehiculo | null;
+  huida: Huida | null;
+  comuna_actual: CodigoComuna | null;
+  ruta_probable: Polilinea | null;
+  /** IDs de las señales unidas, en orden de llegada. */
+  senales: string[];
+  procedencia: Procedencia;
+  centrales: CentralSumada[];
+  /** Puerta de la primera señal: decide si los avisos automáticos están permitidos. */
+  origen: Puerta;
+  /** Cuántas `fuente_raiz` distintas tiene. */
+  fuentes_independientes: number;
+  /**
+   * P de Jev de que el hecho es real: combina sus fuentes independientes (src/autonomia.ts).
+   * Decide el nivel de autonomía (D16). Sin dato, el supervisor pide revisión humana.
+   */
+  confianza?: number;
+  abierto_en: string;
+  actualizado_en: string;
+  cerrado_en: string | null;
+  /** ID de la instancia de PlaybookWorkflow. */
+  playbook_id: string | null;
+  simulada: boolean;
+}
+
+/** Fila del índice de incidentes abiertos del orquestador (lo que necesita la regla de unión). */
+export interface ResumenIncidente {
+  id: string;
+  version: number;
+  estado: EstadoIncidente;
+  tipo: TipoIncidente | null;
+  gravedad: Gravedad | null;
+  prioridad: Prioridad | null;
+  arma: boolean | null;
+  vehiculo: Vehiculo | null;
+  comuna_actual: CodigoComuna | null;
+  /** Último punto conocido. */
+  lat: number | null;
+  lon: number | null;
+  ruta_probable: Polilinea | null;
+  /**
+   * Rutas probables del último plan, con la hora en que el auto parte. La regla de unión (D18)
+   * ubica al auto en cada una a la hora de la señal. Vacío o ausente: aún no hay plan.
+   */
+  rutas_probables?: RutaEnResumen[];
+  /** Hora de la última señal unida. La ventana de la regla de unión cuenta desde aquí. */
+  ultima_senal_en: string;
+  centrales: CentralId[];
+  /** Unidades que piden los planes del incidente (para conflicto.recurso). */
+  unidades_pedidas: string[];
+  origen: Puerta;
+  fuentes_independientes: number;
+  simulada: boolean;
+}
+
+/** Una ruta probable en el índice del orquestador (lo que necesita la regla de unión). */
+export interface RutaEnResumen {
+  id: string;
+  polilinea: Polilinea;
+  probabilidad: number;
+  /** Hora en que el auto está en el primer punto (el último avistamiento del plan). */
+  desde: string;
+  /** Segundos del auto hasta el último punto. Null: se usa CONFIG.union.velocidad_ruta_kmh. */
+  duracion_s: number | null;
+}
+
+/** Por qué una señal se unió a un incidente. Visible en el incidente. */
+export interface RazonUnion {
+  ventana_ok: boolean;
+  distancia_ok: boolean;
+  tipo_ok: boolean;
+  /** Null si la señal no describe un vehículo. */
+  vehiculo_ok: boolean | null;
+  minutos: number | null;
+  distancia_m: number | null;
+  /**
+   * Contra qué se midió la distancia (D18): el ID de la ruta probable donde estaría el auto a
+   * la hora de la señal, o null si se midió al último punto. Ausente en razones antiguas.
+   */
+  ruta?: string | null;
+  /** Quién decidió: la regla o Jev como desempate. */
+  decidio: "regla" | "jev";
+  /** Noul "la señal describe el mismo hecho que el incidente". Null si no se preguntó. */
+  jev_p: number | null;
+  texto: string;
+}
+
+/** Un incidente cerrado o un dato histórico. Alimenta la prevención. */
+export interface Hecho {
+  id: string;
+  incidente_id: string | null;
+  tipo: TipoIncidente;
+  gravedad: Gravedad | null;
+  comuna: CodigoComuna;
+  lat: number | null;
+  lon: number | null;
+  ocurrio_en: string;
+  /** Solo lo corroborado pasa a hecho. */
+  fuentes: string[];
+  simulada: boolean;
+}
+
+// ─── Unidades y propuestas ───────────────────────────────────────────────────
+
+export type EstadoUnidad = "disponible" | "asignada" | "en_ruta" | "ocupada" | "fuera_de_servicio";
+
+/** Un móvil o una patrulla de una fuerza. */
+export interface Unidad {
+  id: string;
+  fuerza: TipoFuerza;
+  /** Central dueña de la unidad: solo ella puede confirmar su despacho. */
+  central: CentralId;
+  comuna: CodigoComuna | null;
+  lat: number;
+  lon: number;
+  estado: EstadoUnidad;
+  actualizada_en: string;
+  simulada: boolean;
+}
+
+/** Rol de una unidad en el plan. La seguridad municipal no intercepta si hay un arma. */
+export type RolUnidad = "seguir" | "observar" | "interceptar" | "cubrir";
+
+export type EstadoPropuesta = "pendiente" | "confirmada" | "cambiada" | "vencida" | "bloqueada";
+
+/** Lo que sugiere el investigador. Una persona la confirma o la cambia. */
+export interface Propuesta {
+  id: string;
+  incidente_id: string;
+  /** Central que decide (la dueña de la unidad). */
+  central: CentralId;
+  unidad: string | null;
+  rol: RolUnidad;
+  destino: Punto & { nombre: string | null };
+  ruta: Polilinea;
+  /** Segundos que tarda la unidad en llegar al destino. */
+  eta: number | null;
+  /** Segundos de ventaja de la unidad sobre el auto. Negativo: llega tarde. */
+  margen: number | null;
+  motivo: string;
+  /** IDs de señales y hallazgos que la respaldan. */
+  evidencia: string[];
+  /** Acción que se ejecuta si se confirma. */
+  accion: TipoAccion;
+  autonomia: NivelAutonomia;
+  estado: EstadoPropuesta;
+  /** Versión del incidente sobre la que se armó la propuesta. */
+  version_plan: number;
+  creada_en: string;
+  /** Hora límite para decidir. Después se emite aprobacion.vencida. */
+  vence_en: string | null;
+  simulada: boolean;
+}
+
+export type ResultadoDecision = "confirmada" | "cambiada";
+
+/** Lo que hizo el operador con una propuesta. */
+export interface Decision {
+  propuesta_id: string;
+  incidente_id: string;
+  central: CentralId;
+  /** ID del operador (cuenta de la central), no su nombre. */
+  operador: string;
+  resultado: ResultadoDecision;
+  /** Qué cambió y por qué, si la cambió. */
+  cambio: string | null;
+  hora: string;
+  /** Versión del plan sobre la que decidió. */
+  version_plan: number;
+}
+
+// ─── Plan táctico ────────────────────────────────────────────────────────────
+
+export interface RutaProbable {
+  id: string;
+  polilinea: Polilinea;
+  probabilidad: number;
+  /**
+   * Segundos del auto desde el primer punto hasta el último. Opcional: si falta, la regla de
+   * unión (D18) ubica al auto con CONFIG.union.velocidad_ruta_kmh.
+   */
+  duracion_s?: number;
+  /** IDs de las señales que respaldan esta ruta (Jev decide cuál respalda cada señal). */
+  senales: string[];
+}
+
+export interface Prediccion {
+  incidente_id: string;
+  rutas: RutaProbable[];
+  /** Área que el auto puede alcanzar según el tiempo que pasó. */
+  area_alcanzable: Poligono | null;
+  calculada_en: string;
+  simulada: boolean;
+}
+
+/** Lugar de una ruta donde una unidad llega antes que el auto. */
+export interface PuntoIntercepcion {
+  id: string;
+  incidente_id: string;
+  /** ID de la RutaProbable. */
+  ruta: string;
+  lat: number;
+  lon: number;
+  /** Segundos que tarda el auto en llegar. */
+  eta_auto: number;
+  unidad: string | null;
+  eta_unidad: number | null;
+  /** eta_auto - eta_unidad. Positivo: la unidad llega antes. */
+  margen: number | null;
+  simulada: boolean;
+}
+
+export interface Isocrona {
+  minutos: number;
+  poligono: Poligono;
+}
+
+/** El área donde puede estar el vehículo, según el tiempo desde el último avistamiento. */
+export interface ZonaBusqueda {
+  incidente_id: string;
+  ultimo_avistamiento: { lat: number; lon: number; hora: string; senal_id: string };
+  velocidad_estimada: number;
+  /** El front anima el crecimiento entre isócronas. */
+  isocronas: Isocrona[];
+  simulada: boolean;
+}
+
+/** Tramo de la ruta donde ninguna central tiene una unidad asignada. */
+export interface TramoSinCobertura {
+  incidente_id: string;
+  ruta: string;
+  comuna: CodigoComuna;
+  /** Central a la que se le propone cubrirlo. */
+  central: CentralId;
+  tramo: Polilinea;
+}
+
+/** El plan táctico completo. Es determinista: código, no LLM. */
+export interface PlanTactico {
+  incidente_id: string;
+  /** Versión del incidente usada para calcularlo. */
+  version: number;
+  prediccion: Prediccion;
+  zona: ZonaBusqueda | null;
+  puntos: PuntoIntercepcion[];
+  /** IDs de las propuestas de asignación (una por unidad). */
+  propuestas: string[];
+  /** Unidades que se quedan para no dejar la comuna vacía. */
+  cobertura_minima: string[];
+  sin_cobertura: TramoSinCobertura[];
+  /** De dónde salen los tiempos de viaje (POR DEFINIR D20). */
+  fuente_tiempos: string;
+  calculado_en: string;
+  simulada: boolean;
+}
+
+/** "general" o el ID de una central (incluye "carabineros"). */
+export type Audiencia = "general" | CentralId;
+
+/** Lo que recibe cada audiencia. El LLM lo redacta a partir del plan. */
+export interface Mensaje {
+  incidente_id: string;
+  audiencia: Audiencia;
+  texto: string;
+  /** IDs de las propuestas que acompaña. */
+  propuestas: string[];
+  emitido_en: string;
+}
+
+// ─── Investigación ───────────────────────────────────────────────────────────
+
+/** Un dato que aporta un especialista al expediente. */
+export interface Hallazgo {
+  id: string;
+  incidente_id: string;
+  /** Rol del especialista: "patente", "huida", "contradictor"... */
+  especialista: string;
+  tipo: "dato" | "senal" | "contradiccion" | "pregunta" | "descarte";
+  texto: string;
+  /** Datos estructurados (ej. { vehiculo: {...} } o { direccion: "poniente" }). */
+  datos: Record<string, unknown>;
+  /** IDs de señales y consultas que lo respaldan. */
+  evidencia: string[];
+  confianza: number;
+  creado_en: string;
+  simulada: boolean;
+}
+
+/** Una consulta de un especialista (herramienta, búsqueda dirigida, Jev, LLM). */
+export interface ConsultaInvestigacion {
+  id: string;
+  incidente_id: string;
+  especialista: string;
+  herramienta: string;
+  consulta: string;
+  resumen_resultado: string | null;
+  hora: string;
+}
+
+/** Incidentes de distintas comunas que parecen del mismo grupo. */
+export interface Serie {
+  id: string;
+  incidentes: string[];
+  comunas: CodigoComuna[];
+  criterio: { modus_operandi: string | null; vehiculo: string | null };
+  probabilidad: number;
+  simulada: boolean;
+}
+
+// ─── Vigías y ciudad ─────────────────────────────────────────────────────────
+
+export type ReglaVigia = "concentracion" | "fuera_de_lo_normal" | "senal_sin_incidente";
+
+/** Lo que emite un vigía cuando se cumple una regla local. */
+export interface AlertaVigia {
+  id: string;
+  comuna: CodigoComuna;
+  regla: ReglaVigia;
+  /** Sector del perfil de zona, si aplica. */
+  sector: string | null;
+  tipo: TipoIncidente | null;
+  senales: string[];
+  texto: string;
+  emitida_en: string;
+  simulada: boolean;
+}
+
+export interface EstadoVigia {
+  comuna: CodigoComuna;
+  senales_ultima_hora: number;
+  alertas_activas: AlertaVigia[];
+  actualizado_en: string;
+}
+
+/** Snapshot para la sala de situación. */
+export interface EstadoCiudad {
+  incidentes_activos: ResumenIncidente[];
+  unidades: Unidad[];
+  vigias: EstadoVigia[];
+  series: Serie[];
+  actualizado_en: string;
+}
+
+/** El plan de patrullaje de un turno. Lo genera prevención. */
+export interface PlanTurno {
+  id: string;
+  comuna: CodigoComuna;
+  inicio: string;
+  fin: string;
+  /** Por sector: unidades asignadas y daño esperado. */
+  sectores: { sector: string; unidades: string[]; dano_esperado: number | null }[];
+  /** Fuente y período del cálculo (ej. "Ley STOP, semana 48/2026"). */
+  fuente: string;
+  generado_en: string;
+  simulada: boolean;
+}
+
+// ─── Acciones y autonomía ────────────────────────────────────────────────────
+
+/** Acciones de la tabla de autonomía. `investigacion.*` acepta cualquier sufijo. */
+export type TipoAccion =
+  | `investigacion.${string}`
+  | "incidente.actualizar"
+  | "aviso.enviar"
+  | "central.sumar"
+  | "unidad.despachar"
+  | "ruta.cortar"
+  | "incidente.cerrar";
+
+interface AccionBase {
+  /** Incidente sobre el que actúa. El supervisor bloquea acciones fuera del incidente del agente. */
+  incidente_id: string;
+  actor: Actor;
+  motivo: string;
+}
+
+export type Accion =
+  | (AccionBase & { tipo: `investigacion.${string}`; datos: Record<string, unknown> })
+  | (AccionBase & { tipo: "incidente.actualizar"; cambios: Partial<Incidente> })
+  | (AccionBase & { tipo: "aviso.enviar"; destino: CentralId; texto: string })
+  | (AccionBase & { tipo: "central.sumar"; central: CentralId })
+  | (AccionBase & { tipo: "unidad.despachar"; unidad: string; central: CentralId; propuesta_id: string })
+  | (AccionBase & { tipo: "ruta.cortar"; ruta: string; central: CentralId; propuesta_id: string })
+  | (AccionBase & { tipo: "incidente.cerrar"; corroborado: boolean });
+
+/** Un aviso automático: informar, no ordenar. */
+export interface Aviso {
+  incidente_id: string;
+  destino: CentralId;
+  texto: string;
+  motivo: string;
+  no_confirmado: boolean;
+  enviado_en: string;
+}
+
+// ─── Eventos ─────────────────────────────────────────────────────────────────
+
+export const TIPOS_EVENTO = [
+  "senal.recibida",
+  "incidente.abierto",
+  "incidente.actualizado",
+  "senal.unida",
+  "investigacion.consulta",
+  "propuesta.creada",
+  "decision.tomada",
+  "aviso.enviado",
+  "limite.cruzado",
+  "central.sumada",
+  "tramo.sin_cobertura",
+  "prediccion.actualizada",
+  "zona.actualizada",
+  "plan_tactico.propuesto",
+  "mensaje.emitido",
+  "serie.detectada",
+  "conflicto.recurso",
+  "especialista.lanzado",
+  "hallazgo.agregado",
+  "aprobacion.vencida",
+  "vigia.alerta",
+  "vigia.estado",
+  "unidad.actualizada",
+  "incidente.cerrado",
+] as const;
+export type TipoEvento = (typeof TIPOS_EVENTO)[number];
+
+/** El payload de cada tipo de evento: el objeto que cambió. */
+export interface PayloadsEvento {
+  "senal.recibida": Senal;
+  "incidente.abierto": Incidente;
+  "incidente.actualizado": Incidente;
+  "senal.unida": { senal: Senal; razon: RazonUnion };
+  "investigacion.consulta": ConsultaInvestigacion;
+  "propuesta.creada": Propuesta;
+  "decision.tomada": Decision;
+  "aviso.enviado": Aviso;
+  "limite.cruzado": { desde: CodigoComuna; hacia: CodigoComuna; lat: number; lon: number; hora: string };
+  "central.sumada": CentralSumada;
+  "tramo.sin_cobertura": TramoSinCobertura;
+  "prediccion.actualizada": Prediccion;
+  "zona.actualizada": ZonaBusqueda;
+  "plan_tactico.propuesto": PlanTactico;
+  "mensaje.emitido": Mensaje;
+  "serie.detectada": Serie;
+  "conflicto.recurso": { unidad: string; incidentes: string[]; texto: string };
+  "especialista.lanzado": { especialista_id: string; rol: string; pregunta: string; plazo: string };
+  "hallazgo.agregado": Hallazgo;
+  "aprobacion.vencida": { propuesta_id: string; central: CentralId; propuesta_escalar: string | null };
+  "vigia.alerta": AlertaVigia;
+  "vigia.estado": EstadoVigia;
+  "unidad.actualizada": Unidad;
+  "incidente.cerrado": { incidente_id: string; operador: string; motivo: string; corroborado: boolean };
+}
+
+/** Un evento del flujo ordenado. El front reconstruye la pantalla con los eventos. */
+export interface Evento<T extends TipoEvento = TipoEvento> {
+  id: string;
+  /** Orden dentro del escenario o de la bitácora. */
+  seq: number;
+  /** Hora del hecho (en replay, la hora simulada). */
+  t: string;
+  tipo: T;
+  incidente_id: string | null;
+  actor: Actor;
+  payload: PayloadsEvento[T];
+}
+
+/** Unión discriminada por `tipo`: un `switch (e.tipo)` estrecha el payload. */
+export type EventoCualquiera = { [K in TipoEvento]: Evento<K> }[TipoEvento];
+
+// ─── Expediente del incidente (estado del IncidenteAgent) ────────────────────
+
+/** Clasificación del incidente al abrirlo. Jev decide tipo (Choice) y gravedad (Score). */
+export interface ClasificacionIncidente {
+  tipo: TipoIncidente;
+  tipo_p: number;
+  gravedad: Gravedad;
+  gravedad_p: number;
+  prioridad: Prioridad;
+  /** Noul "¿hay un arma?". Null si no se preguntó. */
+  arma_p: number | null;
+}
+
+/** Lo que el orquestador pasa a IncidenteAgent.abrir(). */
+export interface DatosAbrirIncidente {
+  /** ID del incidente = nombre del IncidenteAgent. */
+  id: string;
+  /** Señales que lo abren: una llamada, o 2 o más fuentes independientes. */
+  senales: Senal[];
+  clasificacion: ClasificacionIncidente;
+  /** Por qué se abrió ("llamada", "2 fuentes independientes"...). Visible en el caso. */
+  motivo: string;
+  /** Hora de apertura. En replay, la hora simulada. Por defecto, ahora. */
+  t?: string;
+}
+
+/** Hilo de un especialista que se lanzó en el incidente. */
+export interface EspecialistaLanzado {
+  id: string;
+  rol: string;
+  pregunta: string;
+  plazo: string;
+  estado: EstadoTrabajoEspecialista;
+  lanzado_en: string;
+}
+
+/**
+ * Todo el expediente de un incidente. Es la suma de su bitácora: el reductor puro
+ * (src/incidente/**) aplica cada Evento sobre el expediente. Así estadoEn(t) = reducir los
+ * eventos hasta t.
+ */
+export interface Expediente {
+  incidente: Incidente | null;
+  senales: Senal[];
+  razones_union: Record<string, RazonUnion>;
+  prediccion: Prediccion | null;
+  zona: ZonaBusqueda | null;
+  plan: PlanTactico | null;
+  puntos: PuntoIntercepcion[];
+  propuestas: Propuesta[];
+  decisiones: Decision[];
+  hallazgos: Hallazgo[];
+  consultas: ConsultaInvestigacion[];
+  mensajes: Mensaje[];
+  avisos: Aviso[];
+  sin_cobertura: TramoSinCobertura[];
+  especialistas: EspecialistaLanzado[];
+  /**
+   * Última posición conocida de cada unidad de las centrales sumadas (unidad.actualizada).
+   * Con estadoEn(t) muestra dónde estaba cada unidad a esa hora.
+   */
+  unidades: Unidad[];
+  /** Último seq de la bitácora (0 si no hay eventos). */
+  ultimo_seq: number;
+  /** Hora del último evento aplicado. */
+  t: string | null;
+}
+
+/**
+ * El expediente como lo ve una audiencia. Todas ven todo el expediente; las propuestas y
+ * los mensajes se filtran a los de esa audiencia ("general" los ve todos, sin confirmar nada).
+ */
+export interface VistaIncidente extends Expediente {
+  audiencia: Audiencia;
+  /** IDs de las propuestas que esta audiencia puede confirmar (las de sus unidades). */
+  puede_confirmar: string[];
+}
+
+/** Mensajes que los agentes mandan por WebSocket al front, además del state. */
+export type MensajeWs =
+  | { tipo: "evento"; evento: EventoCualquiera }
+  | { tipo: "eventos"; eventos: EventoCualquiera[]; desde_seq: number }
+  /** El expediente filtrado para una central (las centrales no reciben el state del SDK). */
+  | { tipo: "vista"; vista: VistaIncidente };
+
+// ─── Supervisor de permisos ──────────────────────────────────────────────────
+
+/**
+ * Resultado del supervisor para una acción:
+ * - "ejecutar": se hace sola.
+ * - "ejecutar_no_confirmado": se hace sola, con la marca "no confirmado".
+ * - "aprobacion": espera a una persona de la central dueña (waitForApproval).
+ * - "bloquear": no se hace y queda registrada.
+ */
+export type ResultadoSupervision = "ejecutar" | "ejecutar_no_confirmado" | "aprobacion" | "bloquear";
+
+export interface VeredictoSupervisor {
+  resultado: ResultadoSupervision;
+  motivo: string;
+  /** Central que debe aprobar, si resultado = "aprobacion". */
+  central_aprueba: CentralId | null;
+  /** Nivel de autonomía según Jev (D16). Solo en avisos y sumas de centrales. */
+  nivel_jev?: "automatico" | "senal" | "revision_humana";
+}
+
+/** Lo que el supervisor necesita saber del incidente y del agente que actúa. */
+export interface ContextoSupervisor {
+  /** Incidente del agente que pide la acción. Null si el agente no tiene incidente. */
+  incidente_del_agente: string | null;
+  /** Estado del incidente sobre el que actúa la acción. Null si no existe. */
+  incidente: Pick<Incidente, "id" | "estado" | "origen" | "fuentes_independientes" | "centrales" | "confianza"> | null;
+}
+
+// ─── Central y copiloto ──────────────────────────────────────────────────────
+
+/** Un segmento final de la transcripción (committed_transcript de Scribe). */
+export interface SegmentoTranscripcion {
+  texto: string;
+  t: string;
+}
+
+/** Lo que el copiloto le muestra al operador durante la llamada. */
+export interface SugerenciaCopiloto {
+  datos: DatosExtraidos;
+  /** La pregunta que falta ("¿hacia dónde huyeron?"). Null si no falta nada. */
+  pregunta: string | null;
+  /** true cuando ya hay lugar y tipo: se puede emitir la Señal. */
+  lista_para_senal: boolean;
+  origen: OrigenRespuesta;
+}
+
+/** Una llamada en curso en una central. El copiloto ayuda; el operador atiende. */
+export interface EstadoLlamada {
+  id: string;
+  central: CentralId;
+  iniciada_en: string;
+  terminada_en: string | null;
+  transcripcion: SegmentoTranscripcion[];
+  sugerencia: SugerenciaCopiloto | null;
+  /** ID de la Señal emitida a la Queue, si ya se emitió. */
+  senal_id: string | null;
+  simulada: boolean;
+}
+
+/** Estado de un CentralAgent (lo que recibe su bandeja por useAgent). */
+export interface EstadoCentral {
+  central: Central | null;
+  unidades: Unidad[];
+  /** Propuestas sobre sus unidades. */
+  bandeja: Propuesta[];
+  decisiones: Decision[];
+  /** Incidentes compartidos en los que está sumada. */
+  incidentes: string[];
+  avisos: Aviso[];
+  alertas: AlertaVigia[];
+  llamada: EstadoLlamada | null;
+  actualizado_en: string;
+}
+
+/** Lo que el operador hace con una propuesta desde su bandeja. */
+export interface DatosDecision {
+  resultado: ResultadoDecision;
+  /** ID de la cuenta del operador, no su nombre. */
+  operador: string;
+  /** Qué cambió y por qué. Obligatorio si resultado = "cambiada". */
+  cambio?: string | null;
+  /** Hora de la decisión. Solo en replay: la hora simulada. Por defecto, ahora. */
+  t?: string;
+}
+
+// ─── Especialistas ───────────────────────────────────────────────────────────
+
+export type EstadoTrabajoEspecialista = "trabajando" | "terminado" | "vencido" | "detenido" | "error";
+
+/** Lo que pide el playbook (o otro especialista) para lanzar un especialista. */
+export interface PedidoEspecialista {
+  incidente_id: string;
+  /** "patente", "huida", "intercepcion", "serie", "ubicacion", "contradictor"... */
+  rol: string;
+  pregunta: string;
+  /** Duración de Workflows/Agents (ej. "2 minutes"). Al vencer, entrega lo que tenga. */
+  plazo: string;
+}
+
+/** Un paso del hilo de un especialista (visible en la ficha del caso, como Agent Manager). */
+export interface PasoHilo {
+  tipo: "consulta" | "resultado" | "hallazgo" | "pedido" | "nota";
+  texto: string;
+  /** ID de la consulta, hallazgo o pedido relacionado. */
+  ref: string | null;
+  t: string;
+}
+
+export interface EstadoEspecialista {
+  id: string;
+  incidente_id: string;
+  rol: string;
+  pregunta: string;
+  plazo: string;
+  estado: EstadoTrabajoEspecialista;
+  hilo: PasoHilo[];
+  /** IDs de los hallazgos que entregó. */
+  hallazgos: string[];
+  turnos: number;
+  tokens: number;
+  iniciado_en: string | null;
+  terminado_en: string | null;
+}
+
+// ─── Ingesta ─────────────────────────────────────────────────────────────────
+
+/**
+ * Ronda de la ingesta (docs/architecture/orquestador.md, flujo 2). De treg solo X (D31).
+ * - ciudad: Fiscalía RSS, Transporte Informa y búsqueda por delito en X, cada 5 min.
+ * - local: cuentas de X del municipio y de su seguridad municipal, cada 60 min.
+ * - dirigida: lo que pide un especialista, en X.
+ */
+export type RondaIngesta = "ciudad" | "local" | "dirigida";
+export type RondaProgramada = Exclude<RondaIngesta, "dirigida">;
+
+/** Búsqueda dirigida: "auto gris" con los hitos de una comuna unidos con OR, desde una hora. */
+export interface ConsultaDirigida {
+  incidente_id: string;
+  /** Rol del especialista que la pide. */
+  especialista: string;
+  /** Texto sin lugar ("auto gris"). No se agrega la comuna. */
+  texto: string;
+  /** Comuna cuyos hitos se unen con OR. */
+  comuna: CodigoComuna;
+  /** Desde la hora del incidente. */
+  desde: string;
+}
+
+/** Lo que devuelve una ejecución de IngestaWorkflow. */
+export interface ResultadoIngesta {
+  ronda: RondaIngesta;
+  /** Llamadas hechas a hack-api (para medir D15). */
+  llamadas: number;
+  items: number;
+  nuevos: number;
+  /** IDs de las Señales guardadas en D1 y puestas en la Queue. */
+  senales: string[];
+  origen: OrigenRespuesta;
+}
+
+// ─── Replay ──────────────────────────────────────────────────────────────────
+
+/**
+ * Un paso de un escenario de replay. Entra por las mismas puertas que en vivo.
+ * D22 (cerrada): sin reloj ni velocidad; el caso avanza evento a evento. `segundo` cuenta desde
+ * `Escenario.inicio`. `hora` ("HH:MM:SS") es opcional y, si viene, debe calzar con `segundo`.
+ */
+export type PasoEscenario =
+  | { tipo: "senal"; segundo: number; hora?: string; senal: Senal }
+  | {
+      tipo: "llamada";
+      segundo: number;
+      hora?: string;
+      central: CentralId;
+      /**
+       * La transcripción por trozos, en orden. `segundo` es relativo al inicio de la llamada;
+       * `hora` ("HH:MM:SS") es opcional y, si viene, debe calzar.
+       */
+      segmentos: { segundo: number; hora?: string; texto: string }[];
+      /** Clave del audio en R2, si hay. */
+      audio: string | null;
+    }
+  | { tipo: "gps"; segundo: number; hora?: string; unidad: Unidad }
+  | { tipo: "decision"; segundo: number; hora?: string; central: CentralId; propuesta_rol: RolUnidad; decision: DatosDecision };
+
+/**
+ * La ruta que el auto toma de verdad en un escenario simulado. Solo para tests y para mover el
+ * auto en el panel: el motor táctico NUNCA la lee.
+ */
+export interface VerdadEscenario {
+  /** Frase corta: por dónde va el auto. */
+  descripcion: string;
+  /** Trazado real por calles, [lon, lat]. */
+  polilinea: Polilinea;
+  /** Segundo del escenario en que el auto pasa por cada punto de la polilínea (creciente). */
+  segundos: number[];
+  /** De dónde sale el trazado (por ejemplo "© Mapbox, © OpenStreetMap"). */
+  fuente: string;
+}
+
+/** Un escenario guardado en R2 (CONFIG.replay.prefijo_escenarios) o en data/escenarios. */
+export interface Escenario {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  /** Hora simulada del segundo 0. */
+  inicio: string;
+  /** Unidades al empezar (todas simuladas). */
+  unidades: Unidad[];
+  pasos: PasoEscenario[];
+  /** La ruta real del auto. Opcional. El motor nunca la lee. */
+  verdad?: VerdadEscenario;
+}
+
+/** Un evento del replay como lo ve el chat (src/replay/linea.ts → eventoReplay). */
+export interface EventoReplay {
+  /** Índice de la acción en la línea de tiempo. */
+  paso: number;
+  /** "HH:MM:SS" en la zona del escenario. */
+  hora: string;
+  /** Hora ISO simulada. */
+  t: string;
+  tipo: "senal" | "llamada.iniciar" | "llamada.texto" | "llamada.terminar" | "gps" | "decision";
+  texto: string;
+}
+
+/**
+ * Estado del replay (D22, cerrada): sin reloj ni velocidad. El caso avanza evento a evento con
+ * avanzar(hasta?). "en_curso": cargado y esperando el próximo avance.
+ */
+export interface EstadoReplay {
+  escenario: string | null;
+  estado: "detenido" | "en_curso" | "terminado";
+  /** Índice del próximo paso a inyectar. */
+  paso: number;
+  total_pasos: number;
+  /** Hora simulada del último evento inyectado (al iniciar, la del inicio del escenario). */
+  t: string | null;
+  /** Último evento inyectado. Null si todavía no se avanza. */
+  ultimo: EventoReplay | null;
+  /** Próximo evento. Null si el escenario terminó. */
+  siguiente: EventoReplay | null;
+  iniciado_en: string | null;
+}
+
+/** Lo que devuelve avanzar(): el estado y lo que se inyectó en este avance. */
+export interface AvanceReplay extends EstadoReplay {
+  inyectados: EventoReplay[];
+  /** Avisos del avance: hora pasada, decisión saltada, fin del escenario. */
+  notas: string[];
+}
+
+// ─── Validación en los bordes (Queue, HTTP) ──────────────────────────────────
+
+const vehiculoSchema = z.object({
+  marca_modelo: z.string().nullable(),
+  color: z.string().nullable(),
+  patente: z.string().nullable(),
+  descripcion: z.string().nullable(),
+});
+
+const huidaSchema = z.object({
+  direccion: z.enum([
+    "norte",
+    "sur",
+    "oriente",
+    "poniente",
+    "nororiente",
+    "norponiente",
+    "suroriente",
+    "surponiente",
+    "desconocido",
+  ]),
+  punto: z.string().nullable(),
+  lat: z.number().nullable(),
+  lon: z.number().nullable(),
+  hora: z.string().nullable(),
+});
+
+export const datosExtraidosSchema = z.object({
+  tipo: z.enum(TIPOS_INCIDENTE).nullable(),
+  arma: z.boolean().nullable(),
+  vehiculo: vehiculoSchema.nullable(),
+  ocupantes: z.number().int().nullable(),
+  huida: huidaSchema.nullable(),
+  lugar: z.string().nullable(),
+  incertidumbre: z.array(z.string()),
+}) satisfies z.ZodType<DatosExtraidos>;
+
+const clasificacionSchema = z.object({
+  es_delito: z.number(),
+  tipo: z.enum(TIPOS_INCIDENTE).nullable(),
+  tipo_p: z.number().nullable(),
+  gravedad: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).nullable(),
+  gravedad_p: z.number().nullable(),
+  arma_p: z.number().nullable(),
+  origen: z.enum(["red", "cache", "fallback"]),
+}) satisfies z.ZodType<ClasificacionJev>;
+
+/** Valida una Señal que llega por la Queue o por HTTP. */
+export const senalSchema = z.object({
+  id: z.string().min(1),
+  puerta: z.enum(["llamada", "monitoreo"]),
+  fuente: z.string().min(1),
+  url: z.string().nullable(),
+  extracto: z.string(),
+  comuna: z.string().nullable(),
+  comunas_posibles: z.array(z.string()),
+  lat: z.number().nullable(),
+  lon: z.number().nullable(),
+  ocurrio_en: z.string().nullable(),
+  recibida_en: z.string(),
+  confianza: z.number().min(0).max(1),
+  fuente_raiz: z.string().min(1),
+  clasificacion: clasificacionSchema.nullable(),
+  datos: datosExtraidosSchema.nullable(),
+  simulada: z.boolean(),
+}) satisfies z.ZodType<Senal>;
+
+export const mensajeSenalesSchema = z.object({
+  senal: senalSchema,
+  origen: z.enum(["ingesta", "copiloto", "replay", "voz", "mundo"]),
+}) satisfies z.ZodType<MensajeSenales>;

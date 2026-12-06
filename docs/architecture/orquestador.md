@@ -15,7 +15,7 @@ Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada a
 | `CentralAgent` | La central de una fuerza. También tiene el copiloto de las llamadas que atiende | 1 por comuna + Carabineros + vista general | Unidades con GPS, bandeja de propuestas, decisiones, llamada en curso |
 | `PlaybookWorkflow` | El playbook de un incidente, durable | 1 por incidente | Pasos hechos y aprobaciones pendientes |
 | `hack-api` | La API actual en Python | 1 | Las fuentes (`app/sources/`) como herramientas |
-| `ReplayRunner` | Inyecta un escenario guardado | 1 | Escenario y velocidad |
+| `ReplayRunner` | Inyecta un escenario guardado | 1 | Escenario, último evento y el siguiente |
 
 **Servicios externos:**
 
@@ -34,7 +34,7 @@ Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada a
 | Queue `senales` | Entrega cada Señal nueva al orquestador y al vigía de su comuna |
 
 ```
-   fuentes públicas (treg, prensa, oficiales) ──► IngestaWorkflow ──► hack-api (Python)
+   fuentes públicas (X vía treg, oficiales)   ──► IngestaWorkflow ──► hack-api (Python)
                                                   (una vez · Jev · comuna)
    llamada ──► Copiloto ──┐                            │ Señales (D1)
             (ElevenLabs)  └────────► Queue "senales" ◄─┘
@@ -64,6 +64,7 @@ El copiloto vive en la `CentralAgent` que atiende la llamada, porque el incident
 1. El operador atiende. El audio va a ElevenLabs y vuelve como texto en vivo.
 2. El copiloto (LLM) extrae tipo, lugar, vehículo, arma y dirección, y sugiere la pregunta que falta.
 3. Cuando hay lugar y tipo, el copiloto emite una señal con `puerta: llamada` y la pone en la Queue.
+4. La coordenada del lugar sale del perfil de zona o de la red troncal ("X con Y"), no del LLM.
 
 ### 2. La ingesta trae las fuentes
 
@@ -71,10 +72,11 @@ El copiloto vive en la `CentralAgent` que atiende la llamada, porque el incident
 
 | Ronda | Fuentes | Cada cuánto |
 |---|---|---|
-| **Ciudad** | Fiscalía (RSS), Transporte Informa, y la búsqueda por delito en X, TikTok e Instagram (reels): "portonazo", "encerrona", "balazos", "asalto"… unidos con OR, sin lugar | Cada 5 min (Cron Trigger) |
-| **Ciudad, Facebook** | La misma búsqueda por delito en Facebook. Va aparte porque cada llamada cuesta USD 0,03 | Cada 15 min (Cron Trigger) |
-| **Local** | Por cada comuna: cuentas de X del municipio y de su seguridad municipal, y página de Facebook del municipio | Cada 60 min (Cron Trigger) |
-| **Búsqueda dirigida** | Lo que pida un especialista. Por ejemplo, "auto gris" con los hitos de una comuna unidos con OR, o la búsqueda por texto de Facebook | Cuando un caso lo pide |
+| **Ciudad** | Fiscalía (RSS), Transporte Informa y la búsqueda por delito en X: "portonazo", "encerrona", "balazos", "asalto"… unidos con OR, sin lugar | Cada 5 min (Cron Trigger) |
+| **Local** | Por cada comuna: cuentas de X del municipio y de su seguridad municipal | Cada 60 min (Cron Trigger) |
+| **Búsqueda dirigida** | Lo que pida un especialista, en X. Por ejemplo, "auto gris" con los hitos de una comuna unidos con OR | Cuando un caso lo pide |
+
+**De treg se usa solo X.** TikTok, Instagram y Facebook quedan fuera del modo en vivo.
 
 CMF y CSIRT no son territoriales. Solo las usan los especialistas.
 
@@ -96,9 +98,9 @@ Los perfiles de las 34 comunas se generan con un script, no a mano:
 2. **Hitos:** de OpenStreetMap, dentro de cada polígono: avenidas y calles principales, malls, estaciones de metro, parques, plazas y nombres de barrio. Cada hito guarda su coordenada.
 3. **Cruces:** las intersecciones entre calles principales, porque los relatos dicen "X con Y".
 4. **Cuentas:** las cuentas públicas del municipio y de su seguridad municipal. Es la única parte que se revisa a mano.
-5. **Salida:** un JSON por comuna en R2.
+5. **Salida:** un JSON por comuna. Hoy van empaquetados en el Worker (las 4 comunas de la etapa 1), no en R2.
 
-Una calle larga cruza varias comunas. En ese caso el hito tiene un tramo por comuna, y la comuna se asigna con el cruce o con el número de la dirección.
+Una calle larga cruza varias comunas. En ese caso el hito tiene un tramo por comuna, y la comuna se asigna con el cruce o con el número de la dirección. Los tramos por número todavía no se generan.
 
 ### 3. Un vigía vigila su comuna
 
@@ -135,20 +137,21 @@ clasificar ─► lanzar especialistas en paralelo ─► esperar hallazgos ─�
 |---|---|
 | `investigacion.*`, `incidente.actualizar` | Se ejecuta sola |
 | `aviso.enviar`, `central.sumar` | Se ejecuta sola, con la marca "no confirmado", si el incidente viene de una llamada o tiene al menos 2 fuentes independientes |
-| `unidad.despachar`, `ruta.cortar`, `incidente.cerrar` | `waitForApproval` de la central dueña de la unidad |
+| `unidad.despachar`, `ruta.cortar`, `incidente.cerrar` | Espera la aprobación de la central dueña de la unidad (`step.waitForEvent`) |
 | Cualquier acción fuera del incidente del agente | Se bloquea y queda registrada |
 
-7. Si una aprobación vence su plazo, el workflow propone escalar a Carabineros.
+7. Si una aprobación vence su plazo, el workflow propone escalar a Carabineros. La propuesta va sin unidad: la central de Carabineros elige la unidad al confirmar.
+8. **Replanificar no espera las aprobaciones.** Una señal nueva rehace el plan mientras las propuestas esperan. Las propuestas pendientes del plan anterior vencen. A una unidad ya confirmada no se le vuelve a preguntar.
 
 ### 6. Se suma una central
 
-1. Cuando la ruta probable entra en una comuna, o llega una señal desde ella, el incidente suma esa `CentralAgent`.
+1. Cuando la ruta probable entra en una comuna, o llega una señal desde ella, el incidente suma esa `CentralAgent`. Solo se suman las centrales de la etapa (`COMUNAS_ETAPA`). Un tramo en otra comuna queda anotado, sin central.
 2. La central ve el expediente completo. Recibe propuestas solo sobre sus unidades.
 
 ### 7. Una central decide
 
-1. El operador aprueba o cambia la propuesta desde el panel o pidiéndolo en el chat. Las dos formas llaman a la misma tool del MCP, con confirmación explícita.
-2. `CentralAgent` llama a `approveWorkflow` o a `rejectWorkflow` con su motivo.
+1. El operador aprueba o cambia la propuesta desde el panel o pidiéndolo en el chat. Las dos formas llaman a la misma tool del MCP (`decidir_propuesta`), con confirmación explícita.
+2. `CentralAgent` pasa la decisión a `IncidenteAgent.decidir()`. Este la anota y manda el evento `aprobacion_<id>` al workflow (`sendWorkflowEvent`).
 3. La decisión queda en la bitácora con quién, cuándo y sobre qué versión del plan.
 
 ### 8. Cierre
@@ -167,54 +170,45 @@ No hay web aparte. Cada vista es un panel MCP App (`ui://...`) que abre una tool
 | Bandeja de una central | `useAgent(CentralAgent, id)` | Propuestas y unidades |
 | Rebobinar | Bitácora del incidente hasta la hora `t` | Los eventos que había en ese momento |
 
-`backend/mcp` llega a `hack-agents` con un service binding. Las decisiones también entran por tools del MCP, con confirmación explícita del operador.
+`backend/mcp` llega a `hack-agents` con un service binding: lee y decide por sus rutas HTTP `/api/*`. Las decisiones entran por tools del MCP, con confirmación explícita del operador.
 
 ## Replay
 
-`ReplayRunner` lee un escenario de R2 (señales, audio, GPS, con su hora) y lo inyecta **por las mismas entradas** (Queue, copiloto, GPS) con un factor de velocidad. Así la demo recorre el pipeline real.
+`ReplayRunner` lee un escenario empaquetado o de R2 (señales, audio, GPS, con su hora) y lo inyecta **por las mismas entradas** (Queue, copiloto, GPS). No tiene reloj ni velocidad (D22): avanza evento a evento cuando alguien llama a `avanzar(hasta?)`, desde el chat o con un botón. Así la demo recorre el pipeline real al ritmo de la conversación.
 
-En modo replay, las respuestas de Jev y del LLM se toman de una caché por hash de entrada, así que el resultado es siempre el mismo.
+En modo replay, las respuestas de Jev y del LLM se toman de una caché por hash de entrada, así que el resultado es siempre el mismo. Lo que no está en la caché usa un respaldo determinista.
+
+Al iniciar, el replay borra lo simulado de la corrida anterior. Lo real no se toca.
 
 ## Costos
 
-Precios del 6 de diciembre de 2026: catálogo de treg (proveedor más barato de cada herramienta), Jev, Claude, ElevenLabs y Cloudflare. Todo para las 34 comunas.
+Precios del 6 de diciembre de 2026: catálogo de treg (proveedor más barato de X), Jev, ElevenLabs y Cloudflare. Todo para las 34 comunas.
 
 ### Monitoreo (treg)
 
-**Por qué el primer cálculo salía caro.** Cada llamada es barata (entre USD 0,0005 y 0,03), pero cada vigía repetía por su cuenta un trabajo que es igual para toda la ciudad. Con 34 vigías eran unas 21.000 llamadas al día. Tres cosas inflaban el costo:
+De treg se usa solo X. Fiscalía y Transporte Informa no pasan por treg y no tienen costo.
 
-| Causa | USD por día | Parte del total |
-|---|---|---|
-| Búsqueda por texto de Facebook: cuesta USD 0,03, entre 20 y 40 veces más que las otras | 12,0 | 38 % |
-| Rondas de las 30 comunas en nivel base, cada 30 min | 10,9 | 34 % |
-| 4 comunas en nivel alto, cada 5 min, todo el día | 8,8 | 28 % |
-| **Total del primer cálculo** | **31,7** | USD 950 por mes |
+**Qué mantiene bajo el costo:**
 
-**Cómo se baja:**
-
-1. **Buscar una vez por delito, no 34 veces por lugar.** La ingesta busca los términos de delito en toda la ciudad y reconoce la comuna con los hitos, sin costo. Una búsqueda sirve a las 34 comunas.
-2. **La búsqueda por texto de Facebook se hace una vez para toda la ciudad, cada 15 min.** Antes se hacía por comuna en cada ronda. Se mantiene porque en Chile los vecinos avisan sobre todo en Facebook.
-3. **No hay nivel alto.** Cerca de un incidente, la vigilancia intensa la dan las búsquedas dirigidas de los especialistas.
-4. **Lo local se consulta cada 60 min.** Las cuentas del municipio cambian poco.
-5. **Sin lugares de Instagram.** Eran lo más caro de la ronda local y casi nunca traen avisos de delitos.
-6. **Páginas a pedido.** Se pide 1 página y la siguiente solo si la primera viene llena de posts nuevos. Se supone un promedio de 1,3 páginas.
+1. **Buscar una vez por delito, no una vez por comuna.** La ingesta busca los términos de delito en toda la ciudad y reconoce la comuna con los hitos, sin costo.
+2. **Lo local se consulta cada 60 min.** Las cuentas del municipio cambian poco.
+3. **Páginas a pedido.** Se pide 1 página y la siguiente solo si la primera viene llena de posts nuevos. Se supone un promedio de 1,3 páginas.
 
 | Ronda | Llamadas | USD por ronda | Rondas por día | USD por día |
 |---|---|---|---|---|
-| Ronda de ciudad: X, TikTok e Instagram, 1,3 páginas en promedio | 3,9 | 0,0042 | 288 | 1,2 |
-| Ronda de ciudad, Facebook: búsqueda por texto | 1 | 0,0295 | 96 | 2,8 |
-| Ronda local, por comuna: 2 cuentas de X y 1 página de Facebook | 3 | 0,0023 | 34 × 24 | 1,8 |
-| **Total** | | | | **5,9** |
+| Ronda de ciudad: búsqueda por delito en X, 1,3 páginas en promedio | 1,3 | 0,001 | 288 | 0,3 |
+| Ronda local, por comuna: 2 cuentas de X | 2 | 0,0009 | 34 × 24 | 0,7 |
+| **Total** | | | | **1,0** |
 
-El monitoreo de todo Santiago queda en **USD 177 al mes, unos USD 5 por comuna**. Son unas 3.700 llamadas al día, contra 21.000 antes. En el peor caso, con 3 páginas siempre y cada llamada al precio del tope, son USD 840 al mes.
+El monitoreo de todo Santiago queda en **USD 30 al mes, menos de USD 1 por comuna**. Son unas 2.000 llamadas al día. En el peor caso, con 3 páginas siempre y cada llamada al precio del tope, son USD 375 al mes.
 
 **Reglas para no gastar de más:**
 
 - Enviar `X-Treg-Route-Waterfall: 0`. Una búsqueda sin resultados cuenta como fallo, y sin ese encabezado treg prueba con el proveedor siguiente y cobra cada intento.
 - Pasar a Jev solo los ítems nuevos (deduplicar por URL).
-- **Tope de precio por herramienta** con `X-Treg-Route-Max-Cost`, en vez del tope único de USD 0,05 de hoy: USD 0,005 para X, TikTok, Instagram y la página de Facebook, y USD 0,03 para la búsqueda por texto de Facebook. Así treg no puede usar un proveedor caro sin que se note.
+- **Tope de precio** con `X-Treg-Route-Max-Cost`: USD 0,005 por llamada a X, en vez del tope único de USD 0,05 de hoy. Así treg no puede usar un proveedor caro sin que se note.
 
-**Por verificar con datos reales:** que los proveedores de treg acepten OR, y cuántas páginas hacen falta en promedio cada 5 min. Si el promedio es 3 páginas y no 1,3, la ronda de ciudad sube de USD 1,2 a 2,8 por día.
+**Por verificar con datos reales:** que el proveedor de X en treg acepte OR, y cuántas páginas hacen falta en promedio cada 5 min. Si el promedio es 3 páginas y no 1,3, la ronda de ciudad sube de USD 0,3 a 0,6 por día.
 
 ### Clasificación (Jev)
 
@@ -224,7 +218,7 @@ Unos 100.000 ítems al día como máximo, con 400 tokens cada uno: Jev cuesta **
 
 El LLM es Inkling 2 Mini, con créditos ilimitados, así que no suma costo: ni la extracción, ni los especialistas, ni los mensajes por audiencia.
 
-Las búsquedas dirigidas y las fuentes de cada incidente agregan unos USD 0,10 en treg. Con 50 incidentes al día son **USD 150 al mes**.
+Las búsquedas dirigidas en X de cada incidente son unas 10 llamadas, cerca de USD 0,01. Con 50 incidentes al día son **USD 15 al mes**.
 
 ### Llamadas (ElevenLabs)
 
@@ -238,15 +232,15 @@ Workers Paid (USD 5 al mes) incluye 1 millón de requests a Durable Objects, 500
 
 | Partida | USD por mes |
 |---|---|
-| Monitoreo (treg) | 177 |
-| Jev | 60 |
-| Incidentes (treg) | 150 |
+| Monitoreo (treg, solo X) | 30 |
+| Jev, como máximo | 60 |
+| Incidentes (treg, solo X) | 15 |
 | Llamadas (ElevenLabs) | 0, con créditos |
 | Cloudflare | 20 |
 | LLM (Inkling 2 Mini) | 0, con créditos |
-| **Total** | **~410, unos USD 12 por comuna (USD 13,6 al día)** |
+| **Total** | **~125, unos USD 4 por comuna (USD 4,2 al día)** |
 
-La partida más grande es el monitoreo. La demo usa el replay con caché, así que cuesta casi cero.
+La partida más grande es Jev, y es un tope: con solo X entran menos ítems. La demo usa el replay con caché, así que cuesta casi cero.
 
 ## Extensiones que la misma forma soporta
 

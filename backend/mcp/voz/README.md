@@ -64,7 +64,7 @@ Teléfono ──► Twilio ──► Agente ElevenLabs ──► POST /voz/inici
                               └─────────────► POST /voz/crimen   (registrar_crimen, en plena llamada)
                                                     │
                                                     ├─► D1 crimenes_llamada
-                                                    └─► hack-agents (binding AGENTS, cuando exista)
+                                                    └─► hack-agents POST /voz/crimen (binding AGENTS)
 ```
 
 El código está en [src/voz.ts](../src/voz.ts) y el contrato en

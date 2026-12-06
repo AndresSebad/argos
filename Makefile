@@ -4,22 +4,25 @@ WEB := frontend/web
 API := backend/orchestrator
 LEYSTOP := backend/collectors/leystop
 MCP := backend/mcp
+AGENTS := backend/agents
 INGEST := backend/ingest
 
 .PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview diagrams \
 	mcp-dev mcp-db-local mcp-db-remote \
+	agents-dev agents-db-local agents-test agents-e2e agents-deploy agents-deploy-preview \
 	ingest-sync-sources ingest-dev ingest-test ingest-cf-dev ingest-deploy ingest-deploy-preview \
 	ingest-infra ingest-seed ingest-stream-reset leystop-sync leystop-infra leystop-deploy leystop-deploy-preview leystop-run
 
 help: ## Mostrar comandos disponibles
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
-install: ## Instalar dependencias de web, orchestrator, recolector, MCP e ingest
+install: ## Instalar dependencias de web, orchestrator, recolector, MCP, agentes e ingest
 	cd $(WEB) && bun install
 	cd $(API) && uv sync
 	cd $(LEYSTOP) && uv sync
 	cd $(MCP) && bun install
+	cd $(AGENTS) && bun install
 	cd $(INGEST) && uv sync
 
 dev: ## Local: Next (:3000) + Granian (:8080)
@@ -29,16 +32,18 @@ dev: ## Local: Next (:3000) + Granian (:8080)
 		(cd $(API) && uv run poe dev) & \
 		wait
 
-test: ingest-sync-sources ## Tests del orchestrator, recolector e ingest
+test: ingest-sync-sources ## Tests del orchestrator, recolector, agentes e ingest
 	cd $(API) && uv run poe test
 	cd $(LEYSTOP) && uv run poe test
+	cd $(AGENTS) && bun run test
 	cd $(INGEST) && uv run poe test
 
-lint: ## Lint de web, orchestrator, recolector, MCP e ingest
+lint: ## Lint de web, orchestrator, recolector, MCP, agentes e ingest
 	cd $(WEB) && bun run lint
 	cd $(API) && uv run poe lint
 	cd $(LEYSTOP) && uv run poe lint
 	cd $(MCP) && bun run build:ui && bun run typecheck
+	cd $(AGENTS) && bun run typecheck
 	cd $(INGEST) && uv run poe lint
 
 fmt: ## Formatear orchestrator e ingest
@@ -55,12 +60,14 @@ cf-preview: ## Probar los dos Workers en local (:3000)
 cf-login: ## Iniciar sesión en Cloudflare
 	cd $(WEB) && bunx wrangler login
 
-deploy: ## Desplegar a producción (MCP, API y luego web)
+deploy: ## Desplegar a producción (agentes, MCP, API y luego web)
+	cd $(AGENTS) && bun run deploy --env=""
 	cd $(MCP) && bun run deploy --env=""
 	cd $(API) && uv run poe deploy --env=""
 	cd $(WEB) && bun run deploy --env=""
 
-deploy-preview: ## Desplegar al entorno preview
+deploy-preview: ## Desplegar al entorno preview (agentes antes que MCP)
+	cd $(AGENTS) && bun run deploy --env=preview
 	cd $(MCP) && bun run deploy --env=preview
 	cd $(API) && uv run poe deploy --env=preview
 	cd $(WEB) && bun run deploy --env=preview
@@ -78,6 +85,26 @@ mcp-db-local: ## Carga los datos de Ley STOP en la D1 local
 mcp-db-remote: ## Carga los datos de Ley STOP en la D1 de Cloudflare (ENV=preview para preview)
 	cd $(LEYSTOP) && uv run leystop build-db && uv run leystop export-d1
 	cd $(MCP) && bunx wrangler d1 execute $(if $(filter preview,$(ENV)),leystop-preview --env=preview,leystop) --remote --file ../collectors/leystop/data/leystop_d1.sql
+
+# --- Agentes (backend/agents, Worker hack-agents) ---
+
+agents-dev: ## hack-agents en local (:8790), modo replay sin red
+	cd $(AGENTS) && bun run dev
+
+agents-db-local: ## Migraciones D1 de hack-agents en local
+	cd $(AGENTS) && bun run db:local
+
+agents-test: ## Typecheck y tests de hack-agents
+	cd $(AGENTS) && bun run typecheck && bun run test
+
+agents-e2e: ## Prueba de punta a punta (con agents-dev corriendo)
+	cd $(AGENTS) && bun run e2e
+
+agents-deploy: ## Desplegar hack-agents a producción (antes que el MCP)
+	cd $(AGENTS) && bun run deploy --env=""
+
+agents-deploy-preview: ## Desplegar hack-agents a preview
+	cd $(AGENTS) && bun run deploy --env=preview
 
 # --- Servicio de ingesta (backend/ingest) ---
 
