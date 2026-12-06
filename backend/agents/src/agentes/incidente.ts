@@ -79,7 +79,7 @@ import {
   type ResultadoPropuesta,
   type SumaSugerida,
 } from "../incidente/reglas";
-import { audienciaDeUri, eventoVisible, resumenDe, vistaPara } from "../incidente/vistas";
+import { audienciaDeUri, eventoPara, eventoVisible, resumenDe, vistaPara } from "../incidente/vistas";
 import { central, especialista, orquestador } from "../stubs";
 import { evaluarAccion } from "../supervisor";
 import { EVENTO_REPLANIFICAR, type PayloadReplanificar } from "../workflows/playbook";
@@ -131,7 +131,9 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   /** Al conectarse, la central recibe la bitácora visible para ella y, si no es la general, su vista. */
   async onConnect(connection: Connection, ctx: ConnectionContext): Promise<void> {
     const audiencia = audienciaDeUri(ctx.request.url);
-    const eventos = this.leerBitacora().filter((e) => eventoVisible(e, audiencia));
+    const eventos = this.leerBitacora()
+      .filter((e) => eventoVisible(e, audiencia))
+      .map((e) => eventoPara(e, audiencia));
     const msg: MensajeWs = { tipo: "eventos", eventos, desde_seq: 0 };
     connection.send(JSON.stringify(msg));
     if (audiencia !== CENTRAL_GENERAL) {
@@ -656,12 +658,13 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
    * además su vista filtrada, porque no reciben el state del SDK.
    */
   private difundir(evento: EventoCualquiera): void {
-    const msg = JSON.stringify({ tipo: "evento", evento } satisfies MensajeWs);
     const vistas = new Map<Audiencia, string>();
     for (const conexion of this.getConnections()) {
       try {
         const audiencia = audienciaDeUri(conexion.uri);
-        if (eventoVisible(evento, audiencia)) conexion.send(msg);
+        if (eventoVisible(evento, audiencia)) {
+          conexion.send(JSON.stringify({ tipo: "evento", evento: eventoPara(evento, audiencia) } satisfies MensajeWs));
+        }
         if (audiencia === CENTRAL_GENERAL) continue;
         let vista = vistas.get(audiencia);
         if (!vista) {

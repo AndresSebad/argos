@@ -37,7 +37,7 @@ import type { EventoCualquiera, Expediente, Unidad, VistaCaso, VistaIncidente } 
 import { CENTRAL_GENERAL } from "./ids";
 import type { Env } from "./env";
 import { vistaCaso } from "./incidente/caso";
-import { eventoVisible, vistaPara } from "./incidente/vistas";
+import { eventoPara, eventoVisible, vistaPara } from "./incidente/vistas";
 import { central, incidente, mundo, orquestador, replay } from "./stubs";
 import { validarCrimen } from "./voz/http";
 
@@ -131,7 +131,7 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       const audiencia = audienciaDe(url);
       // El tipo RPC de un arreglo de uniones queda en `never`: se vuelve al tipo del contrato.
       const lista = (await (await incidente(env, eventos[1])).eventosDesde(entero(url, "desde"))) as EventoCualquiera[];
-      return json(audiencia === CENTRAL_GENERAL ? lista : lista.filter((e) => eventoVisible(e, audiencia)));
+      return json(lista.filter((e) => eventoVisible(e, audiencia)).map((e) => eventoPara(e, audiencia)));
     }
 
     // Antes de la vista: /caso no calza con la regex de la vista, que exige el fin tras el id.
