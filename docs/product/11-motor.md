@@ -56,6 +56,7 @@ Lo único que las dos fases comparten. Su trabajo:
 - **Salida:** extracción (qué pasó, dónde, hacia dónde, vehículo, arma) + propuesta (unidad más cercana, quién corta la ruta, a quién traspasar el caso) + alerta compartida + estado del replay.
 - **Frecuencia:** *por evento* — en segundos, cuando entra el incidente. No hay schedule.
 - **Lo que no hace:** no despacha solo. El operador confirma o cambia la propuesta.
+- **Cómo está hecho (MCP):** el modelo del host extrae el incidente del texto; `proponer_respuesta` predice la ruta por el corredor de huida (40 km/h, distancia por calles = 1,3 × línea recta), detecta el cruce de comuna y elige unidades: la municipal más cercana sigue (a distancia si hay arma), Carabineros corta la ruta donde alcanza a llegar antes que el vehículo, y una unidad de la comuna vecina espera en el cruce. `enviar_alerta` exige `confirmado_por_operador: true`. Escenario simulado en `backend/mcp/src/escenario.ts`.
 
 ## La gravedad (mapeo de categorías)
 
@@ -70,7 +71,24 @@ La Ley STOP no trae gravedad: solo 21 categorías de delito. Para el MVP, la gra
 
 Los pesos (10/6/3/1) son arbitrarios pero razonables: cada nivel es ~2x el anterior. Se pueden ajustar en backtesting.
 
-**Ejemplo (Las Condes, semanas 47–48):** 307 casos → 964 puntos de daño esperado. El reparto actual (por cantidad) pondría a la gente donde hay más hurtos; el plan ponderado por gravedad pondría más gente donde hay más violencia y armas. El ratio de daño esperado vs. ratio crudo (~3,4:1 vs. ~2,7:1 con Vitacura) muestra la diferencia.
+**Ejemplo real (Ley STOP, semanas 47–48/2026, con recencia):**
+
+| Comuna | Casos | Daño esperado | Daño por caso |
+|---|---|---|---|
+| Providencia | 465 | 1.346 | 2,9 |
+| Las Condes | 307 | 814 | 2,7 |
+| Vitacura | 115 | 242 | 2,1 |
+| Lo Barnechea | 89 | 224 | 2,5 |
+
+## El plan de despliegue (cómo se calcula)
+
+- **Zonas:** sectores de una comuna, si el director entrega sus casos por delito (`sectores`), o comunas con datos de Ley STOP (`comunas`, vista entre comunas o para Carabineros).
+- **Modelo de cobertura (supuesto, no medición):** una zona con daño esperado *D* y *p* personas cubre *D × (1 − e^(−p/escala))*. Hay rendimientos decrecientes: la primera persona en una zona rinde más que la décima. `escala` son las personas con que una zona queda cubierta al 63 %; por defecto, personas ÷ zonas.
+- **Reparto actual:** proporcional a la cantidad de casos (resto mayor, suma exacta).
+- **Nuestro plan:** asigna de a una persona donde más daño cubre. Con esta cobertura, ese reparto voraz es el óptimo.
+- **Unidades:** `plan_recursos` optimiza en unidades completas (camioneta = 2 personas); las personas que no completan una unidad se informan.
+
+**Lo que muestran los datos:** entre comunas la mezcla de delitos es parecida (2,1 a 2,9 puntos por caso), así que el plan casi no cambia la cobertura (Las Condes + Vitacura, 120 personas: 68,7 % → 69,1 %). **La ganancia está dentro de la comuna**, entre sectores con mezclas muy distintas (un sector de hurtos vs. uno con robos con violencia y armas). Ley STOP no baja a sector: por eso el plan acepta los datos de sectores que ya tiene el director en su planilla.
 
 ## El ciclo de consultas
 
@@ -97,6 +115,6 @@ El **después** del delito: investigación, fichas de personas, grafo de víncul
 ## Lo que falta definir
 
 - Intervalo de refresco de la prevención. **[POR DEFINIR]** D15.
-- Qué métrica define el daño esperado. **[POR DEFINIR]** D6, D12.
+- Qué métrica define el daño esperado. **[POR DEFINIR]** D6, D12. Implementado como modelo configurable (ver "El plan de despliegue").
 - Gravedad: mapeo provisional ya definido arriba (ver "La gravedad"). Queda pendiente de D11.
 - Datos exactos que consume la fase Durante. **[POR DEFINIR]** D13.

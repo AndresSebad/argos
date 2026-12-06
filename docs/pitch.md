@@ -1,82 +1,101 @@
-# Pitch — 2 minutos
+# Pitch: 2 minutos
 
-Pitch de hackathon. Audiencia: jurado. Duración: 2 minutos.
+Para el jurado. Se presenta en vivo y la demo es el producto funcionando dentro de Claude, no
+una maqueta.
 
-**Wow:** la demo interactiva (mapa 3D + traspaso en vivo). No una frase, no una promesa — el espectador ve el mapa cambiar de cantidad a daño esperado y ve el auto cruzar el límite comunal.
+## Qué evalúa el jurado y cómo lo respondemos
 
-**Caso real:** Las Condes → Vitacura, el caso de Lavín ([10-entrevista-lavin.md](product/10-entrevista-lavin.md)). La demo no muestra un caso inventado: muestra el caso que nos contó una persona real.
-
-**No es:** "todos podemos usar esto". Es "esto cambia cómo trabaja este usuario real" — el director de seguridad de una comuna y la central de monitoreo.
-
-## Estructura (4 actos)
-
-| Acto | Tiempo | Qué pasa |
+| Criterio | Peso | Qué tiene que quedar claro |
 |---|---|---|
-| **Hook** | 0:00–0:20 | La frase que duele, sin contexto |
-| **Problema** | 0:20–0:50 | Lavín: el móvil que se detiene en el límite + el reparto por cantidad |
-| **Demo (wow)** | 0:50–1:50 | La demo interactiva: antes y durante |
-| **Cierre** | 1:50–2:00 | La frase + "es el caso real de Lavín" + el ask |
+| Impacto | 35 % | Con la misma gente, se cubren mejor los delitos que más daño hacen, y un delincuente ya no se escapa por cruzar una línea en el mapa |
+| Creatividad | 25 % | No es otro dashboard: es un agente que vive en el chat que el director ya usa y pone a todas las fuerzas sobre los mismos datos |
+| Funcionalidad | 25 % | Todo lo que se ve corre en vivo, con datos reales de Carabineros |
+| Complejidad técnica | 15 % | Recolector propio de Ley STOP para todo Chile, servidor MCP en Cloudflare, optimizador y panel que funciona igual en Claude y en ChatGPT |
 
-## Script
+## Estructura
 
-### 1. Hook (0:00–0:20)
+| Parte | Tiempo | Criterio |
+|---|---|---|
+| 1. El caso | 0:00–0:20 | Impacto |
+| 2. El problema, con datos | 0:20–0:45 | Impacto |
+| 3. Demo en vivo: antes | 0:45–1:15 | Funcionalidad, creatividad |
+| 4. Demo en vivo: durante | 1:15–1:40 | Funcionalidad, impacto |
+| 5. Cómo está hecho y cierre | 1:40–2:00 | Complejidad técnica |
 
-> *«Los delincuentes no respetan los límites comunales. La seguridad tampoco debería.»*
+## Guion
 
-Sin contexto, sin explicación. El jurado escucha la frase y ya está pensando en el problema.
+### 1. El caso (0:00–0:20)
 
-### 2. Problema (0:20–0:50)
+> «Un móvil de Seguridad Ciudadana de Las Condes sigue a un auto que acaba de hacer un
+> portonazo. El auto cruza a Vitacura y el móvil se tiene que detener. Nadie de Vitacura toma
+> el seguimiento. El delincuente se escapa por una línea en el mapa. Nos lo contó Joaquín
+> Lavín.»
 
-> «Lavín nos contó esto: un móvil de Las Condes sigue a un delincuente, este cruza a Vitacura, y el móvil se detiene. Nadie toma el seguimiento.»
-> «Y al mismo tiempo, la comuna reparte 120 personas por turno por cantidad de denuncias — no por daño. Un sector con pocos delitos pero armas queda casi sin cobertura.»
+### 2. El problema, con datos (0:20–0:45)
 
-Tres problemas, uno en cada frase:
+> «En una misma ciudad trabajan Carabineros, la PDI y la Seguridad Ciudadana de cada comuna.
+> Cada una con su central, sus datos y su límite. Y antes del delito pasa algo parecido: cada
+> comuna reparte a su gente según cuántas denuncias tiene cada sector, no según cuán graves
+> son. En Las Condes, en las dos últimas semanas, Carabineros registró 307 casos, y 61 fueron
+> graves: robos con violencia o por sorpresa, armas, violencia intrafamiliar. Un sector con
+> pocos casos, pero de esos, hoy recibe poca gente.»
 
-- **P1** recursos mal repartidos (cantidad, no gravedad)
-- **P2** sin coordinación en vivo (el traspaso se pierde)
-- **P3** cifra negra invisible (lo no denunciado no se ve)
+Fuente de las cifras: Ley STOP, semanas 47 y 48 de 2026. "Graves" son las categorías de
+gravedad alta o crítica de la escala provisional del equipo ([11-motor.md](product/11-motor.md)).
 
-### 3. Demo — wow (0:50–1:50)
+### 3. Demo en vivo: antes (0:45–1:15)
 
-La demo interactiva (`demo-motor.html`), modo replay, datos simulados pero el caso real de Lavín.
+En Claude, con el conector del MCP. Las preguntas ya están escritas para no tipear en vivo.
 
-> **Nota sobre el caso real:** la demo usa el caso de Lavín (Las Condes→Vitacura). El playlist "Atrapados" de Meganoticias ([link](https://www.youtube.com/playlist?list=PLNJ7mzVqQ8Uv-05OieumabgoJ9H6wy3Be)) da casos reales de criminalidad para validar los números: por ejemplo, "Atrapados 133 — bandas criminales se esconden en casas de familiares". El objetivo es que el pitch diga "no es una simulación inventada" con algo verificable.
+1. **Pregunta:** «Soy el director de seguridad de Las Condes. Esta noche tengo 120 personas.
+   ¿Dónde las pongo?», y se pegan los casos por delito de los sectores de la comuna.
+2. **Lo que se ve:** Claude llama a `plan_despliegue` y muestra el reparto por cantidad de
+   casos al lado del reparto por daño esperado, sector por sector, con la cobertura de cada uno.
 
-**Fase 1 — Antes (~40 s):**
+> «Mismas 120 personas. El sector con robos con violencia pasa de X a Y personas, y la
+> cobertura del daño esperado sube de A % a B %. El director no instaló nada: le preguntó a
+> Claude.»
 
-> «Esto es el motor. Mira el mapa: cada bloque es un sector. El reparto actual asigna por cantidad de denuncias. Ahora cambia a daño esperado: Kennedy tiene 42 denuncias —pocas— pero 520 puntos de daño. El reparto actual deja 8 personas ahí; el plan por daño pone 43. Cobertura sube de 41% a 73%.»
+X, Y, A y B salen de la corrida real con los datos de sectores de la demo (ver pendientes).
 
-El wow: el mapa cambia de cantidad a daño. El espectador ve que el mismo 120 personas se mueve a otro lugar.
+### 4. Demo en vivo: durante (1:15–1:40)
 
-**Fase 2 — Durante (~40 s):**
+1. **Entra el incidente:** «21:04, portonazo en Av. Kennedy, auto gris, dos personas, arma a
+   la vista, huyen hacia el poniente.»
+2. **El agente extrae y propone:** qué unidad sigue, que se avise a Carabineros por el arma, y
+   a quién traspasar si cruza a Vitacura.
+3. **El operador confirma.** El agente nunca despacha solo.
+4. **El auto cruza a Vitacura:** la central de Vitacura y la comisaría reciben la misma alerta,
+   con la ruta, el auto y el arma.
 
-> «Ahora durante. 21:04 — portonazo en Kennedy. El agente escucha la llamada, extrae: portonazo, auto gris, dos personas, arma a la vista, huyen por Av. Kennedy hacia el poniente. El operador confirma. 21:09 — el auto cruza a Vitacura. Hoy se pierde. Con nosotros, tres fuerzas reciben la misma alerta en segundos.»
+> «Tres fuerzas, una sola alerta, cero llamadas telefónicas.»
 
-El wow: el auto cruza el límite y el traspaso pasa. Tres fuerzas, una sola alerta, cero llamadas telefónicas.
+### 5. Cómo está hecho y cierre (1:40–2:00)
 
-### 4. Cierre (1:50–2:00)
+> «Esto no es una maqueta. Construimos un recolector de los datos de Carabineros para todas
+> las comunas de Chile, un servidor que cualquier director conecta en Claude o ChatGPT en un
+> minuto, y un optimizador que reparte a la gente según el daño, no según la cantidad.
+> Los delincuentes no respetan los límites comunales. La seguridad tampoco debería.»
 
-> «No es una simulación inventada. Es el caso real de Lavín — Las Condes y Vitacura. Qué necesitamos: validación con un director de seguridad, datos abiertos, y que alguien nos cuente su caso.»
+## Lo que no decimos
 
-## Lo que se ve en pantalla
+- **Cifras sin respaldo.** Nada de "41 % → 73 %". Entre comunas, con Ley STOP, el plan casi no
+  cambia la cobertura (Las Condes y Vitacura: 68,7 % → 69,1 %), porque la mezcla de delitos es
+  parecida. La diferencia está entre sectores, y por eso la demo usa datos de sectores.
+- **La cifra negra como algo funcionando.** Las fuentes de redes existen, pero todavía no llegan
+  al MCP. Si no se conectan antes de presentar, se menciona como siguiente paso.
+- **Que el agente actúa solo.** Siempre propone y una persona confirma.
 
-| Acto | Pantalla |
-|---|---|
-| Hook | Título + frase |
-| Problema | Mapa 3D estático o slide del caso de Lavín |
-| Demo | `demo-motor.html` completo (3D + mapa 2D) |
-| Cierre | Pantalla con las dos fases y la frase |
+## Pendientes para que el guion sea verdad
 
-## Lo que falta (datos reales)
-
-- [x] **Link del canal de YouTube** — playlist: `https://www.youtube.com/playlist?list=PLNJ7mzVqQ8Uv-05OieumabgoJ9H6wy3Be`
-  - Es **"Atrapados" de Meganoticias** (3,5M suscriptores) — un programa de criminalidad con casos reales: bandas criminales en casas de familiares, robo a mano armada, Carabineros en procedimientos. El primer video visible es "Atrapados 133".
-  - Esto nos da casos reales de criminalidad para validar la demo.
-- [ ] **Validar los números de la demo** (602 casos, 1446 puntos de daño, 41%→73%) con datos reales (Ley STOP + el contexto de "Atrapados").
-- [ ] **D7** — qué pide el hackathon (enunciado y criterios de evaluación).
-- [ ] **D6** — métrica principal (cobertura ponderada por gravedad · tiempo de respuesta · traspasos entre comunas · cifra negra capturada).
-
-## Plan B
-
-- Grabación de pantalla de la demo, por si falla la red o una fuente.
-- Los datos de la demo (replay) guardados de antemano, como los fixtures de `tests/fixtures/treg/`.
+- [ ] **Desplegar el MCP actual.** La versión publicada no tiene `dano_esperado`,
+      `plan_despliegue` ni `plan_recursos`.
+- [ ] **Datos de sectores de Las Condes para la demo.** Ideal: los del municipio. Si no, unos
+      simulados que se presenten como simulados. Con ellos se calculan X, Y, A y B.
+- [x] **Tools de la fase durante:** `replay_incidente`, `proponer_respuesta` y `enviar_alerta`
+      (con confirmación), escenario simulado. Con el caso de la demo predicen el cruce a
+      Vitacura a las 21:09 y Carabineros llega a Vespucio antes que el auto.
+- [ ] **Alerta que de verdad llega a otra central:** hoy `enviar_alerta` no guarda nada.
+      Para la demo basta mostrar la alerta; para algo real hace falta persistencia y OAuth.
+- [ ] **Ensayar con las preguntas exactas** en Claude y en ChatGPT, y grabar la pantalla como
+      plan B.

@@ -27,9 +27,9 @@ La demo recorre dos fases de un delito: **antes** (prevención) y **durante** (r
 1. **Cómo se hace hoy:** el mapa muestra los sectores ordenados por cantidad de denuncias y el reparto que sale de ese ranking.
 2. **Lo que no se ve hoy:** se encienden los hechos no denunciados que vienen de redes, grupos de vecinos y prensa. Cada punto muestra su fuente.
 3. **Gravedad:** el mapa cambia de "cantidad" a "daño esperado". Un sector con pocos hechos, pero con portonazos con armas entre 20:00 y 23:00, pasa a ser el más crítico.
-4. **Momento wow:** el plan optimizado mueve personas a ese sector. Al lado se ve lo que ya cubre Carabineros, para no duplicar. Resumen: *"Con el mismo personal, la cobertura del daño esperado sube de 41 % a 73 %."* (cifras ilustrativas)
+4. **Momento wow:** el plan optimizado mueve personas a ese sector. Al lado se ve lo que ya cubre Carabineros, para no duplicar. Resumen: cuánto sube la cobertura del daño esperado con el mismo personal, calculado por `plan_despliegue` con los sectores de la comuna. **No usar cifras inventadas:** entre comunas, con Ley STOP, la diferencia es casi nula (ver [11-motor.md](11-motor.md)); el efecto se ve a nivel de sector.
 
-**Qué se necesita:** base consolidada con gravedad, mapa con dos capas, optimizador y posiciones de Carabineros (simuladas).
+**Qué se necesita:** base consolidada con gravedad, mapa con dos capas, optimizador (hecho: `plan_despliegue`) y posiciones de Carabineros (simuladas). Falta: datos de sectores para la comuna de la demo.
 
 ---
 
