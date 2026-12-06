@@ -399,6 +399,16 @@ export interface Unidad {
   mision?: MisionUnidad | null;
 }
 
+/** Final del caso para el panel (#13). */
+export interface FinalCaso {
+  resultado: "atrapado" | "escapado";
+  hora: string;
+  unidad: string | null;
+  central: CentralId | null;
+  lat: number;
+  lon: number;
+}
+
 /** A dónde va una unidad del mundo vivo y por dónde. Simulado, como la unidad. */
 export interface MisionUnidad {
   /** Incidente de la misión (el del orquestador o el ID de la llamada, según quién la despachó). */
@@ -1486,6 +1496,12 @@ export interface VistaCaso {
   /** true: posición de ahora (centrales); false: la del expediente (con `t` o sin centrales). */
   unidades_vivas: boolean;
   resultado: "atrapado" | "escapado" | null;
+  /**
+   * El final de la persecución según MundoAgent: hora, la unidad que lo atrapó (la que espera en
+   * su punto en el mapa) y dónde. En el escape, sin unidad y con el lugar de la llamada (nunca la
+   * ruta sorteada). Null si sigue o no es del mundo.
+   */
+  final?: FinalCaso | null;
   /** Hechos recientes cerca del origen (#26). Null sin origen o sin consultar. */
   puntos_calientes: CapaPuntosCalientes | null;
   /** Plan del turno: período de Ley STOP y daño esperado del sector (#26, #30). Null sin plan. */
