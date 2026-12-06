@@ -192,6 +192,11 @@ check(
   pc?.casos_cerrados?.fuente?.nombre === "Caso cerrado en la sala común" && typeof pc.casos_cerrados.peso === "number",
   `plan: casos cerrados ${pc?.casos_cerrados?.aplicado ? `aplicados (${pc.casos_cerrados.casos}, ${pc.casos_cerrados.cambios.length} cambios)` : `no aplicados (${pc?.casos_cerrados?.motivo})`}`,
 );
+// #30: el período de Ley STOP del plan del turno, el mismo que cita el caso y las patrullas.
+check(
+  pc?.periodo?.texto === "semanas 47 a 48/2026" && pc?.periodo?.fuente === "Carabineros de Chile (Ley STOP), semanas 47 a 48/2026",
+  `plan: período ${pc?.periodo?.texto} (${pc?.periodo?.fuente})`,
+);
 
 const sectores = await llamar("plan_despliegue", {
   personas: 40,
