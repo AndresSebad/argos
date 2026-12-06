@@ -190,6 +190,11 @@ export async function hallazgoFinal(op: {
   };
 }
 
+/** El final de la persecución (hallazgoFinal), no el aviso de vuelta a ronda (hallazgoVuelta). */
+export function esFinalDelMundo(h: Pick<Hallazgo, "especialista" | "datos">): boolean {
+  return h.especialista === "mundo" && (h.datos.resultado === "atrapado" || h.datos.resultado === "escapado") && h.datos.aviso === undefined;
+}
+
 /** Aviso del regreso automático (#42): «<unidad> volvió a su ronda», sin aprobación. */
 export async function hallazgoVuelta(op: {
   crimen_id: string;

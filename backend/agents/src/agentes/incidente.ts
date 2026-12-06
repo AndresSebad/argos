@@ -86,6 +86,7 @@ import { pensamientoDelCaso, TIPOS_PENSAMIENTO } from "../incidente/pensamiento"
 import { audienciaDeUri, eventoPara, eventoVisible, resumenDe, vistaPara } from "../incidente/vistas";
 import { ejecucionAlDecidir } from "../mundo/despacho";
 import { central, especialista, orquestador } from "../stubs";
+import { esFinalDelMundo } from "../criminal/vistas";
 import { evaluarAccion } from "../supervisor";
 import { EVENTO_REPLANIFICAR, type PayloadReplanificar } from "../workflows/playbook";
 import type { CentralAgent } from "./central";
@@ -964,6 +965,9 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   private async replanificar(motivo: string): Promise<void> {
     const inc = this.state.incidente;
     if (!inc?.playbook_id || inc.estado === "cerrado") return;
+    // Con el final del mundo (atrapado o escapó) no hay a quién perseguir: un plan nuevo
+    // despacharía otra unidad tras la ventana de veto (D32) con el caso ya resuelto.
+    if (this.state.hallazgos.some(esFinalDelMundo)) return;
     const payload: PayloadReplanificar = { version: inc.version, motivo };
     try {
       await this.sendWorkflowEvent("PLAYBOOK", inc.playbook_id, { type: EVENTO_REPLANIFICAR, payload });

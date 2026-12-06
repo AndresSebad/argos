@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { Propuesta, ResumenIncidente, Unidad } from "../src/contrato";
 import { autoEnMundo, posicionCriminal, type FinalCriminal } from "../src/criminal/criminal";
-import { estadoPublico, hallazgoFinal, hallazgoVuelta } from "../src/criminal/vistas";
+import { esFinalDelMundo, estadoPublico, hallazgoFinal, hallazgoVuelta } from "../src/criminal/vistas";
 import { planFinal } from "../src/mundo/final";
 import { armarMoviles, FLOTA, unidadDeMovil } from "../src/mundo/flota";
 import {
@@ -237,5 +237,15 @@ describe("bitácora y estado público (#42)", () => {
     expect(texto).not.toContain("linea");
     // Sin final, sigue la persecución.
     expect(estadoPublico(unidades, indice, INICIO).incidentes[0].resultado).toBeNull();
+  });
+});
+
+describe("esFinalDelMundo (sin plan nuevo tras el final)", () => {
+  it("reconoce la captura y el escape, no el aviso de vuelta a ronda", async () => {
+    expect(esFinalDelMundo(await hallazgoFinal({ crimen_id: "LLA-x", incidente_id: "INC-1", final: ATRAPADO, evidencia: [], t: INICIO }))).toBe(true);
+    expect(esFinalDelMundo(await hallazgoFinal({ crimen_id: "LLA-x", incidente_id: "INC-1", final: ESCAPADO, evidencia: [], t: INICIO }))).toBe(true);
+    const vuelta = await hallazgoVuelta({ crimen_id: "LLA-x", incidente_id: "INC-1", unidad: "lc-r2", central: "municipal-13114", resultado: "atrapado", evidencia: [], t: INICIO });
+    expect(esFinalDelMundo(vuelta)).toBe(false);
+    expect(esFinalDelMundo({ especialista: "huida", datos: { resultado: "atrapado" } })).toBe(false);
   });
 });
