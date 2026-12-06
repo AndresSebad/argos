@@ -35,7 +35,7 @@ Las dos puertas producen lo mismo: una **señal**.
 | Puerta | Ejemplo | Confianza inicial |
 |---|---|---|
 | **Alguien avisa** | Llamada a la central de una comuna, con el copiloto | Alta: testigo directo, lugar y hora concretos, se le puede preguntar más |
-| **El sistema mira** | Post en un grupo público de Facebook de la comuna | Baja: puede ser viejo, una broma o de otra comuna; el lugar es vago |
+| **El sistema mira** | Post en X que nombra una calle de la comuna | Baja: puede ser viejo, una broma o de otra comuna; el lugar es vago |
 
 ### Confianza
 
@@ -110,9 +110,24 @@ Cuando el investigador quiere saber si alguien vio un auto gris en una comuna, l
 
 Un aviso automático solo ocurre si el incidente viene de una llamada o tiene al menos dos fuentes independientes, y si Jev da 0,8 o más. Entre 0,5 y 0,8 la señal queda sin aviso automático; bajo 0,5 pasa a revisión humana (D16). Avisar es informar, no ordenar.
 
+### Mundo vivo: qué hace solo y qué espera al operador
+
+Los móviles simulados del mundo vivo (#37) siguen la misma regla. Esta tabla también está como dato en `AUTONOMIA_MUNDO` (`backend/agents/src/autonomia.ts`), y una prueba revisa cada fila contra el código.
+
+| Acción | Quién decide |
+|---|---|
+| Patrullar su sector (ronda) | El sistema, solo |
+| Volver a la ronda tras atender, o tras el final si no queda en la escena (con aviso en la bitácora) | El sistema, solo |
+| La interceptora (o la que capturó) se queda en la escena | El sistema, solo |
+| Liberar a la interceptora para que vuelva a su ronda | El operador de su central |
+| Despachar un móvil a un punto o a cortar una ruta | El operador de su central |
+| Re-objetivo: mandar la unidad a un punto nuevo porque cambió la ruta más probable | El operador de su central |
+
+**Re-objetivo (#43).** El sistema no ve la ruta que sorteó el criminal (D30). Cuando una señal nueva cambia la ruta más probable del plan, el sistema le propone a cada unidad con misión el punto de intercepción nuevo que calculó el motor. La propuesta va a la bandeja de la central dueña. Hasta que el operador la confirma, la unidad sigue al punto anterior. Si la cambia, nada se mueve.
+
 ## Incidente compartido
 
-No hay traspaso ni aceptación. El incidente es uno solo y **todas las centrales involucradas lo ven en vivo**, con la misma información.
+El incidente es uno solo y **todas las centrales involucradas lo ven en vivo**, con la misma información.
 
 - **Quién se suma:** el sistema suma una central cuando una ruta con 30 % de probabilidad o más entra en su comuna en 3 min o menos (D19), o cuando llega una señal desde su comuna. Carabineros se suma si hay un arma, porque no tiene límites comunales.
 - **Qué ve cada central:** todo el expediente (vehículo, arma, ruta probable, evidencia) y lo que hace cada central.
@@ -185,7 +200,7 @@ Son reglas en código, no agentes. Solo el auditor de afirmaciones usa el LLM.
 
 Cada agente deja su hilo (consultas, resultados y propuestas) visible en la ficha del caso, como Agent Manager.
 
-## Visión: Palantir Santiago
+## Visión: Argos
 
 El orquestador alimenta dos vistas. Las dos son **paneles MCP App que abre el mismo MCP dentro del chat** (ChatGPT o Claude), no una web aparte (D25). El orquestador entrega los datos y el panel los dibuja.
 
@@ -219,7 +234,7 @@ El producto cubre todas las comunas del Gran Santiago. Hay una sola ingesta para
 
 **Primera etapa:** partimos con Las Condes, Vitacura, Lo Barnechea y Providencia. El diseño no cambia al sumar comunas: se agrega su perfil de zona, su vigía y su central.
 
-- **Monitoreo:** la ingesta busca una vez cada 5 min lo que es igual para toda la ciudad (feeds y búsqueda por delito), Facebook cada 15 min, y cada 60 min las cuentas locales de cada comuna. Cuesta unos USD 177 al mes para todo Santiago. Ver [costos](../architecture/orquestador.md#costos).
+- **Monitoreo:** la ingesta busca una vez cada 5 min lo que es igual para toda la ciudad (feeds y búsqueda por delito en X), y cada 60 min las cuentas de X de cada comuna. De treg se usa solo X. Cuesta unos USD 30 al mes para todo Santiago. Ver [costos](../architecture/orquestador.md#costos).
 - **Demo:** todos los vigías aparecen en el mapa. El replay usa señales guardadas, de modo que la demo funciona sin conexión.
 
 ## Ontología

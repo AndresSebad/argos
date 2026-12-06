@@ -1,0 +1,266 @@
+{
+  "grabado_en": "2026-12-06T05:47:10.140Z",
+  "desde": "https://hack-mcp.andres-seba-ai.workers.dev/mcp",
+  "tool": "replay_incidente",
+  "argumentos": {
+    "hasta": "21:07"
+  },
+  "resultado": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"simulado\":true,\"modo\":\"replay\",\"generado_en\":\"2026-12-06T00:07:00.000Z\",\"ventana_minutos\":3,\"total\":2,\"por_gravedad\":{\"critica\":1,\"alta\":0,\"media\":1,\"baja\":0},\"incidentes\":[{\"id\":\"replay-portonazo-kennedy-2107\",\"tipo\":\"Aviso vecinal: auto gris a alta velocidad\",\"gravedad\":\"media\",\"comuna\":\"Las Condes\",\"lng\":-70.57817,\"lat\":-33.40223,\"reportado_en\":\"2026-12-06T00:07:00.000Z\",\"reportado_por\":\"Publicación en un grupo de vecinos de Facebook (simulada, sin autor)\",\"estado\":\"nuevo\"},{\"id\":\"replay-portonazo-kennedy-2104\",\"tipo\":\"Portonazo con arma a la vista\",\"gravedad\":\"critica\",\"comuna\":\"Las Condes\",\"lng\":-70.57118,\"lat\":-33.39793,\"reportado_en\":\"2026-12-06T00:04:00.000Z\",\"reportado_por\":\"Llamada a la central de Las Condes (transcripción simulada)\",\"estado\":\"en_atencion\"}],\"escenario\":{\"id\":\"portonazo-kennedy\",\"nombre\":\"Portonazo en Las Condes con huida hacia Vitacura\",\"hora\":\"21:07\",\"siguiente\":\"21:09\",\"horas\":[\"21:04\",\"21:07\",\"21:09\"],\"eventos\":[{\"hora\":\"21:04\",\"tipo\":\"llamada\",\"fuente\":\"Llamada a la central de Las Condes (transcripción simulada)\",\"texto\":\"Acaban de hacer un portonazo acá en Kennedy con Manquehue. Eran dos tipos, uno tenía una pistola, la vi clarito. Se fueron en un auto gris, tipo sedán, por Kennedy hacia el poniente.\",\"lugar\":\"Av. Kennedy con Manquehue\"},{\"hora\":\"21:07\",\"tipo\":\"red_social\",\"fuente\":\"Publicación en un grupo de vecinos de Facebook (simulada, sin autor)\",\"texto\":\"Ojo vecinos, un auto gris pasó volando por Kennedy a la altura del Parque Arauco, casi choca.\",\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\"}],\"posicion\":{\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\",\"comuna\":\"LAS CONDES\",\"lng\":-70.57817,\"lat\":-33.40223,\"hora\":\"21:07\"},\"ruta\":{\"corredor\":\"Av. Kennedy al poniente y Alonso de Córdova hacia Av. Vitacura\",\"recorrida\":[[-70.57118,-33.39793],[-70.57817,-33.40223]],\"prevista\":[[-70.57817,-33.40223],[-70.58448,-33.40348],[-70.59404,-33.40195],[-70.59565,-33.40307]],\"puntos\":[{\"lugar\":\"Av. Kennedy con Manquehue\",\"comuna\":\"LAS CONDES\",\"lng\":-70.57118,\"lat\":-33.39793,\"minutos\":0,\"hora_estimada\":\"21:04\"},{\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\",\"comuna\":\"LAS CONDES\",\"lng\":-70.57817,\"lat\":-33.40223,\"minutos\":1.6,\"hora_estimada\":\"21:06\"},{\"lugar\":\"Av. Kennedy con Alonso de Córdova\",\"comuna\":\"LAS CONDES\",\"lng\":-70.58448,\"lat\":-33.40348,\"minutos\":2.7,\"hora_estimada\":\"21:07\"},{\"lugar\":\"Alonso de Córdova con Av. Vitacura\",\"comuna\":\"VITACURA\",\"lng\":-70.59404,\"lat\":-33.40195,\"minutos\":4.5,\"hora_estimada\":\"21:09\"},{\"lugar\":\"Av. Vitacura a la altura del 3600\",\"comuna\":\"VITACURA\",\"lng\":-70.59565,\"lat\":-33.40307,\"minutos\":4.9,\"hora_estimada\":\"21:09\"}]},\"cruce\":{\"lugar\":\"Alonso de Córdova con Av. Vitacura\",\"comuna\":\"VITACURA\",\"hora_estimada\":\"21:09\"},\"comunas\":[13114,13132],\"unidades\":[{\"id\":\"LC-M12\",\"fuerza\":\"sc-las-condes\",\"tipo\":\"camioneta\",\"jurisdiccion\":\"LAS CONDES\",\"estado\":\"disponible\",\"lng\":-70.5685,\"lat\":-33.401,\"fuerza_nombre\":\"Seguridad Ciudadana\"},{\"id\":\"LC-M07\",\"fuerza\":\"sc-las-condes\",\"tipo\":\"camioneta\",\"jurisdiccion\":\"LAS CONDES\",\"estado\":\"disponible\",\"lng\":-70.56728,\"lat\":-33.40872,\"fuerza_nombre\":\"Seguridad Ciudadana\"},{\"id\":\"LC-B03\",\"fuerza\":\"sc-las-condes\",\"tipo\":\"motocicleta\",\"jurisdiccion\":\"LAS CONDES\",\"estado\":\"ocupada\",\"lng\":-70.575,\"lat\":-33.405,\"fuerza_nombre\":\"Seguridad Ciudadana\"},{\"id\":\"VI-M04\",\"fuerza\":\"sc-vitacura\",\"tipo\":\"camioneta\",\"jurisdiccion\":\"VITACURA\",\"estado\":\"disponible\",\"lng\":-70.58336,\"lat\":-33.39721,\"fuerza_nombre\":\"Seguridad Ciudadana\"},{\"id\":\"VI-M02\",\"fuerza\":\"sc-vitacura\",\"tipo\":\"camioneta\",\"jurisdiccion\":\"VITACURA\",\"estado\":\"disponible\",\"lng\":-70.5985,\"lat\":-33.4005,\"fuerza_nombre\":\"Seguridad Ciudadana\"},{\"id\":\"CB-P1\",\"fuerza\":\"carabineros\",\"tipo\":\"patrulla\",\"jurisdiccion\":\"region\",\"estado\":\"disponible\",\"lng\":-70.575,\"lat\":-33.41,\"fuerza_nombre\":\"Carabineros\"},{\"id\":\"CB-P2\",\"fuerza\":\"carabineros\",\"tipo\":\"patrulla\",\"jurisdiccion\":\"region\",\"estado\":\"disponible\",\"lng\":-70.59,\"lat\":-33.398,\"fuerza_nombre\":\"Carabineros\"}],\"centrales\":[{\"id\":\"sc-las-condes\",\"nombre\":\"Central de monitoreo de Seguridad Ciudadana de Las Condes\",\"fuerza\":\"Seguridad Ciudadana\",\"jurisdiccion\":\"LAS CONDES\"},{\"id\":\"sc-vitacura\",\"nombre\":\"Central de monitoreo de Seguridad Ciudadana de Vitacura\",\"fuerza\":\"Seguridad Ciudadana\",\"jurisdiccion\":\"VITACURA\"},{\"id\":\"carabineros\",\"nombre\":\"Central de Carabineros del sector\",\"fuerza\":\"Carabineros\",\"jurisdiccion\":\"region\"}],\"supuestos\":\"Tiempos estimados con 40 km/h para el vehículo huyendo, 50 km/h para las unidades y distancia por calles = 1.3 × línea recta. La ruta es la más probable según el corredor indicado, no una certeza.\"},\"fuente\":{\"nombre\":\"Escenario simulado del equipo (modo replay)\",\"nota\":\"Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas.\"}}"
+      }
+    ],
+    "structuredContent": {
+      "simulado": true,
+      "modo": "replay",
+      "generado_en": "2026-12-06T00:07:00.000Z",
+      "ventana_minutos": 3,
+      "total": 2,
+      "por_gravedad": {
+        "critica": 1,
+        "alta": 0,
+        "media": 1,
+        "baja": 0
+      },
+      "incidentes": [
+        {
+          "id": "replay-portonazo-kennedy-2107",
+          "tipo": "Aviso vecinal: auto gris a alta velocidad",
+          "gravedad": "media",
+          "comuna": "Las Condes",
+          "lng": -70.57817,
+          "lat": -33.40223,
+          "reportado_en": "2026-12-06T00:07:00.000Z",
+          "reportado_por": "Publicación en un grupo de vecinos de Facebook (simulada, sin autor)",
+          "estado": "nuevo"
+        },
+        {
+          "id": "replay-portonazo-kennedy-2104",
+          "tipo": "Portonazo con arma a la vista",
+          "gravedad": "critica",
+          "comuna": "Las Condes",
+          "lng": -70.57118,
+          "lat": -33.39793,
+          "reportado_en": "2026-12-06T00:04:00.000Z",
+          "reportado_por": "Llamada a la central de Las Condes (transcripción simulada)",
+          "estado": "en_atencion"
+        }
+      ],
+      "escenario": {
+        "id": "portonazo-kennedy",
+        "nombre": "Portonazo en Las Condes con huida hacia Vitacura",
+        "hora": "21:07",
+        "siguiente": "21:09",
+        "horas": [
+          "21:04",
+          "21:07",
+          "21:09"
+        ],
+        "eventos": [
+          {
+            "hora": "21:04",
+            "tipo": "llamada",
+            "fuente": "Llamada a la central de Las Condes (transcripción simulada)",
+            "texto": "Acaban de hacer un portonazo acá en Kennedy con Manquehue. Eran dos tipos, uno tenía una pistola, la vi clarito. Se fueron en un auto gris, tipo sedán, por Kennedy hacia el poniente.",
+            "lugar": "Av. Kennedy con Manquehue"
+          },
+          {
+            "hora": "21:07",
+            "tipo": "red_social",
+            "fuente": "Publicación en un grupo de vecinos de Facebook (simulada, sin autor)",
+            "texto": "Ojo vecinos, un auto gris pasó volando por Kennedy a la altura del Parque Arauco, casi choca.",
+            "lugar": "Av. Kennedy a la altura de Parque Arauco"
+          }
+        ],
+        "posicion": {
+          "lugar": "Av. Kennedy a la altura de Parque Arauco",
+          "comuna": "LAS CONDES",
+          "lng": -70.57817,
+          "lat": -33.40223,
+          "hora": "21:07"
+        },
+        "ruta": {
+          "corredor": "Av. Kennedy al poniente y Alonso de Córdova hacia Av. Vitacura",
+          "recorrida": [
+            [
+              -70.57118,
+              -33.39793
+            ],
+            [
+              -70.57817,
+              -33.40223
+            ]
+          ],
+          "prevista": [
+            [
+              -70.57817,
+              -33.40223
+            ],
+            [
+              -70.58448,
+              -33.40348
+            ],
+            [
+              -70.59404,
+              -33.40195
+            ],
+            [
+              -70.59565,
+              -33.40307
+            ]
+          ],
+          "puntos": [
+            {
+              "lugar": "Av. Kennedy con Manquehue",
+              "comuna": "LAS CONDES",
+              "lng": -70.57118,
+              "lat": -33.39793,
+              "minutos": 0,
+              "hora_estimada": "21:04"
+            },
+            {
+              "lugar": "Av. Kennedy a la altura de Parque Arauco",
+              "comuna": "LAS CONDES",
+              "lng": -70.57817,
+              "lat": -33.40223,
+              "minutos": 1.6,
+              "hora_estimada": "21:06"
+            },
+            {
+              "lugar": "Av. Kennedy con Alonso de Córdova",
+              "comuna": "LAS CONDES",
+              "lng": -70.58448,
+              "lat": -33.40348,
+              "minutos": 2.7,
+              "hora_estimada": "21:07"
+            },
+            {
+              "lugar": "Alonso de Córdova con Av. Vitacura",
+              "comuna": "VITACURA",
+              "lng": -70.59404,
+              "lat": -33.40195,
+              "minutos": 4.5,
+              "hora_estimada": "21:09"
+            },
+            {
+              "lugar": "Av. Vitacura a la altura del 3600",
+              "comuna": "VITACURA",
+              "lng": -70.59565,
+              "lat": -33.40307,
+              "minutos": 4.9,
+              "hora_estimada": "21:09"
+            }
+          ]
+        },
+        "cruce": {
+          "lugar": "Alonso de Córdova con Av. Vitacura",
+          "comuna": "VITACURA",
+          "hora_estimada": "21:09"
+        },
+        "comunas": [
+          13114,
+          13132
+        ],
+        "unidades": [
+          {
+            "id": "LC-M12",
+            "fuerza": "sc-las-condes",
+            "tipo": "camioneta",
+            "jurisdiccion": "LAS CONDES",
+            "estado": "disponible",
+            "lng": -70.5685,
+            "lat": -33.401,
+            "fuerza_nombre": "Seguridad Ciudadana"
+          },
+          {
+            "id": "LC-M07",
+            "fuerza": "sc-las-condes",
+            "tipo": "camioneta",
+            "jurisdiccion": "LAS CONDES",
+            "estado": "disponible",
+            "lng": -70.56728,
+            "lat": -33.40872,
+            "fuerza_nombre": "Seguridad Ciudadana"
+          },
+          {
+            "id": "LC-B03",
+            "fuerza": "sc-las-condes",
+            "tipo": "motocicleta",
+            "jurisdiccion": "LAS CONDES",
+            "estado": "ocupada",
+            "lng": -70.575,
+            "lat": -33.405,
+            "fuerza_nombre": "Seguridad Ciudadana"
+          },
+          {
+            "id": "VI-M04",
+            "fuerza": "sc-vitacura",
+            "tipo": "camioneta",
+            "jurisdiccion": "VITACURA",
+            "estado": "disponible",
+            "lng": -70.58336,
+            "lat": -33.39721,
+            "fuerza_nombre": "Seguridad Ciudadana"
+          },
+          {
+            "id": "VI-M02",
+            "fuerza": "sc-vitacura",
+            "tipo": "camioneta",
+            "jurisdiccion": "VITACURA",
+            "estado": "disponible",
+            "lng": -70.5985,
+            "lat": -33.4005,
+            "fuerza_nombre": "Seguridad Ciudadana"
+          },
+          {
+            "id": "CB-P1",
+            "fuerza": "carabineros",
+            "tipo": "patrulla",
+            "jurisdiccion": "region",
+            "estado": "disponible",
+            "lng": -70.575,
+            "lat": -33.41,
+            "fuerza_nombre": "Carabineros"
+          },
+          {
+            "id": "CB-P2",
+            "fuerza": "carabineros",
+            "tipo": "patrulla",
+            "jurisdiccion": "region",
+            "estado": "disponible",
+            "lng": -70.59,
+            "lat": -33.398,
+            "fuerza_nombre": "Carabineros"
+          }
+        ],
+        "centrales": [
+          {
+            "id": "sc-las-condes",
+            "nombre": "Central de monitoreo de Seguridad Ciudadana de Las Condes",
+            "fuerza": "Seguridad Ciudadana",
+            "jurisdiccion": "LAS CONDES"
+          },
+          {
+            "id": "sc-vitacura",
+            "nombre": "Central de monitoreo de Seguridad Ciudadana de Vitacura",
+            "fuerza": "Seguridad Ciudadana",
+            "jurisdiccion": "VITACURA"
+          },
+          {
+            "id": "carabineros",
+            "nombre": "Central de Carabineros del sector",
+            "fuerza": "Carabineros",
+            "jurisdiccion": "region"
+          }
+        ],
+        "supuestos": "Tiempos estimados con 40 km/h para el vehículo huyendo, 50 km/h para las unidades y distancia por calles = 1.3 × línea recta. La ruta es la más probable según el corredor indicado, no una certeza."
+      },
+      "fuente": {
+        "nombre": "Escenario simulado del equipo (modo replay)",
+        "nota": "Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas."
+      }
+    }
+  }
+}

@@ -24,7 +24,7 @@ Son dos golpes:
 | Impacto | 35 % | Las fuerzas que cruzan comunas detrás de un auto trabajan sobre un solo caso, y la gente está donde están los delitos graves |
 | Creatividad | 25 % | No es otro dashboard: todo vive en el chat (Claude o ChatGPT), y una llamada real abre un caso que comparten todas las fuerzas |
 | Funcionalidad | 25 % | La llamada, el caso y el plan corren en vivo, con datos reales de Carabineros |
-| Complejidad técnica | 15 % | Recolector propio de Ley STOP para todo Chile, MCP en Cloudflare con paneles en el chat, optimizador de despliegue, transcripción en vivo y orquestador de incidentes |
+| Complejidad técnica | 15 % | Recolector propio de los datos de Carabineros para todo Chile, MCP en Cloudflare con paneles en el chat, optimizador de despliegue, transcripción en vivo y orquestador de incidentes |
 
 ## Estructura
 
@@ -61,7 +61,7 @@ En Claude, con el conector del MCP. La pregunta ya está escrita para no tipear 
 
 No hay que detenerse: es la preparación del wow, no el wow.
 
-Fuente de las cifras: Ley STOP, semanas 47 y 48 de 2026, Las Condes. "Graves" son las
+Fuente de las cifras: Carabineros, semanas 47 y 48 de 2026, Las Condes. "Graves" son las
 categorías de gravedad alta o crítica de la escala validada (D11, [11-motor.md](product/11-motor.md)).
 
 ### 3. La llamada (0:40–1:25)
@@ -99,7 +99,7 @@ En el mapa se marca la unidad que corta la ruta: es la del plan de hace un minut
   ([10](product/10-entrevista-lavin.md)). La prensa muestra lo contrario: los móviles cruzan,
   pero sin coordinación ([02-caso-frontera.md](research/02-caso-frontera.md)).
 
-- **Cifras sin respaldo.** Nada de "41 % → 73 %". Entre comunas, con Ley STOP, el plan casi no
+- **Cifras sin respaldo.** Nada de "41 % → 73 %". Entre comunas, con datos de Carabineros, el plan casi no
   cambia la cobertura (Las Condes y Vitacura: 68,7 % → 69,1 %), porque la mezcla de delitos es
   parecida. La diferencia está entre sectores, y por eso la demo usa datos de sectores.
 - **La cifra negra como algo funcionando.** Las fuentes de redes existen, pero todavía no entran

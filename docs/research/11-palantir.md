@@ -1,6 +1,6 @@
 # 11. Cómo funciona Palantir y qué copiamos
 
-Investigación del 2026-12-06 para diseñar "Palantir Santiago". Resume lo que hace Palantir de verdad, según su documentación y fuentes públicas, y lo traduce al [orquestador](../product/12-orquestador.md).
+Investigación del 2026-12-06 para diseñar "Argos". Resume lo que hace Palantir de verdad, según su documentación y fuentes públicas, y lo traduce al [orquestador](../product/12-orquestador.md).
 
 ## Lo que hace Palantir
 
@@ -42,9 +42,9 @@ Investigación del 2026-12-06 para diseñar "Palantir Santiago". Resume lo que h
 - **Propuestas de la IA:** se muestran con su evidencia, el cambio previsto y los botones Aprobar o Rechazar, y queda registrado quién decidió.
 - Fuentes: [capas](https://www.palantir.com/docs/foundry/map/core-concepts) · [timeline](https://www.palantir.com/docs/foundry/map/timeline) · [Vertex](https://www.palantir.com/docs/foundry/vertex/graphs-explore/) · [AIPCon 6](https://www.youtube.com/watch?v=SePXznjZ-1A)
 
-## Cómo se traduce a Palantir Santiago
+## Cómo se traduce a Argos
 
-| Palantir | Palantir Santiago |
+| Palantir | Argos |
 |---|---|
 | Ontology | Ontología común de las fuerzas: Señal, Incidente, Unidad, Central, Serie, Zona de búsqueda, Propuesta, Decisión |
 | Acciones con confirmación opcional | Niveles de autonomía por acción: investigar es automático; mover una unidad lo confirma una persona |
@@ -61,7 +61,7 @@ Fueron verificadas por los subagentes. Las integraciones institucionales se simu
 | Fuente | Uso | Acceso |
 |---|---|---|
 | DPA (IDE Chile) + OpenStreetMap | Límites comunales y calles reales | Pública |
-| Ley STOP, CEAD | Contexto y prevención | Pública (ya hay recolector) |
+| Carabineros, CEAD | Contexto y prevención | Pública (ya hay recolector) |
 | Transporte Informa | Cortes viales que cambian los tiempos | Pública (ya hay conector) |
 | Central 1402, GPS municipal, CCTV, lectores de patentes | Llamada, posiciones, avistamientos | Institucional: simulados en la demo |
 

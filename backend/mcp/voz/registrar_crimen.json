@@ -1,0 +1,28 @@
+{
+  "type": "webhook",
+  "name": "registrar_crimen",
+  "description": "Registra o actualiza el crimen de esta llamada en el mapa de las centrales. Llámala apenas sepas qué pasó y dónde, y de nuevo cada vez que la persona agregue o corrija un dato (siempre con todos los datos). Devuelve un mensaje para decir en voz alta y la lista de datos que faltan.",
+  "api_schema": {
+    "url": "https://<worker-del-mcp>/voz/crimen",
+    "method": "POST",
+    "request_headers": {
+      "Authorization": { "secret": "VOZ_SECRETO", "format": "Bearer {secret}" }
+    },
+    "request_body_schema": {
+      "type": "object",
+      "required": ["conversation_id", "token_llamada", "tipo", "lugar"],
+      "properties": {
+        "conversation_id": { "type": "string", "description": "Siempre {{system__conversation_id}}." },
+        "token_llamada": { "type": "string", "description": "Siempre {{token_llamada}}." },
+        "tipo": { "type": "string", "description": "Qué pasó, en palabras simples: \"portonazo\", \"robo por sorpresa\", \"encerrona\"." },
+        "lugar": { "type": "string", "description": "Dónde, como lo dijo la persona, idealmente una esquina: \"Kennedy con Manquehue\"." },
+        "comuna": { "type": "string", "description": "Comuna, solo si la persona la dijo." },
+        "huida": { "type": "string", "description": "Hacia dónde huyeron: \"por Kennedy hacia el poniente\". Vacío si no se sabe." },
+        "vehiculo": { "type": "string", "description": "Tipo y color del vehículo, SIN patente: \"sedán gris\". Vacío si no se sabe." },
+        "personas": { "type": "integer", "description": "Cuántas personas participaron. Omitir si no se sabe." },
+        "arma": { "type": "string", "enum": ["si", "no", "no_se_sabe"], "description": "¿Vio un arma? Si no lo dijo, no_se_sabe." },
+        "descripcion": { "type": "string", "description": "Resumen de lo que pasó en una o dos frases, sin nombres, RUT, teléfonos ni patentes." }
+      }
+    }
+  }
+}

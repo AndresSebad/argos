@@ -7,14 +7,14 @@ El producto lo usan las fuerzas de seguridad, no los ciudadanos. Hay dos usuario
 | Fase | Usuario | Qué necesita | Cómo lo hace hoy | Qué le duele |
 |---|---|---|---|---|
 | **Antes** | **Director o jefe de seguridad municipal** | Decidir cuántas personas van a cada sector y en qué turno | Ranking de sectores por cantidad de denuncias, en planilla | No considera la gravedad ni lo que no se denuncia; no sabe qué cubre Carabineros |
-| **Durante** | **Operador de la central de monitoreo** (municipal o de Carabineros) | Saber qué está pasando y a quién mandar, en segundos | Teléfono, radio y WhatsApp, cada fuerza por su lado | No ve las unidades de las otras fuerzas ni de la comuna vecina; los traspasos se pierden |
+| **Durante** | **Operador de la central de monitoreo** (municipal o de Carabineros) | Saber qué está pasando y a quién mandar, en segundos | Teléfono, radio y WhatsApp, cada fuerza por su lado | No ve las unidades de las otras fuerzas ni de la comuna vecina; el caso se pierde al cruzar el límite comunal |
 
 ## Usuarios secundarios
 
 | Usuario | Qué gana |
 |---|---|
 | **Carabineros (comisaría del sector)** | Ve el despliegue municipal y recibe incidentes ya clasificados |
-| **Comunas vecinas** | Reciben el traspaso de un incidente que entra a su territorio |
+| **Comunas vecinas** | Se suman al incidente compartido cuando entra a su territorio |
 | **Alcalde o concejo** | Ve el estado de la seguridad de la comuna y el efecto del plan |
 
 ## Usuario principal para la demo

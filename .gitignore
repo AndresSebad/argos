@@ -110,7 +110,7 @@ trazada.html
 # Video de ejemplo NCCA: solo local para desarrollar el front (Andrés lo sirve desde el backend)
 frontend/spa/public/demo/
 
-# Datos descargados por el recolector de Ley STOP (se regeneran con `leystop`)
+# Datos descargados por el recolector de Carabineros (se regeneran con `leystop`)
 backend/collectors/leystop/data/
 
 # ---------- Cloudflare ----------

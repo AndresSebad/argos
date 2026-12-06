@@ -1,0 +1,288 @@
+// El criminal simulado del mundo vivo (D30, #39). Puro y determinista: misma semilla, misma ruta.
+//
+// 1. ajustarDesvio: la ruta más probable del motor queda en ≤ 1 − desvio_minimo. Así el
+//    criminal no siempre hace lo que predice el motor.
+// 2. sortear: elige una ruta con un PRNG con semilla (mulberry32).
+// 3. trazarHuida: en cada cruce donde otra ruta se separa, puede cambiarse a ella
+//    (prob_cambio_en_cruce, mismo PRNG).
+// 4. posicionCriminal: dónde va el auto, como función del tiempo. Sin reloj ni proceso.
+// 5. revisarCriminal: quién lo ve (avistamiento) y si terminó (atrapado o escapado).
+//
+// La ruta sorteada es la verdad: vive solo en MundoAgent. Nunca va al motor, al incidente ni
+// al panel.
+
+import { CONFIG } from "../config";
+import type { Coordenada, Polilinea, Unidad } from "../contrato";
+import { distanciaM, largoM, proyectar, puntoALo } from "../../../shared/tactico/geo";
+
+export type ParametrosCriminal = typeof CONFIG.criminal;
+
+/** Lo mínimo de una ruta del motor (RutaHuida calza). */
+export interface RutaSorteable {
+  id: string;
+  probabilidad: number;
+  polilinea: Polilinea;
+}
+
+/** La huida que eligió el criminal. La verdad del mundo vivo. */
+export interface HuidaCriminal {
+  /** Ruta del motor con la que partió. */
+  ruta_inicial: string;
+  /** Ruta por la que termina (otra si se cambió en un cruce). */
+  ruta_final: string;
+  /** Metros desde el origen donde se cambió de ruta. Null si no se cambió. */
+  cambio_en_m: number | null;
+  /** Trazado por calle, del origen al final. [lon, lat]. */
+  linea: Polilinea;
+  largo_m: number;
+  /** Probabilidades ajustadas con que se sorteó (por id de ruta). */
+  probabilidades: Record<string, number>;
+  semilla: number;
+}
+
+// ─── Azar con semilla ───────────────────────────────────────────────────────
+
+/** PRNG mulberry32: números en [0, 1). Misma semilla, misma secuencia. */
+export function mulberry32(semilla: number): () => number {
+  let a = semilla >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Hash entero estable de un texto (FNV-1a). */
+export function hashTexto(texto: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texto.length; i++) {
+    h ^= texto.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/** Semilla del sorteo: la de CONFIG si hay, si no el hash del ID del crimen. */
+export function semillaDe(crimenId: string, fija: number | null = CONFIG.criminal.semilla): number {
+  return fija ?? hashTexto(crimenId);
+}
+
+// ─── Sorteo ─────────────────────────────────────────────────────────────────
+
+/**
+ * D30: la más probable queda en ≤ 1 − desvio. El exceso se reparte entre las otras según su
+ * peso. Con una sola ruta no hay a dónde repartir: queda igual.
+ */
+export function ajustarDesvio(probs: readonly number[], desvio = CONFIG.criminal.desvio_minimo): number[] {
+  const total = probs.reduce((a, b) => a + Math.max(0, b), 0);
+  if (total <= 0) return probs.map(() => 1 / Math.max(1, probs.length));
+  const p = probs.map((x) => Math.max(0, x) / total);
+  if (p.length < 2) return p;
+  const tope = 1 - desvio;
+  const i = p.indexOf(Math.max(...p));
+  if (p[i] <= tope) return p;
+  const exceso = p[i] - tope;
+  const resto = 1 - p[i];
+  return p.map((x, k) => {
+    if (k === i) return tope;
+    // Sin peso en las otras: el exceso se reparte en partes iguales.
+    return resto > 0 ? x + (exceso * x) / resto : exceso / (p.length - 1);
+  });
+}
+
+/** Índice sorteado según `probs` (suman 1) con el número `u` en [0, 1). */
+export function elegir(probs: readonly number[], u: number): number {
+  let acumulado = 0;
+  for (let i = 0; i < probs.length; i++) {
+    acumulado += probs[i];
+    if (u < acumulado) return i;
+  }
+  return probs.length - 1;
+}
+
+/** Sortea una ruta: índice según las probabilidades ajustadas y el PRNG con semilla. */
+export function sortear(probs: readonly number[], semilla: number, desvio = CONFIG.criminal.desvio_minimo): number {
+  return elegir(ajustarDesvio(probs, desvio), mulberry32(semilla)());
+}
+
+/** Metros desde el inicio donde `b` se separa de `a` (fin del tramo común). 0 si no comparten. */
+export function separacionM(a: Polilinea, b: Polilinea, umbral_m = 30): number {
+  const largo = largoM(a);
+  const paso = 20;
+  let comun = 0;
+  for (let m = 0; m <= largo; m += paso) {
+    if (proyectar(b, puntoALo(a, m)).distancia > umbral_m) break;
+    comun = m;
+  }
+  return comun;
+}
+
+/**
+ * La huida completa: sortea la ruta inicial y, en cada cruce donde otra ruta se separa, se
+ * cambia a ella con `prob_cambio_en_cruce`. A lo más un cambio. Mismo PRNG: misma semilla,
+ * misma huida.
+ */
+export function trazarHuida(
+  rutas: readonly RutaSorteable[],
+  semilla: number,
+  p: Pick<ParametrosCriminal, "desvio_minimo" | "prob_cambio_en_cruce"> = CONFIG.criminal,
+): HuidaCriminal | null {
+  const validas = rutas.filter((r) => r.polilinea.length >= 2);
+  if (!validas.length) return null;
+  const rng = mulberry32(semilla);
+  const ajustadas = ajustarDesvio(validas.map((r) => r.probabilidad), p.desvio_minimo);
+  const inicial = validas[elegir(ajustadas, rng())];
+  let linea = inicial.polilinea;
+  let final = inicial;
+  let cambio_en_m: number | null = null;
+
+  // Cruces: donde cada otra ruta se separa de la elegida, en orden de recorrido.
+  const cruces = validas
+    .filter((r) => r !== inicial)
+    .map((r) => ({ r, m: separacionM(inicial.polilinea, r.polilinea) }))
+    .filter((x) => x.m > 0)
+    .sort((a, b) => a.m - b.m || (a.r.id < b.r.id ? -1 : 1));
+  for (const c of cruces) {
+    if (rng() >= p.prob_cambio_en_cruce) continue;
+    const corte = proyectar(c.r.polilinea, puntoALo(inicial.polilinea, c.m)).metros;
+    const antes = recorte(inicial.polilinea, 0, c.m);
+    const despues = recorte(c.r.polilinea, corte, largoM(c.r.polilinea));
+    linea = [...antes, ...despues.slice(1)];
+    final = c.r;
+    cambio_en_m = Math.round(c.m);
+    break;
+  }
+
+  const probabilidades: Record<string, number> = {};
+  validas.forEach((r, i) => (probabilidades[r.id] = Math.round(ajustadas[i] * 1000) / 1000));
+  return {
+    ruta_inicial: inicial.id,
+    ruta_final: final.id,
+    cambio_en_m,
+    linea,
+    largo_m: Math.round(largoM(linea)),
+    probabilidades,
+    semilla,
+  };
+}
+
+/** Parte de la línea entre dos metros (incluye los extremos). */
+function recorte(linea: Polilinea, desde: number, hasta: number): Polilinea {
+  const salida: Polilinea = [puntoALo(linea, desde)];
+  let acumulado = 0;
+  for (let i = 1; i < linea.length; i++) {
+    acumulado += distanciaM(linea[i - 1], linea[i]);
+    if (acumulado > desde && acumulado < hasta) salida.push(linea[i]);
+  }
+  salida.push(puntoALo(linea, hasta));
+  return salida;
+}
+
+// ─── Posición en el tiempo ──────────────────────────────────────────────────
+
+export interface PosicionCriminal {
+  punto: Coordenada;
+  /** Metros recorridos desde el origen. */
+  recorrido_m: number;
+  /** true si ya llegó al final de la ruta. */
+  terminada: boolean;
+}
+
+/** Dónde va el auto a la hora `t_ms`: velocidad constante sobre la línea desde `inicio_ms`. */
+export function posicionCriminal(linea: Polilinea, inicio_ms: number, velocidad_kmh: number, t_ms: number): PosicionCriminal {
+  const largo = largoM(linea);
+  const s = Math.max(0, t_ms - inicio_ms) / 1000;
+  const recorrido = Math.min(largo, (velocidad_kmh / 3.6) * s);
+  return { punto: puntoALo(linea, recorrido), recorrido_m: recorrido, terminada: recorrido >= largo };
+}
+
+/**
+ * El auto en el mundo a la hora `t_ms`, o null si ya terminó (atrapado o escapado): tras el
+ * final no se simula ni se expone más, ni siquiera en el modo dios (#42).
+ */
+export function autoEnMundo(
+  criminal: { huida: Pick<HuidaCriminal, "linea">; inicio_ms: number } | null,
+  final: FinalCriminal | null,
+  t_ms: number,
+  velocidad_kmh = CONFIG.criminal.velocidad_auto_kmh,
+): PosicionCriminal | null {
+  if (!criminal || final) return null;
+  return posicionCriminal(criminal.huida.linea, criminal.inicio_ms, velocidad_kmh, t_ms);
+}
+
+// ─── Revisión ───────────────────────────────────────────────────────────────
+
+export type FinalCriminal =
+  | { resultado: "atrapado"; unidad: string; central: string; texto: string }
+  | { resultado: "escapado"; texto: string };
+
+export interface RevisionCriminal {
+  posicion: PosicionCriminal;
+  /** Móviles a ≤ radio_avistamiento_m del auto que no lo veían en la revisión anterior. */
+  nuevos_avistamientos: { unidad: Unidad; distancia_m: number }[];
+  /** Todos los que lo ven ahora (para la próxima revisión). */
+  cerca: string[];
+  final: FinalCriminal | null;
+}
+
+export interface EntradaRevision {
+  huida: Pick<HuidaCriminal, "linea">;
+  inicio_ms: number;
+  t_ms: number;
+  unidades: readonly Unidad[];
+  /** Móviles que ya lo veían en la revisión anterior. */
+  cerca_antes: readonly string[];
+  /** Móviles con un despacho confirmado en este incidente (misión). */
+  con_mision: ReadonlySet<string>;
+}
+
+/**
+ * Revisa el auto a la hora `t_ms`:
+ * - avistamiento: un móvil a ≤ radio_avistamiento_m;
+ * - atrapado: un móvil con misión confirmada está sobre la ruta (≤ radio_atrapado_m) en un
+ *   punto al que el auto todavía no llega, o junto al auto;
+ * - escapado: el auto terminó la ruta o salió del radio de escape.
+ */
+export function revisarCriminal(e: EntradaRevision, p: ParametrosCriminal = CONFIG.criminal): RevisionCriminal {
+  const posicion = posicionCriminal(e.huida.linea, e.inicio_ms, p.velocidad_auto_kmh, e.t_ms);
+  const antes = new Set(e.cerca_antes);
+  const cerca: string[] = [];
+  const nuevos: RevisionCriminal["nuevos_avistamientos"] = [];
+  let final: FinalCriminal | null = null;
+
+  for (const u of [...e.unidades].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    const pu: Coordenada = [u.lon, u.lat];
+    const d = distanciaM(pu, posicion.punto);
+    if (d <= p.radio_avistamiento_m) {
+      cerca.push(u.id);
+      if (!antes.has(u.id)) nuevos.push({ unidad: u, distancia_m: Math.round(d) });
+    }
+    if (!final && e.con_mision.has(u.id)) {
+      const enRuta = proyectar(e.huida.linea, pu);
+      const delante = enRuta.distancia <= p.radio_atrapado_m && enRuta.metros >= posicion.recorrido_m;
+      if (delante || d <= p.radio_atrapado_m) {
+        final = {
+          resultado: "atrapado",
+          unidad: u.id,
+          central: u.central,
+          texto: `Simulado: el móvil ${u.id} llegó a la ruta del auto antes que él. El auto quedó atrapado.`,
+        };
+      }
+    }
+  }
+
+  if (!final) {
+    const lejos = distanciaM(e.huida.linea[0], posicion.punto) > p.radio_escape_m;
+    if (posicion.terminada || lejos) {
+      final = {
+        resultado: "escapado",
+        texto: posicion.terminada
+          ? "Simulado: el auto llegó al final de su ruta sin que un móvil lo alcanzara. Escapó."
+          : "Simulado: el auto salió del radio de búsqueda. Escapó.",
+      };
+    }
+  }
+  return { posicion, nuevos_avistamientos: nuevos, cerca, final };
+}

@@ -9,7 +9,7 @@
   /* Centrales: Las Condes, Vitacura, Carabineros */
   --nu: #3fc7bc; --pr: #a08cf6; --ca: #32a467;
   /* Gravedad (escala de 4 niveles) */
-  --critica: #e76a6e; --alta: #ec9a3c; --media: #d1b44a; --baja: #738091;
+  --critica: #e9362a; --alta: #e6e34f; --media: #469bd9; --baja: #c8ccd4;
   --sans: var(--font-sans, Inter, system-ui, -apple-system, sans-serif);
   --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace;
 }
@@ -31,7 +31,7 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
   padding: 3px 6px; border-radius: 4px; color: var(--tx3); border: 1px dashed var(--bd2);
   cursor: help;
 }
-.en-vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--red); flex: none; animation: latido 1.6s ease-in-out infinite; }
+.en-vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--critica); flex: none; animation: latido 1.6s ease-in-out infinite; }
 @keyframes latido { 50% { opacity: 0.3; } }
 
 .lienzo { position: relative; }
@@ -51,6 +51,18 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
 .punto.alta { background: var(--alta); }
 .punto.media { background: var(--media); }
 .punto.baja { background: var(--baja); }
+
+/* Interruptor de una capa opcional (salidas, #17): arriba a la derecha, apagado por defecto. */
+.lienzo:has(.interruptor-capa) .leyenda { max-width: calc(100% - 100px); }
+.interruptor-capa {
+  position: absolute; right: 8px; top: 8px; display: flex; align-items: center; gap: 5px;
+  padding: 4px 8px; font: 11px var(--sans); color: var(--tx3); cursor: pointer;
+  background: rgb(15 18 22 / 0.85); border: 1px solid var(--bd); border-radius: 6px;
+}
+.interruptor-capa:hover, .interruptor-capa:focus-visible { color: var(--tx); border-color: var(--tx3); }
+.interruptor-capa[aria-pressed="true"] { color: var(--tx); border-color: var(--gold); }
+.interruptor-capa[aria-pressed="false"] .punto { opacity: 0.4; }
+.punto.salida { background: var(--gold); }
 
 /* Líneas bajo el mapa: cada una es una pregunta para el agente. */
 .lineas { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -93,11 +105,131 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
 .marcador.llegando { animation: caer 0.5s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes caer { from { transform: translateY(-20px) scale(0.4); opacity: 0; } }
 
-.mapboxgl-popup-content {
+/* Doble clase: mapbox-gl.css se carga después que este archivo y, con la misma especificidad,
+   su fondo blanco ganaba y el título (claro) quedaba invisible. */
+.mapboxgl-popup .mapboxgl-popup-content {
   font: 12px/1.4 var(--sans); color: var(--tx2); background: var(--b2);
   border: 1px solid var(--bd2); border-radius: 6px; padding: 7px 9px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
 }
-.mapboxgl-popup-content strong { display: block; color: var(--tx); font-size: 12.5px; }
-.mapboxgl-popup-tip { border-top-color: var(--b2) !important; border-bottom-color: var(--b2) !important; }
+.mapboxgl-popup .mapboxgl-popup-content strong { display: block; color: var(--tx); font-size: 12.5px; }
+.mapboxgl-popup-tip { border-top-color: var(--b2) !important; border-bottom-color: var(--b2) !important; border-left-color: var(--b2) !important; border-right-color: var(--b2) !important; }
 .mapboxgl-ctrl-attrib { background: rgb(15 18 22 / 0.6) !important; }
 .mapboxgl-ctrl-attrib a { color: var(--tx3) !important; }
+
+/* Tarjeta "a sangre" (incidentes): el mapa llena la tarjeta de borde a borde y no hay título;
+   la hora va sobre el mapa, arriba a la derecha. Que es simulado lo dice la línea de fuente. */
+.tarjeta.a-sangre {
+  padding: 0 0 8px; gap: 6px;
+  /* Toda la tarjeta en Helvetica Neue, también horas y conteos (con cifras tabulares). En
+     Windows y Android no está: cae en Helvetica o Arial. */
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --mono: var(--sans);
+  font-family: var(--sans); font-variant-numeric: tabular-nums;
+}
+.a-sangre .mapa { height: 340px; border: 0; border-radius: 0; }
+.a-sangre .lineas, .a-sangre .aviso { padding: 0 6px; }
+/* Sin negritas: medium (500) para lo que destaca, regular para el resto. */
+.a-sangre b, .a-sangre strong, .a-sangre .leyenda b, .a-sangre .mapboxgl-popup .mapboxgl-popup-content strong { font-weight: 500; }
+.a-sangre .leyenda { max-width: calc(100% - 100px); }
+.aviso { margin: 0; padding: 0 12px; color: var(--tx2); }
+.sello {
+  position: absolute; right: 8px; top: 8px; display: flex; align-items: center; gap: 7px;
+  padding: 4px 6px 4px 8px; background: rgb(15 18 22 / 0.85); border: 1px solid var(--bd); border-radius: 6px;
+}
+@media (max-width: 480px) {
+  .a-sangre .mapa { height: 300px; }
+}
+
+/* Modo lugar (diseño de la tarjeta del lugar): el mapa llena toda la tarjeta; la hora en una caja
+   negra arriba a la izquierda y un pie negro que flota sobre la parte de abajo del mapa. */
+body:has(.modo-lugar), .tarjeta.modo-lugar { background: #000; }
+.tarjeta.modo-lugar { padding-bottom: 0; gap: 0; } /* sin la franja negra bajo el mapa */
+.modo-lugar .mapa { height: 400px; }
+/* Caja de la hora y pie: cuadrados, negros, con un borde blanco muy fino (0.5 px, 60 %). */
+.modo-lugar .sello {
+  left: 10px; right: auto; top: 10px; gap: 8px; padding: 6px 10px;
+  background: #000; border: 0.5px solid rgb(255 255 255 / 0.6); border-radius: 0;
+}
+.modo-lugar .hora { font-size: 12.5px; color: var(--tx); }
+/* Pie: caja negra cuadrada con borde blanco fino; título medium. */
+.modo-lugar .pie {
+  position: absolute; left: 10px; right: 10px; bottom: 10px;
+  display: grid; padding: 0; background: #000; border: 0.5px solid rgb(255 255 255 / 0.6); border-radius: 0;
+}
+.pie h2 { margin: 0; flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; font-weight: 500; color: #fff; }
+/* Cabeza del pie: un bloque blanco cuadrado de todo el alto, pegado a la izquierda, con el ícono
+   (Ionicons sharp) en negro; después el título y el chevrón. Toda la fila abre y cierra la lista. */
+.pie-cabeza {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 16px;
+  width: 100%; height: 46px; padding-right: 16px;
+}
+.pie-icono { flex: none; align-self: stretch; display: grid; place-items: center; width: 46px; background: #fff; }
+.pie-icono svg { width: 20px; height: 20px; fill: #000; }
+.pie-chevron { flex: none; width: 12px; height: 12px; color: var(--tx2); transition: transform 0.15s ease; }
+.pie-cabeza:hover .pie-chevron, .pie-cabeza:focus-visible .pie-chevron { color: #fff; }
+.lista-abierta .pie-chevron { transform: rotate(180deg); }
+.lista-vacia .pie-chevron { display: none; }
+.lista-vacia .pie-cabeza { cursor: default; }
+/* Lista de incidentes de la zona: se desplaza dentro del pie, que tiene un alto máximo para que
+   el círculo siga a la vista. El título y el resumen quedan fijos arriba. */
+.modo-lugar .pie { max-height: 220px; }
+/* La fila de la lista solo existe abierta: cerrada, el ícono y el título quedan centrados en el pie. */
+.lista-abierta .pie { grid-template-rows: auto minmax(0, 1fr); }
+.pie-lista {
+  list-style: none; margin: 0; padding: 0 10px 6px; overflow-y: auto; overscroll-behavior: contain;
+  border-top: 0.5px solid rgb(255 255 255 / 0.25);
+  scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.3) transparent;
+}
+.pie-lista li + li { border-top: 0.5px solid rgb(255 255 255 / 0.12); }
+.fila-incidente {
+  all: unset; box-sizing: border-box; width: 100%; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; padding: 7px 6px; font-size: 12px; color: var(--tx2);
+}
+.fila-incidente:hover, .fila-incidente:focus-visible { background: rgb(255 255 255 / 0.06); color: var(--tx); }
+.fila-incidente .tipo { color: #fff; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fila-incidente .detalle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fila-incidente .cuando { margin-left: auto; flex: none; color: var(--tx3); font-size: 11.5px; }
+.fila-incidente.cerrado { opacity: 0.5; }
+@media (max-width: 480px) {
+  .modo-lugar .mapa { height: 420px; }
+  .modo-lugar .pie { max-height: 240px; }
+  .pie-cabeza { height: 42px; gap: 12px; padding-right: 12px; }
+  .pie-icono { width: 42px; }
+  .fila-incidente .detalle { display: none; } /* en móvil: tipo y hora */
+}
+
+/* Popup de un incidente en el lugar: la misma caja (negra, cuadrada, borde fino), sin flecha. Título blanco medium con su punto de gravedad; el detalle en gris regular. */
+.modo-lugar .mapboxgl-popup .mapboxgl-popup-content {
+  background: #000; border: 0.5px solid rgb(255 255 255 / 0.6); border-radius: 0; box-shadow: none;
+  padding: 10px 12px; font-size: 11.5px; line-height: 1.5; color: var(--tx2);
+}
+.modo-lugar .mapboxgl-popup-tip { display: none; }
+.modo-lugar .mapboxgl-popup .mapboxgl-popup-content strong {
+  display: flex; align-items: center; gap: 7px; margin-bottom: 3px; font-size: 12.5px; font-weight: 500; color: #fff;
+}
+.modo-lugar .mapboxgl-popup .mapboxgl-popup-content strong::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--baja);
+}
+.modo-lugar .popup-critica strong::before { background: var(--critica) !important; }
+.modo-lugar .popup-alta strong::before { background: var(--alta) !important; }
+.modo-lugar .popup-media strong::before { background: var(--media) !important; }
+
+/* Volver al norte: bloque blanco con el ícono negro, como el del pie, justo sobre su esquina
+   superior izquierda. */
+.norte {
+  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; left: -0.5px; top: -42px;
+  display: grid; place-items: center; width: 34px; height: 34px; background: #fff;
+}
+.norte svg { width: 20px; height: 20px; fill: #000; transition: transform 0.1s linear; }
+.norte:hover, .norte:focus-visible { background: #dfe2e6; }
+
+/* Logo del producto arriba a la derecha, solo en el lugar, en vez del de Mapbox. OJO: las
+   condiciones de Mapbox piden mostrar su logo; hay que devolverlo antes de un uso público. */
+.logo { display: none; }
+.modo-lugar .logo { display: block; position: absolute; top: 10px; right: 10px; width: 30px; height: 20px; pointer-events: none; }
+.modo-lugar .mapboxgl-ctrl-logo { display: none; }
+
+/* Pin del lugar: una cruz blanca, recta, con un filo negro para leerse sobre cualquier fondo. */
+.pin-lugar { position: relative; width: 18px; height: 18px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 4px rgb(0 0 0 / 0.6)); }
+.pin-lugar::before, .pin-lugar::after { content: ""; position: absolute; background: #fff; }
+.pin-lugar::before { left: 8px; top: 0; width: 2px; height: 18px; }
+.pin-lugar::after { left: 0; top: 8px; width: 18px; height: 2px; }

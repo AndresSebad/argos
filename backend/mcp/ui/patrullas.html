@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Patrullas</title>
+    <!-- El servidor reemplaza el valor al servir el recurso (MAPBOX_TOKEN en wrangler.jsonc). -->
+    <meta name="mapbox-token" content="__MAPBOX_TOKEN__" />
+    <!-- Mapbox GL desde su CDN (api.mapbox.com está en _meta.ui.csp): así el panel pesa ~300 KB
+         en vez de 2 MB. Fijado en 3.25.0 (ver README). El script en línea guarda el código del
+         worker que Mapbox arma al cargar, para correrlo en la página si el host no permite
+         workers blob: (ver lib/mapbox.ts). Debe ir antes del script de Mapbox. -->
+    <script>
+      (function () {
+        var original = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = function (objeto) {
+          if (objeto instanceof Blob && objeto.type === "text/javascript" && !window.__mapboxWorker) window.__mapboxWorker = objeto;
+          return original(objeto);
+        };
+      })();
+    </script>
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.25.0/mapbox-gl.js"></script>
+    <link rel="stylesheet" href="./lib/tema.css" />
+    <link rel="stylesheet" href="./patrullas.css" />
+  </head>
+  <body>
+    <!-- Tarjeta: "¿dónde están las patrullas?" (patrullas). Mapa con las unidades del mundo vivo,
+         coloreadas por central y rotas por estado. -->
+    <main class="tarjeta" aria-live="polite">
+      <header class="titulo">
+        <span class="en-vivo" aria-hidden="true"></span>
+        <h1 id="titulo">Cargando…</h1>
+        <span id="hora" class="hora"></span>
+        <span class="simulado" title="Posiciones simuladas para la demo (mundo vivo, D27)">Simulado</span>
+      </header>
+      <div class="lienzo">
+        <div id="mapa" class="mapa" role="img" aria-label="Mapa con las patrullas en ronda"></div>
+        <ul id="leyenda" class="leyenda"></ul>
+        <!-- Capa de salidas (#17): apagada por defecto, ver lib/interruptor-salidas.ts. -->
+        <button id="interruptor-salidas" class="interruptor-capa" type="button" aria-pressed="false">
+          <span class="punto salida" aria-hidden="true"></span>Salidas
+        </button>
+      </div>
+      <ol id="lineas" class="lineas"></ol>
+    </main>
+    <script type="module" src="./patrullas.ts"></script>
+  </body>
+</html>

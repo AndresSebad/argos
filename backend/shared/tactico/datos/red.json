@@ -1,0 +1,534 @@
+{
+ "version": 2,
+ "fuente": "Red troncal de la etapa 1: puntos clave ajustados a la calle con OpenStreetMap",
+ "generado_en": "2026-12-06T04:34:22.838Z",
+ "nodos": [
+  {
+   "id": "kennedy-las-condes",
+   "nombre": "Av. Kennedy con Av. Las Condes",
+   "coord": [
+    -70.532008,
+    -33.381952
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "kennedy-manquehue",
+   "nombre": "Av. Kennedy con Manquehue",
+   "coord": [
+    -70.571122,
+    -33.397916
+   ],
+   "comuna": "13114"
+  },
+  {
+   "id": "kennedy-parque-arauco",
+   "nombre": "Av. Kennedy a la altura de Parque Arauco",
+   "coord": [
+    -70.577657,
+    -33.400212
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "kennedy-alonso-cordova",
+   "nombre": "Av. Kennedy con Alonso de Córdova",
+   "coord": [
+    -70.584472,
+    -33.403466
+   ],
+   "comuna": "13114"
+  },
+  {
+   "id": "kennedy-vespucio",
+   "nombre": "Av. Kennedy con Américo Vespucio",
+   "coord": [
+    -70.588501,
+    -33.404596
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "kennedy-los-conquistadores",
+   "nombre": "Av. Kennedy con Los Conquistadores",
+   "coord": [
+    -70.60367,
+    -33.408266
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "costanera-tobalaba",
+   "nombre": "Costanera Norte a la altura de Tobalaba",
+   "coord": [
+    -70.607053,
+    -33.41184
+   ],
+   "comuna": "13123"
+  },
+  {
+   "id": "costanera-salida-providencia",
+   "nombre": "Costanera Norte, salida Los Conquistadores",
+   "coord": [
+    -70.617847,
+    -33.422129
+   ],
+   "comuna": "13123"
+  },
+  {
+   "id": "alonso-cordova-vitacura",
+   "nombre": "Alonso de Córdova con Av. Vitacura",
+   "coord": [
+    -70.594041,
+    -33.401951
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "vitacura-los-conquistadores",
+   "nombre": "Av. Vitacura con Los Conquistadores",
+   "coord": [
+    -70.600421,
+    -33.407719
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "vitacura-tajamar",
+   "nombre": "Av. Vitacura con Av. Tajamar",
+   "coord": [
+    -70.604841,
+    -33.41697
+   ],
+   "comuna": "13114"
+  },
+  {
+   "id": "vitacura-vespucio",
+   "nombre": "Av. Vitacura con Américo Vespucio",
+   "coord": [
+    -70.596497,
+    -33.404203
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "manquehue-juan-xxiii",
+   "nombre": "Manquehue Norte con Juan XXIII",
+   "coord": [
+    -70.572253,
+    -33.390968
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "vitacura-oriente",
+   "nombre": "Av. Vitacura, sector oriente",
+   "coord": [
+    -70.537261,
+    -33.380055
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "santa-maria-pasteur",
+   "nombre": "Av. Santa María con Luis Pasteur",
+   "coord": [
+    -70.56875,
+    -33.377063
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "costanera-santa-maria",
+   "nombre": "Costanera Norte, acceso Santa María",
+   "coord": [
+    -70.555959,
+    -33.375944
+   ],
+   "comuna": "13132"
+  },
+  {
+   "id": "las-condes-san-francisco",
+   "nombre": "Av. Las Condes con Nueva Las Condes",
+   "coord": [
+    -70.518917,
+    -33.373333
+   ],
+   "comuna": "13114"
+  },
+  {
+   "id": "costanera-la-dehesa",
+   "nombre": "Costanera Norte, salida La Dehesa",
+   "coord": [
+    -70.51435,
+    -33.36615
+   ],
+   "comuna": "13115"
+  },
+  {
+   "id": "la-dehesa-el-rodeo",
+   "nombre": "Av. La Dehesa con El Rodeo",
+   "coord": [
+    -70.51849,
+    -33.352821
+   ],
+   "comuna": "13115"
+  },
+  {
+   "id": "apoquindo-tobalaba",
+   "nombre": "Av. Apoquindo con Tobalaba",
+   "coord": [
+    -70.60129,
+    -33.417983
+   ],
+   "comuna": "13114"
+  },
+  {
+   "id": "apoquindo-vespucio",
+   "nombre": "Av. Apoquindo con Américo Vespucio (Escuela Militar)",
+   "coord": [
+    -70.58415,
+    -33.414001
+   ],
+   "comuna": "13114"
+  },
+  {
+   "id": "apoquindo-manquehue",
+   "nombre": "Av. Apoquindo con Manquehue",
+   "coord": [
+    -70.567284,
+    -33.408721
+   ],
+   "comuna": "13114"
+  },
+  {
+   "id": "apoquindo-magallanes",
+   "nombre": "Av. Apoquindo con Hernando de Magallanes",
+   "coord": [
+    -70.555896,
+    -33.407975
+   ],
+   "comuna": "13114"
+  },
+  {
+   "id": "apoquindo-oriente",
+   "nombre": "Av. Apoquindo con Patagonia",
+   "coord": [
+    -70.54517,
+    -33.40794
+   ],
+   "comuna": "13114"
+  },
+  {
+   "id": "vespucio-oriente-sur",
+   "nombre": "Vespucio Oriente, salida Av. Ossa",
+   "coord": [
+    -70.574912,
+    -33.42955
+   ],
+   "comuna": "13114"
+  },
+  {
+   "id": "vespucio-norte",
+   "nombre": "Américo Vespucio con El Salto",
+   "coord": [
+    -70.623433,
+    -33.394564
+   ],
+   "comuna": "13107"
+  },
+  {
+   "id": "providencia-pedro-valdivia",
+   "nombre": "Av. Providencia con Pedro de Valdivia",
+   "coord": [
+    -70.613853,
+    -33.424807
+   ],
+   "comuna": "13123"
+  },
+  {
+   "id": "providencia-salvador",
+   "nombre": "Av. Providencia con Del Arzobispo",
+   "coord": [
+    -70.625319,
+    -33.432401
+   ],
+   "comuna": "13123"
+  },
+  {
+   "id": "plaza-italia",
+   "nombre": "Plaza Baquedano",
+   "coord": [
+    -70.63451,
+    -33.437185
+   ],
+   "comuna": "13123"
+  },
+  {
+   "id": "los-leones-eliodoro",
+   "nombre": "Los Leones con Eliodoro Yáñez",
+   "coord": [
+    -70.60271,
+    -33.42998
+   ],
+   "comuna": "13123"
+  },
+  {
+   "id": "suecia-diego-almagro",
+   "nombre": "Av. Suecia con Diego de Almagro",
+   "coord": [
+    -70.60139,
+    -33.442789
+   ],
+   "comuna": "13123"
+  }
+ ],
+ "aristas": [
+  {
+   "desde": "kennedy-las-condes",
+   "hasta": "kennedy-manquehue",
+   "via": "Av. Presidente Kennedy",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "kennedy-manquehue",
+   "hasta": "kennedy-parque-arauco",
+   "via": "Av. Presidente Kennedy",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "kennedy-parque-arauco",
+   "hasta": "kennedy-alonso-cordova",
+   "via": "Av. Presidente Kennedy",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "kennedy-alonso-cordova",
+   "hasta": "kennedy-vespucio",
+   "via": "Av. Presidente Kennedy",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "kennedy-vespucio",
+   "hasta": "kennedy-los-conquistadores",
+   "via": "Av. Presidente Kennedy",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "kennedy-los-conquistadores",
+   "hasta": "costanera-tobalaba",
+   "via": "Costanera Norte",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "costanera-tobalaba",
+   "hasta": "costanera-salida-providencia",
+   "via": "Costanera Norte",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "costanera-salida-providencia",
+   "hasta": "providencia-salvador",
+   "via": "Los Conquistadores y Bellavista",
+   "tipo": "calle"
+  },
+  {
+   "desde": "costanera-santa-maria",
+   "hasta": "costanera-la-dehesa",
+   "via": "Costanera Norte",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "kennedy-alonso-cordova",
+   "hasta": "alonso-cordova-vitacura",
+   "via": "Alonso de Córdova",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "alonso-cordova-vitacura",
+   "hasta": "vitacura-vespucio",
+   "via": "Av. Vitacura",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "vitacura-vespucio",
+   "hasta": "vitacura-los-conquistadores",
+   "via": "Av. Vitacura",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "vitacura-los-conquistadores",
+   "hasta": "vitacura-tajamar",
+   "via": "Av. Vitacura",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "vitacura-los-conquistadores",
+   "hasta": "kennedy-los-conquistadores",
+   "via": "Los Conquistadores",
+   "tipo": "calle"
+  },
+  {
+   "desde": "alonso-cordova-vitacura",
+   "hasta": "manquehue-juan-xxiii",
+   "via": "Av. Vitacura",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "manquehue-juan-xxiii",
+   "hasta": "vitacura-oriente",
+   "via": "Av. Vitacura",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "vitacura-oriente",
+   "hasta": "kennedy-las-condes",
+   "via": "Av. Vitacura",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "vitacura-tajamar",
+   "hasta": "apoquindo-tobalaba",
+   "via": "Av. Tajamar",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "vitacura-tajamar",
+   "hasta": "costanera-tobalaba",
+   "via": "Av. Tajamar",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "kennedy-manquehue",
+   "hasta": "manquehue-juan-xxiii",
+   "via": "Av. Manquehue Norte",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "kennedy-manquehue",
+   "hasta": "apoquindo-manquehue",
+   "via": "Av. Manquehue",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "manquehue-juan-xxiii",
+   "hasta": "santa-maria-pasteur",
+   "via": "Juan XXIII y Luis Pasteur",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "santa-maria-pasteur",
+   "hasta": "costanera-santa-maria",
+   "via": "Av. Santa María",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "kennedy-las-condes",
+   "hasta": "las-condes-san-francisco",
+   "via": "Av. Las Condes",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "las-condes-san-francisco",
+   "hasta": "costanera-la-dehesa",
+   "via": "Av. Las Condes",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "costanera-la-dehesa",
+   "hasta": "la-dehesa-el-rodeo",
+   "via": "Av. La Dehesa",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "apoquindo-tobalaba",
+   "hasta": "apoquindo-vespucio",
+   "via": "Av. Apoquindo",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "apoquindo-vespucio",
+   "hasta": "apoquindo-manquehue",
+   "via": "Av. Apoquindo",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "apoquindo-manquehue",
+   "hasta": "apoquindo-magallanes",
+   "via": "Av. Apoquindo",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "apoquindo-magallanes",
+   "hasta": "apoquindo-oriente",
+   "via": "Av. Apoquindo",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "apoquindo-oriente",
+   "hasta": "kennedy-las-condes",
+   "via": "Padre Hurtado y Av. Las Condes",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "apoquindo-vespucio",
+   "hasta": "kennedy-vespucio",
+   "via": "Américo Vespucio",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "kennedy-vespucio",
+   "hasta": "vitacura-vespucio",
+   "via": "Américo Vespucio",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "vitacura-vespucio",
+   "hasta": "vespucio-norte",
+   "via": "Américo Vespucio",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "apoquindo-vespucio",
+   "hasta": "vespucio-oriente-sur",
+   "via": "Vespucio Oriente",
+   "tipo": "autopista"
+  },
+  {
+   "desde": "apoquindo-tobalaba",
+   "hasta": "providencia-pedro-valdivia",
+   "via": "Av. Providencia",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "providencia-pedro-valdivia",
+   "hasta": "providencia-salvador",
+   "via": "Av. Providencia",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "providencia-salvador",
+   "hasta": "plaza-italia",
+   "via": "Av. Providencia",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "apoquindo-tobalaba",
+   "hasta": "los-leones-eliodoro",
+   "via": "Av. Holanda y Los Leones",
+   "tipo": "avenida"
+  },
+  {
+   "desde": "providencia-pedro-valdivia",
+   "hasta": "los-leones-eliodoro",
+   "via": "Eliodoro Yáñez",
+   "tipo": "calle"
+  },
+  {
+   "desde": "los-leones-eliodoro",
+   "hasta": "suecia-diego-almagro",
+   "via": "Av. Los Leones y Av. Suecia",
+   "tipo": "avenida"
+  }
+ ]
+}

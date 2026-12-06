@@ -121,7 +121,8 @@ function popup(i: Incidente): mapboxgl.Popup {
   const l2 = document.createElement("div");
   l2.textContent = `Gravedad ${NOMBRE_GRAVEDAD[i.gravedad].toLowerCase()} · ${i.reportado_por}`;
   cont.append(t, l1, l2);
-  return new mapboxgl.Popup({ offset: 12, closeButton: false }).setDOMContent(cont);
+  // La clase con la gravedad deja a cada tarjeta marcar el título (punto de color en la del lugar).
+  return new mapboxgl.Popup({ offset: 12, closeButton: false, className: `popup-${i.gravedad}` }).setDOMContent(cont);
 }
 
 const claseMarcador = (i: Incidente) =>
