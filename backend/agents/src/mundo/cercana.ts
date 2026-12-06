@@ -13,14 +13,11 @@
 import { CONFIG } from "../config";
 import type { Propuesta, Punto, RolUnidad, TipoAccion, Unidad } from "../contrato";
 import { idDeterminista } from "../ids";
-import { conParametros, distanciaM, FUENTE_RUTAS, rolesPermitidos, type ClienteRutas } from "../tactico";
-import { parametrosDeConfig } from "../tactico";
+import { conParametros, distanciaM, FUENTE_RUTAS, REGLAS_INTERCEPCION, rolesPermitidos, type ClienteRutas, type Parametros } from "../tactico";
+import { parametrosDeConfig, parametrosMotor } from "../tactico";
 
 /** Marca de las propuestas de este módulo (va al inicio del motivo). */
 export const MARCA_CERCANA = "Patrulla más cercana";
-
-/** Velocidad supuesta de un móvil en emergencia si no hay matriz (km/h) y factor de calle. Simulado. */
-const ESTIMACION = { velocidad_kmh: 35, factor_calle: 1.4 } as const;
 
 export interface EtaUnidad {
   unidad: Unidad;
@@ -29,8 +26,18 @@ export interface EtaUnidad {
   fuente: "matriz" | "estimada";
 }
 
-/** ETA de cada unidad al punto. Sin matriz (o sin fixture), una estimación por distancia. */
-export async function etasAlPunto(cliente: ClienteRutas, unidades: readonly Unidad[], destino: Punto): Promise<EtaUnidad[]> {
+/**
+ * ETA de cada unidad al punto, con la misma cuenta que «Cambiar» (alternativas.ts, etasADestinos
+ * del motor): matriz × factor de unidad en emergencia; sin matriz (o sin fixture), línea recta ×
+ * tortuosidad a la velocidad de respaldo. Así la tarjeta, el motivo y «Cambiar» dan la misma
+ * llegada para la misma unidad y el mismo punto. Una sola matriz para todas las unidades.
+ */
+export async function etasAlPunto(
+  cliente: ClienteRutas,
+  unidades: readonly Unidad[],
+  destino: Punto,
+  p: Parametros = parametrosMotor(),
+): Promise<EtaUnidad[]> {
   if (!unidades.length) return [];
   const d: number[] = [destino.lon, destino.lat];
   let segundos: (number | null)[] | null = null;
@@ -42,9 +49,9 @@ export async function etasAlPunto(cliente: ClienteRutas, unidades: readonly Unid
   }
   return unidades.map((u, i) => {
     const s = segundos?.[i];
-    if (s !== null && s !== undefined && s >= 0) return { unidad: u, eta_s: Math.round(s), fuente: "matriz" as const };
-    const m = distanciaM([u.lon, u.lat], d) * ESTIMACION.factor_calle;
-    return { unidad: u, eta_s: Math.round(m / (ESTIMACION.velocidad_kmh / 3.6)), fuente: "estimada" as const };
+    if (s !== null && s !== undefined && s >= 0) return { unidad: u, eta_s: Math.round(s * p.factor_unidad_emergencia), fuente: "matriz" as const };
+    const m = distanciaM([u.lon, u.lat], d) * p.tortuosidad;
+    return { unidad: u, eta_s: Math.round(m / (REGLAS_INTERCEPCION.velocidad_unidad_respaldo_kmh / 3.6)), fuente: "estimada" as const };
   });
 }
 

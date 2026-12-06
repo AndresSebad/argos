@@ -15,7 +15,7 @@ import { estadoPublico, hallazgoFinal, senalTerreno } from "../src/criminal/vist
 import type { ResumenIncidente, Unidad } from "../src/contrato";
 import { MARCA_CERCANA, proponerMasCercana } from "../src/mundo/cercana";
 import { decidirSenal } from "../src/orquestador/recepcion";
-import { NODOS_TRONCAL, rutasProbables, type ClienteRutas, type RutaHuida } from "../src/tactico";
+import { etasADestinos, NODOS_TRONCAL, parametrosMotor, rutasProbables, type ClienteRutas, type RutaHuida } from "../src/tactico";
 import { crimenLlamadaSchema, senalDeCrimen, turnoCrimen, type CrimenLlamada } from "../src/voz/crimen";
 import { validarCrimen } from "../src/voz/http";
 
@@ -296,6 +296,19 @@ describe("patrulla más cercana (D29, D16)", () => {
     expect(r.propuesta.autonomia).toBe("veto");
     expect(r.propuesta.motivo.startsWith(MARCA_CERCANA)).toBe(true);
     expect(["unidad.despachar", "ruta.cortar"]).toContain(r.propuesta.accion);
+  });
+
+  it("la ETA es la misma cuenta que «Cambiar» (matriz × factor de emergencia del motor)", async () => {
+    const r = await proponerMasCercana(entrada([300, 500, 97]));
+    if (r.accion !== "proponer") throw new Error(r.accion);
+    const motor = await etasADestinos(
+      { matriz: async () => ({ ok: true, proveedor: "fixtures", fuente: "prueba", claves: [], segundos: [[97, 97]], metros: [[0, 0]] }) } as unknown as ClienteRutas,
+      [entrada([]).unidades[2]],
+      [KM, KM],
+      parametrosMotor(),
+    );
+    expect(r.propuesta.eta).toBe(Math.round(motor.porUnidad.get("cb-r1")![0].segundos));
+    expect(r.propuesta.motivo).toContain(`~${Math.max(1, Math.round(r.propuesta.eta! / 60))} min`);
   });
 
   it("no duplica si el playbook ya propone ese móvil", async () => {
