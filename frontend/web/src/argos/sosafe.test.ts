@@ -31,12 +31,21 @@ describe("limpiarTexto", () => {
       ["auto bbcl23 gris", "auto [patente] gris"],
       ["patente antigua AB-1234", "patente antigua [patente]"],
       ["patente AB CD 12", "patente [patente]"],
+      ["patente HJKL 23", "patente [patente]"],
+      ["auto patente hjkl 23 huyó", "auto patente [patente] huyó"],
+      ["moto patente JKL12", "moto patente [patente]"],
+      ["auto HJKL 23 gris y moto JKL12", "auto [patente] gris y moto [patente]"],
+      ["llamar 22 345 6789", "llamar [teléfono]"],
+      ["fono 9 876 543 21", "fono [teléfono]"],
     ];
     for (const [entrada, salida] of casos) assert.equal(limpiarTexto(entrada), salida, entrada);
   });
 
   test("no tapa direcciones, años ni horas", () => {
     assert.equal(limpiarTexto("Av. Kennedy 5413 a las 21:30, desde el año 2024"), "Av. Kennedy 5413 a las 21:30, desde el año 2024");
+    assert.equal(limpiarTexto("Robo en Kennedy con Manquehue, Las Condes, a las 21:30"), "Robo en Kennedy con Manquehue, Las Condes, a las 21:30");
+    // Tapar de más no expone datos: "DE 2024" en mayúsculas parece una patente antigua.
+    assert.equal(limpiarTexto("DE 2024"), "[patente]");
   });
 
   test("deja una línea y corta en 140 con elipsis", () => {

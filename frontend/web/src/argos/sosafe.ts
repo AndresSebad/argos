@@ -39,6 +39,14 @@ const URL_WEB = /\b(?:https?:\/\/|www\.)\S+/gi;
 const RUT = /\b\d{1,2}(?:\.?\d{3}){2}\s?-\s?[\dkK]\b/g;
 // +56 9 1234 5678, 56912345678, 9 1234 5678, 2 2345 6789, (2) 2345-6789...
 const TELEFONO = /(?:\+?\s?56[\s.-]?)?(?:\(?\d\)?[\s.-]?)?\d{4}[\s.-]?\d{4}\b/g;
+// Fijo de Santiago 22 345 6789 y celular dictado 9 876 543 21: con separadores obligatorios (un
+// año o un número de calle no se tocan).
+const TELEFONO_GRUPOS = /(?<![\w.])(?:\+?56[\s.-]?)?(?:2\d?[\s.-]\d{3}[\s.-]\d{4}|9[\s.-]\d{3}[\s.-]\d{3}[\s.-]\d{2})\b/g;
+// Con rótulo (patente, PPU, placa), en mayúsculas o minúsculas y con espacio entre letras y números:
+// "patente hjkl 23", "PPU: JKL12" (moto). Queda el rótulo.
+const PATENTE_ROTULO = /\b(patente|ppu|placa)(\s*:?\s*)(?:[a-z]{2}[\s·.-]?[a-z]{2}[\s·.-]?\d{2}|[a-z]{3}[\s·.-]?\d{2})\b/gi;
+// Sola en mayúsculas con espacio antes de los números: HJKL 23, HJ KL 23; y la de moto JKL12.
+const PATENTE_SOLA = /\b(?:[A-Z]{2}[\s·.-]?[A-Z]{2}\s\d{2}|[A-Z]{3}[·.-]?\d{2})\b/g;
 // Patentes chilenas: BBBB·10 (nueva) y AB·1234 (antigua), pegadas o con · - . como separador.
 const PATENTE_PEGADA = /\b[a-z]{2}[·.-]?(?:[a-z]{2}[·.-]?\d{2}|\d{2}[·.-]?\d{2})\b/gi;
 // Con espacios solo en mayúsculas, para no tapar frases como "de 2024".
@@ -55,7 +63,10 @@ export function limpiarTexto(texto: string | null | undefined, max = MAXIMO_TEXT
     .replace(CORREO, "[correo]")
     .replace(URL_WEB, "[enlace]")
     .replace(RUT, "[RUT]")
+    .replace(TELEFONO_GRUPOS, "[teléfono]")
     .replace(TELEFONO, "[teléfono]")
+    .replace(PATENTE_ROTULO, "$1$2[patente]")
+    .replace(PATENTE_SOLA, "[patente]")
     .replace(PATENTE_PEGADA, "[patente]")
     .replace(PATENTE_ESPACIOS, "[patente]")
     .replace(/\s+/g, " ")
