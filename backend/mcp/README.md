@@ -57,7 +57,7 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `ver_incidente` | Expediente de un incidente compartido para una central: datos con procedencia, señales, centrales sumadas, propuestas, decisiones y bitácora. Con `hasta` rebobina |
 | `bandeja_central` | Propuestas pendientes de una central (Carabineros, PDI o la seguridad municipal de una comuna) |
 | `decidir_propuesta` | Aprobar o cambiar UNA propuesta. Exige `confirmado_por_operador: true` y la central dueña; la vista general no decide |
-| `cerrar_caso` | Cierra un incidente (#31). Exige `confirmado_por_operador: true` y una central sumada; si está `corroborado`, queda en `hechos_cerrados` (lugar a ~100 m) y entra al próximo `plan_despliegue`. Los simulados se borran con `bun run casos:borrar-simulados` en `backend/agents` |
+| `cerrar_caso` | Cierra un incidente (#31). Exige `confirmado_por_operador: true` y una central sumada; si está `corroborado`, queda en `hechos_cerrados` (lugar a ~100 m) y entra al próximo `plan_despliegue`. Los simulados se borran con `bun run casos:borrar-demo` en `backend/agents` |
 | `iniciar_replay` | Carga el replay de demo Las Condes → Vitacura en hack-agents y deja el caso en su hora de inicio |
 | `avanzar_replay` | Avanza el caso de demo al siguiente evento o, con `hasta` ("HH:MM:SS"), hasta esa hora. Sin reloj ni velocidad (D22). No retrocede y no despacha nada |
 | `patrullas` | Mundo vivo: posición, estado y central de cada patrulla en ronda (municipalidades de D23 y Carabineros), moviéndose (MCP App) |
@@ -80,7 +80,7 @@ al cargar (`src/escenarios/esquema.ts`) y leído por `src/escenario.ts`. Las
 esquinas están geocodificadas y un test verifica que cada punto cae en su comuna según
 `ui/geo/comunas.json`.
 La lógica está en `src/durante.ts` y el estado del replay en `src/replay.ts`, con el mismo
-contrato de `Incidente` que `src/simulado.ts`; la tarjeta es `ui/caso.ts`. En el host de prueba:
+contrato de `Incidente` que `src/incidentes.ts`; la tarjeta es `ui/caso.ts`. En el host de prueba:
 `?panel=caso&hora=21:07`; `?panel=propuesta` hace el flujo del prompt del portonazo (proponer_respuesta con lo que extrae el modelo y luego estado_caso). El servidor no guarda estado: `enviar_alerta` arma y devuelve la alerta, pero
 no la entrega a otras centrales. Para que otra central la reciba hace falta persistencia
 (Durable Object o D1) y OAuth antes de exponerlo.
@@ -108,8 +108,9 @@ en `src/sala.ts`.
 - **Centrales por texto:** "carabineros", "pdi", "general", "Las Condes", "sc-vitacura" o
   "municipal-13114".
 - **Sin "simulado":** ninguna salida, descripción ni panel lo dice. `responder` pasa todo por
-  `sinSimulado` (`src/sin_simulado.ts`), que quita los campos `simulado`/`simulada` y la palabra de
-  los textos (también los del escenario y de hack-agents); `bun run smoke` falla si alguna lo dice.
+  `limpiarSalida` (`src/salida.ts`), que quita los campos `demo`/`demos` y la palabra de los
+  textos (también los de hack-agents); `bun run smoke` falla si alguna lo dice. hack-agents marca
+  lo de la demo con `simulada` (su contrato interno): `ClienteAgentes` lo recibe ya como `demo`.
 
 ### Modo dios (ensayo, solo para el equipo)
 
@@ -234,7 +235,7 @@ el mapa se inclina para ver los edificios y debajo va lo más grave cerca y las 
   salida lo dice (`abiertos: 0` o `foco.cercanos: 0`).
 - El panel vuelve a llamar la misma tool cada 10 s y compara por `id` para animar los nuevos.
 - Otra fuente real (otra fuerza, botón de pánico) entra con el mismo formato de `Incidente`
-  (`src/simulado.ts`). Antes de exponer datos de otra fuerza hay que agregar OAuth (ver AGENTS.md).
+  (`src/incidentes.ts`). Antes de exponer datos de otra fuerza hay que agregar OAuth (ver AGENTS.md).
 - Con `lugar` ("Dublé Almeyda con Pedro de Valdivia", "Barrio Bellavista") el mapa se centra en
   ese punto, dibuja un radio (500 m, o el del barrio) y resume lo reportado ahí. Las
   actualizaciones piden por coordenadas (`lugar: "lng,lat"`) para no geocodificar cada 10 s.

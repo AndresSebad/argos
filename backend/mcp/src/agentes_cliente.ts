@@ -49,7 +49,7 @@ export interface Senal {
   recibida_en: string;
   confianza: number;
   fuente_raiz: string;
-  simulada: boolean;
+  demo: boolean;
 }
 
 export interface CentralSumada {
@@ -81,7 +81,7 @@ export interface Incidente {
   actualizado_en: string;
   cerrado_en: string | null;
   playbook_id: string | null;
-  simulada: boolean;
+  demo: boolean;
 }
 
 /** Datos para cerrar un incidente (DatosCierre de hack-agents). */
@@ -111,7 +111,7 @@ export interface ResumenIncidente {
   unidades_pedidas: string[];
   origen: "llamada" | "monitoreo";
   fuentes_independientes: number;
-  simulada: boolean;
+  demo: boolean;
 }
 
 export interface Unidad {
@@ -123,7 +123,7 @@ export interface Unidad {
   lon: number;
   estado: string;
   actualizada_en: string;
-  simulada: boolean;
+  demo: boolean;
   /** true: móvil del mundo vivo, el único que se puede despachar (las del replay no lo traen). */
   mundo_vivo?: boolean;
   /** Misión en curso (yendo o atendiendo). Solo los móviles del mundo vivo. */
@@ -155,7 +155,7 @@ export interface AlertaVigia {
   senales: string[];
   texto: string;
   emitida_en: string;
-  simulada: boolean;
+  demo: boolean;
 }
 
 export interface EstadoVigia {
@@ -171,7 +171,7 @@ export interface Serie {
   comunas: CodigoComuna[];
   criterio: { modus_operandi: string | null; vehiculo: string | null };
   probabilidad: number;
-  simulada: boolean;
+  demo: boolean;
 }
 
 export interface EstadoCiudad {
@@ -200,7 +200,7 @@ export interface Propuesta {
   version_plan: number;
   creada_en: string;
   vence_en: string | null;
-  simulada: boolean;
+  demo: boolean;
 }
 
 export type ResultadoDecision = "confirmada" | "cambiada" | "frenada";
@@ -233,7 +233,7 @@ export interface Hallazgo {
   evidencia: string[];
   confianza: number;
   creado_en: string;
-  simulada: boolean;
+  demo: boolean;
 }
 
 export interface Mensaje {
@@ -276,7 +276,7 @@ export interface PlanTactico {
   cobertura_minima: string[];
   fuente_tiempos: string;
   calculado_en: string;
-  simulada: boolean;
+  demo: boolean;
 }
 
 export interface VistaIncidente {
@@ -495,8 +495,22 @@ export class ClienteAgentes {
     if (json === undefined) {
       throw new AgentesNoDisponible(`hack-agents respondió sin JSON en ${metodo} ${ruta.split("?")[0]}.`);
     }
-    return json as T;
+    return deHackAgents(json) as T;
   }
+}
+
+/**
+ * hack-agents marca lo de la demo con `simulada` (su contrato interno). En el MCP ese campo se
+ * llama `demo`: se traduce una vez, al recibir.
+ */
+function deHackAgents(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(deHackAgents);
+  if (v && typeof v === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k === "simulada" ? "demo" : k] = deHackAgents(x);
+    return out;
+  }
+  return v;
 }
 
 /** Traduce un error HTTP de hack-agents a un mensaje útil para el modelo. */

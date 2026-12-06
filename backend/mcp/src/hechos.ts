@@ -13,7 +13,7 @@ import { DatoNoEncontrado, type FilaHecho, normalizar } from "./datos";
 import { lugarMencionado } from "./barrios";
 import { distanciaM } from "./geo";
 import { comunaEn } from "./lugares";
-import type { Gravedad } from "./simulado";
+import type { Gravedad } from "./incidentes";
 
 interface TipoHecho {
   nombre: string;

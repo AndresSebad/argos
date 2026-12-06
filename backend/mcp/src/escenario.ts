@@ -9,7 +9,7 @@
 // Se valida con zod al cargar; si el JSON está mal, falla aquí, no en la tool.
 
 import type { Punto } from "./geo";
-import type { Gravedad } from "./simulado";
+import type { Gravedad } from "./incidentes";
 import { validarEscenario, type EscenarioJson } from "./escenarios/esquema";
 import JSON_ESCENARIO from "./escenarios/las-condes-vitacura.json";
 
@@ -87,7 +87,7 @@ export const ESCENARIO = {
   /** Códigos CUT de las comunas involucradas (los mismos ids de D1 y de ui/geo/comunas.json). */
   comunas: escenario.comunas as readonly number[],
   fuente: escenario.fuente,
-  simulado: escenario.simulado,
+  demo: escenario.demo,
 } as const;
 
 // ─── Helpers del replay ──────────────────────────────────────────────────────

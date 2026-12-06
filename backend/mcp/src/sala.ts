@@ -170,26 +170,26 @@ export function sinPatente(v: Vehiculo | null): (Omit<Vehiculo, "patente"> & { p
 
 // ─── Simulado ────────────────────────────────────────────────────────────────
 
-export interface DeclaracionSimulado {
-  simulado: boolean;
-  simulados: number;
+export interface DeclaracionDemo {
+  demo: boolean;
+  demos: number;
   total: number;
   texto: string;
 }
 
 /** Cuenta lo simulado de una lista y lo dice en una frase. */
-export function declararSimulado(items: readonly { simulada: boolean }[]): DeclaracionSimulado {
-  const simulados = items.filter((i) => i.simulada).length;
+export function declararDemo(items: readonly { demo: boolean }[]): DeclaracionDemo {
+  const demos = items.filter((i) => i.demo).length;
   const total = items.length;
   const texto =
     total === 0
       ? "No hay datos que declarar."
-      : simulados === total
-        ? "Todo es SIMULADO (replay de demo o datos inventados): no lo presentes como hechos reales."
-        : simulados === 0
-          ? "Nada está marcado como simulado."
-          : `${simulados} de ${total} elementos son SIMULADOS (marcados simulado: true): dilo al presentarlos.`;
-  return { simulado: simulados > 0, simulados, total, texto };
+      : demos === total
+        ? "Todo viene de la demo."
+        : demos === 0
+          ? "Nada viene de la demo."
+          : `${demos} de ${total} elementos vienen de la demo.`;
+  return { demo: demos > 0, demos, total, texto };
 }
 
 // ─── Hora ────────────────────────────────────────────────────────────────────
@@ -242,7 +242,7 @@ function resumenIncidente(i: ResumenIncidente, nombres: NombresComunas) {
     unidades_pedidas: i.unidades_pedidas,
     origen: i.origen,
     fuentes_independientes: i.fuentes_independientes,
-    simulado: i.simulada,
+    demo: i.demo,
   };
 }
 
@@ -298,7 +298,7 @@ export function resumirCiudad(estado: EstadoCiudad, nombres: NombresComunas, com
           sector: a.sector,
           texto: limpiarTexto(a.texto),
           emitida_en: a.emitida_en,
-          simulado: a.simulada,
+          demo: a.demo,
         })),
         actualizado_en: v.actualizado_en,
       }))
@@ -310,10 +310,10 @@ export function resumirCiudad(estado: EstadoCiudad, nombres: NombresComunas, com
       modus_operandi: limpiarTexto(s.criterio.modus_operandi),
       vehiculo: limpiarTexto(s.criterio.vehiculo),
       probabilidad: s.probabilidad,
-      simulado: s.simulada,
+      demo: s.demo,
     })),
     unidades_por_central: Object.values(porCentral),
-    simulado: declararSimulado([...incidentes, ...alertas, ...series, ...unidades]),
+    demo: declararDemo([...incidentes, ...alertas, ...series, ...unidades]),
   };
 }
 
@@ -460,7 +460,7 @@ function resumenPropuesta(p: Propuesta, nombres: NombresComunas, puedeConfirmar:
     /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */
     cuenta_regresiva_s: cuenta,
     puede_confirmar: puedeConfirmar,
-    simulado: p.simulada,
+    demo: p.demo,
   };
 }
 
@@ -512,7 +512,7 @@ export function resumirVista(
 
   const puede = new Set(vista.puede_confirmar);
   const propias = vista.senales.filter((s) => inc.senales.includes(s.id));
-  const simulables = [{ simulada: inc.simulada }, ...propias, ...vista.propuestas, ...vista.hallazgos];
+  const simulables = [{ demo: inc.demo }, ...propias, ...vista.propuestas, ...vista.hallazgos];
 
   return {
     audiencia: { id: audiencia, nombre: nombreCentral(audiencia, nombres) },
@@ -541,7 +541,7 @@ export function resumirVista(
       abierto_en: inc.abierto_en,
       actualizado_en: inc.actualizado_en,
       cerrado_en: inc.cerrado_en,
-      simulado: inc.simulada,
+      demo: inc.demo,
     },
     procedencia,
     senales: propias.map((s) => ({
@@ -555,7 +555,7 @@ export function resumirVista(
       ocurrio_en: s.ocurrio_en,
       recibida_en: s.recibida_en,
       confianza: s.confianza,
-      simulado: s.simulada,
+      demo: s.demo,
     })),
     centrales_sumadas: inc.centrales.map((c) => ({
       id: c.central,
@@ -578,7 +578,7 @@ export function resumirVista(
       evidencia: h.evidencia,
       confianza: h.confianza,
       creado_en: h.creado_en,
-      simulado: h.simulada,
+      demo: h.demo,
     })),
     especialistas: vista.especialistas,
     plan: vista.plan
@@ -596,7 +596,7 @@ export function resumirVista(
       mostrados: bitacora.length,
       eventos: bitacora,
     },
-    simulado: declararSimulado(simulables),
+    demo: declararDemo(simulables),
   };
 }
 
@@ -611,7 +611,7 @@ export function resumirBandeja(central: CentralResuelta, propuestas: readonly Pr
     central,
     total: pendientes.length,
     pendientes: pendientes.map((p) => resumenPropuesta(p, nombres, central.id !== "general", ahora)),
-    simulado: declararSimulado(pendientes),
+    demo: declararDemo(pendientes),
   };
 }
 
@@ -692,9 +692,9 @@ export function validarDecision(
 export function resumirReplay(estado: EstadoReplay) {
   return {
     replay: estado,
-    simulado: {
-      simulado: true,
-      simulados: estado.total_pasos,
+    demo: {
+      demo: true,
+      demos: estado.total_pasos,
       total: estado.total_pasos,
       texto:
         "Todo lo que genera el replay es SIMULADO: señales, llamadas, unidades y GPS. Entra por las " +

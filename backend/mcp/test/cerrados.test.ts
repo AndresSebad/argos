@@ -24,7 +24,7 @@ function caso(extra: Partial<CasoCerrado> = {}): CasoCerrado {
     lat: -33.4,
     lon: -70.55,
     ocurrio_en: "2026-12-06T21:04:00Z",
-    simulada: true,
+    demo: true,
     ...extra,
   };
 }
@@ -142,12 +142,12 @@ describe("leerCasosCerrados", () => {
     const db = {
       prepare: () => ({
         bind: () => ({
-          all: async () => ({ results: [{ ...caso(), comuna: 13114, simulada: 1 }] }),
+          all: async () => ({ results: [{ ...caso(), comuna: 13114, demo: 1 }] }),
         }),
       }),
     } as unknown as D1Database;
     const [c] = await leerCasosCerrados(db, ["13114"]);
-    assert.equal(c.simulada, true);
+    assert.equal(c.demo, true);
     assert.equal(c.comuna, "13114");
   });
 });

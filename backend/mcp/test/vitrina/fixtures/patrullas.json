@@ -24,7 +24,7 @@
           "estado": "en_ruta",
           "estado_texto": "asignada, en ruta",
           "actualizada_en": "2026-12-06T09:43:16.164Z",
-          "simulado": true
+          "demo": true
         },
         {
           "id": "LC-M07",
@@ -36,7 +36,7 @@
           "estado": "disponible",
           "estado_texto": "en ronda",
           "actualizada_en": "2026-12-06T09:43:16.164Z",
-          "simulado": true
+          "demo": true
         },
         {
           "id": "LC-B03",
@@ -48,7 +48,7 @@
           "estado": "disponible",
           "estado_texto": "en ronda",
           "actualizada_en": "2026-12-06T09:43:16.164Z",
-          "simulado": true
+          "demo": true
         },
         {
           "id": "VI-M04",
@@ -60,7 +60,7 @@
           "estado": "disponible",
           "estado_texto": "en ronda",
           "actualizada_en": "2026-12-06T09:43:16.164Z",
-          "simulado": true
+          "demo": true
         },
         {
           "id": "VI-M02",
@@ -72,7 +72,7 @@
           "estado": "disponible",
           "estado_texto": "en ronda",
           "actualizada_en": "2026-12-06T09:43:16.164Z",
-          "simulado": true
+          "demo": true
         },
         {
           "id": "LB-M01",
@@ -84,7 +84,7 @@
           "estado": "disponible",
           "estado_texto": "en ronda",
           "actualizada_en": "2026-12-06T09:43:16.164Z",
-          "simulado": true
+          "demo": true
         },
         {
           "id": "PR-M05",
@@ -96,7 +96,7 @@
           "estado": "disponible",
           "estado_texto": "en ronda",
           "actualizada_en": "2026-12-06T09:43:16.164Z",
-          "simulado": true
+          "demo": true
         },
         {
           "id": "CB-P1",
@@ -108,7 +108,7 @@
           "estado": "disponible",
           "estado_texto": "en ronda",
           "actualizada_en": "2026-12-06T09:43:16.164Z",
-          "simulado": true
+          "demo": true
         },
         {
           "id": "CB-P2",
@@ -120,14 +120,14 @@
           "estado": "ocupada",
           "estado_texto": "asignada, en atención",
           "actualizada_en": "2026-12-06T09:43:16.164Z",
-          "simulado": true
+          "demo": true
         }
       ],
       "con_mision": 2,
       "en_ronda": 7,
-      "simulado": {
-        "simulado": true,
-        "simulados": 9,
+      "demo": {
+        "demo": true,
+        "demos": 9,
         "total": 9,
         "texto": "Posiciones simuladas (mundo vivo de la demo)."
       },

@@ -9,11 +9,11 @@
     "content": [
       {
         "type": "text",
-        "text": "{\"tool\":\"estado_caso\",\"simulado\":true,\"escenario\":{\"id\":\"las-condes-vitacura\",\"nombre\":\"Portonazo en Las Condes con huida hacia Vitacura\",\"hora\":\"21:07\",\"siguiente\":\"21:09\",\"horas\":[\"21:04\",\"21:07\",\"21:09\"]},\"periodo\":{\"fecha\":\"2026-12-05\",\"desde\":\"21:04\",\"hasta\":\"21:07\",\"texto\":\"2026-12-05, de 21:04 a 21:07 (hora de Chile, escenario simulado)\"},\"incidente\":{\"tipo\":\"Portonazo con arma a la vista\",\"lugar\":\"Av. Kennedy con Manquehue\",\"comuna\":\"LAS CONDES\",\"hora\":\"21:04\",\"arma\":\"si\",\"huida\":\"poniente\"},\"rutas\":[{\"id\":\"R1\",\"hacia\":\"Acceso Kennedy por El Salto\",\"probabilidad\":0.453,\"probabilidad_inicial\":0.399,\"minutos\":2.5,\"metros\":1051,\"explicacion\":\"Llega a Acceso Kennedy por El Salto en 2,5 min, coincide con «hacia el poniente».\",\"senales\":[\"evento-1\",\"evento-2\"]},{\"id\":\"R2\",\"hacia\":\"Acceso Kennedy por Costanera Sur\",\"probabilidad\":0.319,\"probabilidad_inicial\":0.325,\"minutos\":4.4,\"metros\":3023,\"explicacion\":\"Llega a Acceso Kennedy por Costanera Sur en 4,4 min, coincide con «hacia el poniente».\",\"senales\":[\"evento-1\"]},{\"id\":\"R3\",\"hacia\":\"Acceso Costanera Norte por Los Conquistadores\",\"probabilidad\":0.228,\"probabilidad_inicial\":0.276,\"minutos\":7.1,\"metros\":5724,\"explicacion\":\"Llega a Acceso Costanera Norte por Los Conquistadores en 7,1 min, coincide con «hacia el poniente».\",\"senales\":[\"evento-1\"]}],\"zona\":{\"resumen\":\"Desde la señal evento-1 de las 21:04:00 pasaron 3 min: zona de 5 min.\",\"ultimo_avistamiento\":{\"lat\":-33.39793,\"lon\":-70.57118,\"hora\":\"2026-12-05T21:04:00-03:00\",\"senal_id\":\"evento-1\"},\"velocidad_kmh\":22},\"posicion_estimada\":{\"lat\":-33.400889,\"lon\":-70.578859},\"propuestas\":[{\"id\":\"pro_05jgs76\",\"unidad\":\"LC-M12\",\"central\":\"sc-las-condes\",\"central_nombre\":\"Seguridad Ciudadana de Las Condes\",\"rol\":\"seguir\",\"accion\":\"unidad.despachar\",\"destino\":{\"lat\":-33.40223,\"lon\":-70.57817,\"nombre\":\"Último punto conocido del auto\"},\"eta_s\":207,\"margen_s\":null,\"motivo\":\"LC-M12 llega al último punto conocido del auto en 3 min 27 s. Sigue a distancia por hacia Acceso Kennedy por El Salto (45 %), observa y reporta. Arma posible: sin interceptar.\",\"estado\":\"pendiente\",\"requiere_confirmacion\":true,\"vence_en\":\"2026-12-06T00:10:00.000Z\",\"simulado\":true}],\"patrullas\":[{\"id\":\"LC-M12\",\"central\":\"sc-las-condes\",\"estado\":\"disponible\",\"propuesta\":\"pro_05jgs76\"},{\"id\":\"LC-M07\",\"central\":\"sc-las-condes\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"LC-B03\",\"central\":\"sc-las-condes\",\"estado\":\"ocupada\",\"propuesta\":null},{\"id\":\"VI-M04\",\"central\":\"sc-vitacura\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"VI-M02\",\"central\":\"sc-vitacura\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"CB-P1\",\"central\":\"carabineros\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"CB-P2\",\"central\":\"carabineros\",\"estado\":\"disponible\",\"propuesta\":null}],\"centrales_a_sumar\":[{\"central\":\"municipal-13132\",\"motivo\":\"La ruta R1 (45 %) va por el límite con Vitacura desde el inicio. Regla D19: ruta con ≥30 % que cruza en ≤3 min.\",\"nombre\":\"Seguridad Ciudadana de Vitacura\"},{\"central\":\"municipal-13114\",\"motivo\":\"El auto está en Las Condes.\",\"nombre\":\"Seguridad Ciudadana de Las Condes\"},{\"central\":\"carabineros\",\"motivo\":\"Hay un arma: se suma Carabineros (regla D19).\",\"nombre\":\"Central de Carabineros del sector\"}],\"tramos_sin_cobertura\":[{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R2\",\"comuna\":\"13132\",\"central\":\"municipal-13132\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R2\",\"comuna\":\"13114\",\"central\":\"municipal-13114\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R3\",\"comuna\":\"13114\",\"central\":\"municipal-13114\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R3\",\"comuna\":\"13132\",\"central\":\"municipal-13132\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R3\",\"comuna\":\"13123\",\"central\":\"municipal-13123\"}],\"bitacora\":[{\"hora\":\"21:04\",\"tipo\":\"senal\",\"fuente\":\"Llamada a la central de Las Condes (transcripción simulada)\",\"texto\":\"Acaban de hacer un portonazo acá en Kennedy con Manquehue. Eran dos tipos, uno tenía una pistola, la vi clarito. Se fueron en un auto gris, tipo sedán, por Kennedy hacia el poniente.\",\"lugar\":\"Av. Kennedy con Manquehue\",\"senal\":\"evento-1\"},{\"hora\":\"21:07\",\"tipo\":\"senal\",\"fuente\":\"Publicación en un grupo de vecinos de Facebook (simulada, sin autor)\",\"texto\":\"Ojo vecinos, un auto gris pasó volando por Kennedy a la altura del Parque Arauco, casi choca.\",\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\",\"senal\":\"evento-2\"},{\"hora\":\"21:07\",\"tipo\":\"motor\",\"fuente\":\"Motor táctico (planTactico)\",\"texto\":\"La señal de las 21:07 queda a 160 m de R1 y a 410 m de R2. R1 pasa de 40 % a 45 %.\",\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\",\"senal\":\"evento-2\"},{\"hora\":\"21:07\",\"tipo\":\"plan\",\"fuente\":\"Motor táctico (planTactico)\",\"texto\":\"Plan a las 21:07: 3 rutas probables, 1 propuesta pendiente de aprobación. Desde la señal evento-1 de las 21:04:00 pasaron 3 min: zona de 5 min..\",\"lugar\":null,\"senal\":null}],\"supuestos\":{\"nota\":\"Tiempos por calle de Mapbox (© Mapbox, © OpenStreetMap): el vehículo va al tiempo de Mapbox y una unidad en emergencia tarda 0,6 × ese tiempo. Sin ruta de Mapbox, respaldo en línea recta × 1,3 a 40 km/h (se avisa). La ruta es la más probable según el corredor indicado, no una certeza.\",\"notas\":[\"Velocidad del auto estimada con los dos últimos avistamientos: 22 km/h.\",\"Sin plan de turno: la cobertura mínima deja una unidad por comuna involucrada.\",\"Arma posible: solo Carabineros intercepta; la seguridad municipal sigue y observa a distancia.\",\"Rutas por calle hasta las salidas (autopista o límite comunal): son probables, no una certeza.\"],\"arma\":\"Se deduce del texto de la llamada (menciona pistola o arma). Si no lo dice, se trata como desconocida.\"},\"fuente\":{\"nombre\":\"Escenario simulado del equipo (modo replay)\",\"nota\":\"Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas.\"},\"fuentes\":{\"escenario\":{\"nombre\":\"Escenario simulado del equipo (modo replay)\",\"nota\":\"Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas.\"},\"tiempos\":\"© Mapbox, © OpenStreetMap\",\"limites_comunales\":\"Límites comunales de la BCN\"},\"limites\":[\"Escenario SIMULADO de demo: unidades, eventos y textos inventados; esquinas y calles reales.\",\"Sin estado: se recalcula desde el escenario a la hora pedida. No guarda decisiones; las propuestas quedan pendientes de la central dueña de cada unidad.\",\"Las patrullas están en su posición inicial del escenario, no en la ronda del mundo vivo. Para el expediente vivo usa ver_incidente; para las patrullas en ronda, patrullas.\",\"No despacha ni avisa a nadie. Para avisar, el operador confirma y se usa enviar_alerta.\"],\"siguiente_paso\":\"Resume en 2 o 3 frases lo nuevo (la ruta más probable y su probabilidad, la zona y qué unidad se propone) y di que es simulado. Para otra hora, vuelve a llamar con `hora`. Nada se despacha sin la aprobación del operador.\"}"
+        "text": "{\"tool\":\"estado_caso\",\"demo\":true,\"escenario\":{\"id\":\"las-condes-vitacura\",\"nombre\":\"Portonazo en Las Condes con huida hacia Vitacura\",\"hora\":\"21:07\",\"siguiente\":\"21:09\",\"horas\":[\"21:04\",\"21:07\",\"21:09\"]},\"periodo\":{\"fecha\":\"2026-12-05\",\"desde\":\"21:04\",\"hasta\":\"21:07\",\"texto\":\"2026-12-05, de 21:04 a 21:07 (hora de Chile, escenario simulado)\"},\"incidente\":{\"tipo\":\"Portonazo con arma a la vista\",\"lugar\":\"Av. Kennedy con Manquehue\",\"comuna\":\"LAS CONDES\",\"hora\":\"21:04\",\"arma\":\"si\",\"huida\":\"poniente\"},\"rutas\":[{\"id\":\"R1\",\"hacia\":\"Acceso Kennedy por El Salto\",\"probabilidad\":0.453,\"probabilidad_inicial\":0.399,\"minutos\":2.5,\"metros\":1051,\"explicacion\":\"Llega a Acceso Kennedy por El Salto en 2,5 min, coincide con «hacia el poniente».\",\"senales\":[\"evento-1\",\"evento-2\"]},{\"id\":\"R2\",\"hacia\":\"Acceso Kennedy por Costanera Sur\",\"probabilidad\":0.319,\"probabilidad_inicial\":0.325,\"minutos\":4.4,\"metros\":3023,\"explicacion\":\"Llega a Acceso Kennedy por Costanera Sur en 4,4 min, coincide con «hacia el poniente».\",\"senales\":[\"evento-1\"]},{\"id\":\"R3\",\"hacia\":\"Acceso Costanera Norte por Los Conquistadores\",\"probabilidad\":0.228,\"probabilidad_inicial\":0.276,\"minutos\":7.1,\"metros\":5724,\"explicacion\":\"Llega a Acceso Costanera Norte por Los Conquistadores en 7,1 min, coincide con «hacia el poniente».\",\"senales\":[\"evento-1\"]}],\"zona\":{\"resumen\":\"Desde la señal evento-1 de las 21:04:00 pasaron 3 min: zona de 5 min.\",\"ultimo_avistamiento\":{\"lat\":-33.39793,\"lon\":-70.57118,\"hora\":\"2026-12-05T21:04:00-03:00\",\"senal_id\":\"evento-1\"},\"velocidad_kmh\":22},\"posicion_estimada\":{\"lat\":-33.400889,\"lon\":-70.578859},\"propuestas\":[{\"id\":\"pro_05jgs76\",\"unidad\":\"LC-M12\",\"central\":\"sc-las-condes\",\"central_nombre\":\"Seguridad Ciudadana de Las Condes\",\"rol\":\"seguir\",\"accion\":\"unidad.despachar\",\"destino\":{\"lat\":-33.40223,\"lon\":-70.57817,\"nombre\":\"Último punto conocido del auto\"},\"eta_s\":207,\"margen_s\":null,\"motivo\":\"LC-M12 llega al último punto conocido del auto en 3 min 27 s. Sigue a distancia por hacia Acceso Kennedy por El Salto (45 %), observa y reporta. Arma posible: sin interceptar.\",\"estado\":\"pendiente\",\"requiere_confirmacion\":true,\"vence_en\":\"2026-12-06T00:10:00.000Z\",\"demo\":true}],\"patrullas\":[{\"id\":\"LC-M12\",\"central\":\"sc-las-condes\",\"estado\":\"disponible\",\"propuesta\":\"pro_05jgs76\"},{\"id\":\"LC-M07\",\"central\":\"sc-las-condes\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"LC-B03\",\"central\":\"sc-las-condes\",\"estado\":\"ocupada\",\"propuesta\":null},{\"id\":\"VI-M04\",\"central\":\"sc-vitacura\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"VI-M02\",\"central\":\"sc-vitacura\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"CB-P1\",\"central\":\"carabineros\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"CB-P2\",\"central\":\"carabineros\",\"estado\":\"disponible\",\"propuesta\":null}],\"centrales_a_sumar\":[{\"central\":\"municipal-13132\",\"motivo\":\"La ruta R1 (45 %) va por el límite con Vitacura desde el inicio. Regla D19: ruta con ≥30 % que cruza en ≤3 min.\",\"nombre\":\"Seguridad Ciudadana de Vitacura\"},{\"central\":\"municipal-13114\",\"motivo\":\"El auto está en Las Condes.\",\"nombre\":\"Seguridad Ciudadana de Las Condes\"},{\"central\":\"carabineros\",\"motivo\":\"Hay un arma: se suma Carabineros (regla D19).\",\"nombre\":\"Central de Carabineros del sector\"}],\"tramos_sin_cobertura\":[{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R2\",\"comuna\":\"13132\",\"central\":\"municipal-13132\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R2\",\"comuna\":\"13114\",\"central\":\"municipal-13114\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R3\",\"comuna\":\"13114\",\"central\":\"municipal-13114\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R3\",\"comuna\":\"13132\",\"central\":\"municipal-13132\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R3\",\"comuna\":\"13123\",\"central\":\"municipal-13123\"}],\"bitacora\":[{\"hora\":\"21:04\",\"tipo\":\"senal\",\"fuente\":\"Llamada a la central de Las Condes (transcripción simulada)\",\"texto\":\"Acaban de hacer un portonazo acá en Kennedy con Manquehue. Eran dos tipos, uno tenía una pistola, la vi clarito. Se fueron en un auto gris, tipo sedán, por Kennedy hacia el poniente.\",\"lugar\":\"Av. Kennedy con Manquehue\",\"senal\":\"evento-1\"},{\"hora\":\"21:07\",\"tipo\":\"senal\",\"fuente\":\"Publicación en un grupo de vecinos de Facebook (simulada, sin autor)\",\"texto\":\"Ojo vecinos, un auto gris pasó volando por Kennedy a la altura del Parque Arauco, casi choca.\",\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\",\"senal\":\"evento-2\"},{\"hora\":\"21:07\",\"tipo\":\"motor\",\"fuente\":\"Motor táctico (planTactico)\",\"texto\":\"La señal de las 21:07 queda a 160 m de R1 y a 410 m de R2. R1 pasa de 40 % a 45 %.\",\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\",\"senal\":\"evento-2\"},{\"hora\":\"21:07\",\"tipo\":\"plan\",\"fuente\":\"Motor táctico (planTactico)\",\"texto\":\"Plan a las 21:07: 3 rutas probables, 1 propuesta pendiente de aprobación. Desde la señal evento-1 de las 21:04:00 pasaron 3 min: zona de 5 min..\",\"lugar\":null,\"senal\":null}],\"supuestos\":{\"nota\":\"Tiempos por calle de Mapbox (© Mapbox, © OpenStreetMap): el vehículo va al tiempo de Mapbox y una unidad en emergencia tarda 0,6 × ese tiempo. Sin ruta de Mapbox, respaldo en línea recta × 1,3 a 40 km/h (se avisa). La ruta es la más probable según el corredor indicado, no una certeza.\",\"notas\":[\"Velocidad del auto estimada con los dos últimos avistamientos: 22 km/h.\",\"Sin plan de turno: la cobertura mínima deja una unidad por comuna involucrada.\",\"Arma posible: solo Carabineros intercepta; la seguridad municipal sigue y observa a distancia.\",\"Rutas por calle hasta las salidas (autopista o límite comunal): son probables, no una certeza.\"],\"arma\":\"Se deduce del texto de la llamada (menciona pistola o arma). Si no lo dice, se trata como desconocida.\"},\"fuente\":{\"nombre\":\"Escenario simulado del equipo (modo replay)\",\"nota\":\"Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas.\"},\"fuentes\":{\"escenario\":{\"nombre\":\"Escenario simulado del equipo (modo replay)\",\"nota\":\"Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas.\"},\"tiempos\":\"© Mapbox, © OpenStreetMap\",\"limites_comunales\":\"Límites comunales de la BCN\"},\"limites\":[\"Escenario SIMULADO de demo: unidades, eventos y textos inventados; esquinas y calles reales.\",\"Sin estado: se recalcula desde el escenario a la hora pedida. No guarda decisiones; las propuestas quedan pendientes de la central dueña de cada unidad.\",\"Las patrullas están en su posición inicial del escenario, no en la ronda del mundo vivo. Para el expediente vivo usa ver_incidente; para las patrullas en ronda, patrullas.\",\"No despacha ni avisa a nadie. Para avisar, el operador confirma y se usa enviar_alerta.\"],\"siguiente_paso\":\"Resume en 2 o 3 frases lo nuevo (la ruta más probable y su probabilidad, la zona y qué unidad se propone) y di que es simulado. Para otra hora, vuelve a llamar con `hora`. Nada se despacha sin la aprobación del operador.\"}"
       }
     ],
     "structuredContent": {
-      "simulado": true,
+      "demo": true,
       "modo": "replay",
       "generado_en": "2026-12-06T00:07:00.000Z",
       "ventana_minutos": 3,
@@ -2234,7 +2234,7 @@
           "lng": -70.5685,
           "lat": -33.401,
           "propuesta": "pro_05jgs76",
-          "simulado": true
+          "demo": true
         },
         {
           "id": "LC-M07",
@@ -2247,7 +2247,7 @@
           "lng": -70.56728,
           "lat": -33.40872,
           "propuesta": null,
-          "simulado": true
+          "demo": true
         },
         {
           "id": "LC-B03",
@@ -2260,7 +2260,7 @@
           "lng": -70.575,
           "lat": -33.405,
           "propuesta": null,
-          "simulado": true
+          "demo": true
         },
         {
           "id": "VI-M04",
@@ -2273,7 +2273,7 @@
           "lng": -70.58336,
           "lat": -33.39721,
           "propuesta": null,
-          "simulado": true
+          "demo": true
         },
         {
           "id": "VI-M02",
@@ -2286,7 +2286,7 @@
           "lng": -70.5985,
           "lat": -33.4005,
           "propuesta": null,
-          "simulado": true
+          "demo": true
         },
         {
           "id": "CB-P1",
@@ -2299,7 +2299,7 @@
           "lng": -70.575,
           "lat": -33.41,
           "propuesta": null,
-          "simulado": true
+          "demo": true
         },
         {
           "id": "CB-P2",
@@ -2312,7 +2312,7 @@
           "lng": -70.59,
           "lat": -33.398,
           "propuesta": null,
-          "simulado": true
+          "demo": true
         }
       ],
       "propuestas": [
@@ -2348,7 +2348,7 @@
           "estado": "pendiente",
           "requiere_confirmacion": true,
           "vence_en": "2026-12-06T00:10:00.000Z",
-          "simulado": true
+          "demo": true
         }
       ],
       "intercepciones": [
@@ -2362,7 +2362,7 @@
           "unidad": null,
           "eta_unidad": null,
           "margen": null,
-          "simulada": true
+          "demo": true
         },
         {
           "id": "pi_0n0yg2t",
@@ -2374,7 +2374,7 @@
           "unidad": null,
           "eta_unidad": null,
           "margen": null,
-          "simulada": true
+          "demo": true
         },
         {
           "id": "pi_1pjx4hs",
@@ -2386,7 +2386,7 @@
           "unidad": null,
           "eta_unidad": null,
           "margen": null,
-          "simulada": true
+          "demo": true
         },
         {
           "id": "pi_1ym8ajr",
@@ -2398,7 +2398,7 @@
           "unidad": null,
           "eta_unidad": null,
           "margen": null,
-          "simulada": true
+          "demo": true
         },
         {
           "id": "pi_1a541l7",
@@ -2410,7 +2410,7 @@
           "unidad": null,
           "eta_unidad": null,
           "margen": null,
-          "simulada": true
+          "demo": true
         }
       ],
       "tramos_sin_cobertura": [

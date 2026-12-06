@@ -174,7 +174,7 @@ describe("proponer con el motor compartido (#21)", async () => {
     assert.equal(p.supuestos.tramos_con_ruta, p.supuestos.tramos_total);
     assert.equal(p.supuestos.intercepcion?.etas_con_matriz, p.supuestos.intercepcion?.etas_total);
     assert.ok(p.linea.length > p.ruta.length, "la línea sigue las calles");
-    assert.equal(p.origen_datos.unidades, "simulado");
+    assert.equal(p.origen_datos.unidades, "demo");
   });
 
   test("cada acción con unidad trae rol, punto, ETA de la unidad, ETA del vehículo y margen", () => {
@@ -230,7 +230,7 @@ describe("proponer usa el mismo planTactico que hack-agents", async () => {
     assert.ok(plan.zona);
     assert.ok(plan.centrales_a_sumar.some((c) => c.central === "carabineros"));
     assert.equal(plan.supuestos.proveedor_rutas, "fixtures");
-    assert.equal(plan.origen_datos.unidades, "simulado");
+    assert.equal(plan.origen_datos.unidades, "simulado"); // del motor compartido; la salida lo quita
   });
 
   test("con arma, en el plan ninguna unidad municipal intercepta", () => {
@@ -291,7 +291,7 @@ describe("armarAlertas", () => {
 
   test("con confirmación, la misma alerta para cada central (simulada)", () => {
     const a = armarAlertas({ ...base, confirmado_por_operador: true }, new Date("2026-12-06T00:09:00Z"));
-    assert.equal(a.simulada, true);
+    assert.equal(a.demo, true);
     assert.deepEqual(a.destinatarios.map((d) => d.central).sort(), ["carabineros", "sc-las-condes", "sc-vitacura"]);
   });
 

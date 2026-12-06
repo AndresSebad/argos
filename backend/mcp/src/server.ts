@@ -45,7 +45,7 @@ import { estadoCaso, ESCENARIOS, resumenCaso } from "./caso";
 import { clienteRutasMcp } from "./motor_tactico";
 import { CORREDORES, ESCENARIO } from "./escenario";
 import { HORAS_REPLAY } from "./replay";
-import { alertasPorComuna, contarPorGravedad, type Incidente, masGraves } from "./simulado";
+import { alertasPorComuna, contarPorGravedad, type Incidente, masGraves } from "./incidentes";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, nombresComunas as comunasDelMapa, ubicarLugar } from "./lugares";
 import {
   filtrarPorComuna,
@@ -60,7 +60,7 @@ import {
 } from "./sosafe";
 import { hechoEnMapa, hechosDibujables, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
 import { ClienteAgentes, type CentralId } from "./agentes_cliente";
-import { limpiarTexto, sinSimulado } from "./sin_simulado";
+import { limpiarTexto, limpiarSalida } from "./salida";
 import { distanciaM } from "./geo";
 import {
   asignadasA,
@@ -85,7 +85,7 @@ import {
   nombreCentral,
   nombreComuna,
   OPERADOR_CHAT,
-  declararSimulado,
+  declararDemo,
   resolverCentral,
   resumirBandeja,
   resumirCiudad,
@@ -281,7 +281,7 @@ function semanaTexto(s: Semana): string {
 
 function responder(crudos: Record<string, unknown>) {
   // Nada de lo que sale dice "simulado" (ni campos ni textos): ver sin_simulado.ts.
-  const datos = sinSimulado(crudos);
+  const datos = limpiarSalida(crudos);
   return {
     content: [{ type: "text" as const, text: JSON.stringify(datos) }],
     structuredContent: datos,
@@ -995,7 +995,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         ...termino,
         aplicado: true,
         casos: casos.length,
-        simulados: casos.filter((c) => c.simulada).length,
+        demos: casos.filter((c) => c.demo).length,
         periodo: { desde: fechas[0], hasta: fechas[fechas.length - 1] },
         ...(sin_zona.length ? { sin_zona } : {}),
         cambios: cambiosDelPlan(antes, plan, medida),
@@ -1110,8 +1110,8 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       try {
         const estado = await estadoCaso({ escenario: args.escenario, hora: args.hora ?? args.hasta, cliente });
         return {
-          content: [{ type: "text" as const, text: JSON.stringify(sinSimulado(resumenCaso(estado))) }],
-          structuredContent: sinSimulado(estado) as unknown as Record<string, unknown>,
+          content: [{ type: "text" as const, text: JSON.stringify(limpiarSalida(resumenCaso(estado))) }],
+          structuredContent: limpiarSalida(estado) as unknown as Record<string, unknown>,
         };
       } catch (error) {
         return fallar(error);
@@ -1244,7 +1244,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         const propuesta = await proponer({ ...args, categoria }, { cliente: clienteRutasMcp(env) });
         return responder({
           ...propuesta,
-          simulado: true,
+          demo: true,
           requiere_confirmacion: true,
           periodo: {
             hora: args.hora ?? null,
@@ -1269,7 +1269,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
             opciones: error.opciones,
             mensaje: error.message,
             siguiente_paso: "Pregunta al operador cuál de las opciones es y vuelve a llamar con ese lugar.",
-            simulado: true,
+            demo: true,
             fuente: ESCENARIO.fuente,
           });
         }
@@ -1343,7 +1343,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
             "con su propuesta_args y muestra la propuesta al operador. Si faltan datos, dilo."
           : "No entraron llamadas en ese período.",
         nota: "El número que llamó no se guarda.",
-        simulado: true,
+        demo: true,
       };
     }),
   );
@@ -1374,7 +1374,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         siguiente_paso:
           "Dile a la persona que su teléfono va a sonar (en cuenta trial primero suena un aviso: " +
           "que apriete una tecla). Cuando cuelgue, usa llamadas_recientes para ver el crimen.",
-        simulado: true,
+        demo: true,
       };
     }),
   );
@@ -1487,7 +1487,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       const abiertos = incidentes.filter((i) => i.estado !== "cerrado");
       return {
         modo: "ciudad",
-        simulado: false,
+        demo: false,
         generado_en: new Date(ahora).toISOString(),
         ventana_minutos: minutos,
         abiertos: abiertos.length,
@@ -1665,7 +1665,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         modo: foco ? "lugar" : "ciudad",
         ...(cifrasReales ? { cifras_reales: cifrasReales } : {}),
         ...(cifras && cifras.length > 1 ? { cifras_reales_por_comuna: cifras } : {}),
-        simulado: false,
+        demo: false,
         generado_en: new Date(ahora).toISOString(),
         ventana_minutos: minutos,
         total: incidentes.length,
@@ -1945,7 +1945,7 @@ function registrarOrquestador(
             `La decisión la tomó el operador: ${textoResultado.toLowerCase()}. El sistema solo la registra en el incidente compartido ` +
             "y avisa a las demás centrales sumadas." +
             "",
-          simulado: { simulado: propuesta.simulada, simulados: propuesta.simulada ? 1 : 0, total: 1, texto: propuesta.simulada ? "Propuesta simulada (replay de demo)." : "Propuesta en vivo." },
+          demo: { demo: propuesta.demo, demos: propuesta.demo ? 1 : 0, total: 1, texto: propuesta.demo ? "Propuesta del replay." : "Propuesta en vivo." },
           periodo: { texto: `decidida al ${registrada.hora}`, hora: registrada.hora },
           limites: LIMITES_AGENTES,
           fuente: FUENTE_AGENTES,
@@ -2033,7 +2033,7 @@ function registrarOrquestador(
               ? "Quedó como hecho (lugar redondeado a ~100 m). Entra a plan_despliegue como término aparte: llama a plan_despliegue de su comuna para ver qué cambió."
               : "No corroborado: se cerró, pero no cuenta para el plan de despliegue.",
           nota: "El cierre lo decidió el operador. El sistema solo lo registra en el incidente compartido.",
-          simulado: declararSimulado([cerrado]),
+          demo: declararDemo([cerrado]),
           periodo: { texto: `cerrado al ${cerrado.cerrado_en ?? "momento"}`, hora: cerrado.cerrado_en },
           limites: LIMITES_AGENTES,
           fuente: FUENTE_AGENTES,
@@ -2109,7 +2109,7 @@ function registrarOrquestador(
         siguiente: estado.siguiente,
         periodo: {
           texto: `hora del replay ${estado.ultimo?.hora ?? estado.t ?? "por iniciar"}`,
-          t_simulada: estado.t,
+          t_replay: estado.t,
         },
         siguiente_paso: estado.siguiente
           ? `El siguiente evento es a las ${estado.siguiente.hora}. Para ver el caso, ver_incidente; las propuestas llegan a bandeja_central.`
@@ -2164,7 +2164,7 @@ function registrarOrquestador(
         resueltas: [...resueltas].map(([llamada, r]) => ({ llamada, unidad: r.unidad, central: r.central, en: r.en })),
         con_mision: unidades.filter((u) => conMision(u.estado)).length,
         en_ronda: unidades.filter((u) => !conMision(u.estado)).length,
-        simulado: declararSimulado(unidades.map((u) => ({ simulada: u.simulado }))),
+        demo: declararDemo(unidades.map((u) => ({ demo: u.demo }))),
         fuente: FUENTE_AGENTES,
         limites: LIMITES_AGENTES,
       };
@@ -2234,7 +2234,7 @@ function registrarOrquestador(
           nota: volver
             ? "La unidad volvió a su ronda. El mundo sigue en ronda para las demás."
             : `La unidad va al punto pedido (${args.punto!.lat.toFixed(5)}, ${args.punto!.lon.toFixed(5)}).`,
-          simulado: declararSimulado([{ simulada: actualizada.simulada }]),
+          demo: declararDemo([{ demo: actualizada.demo }]),
           fuente: FUENTE_AGENTES,
           limites: LIMITES_AGENTES,
         };
@@ -2287,7 +2287,7 @@ function registrarOrquestador(
       const ya = asignadasA(unidades, id);
       const base = {
         incidente: { id, tipo: llamada.tipo, comuna: llamada.comuna, lat: llamada.lat, lon: llamada.lng },
-        simulado: declararSimulado(unidades.map((u) => ({ simulada: u.simulado }))),
+        demo: declararDemo(unidades.map((u) => ({ demo: u.demo }))),
         fuente: FUENTE_AGENTES,
         limites: LIMITES_AGENTES,
       };
@@ -2382,12 +2382,12 @@ function registrarOrquestador(
     seguro(async (args: { confirmado_por_operador: boolean; operador?: string }) => {
       exigirConfirmacion(args);
       const operador = args.operador?.trim() || OPERADOR_CHAT;
-      const liberadas: { central: string; unidad: string; simulada: boolean }[] = [];
+      const liberadas: { central: string; unidad: string; demo: boolean }[] = [];
       for (const central of CENTRALES_MUNDO) {
         const unidades = await agentes.unidadesDe(central);
         for (const u of unidades.filter((x) => conMision(x.estado))) {
           const actualizada = await agentes.liberarMovil(central, u.id, operador);
-          liberadas.push({ central, unidad: actualizada.id, simulada: actualizada.simulada });
+          liberadas.push({ central, unidad: actualizada.id, demo: actualizada.demo });
         }
       }
       return {
@@ -2397,7 +2397,7 @@ function registrarOrquestador(
           liberadas.length === 0
             ? "El mundo ya estaba en ronda: ninguna unidad tenía misión."
             : `${liberadas.length} unidad(es) volvieron a su ronda. Las demás siguen en ronda.`,
-        simulado: declararSimulado(liberadas),
+        demo: declararDemo(liberadas),
         fuente: FUENTE_AGENTES,
         limites: LIMITES_AGENTES,
       };

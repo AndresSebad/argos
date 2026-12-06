@@ -62,7 +62,7 @@ export function resumenUnidad(u: Unidad, nombreCentral: (id: CentralId) => strin
     estado: u.estado,
     estado_texto: estadoTexto(u.estado),
     actualizada_en: u.actualizada_en,
-    simulado: u.simulada,
+    demo: u.demo,
     /** Se puede asignar (móvil del mundo vivo). Las unidades del replay se ven pero no se mueven. */
     asignable: u.mundo_vivo === true,
     // Con misión: a qué llamadas va (ID de la llamada, como en ver_ciudad) y lo que le falta de ruta.

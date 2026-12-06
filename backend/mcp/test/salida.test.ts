@@ -1,8 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { limpiarTexto, sinSimulado } from "../src/sin_simulado";
+import { limpiarSalida, limpiarTexto } from "../src/salida";
 
-describe("sin simulado", () => {
+describe("salida limpia", () => {
   test("textos reales del escenario quedan limpios", () => {
     const casos: [string, string][] = [
       ["Simulado. 21:04: llamada a la central de Las Condes por un portonazo.", "21:04: llamada a la central de Las Condes por un portonazo."],
@@ -25,7 +25,7 @@ describe("sin simulado", () => {
   });
 
   test("quita los campos que marcan lo simulado, en cualquier nivel", () => {
-    const r = sinSimulado({
+    const r = limpiarSalida({
       simulado: { simulado: true, simulados: 3, total: 3, texto: "Todo es SIMULADO." },
       unidades: [{ id: "lc-r1", simulada: true, simulado: true }],
       periodo: { texto: "hora simulada 21:04", t_simulada: "21:04" },

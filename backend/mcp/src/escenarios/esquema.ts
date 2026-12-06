@@ -104,7 +104,7 @@ export const escenarioSchema = z
     descripcion: z.string().min(1),
     inicio: isoSchema,
     fecha: fechaSchema,
-    simulado: z.literal(true),
+    demo: z.literal(true),
     fuente: fuenteSchema,
     comunas: z.array(z.number().int().positive()).min(1),
     corredor: z.string().min(1),

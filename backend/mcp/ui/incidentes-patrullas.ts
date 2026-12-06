@@ -30,7 +30,7 @@ interface Patrulla {
   lon: number;
   estado: string;
   estado_texto: string;
-  simulado: boolean;
+  demo: boolean;
   /** Móvil del mundo vivo: el único que se puede mandar. */
   asignable: boolean;
   mision: Mision | null;

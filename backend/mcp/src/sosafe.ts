@@ -9,7 +9,7 @@
 import { DatoNoEncontrado, normalizar } from "./datos";
 import { comunaEn } from "./lugares";
 import { distanciaM } from "./geo";
-import type { Gravedad } from "./simulado";
+import type { Gravedad } from "./incidentes";
 
 export const FUENTE_SOSAFE = {
   nombre: "SoSafe (reportes ciudadanos, no verificados)",
