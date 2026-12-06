@@ -3,24 +3,58 @@
 direction: right
 title: "C4 nivel 2 · Contenedores" { near: top-center; shape: text; style.font-size: 32 }
 
-user: "Usuario\n[Persona]" { class: person }
-browser: "Navegador\n[React 19 + SWR]\nInterfaz" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/chrome/chrome-original.svg }
+ciudadano: "Ciudadano\n[Persona]" { class: person }
+personas: "Director y operadores\n[Personas]" { class: person }
+host: "Claude o ChatGPT\n[Host MCP]" { class: external }
+navegador: "Navegador\n[Sala común]" { class: external; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/chrome/chrome-original.svg }
+twilio: "Twilio\n[Voz y WhatsApp]" { class: external }
 
-system: "hack-infra-future-26 [Sistema en Cloudflare]" {
+argos: "Argos [Cloudflare]" {
   class: boundary
-  direction: right
   label.near: top-center
-  assets: "Static Assets\n[Workers Assets]\nJS, CSS, fuentes" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflareworkers/cloudflareworkers-original.svg }
-  web: "hack-web\n[Worker · Next.js 16]\nPáginas y reparto de /api/*" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
-  api: "hack-api\n[Python Worker · FastAPI]\nAPI sin URL pública" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/fastapi/fastapi-original.svg }
-  r2: "R2 hack-files\n[Object Storage]\nPNG, JPEG, PDF" { shape: cylinder; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflare/cloudflare-original.svg; width: 220; height: 200 }
+
+  mcp: "hack-mcp\n[Worker TS · MCP]\nTools, paneles (MCP Apps),\npuerta de voz y WhatsApp" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
+  agents: "hack-agents\n[Worker TS · Durable Objects]\nOrquestador, incidente compartido,\nmundo vivo, workflows y crons" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
+  web: "hack-web\n[Worker · Next.js 16]\nSala común" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
+  api: "hack-api\n[Python Worker · FastAPI]\nFuentes de datos" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/fastapi/fastapi-original.svg }
+  ingest: "hack-ingest\n[Python Workflow]\nPrensa y redes → hechos\ncon comuna y gravedad" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
+  leystop: "hack-leystop\n[Python Workflow]\nDatos de Carabineros" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
+
+  d1: "D1 leystop\nCarabineros, hechos,\ncrímenes de llamadas,\nincidentes" { class: data }
+  sosafe: "D1 sosafe\nReportes vecinales" { class: data }
+  senales: "Queue senales" { class: queue }
+  r2: "R2\nhack-ingest (Parquet)\nhack-agents (archivo)" { class: data }
 }
 
-user -> browser: Usa
-browser -> system.assets: "Archivos estáticos [HTTPS]"
-browser -> system.web: "Páginas y /api/* [HTTPS]"
-system.web -> system.api: "/api/* [service binding]"
-system.api -> system.r2: "Guarda objetos [API S3, SigV4]"
+ia: "Mistral · Inkling · Workers AI (Jev)\n[Modelos de IA]" { class: external }
+mapbox: "Mapbox\n[Mapas y rutas]" { class: external }
+externos: "Ley STOP · prensa · treg.to (X)\n[Fuentes públicas]" { class: external }
 
-client: "Cliente de la API\n[Persona o script]" { class: person }
-client -> system.web: "POST /api/files [HTTPS + token]"
+ciudadano -> twilio: "Llama o escribe"
+twilio -> argos.mcp: "/voz/* y /whatsapp/*\n[webhook firmado]"
+personas -> host: Usa
+personas -> navegador: Usa
+host -> argos.mcp: "/mcp\n[Streamable HTTP]"
+navegador -> argos.web: "[HTTPS + Access]"
+
+argos.web -> argos.mcp: "[service binding]"
+argos.web -> argos.agents: "[service binding]"
+argos.web -> argos.api: "/api/*\n[service binding]"
+argos.mcp -> argos.agents: "Crímenes y decisiones\n[service binding]"
+argos.mcp -> argos.d1: Lee y escribe
+argos.mcp -> argos.sosafe: Lee
+argos.agents -> argos.api: "[service binding]"
+argos.agents <-> argos.senales: Señales
+argos.agents -> argos.d1: Lee y escribe
+argos.agents -> argos.r2: Archiva
+argos.ingest -> argos.d1: "Hechos"
+argos.ingest -> argos.r2: "Pipelines → Parquet"
+argos.leystop -> argos.r2: "Pipelines"
+argos.leystop -> argos.d1: "make leystop-sync"
+
+argos.mcp -> ia: "Extrae y transcribe"
+argos.agents -> ia: "Decide (Jev) y redacta"
+argos.mcp -> mapbox
+argos.api -> externos
+argos.ingest -> externos
+argos.leystop -> externos

@@ -4,7 +4,9 @@
 // - a mano: en el popup de una llamada, las patrullas en ronda más cercanas; se toca una.
 // - automático: el botón del rayo, junto al de volver al norte. Mientras está encendido, cada
 //   llamada nueva de la ventana sin patrulla recibe la más cercana en ronda (una vez por llamada).
-// Al tocar un incidente se dibuja la ruta por calles de la patrulla que va hacia él.
+// Al tocar un incidente se dibuja la ruta por calles de la patrulla que va hacia él. Cuando la
+// patrulla llega, la llamada queda resuelta (la tool `patrullas` trae `resueltas`) y la patrulla
+// sigue su ronda.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl from "./lib/mapbox";
 import { colorCentral, NOMBRE_CENTRAL } from "./lib/centrales";
@@ -28,10 +30,17 @@ interface Patrulla {
   lon: number;
   estado: string;
   estado_texto: string;
-  simulado: boolean;
+  demo: boolean;
   /** Móvil del mundo vivo: el único que se puede mandar. */
   asignable: boolean;
   mision: Mision | null;
+}
+
+/** Llamada resuelta: llegó la patrulla asignada. */
+interface Resolucion {
+  unidad: string;
+  central: string;
+  en: string;
 }
 
 const CADA_MS = 3_000;
@@ -49,6 +58,32 @@ function distanciaM(a: { lat: number; lon: number }, b: { lat: number; lon: numb
   const dLon = rad(b.lon - a.lon);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
   return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * Botón para minimizar el popup de una llamada a su título (la ruta sigue en el mapa). Se agrega
+ * una vez por popup; tocarlo de nuevo lo despliega.
+ */
+function agregarMinimizar(cont: HTMLElement | null, popup: mapboxgl.Popup) {
+  if (!cont || cont.querySelector(".popup-minimizar")) return;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "popup-minimizar";
+  const pintar = () => {
+    const min = cont.classList.contains("minimizado");
+    b.title = min ? "Ver el detalle" : "Minimizar (la ruta sigue en el mapa)";
+    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-expanded", String(!min));
+  };
+  b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    cont.classList.toggle("minimizado");
+    pintar();
+    // El popup cambia de alto: que Mapbox lo reubique.
+    popup.setLngLat(popup.getLngLat());
+  });
+  pintar();
+  cont.prepend(b);
 }
 
 export interface OpcionesPatrullas {
@@ -76,6 +111,11 @@ export class PatrullasEnMapa {
   private asignando = false;
   /** Por qué falló la última asignación a mano, para decirlo en el popup de esa llamada. */
   private fallo: { id: string; texto: string } | undefined;
+  /** Llamadas resueltas al llegar su patrulla. */
+  private resueltas = new Map<string, Resolucion>();
+  private claveResueltas = "";
+  /** La tarjeta lo conecta para marcar resueltas las llamadas del mapa cuando cambian. */
+  alResolver?: () => void;
 
   constructor(
     private app: App,
@@ -127,9 +167,18 @@ export class PatrullasEnMapa {
         this.ocultar();
         return;
       }
-      this.unidades = (r.structuredContent as unknown as { unidades: Patrulla[] }).unidades ?? [];
+      const sc = r.structuredContent as unknown as { unidades?: Patrulla[]; resueltas?: (Resolucion & { llamada: string })[] };
+      this.unidades = sc.unidades ?? [];
       this.hay = true;
       this.op.boton.hidden = false;
+      const resueltas = sc.resueltas ?? [];
+      const clave = JSON.stringify(resueltas.map((x) => x.llamada).sort());
+      this.resueltas = new Map(resueltas.map(({ llamada, ...r }) => [llamada, r]));
+      if (clave !== this.claveResueltas) {
+        this.claveResueltas = clave;
+        if (this.abierto) this.abierto.i = this.marcarUna(this.abierto.i);
+        this.alResolver?.();
+      }
       this.dibujar();
     } catch (error) {
       console.error("patrullas en incidentes:", error);
@@ -142,6 +191,16 @@ export class PatrullasEnMapa {
     this.unidades = [];
     this.op.boton.hidden = true;
     this.dibujar();
+  }
+
+  /** La lista con las llamadas resueltas marcadas (estado "cerrado" y quién llegó). */
+  marcar<T extends Incidente>(lista: readonly T[]): T[] {
+    return lista.map((i) => this.marcarUna(i));
+  }
+
+  private marcarUna<T extends Incidente>(i: T): T {
+    const r = this.resueltas.get(i.id);
+    return r && !i.resuelto ? { ...i, estado: "cerrado", resuelto: r } : i;
   }
 
   private asignadasA(id: string) {
@@ -192,7 +251,6 @@ export class PatrullasEnMapa {
   private popupPatrulla(u: Patrulla): HTMLElement {
     const lineas = [`${capital(u.estado_texto)} · ${NOMBRE_CENTRAL[u.central] ?? u.central_nombre}`];
     if (u.mision) lineas.push(u.mision.fase === "ida" ? `Llega ${horaCorta.format(new Date(u.mision.llega_en))}` : "En el lugar");
-    lineas.push(u.simulado ? "Posición simulada" : "Posición reportada");
     return contenidoPopup(u.id, ...lineas);
   }
 
@@ -234,18 +292,18 @@ export class PatrullasEnMapa {
 
   // ---------- incidente tocado ----------
 
-  /** Al tocar un incidente: resalta su patrulla, dibuja la ruta y, en una llamada, muestra la asignación. */
+  /**
+   * Al tocar un incidente: resalta su patrulla, dibuja la ruta y, en una llamada, muestra la
+   * asignación. La ruta queda aunque el popup se minimice o se cierre: se cambia al tocar otro.
+   */
   tocar(i: Incidente, extra: HTMLElement | null, popup: mapboxgl.Popup) {
+    i = this.marcarUna(i);
+    const otro = this.seleccion !== i.id;
     this.seleccion = i.id;
     this.abierto = extra ? { i, extra, clave: "" } : undefined;
+    if (extra) agregarMinimizar(extra.parentElement, popup);
     this.dibujar();
-    this.encuadrar(i);
-    popup.once("close", () => {
-      if (this.seleccion !== i.id) return;
-      this.seleccion = undefined;
-      if (this.abierto?.i.id === i.id) this.abierto = undefined;
-      this.dibujar();
-    });
+    if (otro) this.encuadrar(i);
   }
 
   /** Lo que el popup de la llamada dice de su patrulla; solo se rehace si cambió. */
@@ -257,6 +315,22 @@ export class PatrullasEnMapa {
       return;
     }
     const asignadas = this.asignadasA(a.i.id);
+    const resuelta = this.resueltas.get(a.i.id) ?? a.i.resuelto;
+    if (resuelta && !asignadas.length) {
+      const clave = JSON.stringify(["resuelta", resuelta]);
+      if (clave === a.clave) return;
+      a.clave = clave;
+      a.extra.hidden = false;
+      const titulo = document.createElement("div");
+      titulo.className = "asignacion-titulo";
+      titulo.textContent = "Resuelto";
+      const d = document.createElement("div");
+      d.className = "asignada";
+      d.style.setProperty("--fuerza", colorCentral(resuelta.central));
+      d.textContent = `${resuelta.unidad} · ${NOMBRE_CENTRAL[resuelta.central] ?? resuelta.central} · llegó ${horaCorta.format(new Date(resuelta.en))}`;
+      a.extra.replaceChildren(titulo, d);
+      return;
+    }
     const opciones = asignadas.length ? [] : this.cercanas(a.i);
     const fallo = this.fallo?.id === a.i.id && !asignadas.length ? this.fallo.texto : "";
     const clave = JSON.stringify([asignadas.map((u) => [u.id, u.mision?.fase, u.mision?.llega_en]), opciones.map((o) => [o.u.id, Math.round(o.d / 100)]), this.asignando, fallo]);
@@ -338,7 +412,7 @@ export class PatrullasEnMapa {
       }
       this.fallo = undefined;
       const s = r.structuredContent as { accion?: string; nota?: string } | undefined;
-      if (s?.accion === "asignada" && s.nota) void this.contarAlAgente(`${unidad ? "El operador asignó" : "Asignación automática"}: ${s.nota} (incidente ${i.id}, patrullas simuladas)`);
+      if (s?.accion === "asignada" && s.nota) void this.contarAlAgente(`${unidad ? "El operador asignó" : "Asignación automática"}: ${s.nota} (incidente ${i.id})`);
       return s?.accion === "asignada" || s?.accion === "ya_asignada";
     } catch (error) {
       console.error("asignar_patrulla:", error);
@@ -391,7 +465,10 @@ export class PatrullasEnMapa {
     this.corriendo = true;
     try {
       const pendientes = incidentes
-        .filter((i) => esLlamada(i) && i.estado !== "cerrado" && Date.parse(i.reportado_en) >= desdeMs && !this.hechas.has(i.id))
+        .filter(
+          (i) =>
+            esLlamada(i) && i.estado !== "cerrado" && !this.resueltas.has(i.id) && Date.parse(i.reportado_en) >= desdeMs && !this.hechas.has(i.id),
+        )
         // La más reciente primero.
         .sort((a, b) => Date.parse(b.reportado_en) - Date.parse(a.reportado_en));
       for (const i of pendientes) {

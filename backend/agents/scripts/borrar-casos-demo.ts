@@ -1,9 +1,9 @@
 // Borra los casos cerrados SIMULADOS de hechos_cerrados (#31, T17), para dejar la demo como al
 // principio. Los casos reales (simulada = 0) no se tocan, ni la tabla `hechos` de ingest.
 //
-//   bun run casos:borrar-simulados             D1 local de hack-agents y de hack-mcp
-//   bun run casos:borrar-simulados --remote    D1 "leystop" desplegada
-//   bun run casos:borrar-simulados --preview   D1 "leystop-preview"
+//   bun run casos:borrar-demo             D1 local de hack-agents y de hack-mcp
+//   bun run casos:borrar-demo --remote    D1 "leystop" desplegada
+//   bun run casos:borrar-demo --preview   D1 "leystop-preview"
 //
 // En local cada Worker guarda su propia D1 (.wrangler/ de su carpeta): por eso se borra en las dos.
 

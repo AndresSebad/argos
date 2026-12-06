@@ -5,7 +5,7 @@ import { manejarDios } from "../src/dios";
 import worker from "../src/index";
 
 const HTML = '<meta name="mapbox-token" content="__MAPBOX_TOKEN__" /><main>modo dios</main>';
-const DIOS = { generado_en: "2026-12-06T21:05:00.000Z", simulado: true, crimenes: [{ crimen_id: "cri_1", activo: true }] };
+const DIOS = { generado_en: "2026-12-06T21:05:00.000Z", demo: true, crimenes: [{ crimen_id: "cri_1", activo: true }] };
 const MUNDO = { generado_en: "2026-12-06T21:05:00.000Z", fuente: "Mundo vivo de la demo (simulado)", moviles: [{ id: "LC-1" }], incidentes: [] };
 
 /** Un binding falso de hack-agents que guarda las peticiones (ruta y header de la clave). */

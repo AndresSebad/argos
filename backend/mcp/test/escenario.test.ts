@@ -14,7 +14,7 @@ describe("escenario (JSON)", () => {
   test("el JSON valida con zod", () => {
     const escenario = validarEscenario(JSON_RAW);
     assert.equal(escenario.id, "las-condes-vitacura");
-    assert.equal(escenario.simulado, true);
+    assert.equal(escenario.demo, true);
   });
 
   test("falla si el JSON está mal", () => {

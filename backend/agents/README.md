@@ -37,7 +37,8 @@ Diseño: [arquitectura del orquestador](../../docs/architecture/orquestador.md) 
   rutas, del último punto) y el tipo y el vehículo son compatibles (`src/orquestador/union.ts`).
 - **Lógica pura y clases delgadas.** La lógica va en módulos puros (`src/<pieza>/**`) con
   pruebas en vitest. Las clases Agent y Workflow solo llaman a esa lógica.
-- **Simulado a la vista.** Todo lo simulado lleva `simulada: true`.
+- **Marca interna.** Lo inventado lleva `simulada: true` para que el replay lo pueda limpiar. El MCP
+  no la muestra ni dice "simulado" (ver AGENTS.md).
 
 ## Cómo correr
 
@@ -135,14 +136,14 @@ hack-agents y hack-mcp. Los tiempos y trazados salen de Mapbox (Directions y Mat
 cliente de rutas, con cada respuesta grabada como fixture. En replay siempre se leen las
 fixtures. Para grabar lo que pide el escenario (con red): `bun run rutas:grabar`.
 
-Para dejar la demo como al principio, `bun run casos:borrar-simulados` borra los casos cerrados simulados de `hechos_cerrados` (local: D1 de hack-agents y de hack-mcp; `--remote` o `--preview` para las desplegadas). Los reales no se tocan.
+Para dejar la demo como al principio, `bun run casos:borrar-demo` borra los casos cerrados de la demo de `hechos_cerrados` (local: D1 de hack-agents y de hack-mcp; `--remote` o `--preview` para las desplegadas). Los reales no se tocan.
 
 **Sin reloj (D22).** El replay no tiene velocidad ni schedule: el caso avanza solo cuando
 alguien llama a `avanzar(hasta?)` (la tool `avanzar_replay` del MCP o un botón del panel). Sin
 hora, inyecta el siguiente evento (todas las acciones de ese segundo); con hora, todo lo
 pendiente hasta ahí. No retrocede: para ver una hora pasada se rebobina el incidente (`?t=`).
 Una decisión del guion que llega antes que su propuesta se reintenta unos segundos y, si no
-llega, se salta con una nota. En un incidente simulado, el plazo de aprobación cuenta en la
+llega, se salta con una nota. En un incidente del replay, el plazo de aprobación cuenta en la
 hora del escenario: `IncidenteAgent` vence la propuesta cuando un evento llega después de su
 `vence_en`.
 
@@ -159,10 +160,9 @@ las unidades iniciales de `unidades` (ids en minúsculas) y los pasos `gps`/`sen
 y `verdad` de su sección `replay`. Para cambiar la demo se edita ese JSON; no hay copia aquí.
 Los demás escenarios (`providencia-encerrona`) siguen como JSON propio en `data/escenarios/`.
 
-Al iniciar un replay, `ReplayRunner` borra lo simulado de la corrida anterior: archiva los
-incidentes simulados (termina su playbook), y limpia el índice del orquestador, las bandejas,
-unidades y llamadas simuladas de las centrales, y las señales simuladas de los vigías. Lo real
-no se toca.
+Al iniciar un replay, `ReplayRunner` borra lo de la corrida anterior (lo marcado `simulada`):
+archiva sus incidentes (termina su playbook), y limpia el índice del orquestador, las bandejas,
+unidades y llamadas de las centrales, y las señales de los vigías. Lo real no se toca.
 
 Regenerar la caché del replay (si cambia un escenario, el prompt del copiloto o la Señal de la
 llamada): `bun scripts/grabar-cache.ts`.
@@ -278,16 +278,16 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con hack-mcp (rutas, zona, intercepción, D19, D20, D26) |
 | `src/agentes/central.ts`, `src/copiloto/**` | Central y copiloto de voz |
 | `src/historial/**` | Hechos recientes de D1 (`hechos`): término historial del plan táctico y puntos calientes del caso (#26) |
-| `src/mundo/**`, `data/planes/**`, `scripts/grabar-plan.ts` | Mundo vivo: flota simulada en ronda por el sector del plan del turno y misiones (#37, #30) |
+| `src/mundo/**`, `data/planes/**`, `scripts/grabar-plan.ts` | Mundo vivo: flota en ronda por el sector del plan del turno y misiones (#37, #30) |
 | `src/agentes/replay.ts`, `src/replay/**`, `data/escenarios/**`, `data/cache/**`, `scripts/grabar-cache.ts` | Replay y caché empaquetada |
 | `migrations/**` | Tablas propias en D1 |
-| `src/voz/**`, `src/agentes/mundo.ts`, `src/criminal/**` | Crimen por llamada (D29) y criminal simulado (D30) |
-| `scripts/e2e.ts`, `scripts/e2e-mundo.ts`, `scripts/comun.ts` | Pruebas de punta a punta (replay y mundo vivo) y sus utilidades |
+| `src/voz/**`, `src/agentes/mundo.ts`, `src/criminal/**` | Crimen por llamada (D29) y criminal de la demo (D30) |
+| `scripts/e2e.ts`, `scripts/e2e-mundo.ts`, `scripts/e2e-veto.ts`, `scripts/comun.ts` | Pruebas de punta a punta (replay, mundo vivo y ventana de veto) y sus utilidades |
 | `scripts/ensayo.ts` | Ensayo de la demo (#27), local o contra el MCP |
 
 ## Convenciones del contrato
 
-- Fechas ISO 8601. En replay, la hora simulada.
+- Fechas ISO 8601. En replay, la hora del replay.
 - Coordenadas `[lon, lat]` (orden GeoJSON). Tiempos en segundos, distancias en metros.
 - Probabilidades y confianza de 0 a 1.
 - Cada incidente guarda su bitácora de `Evento`s con `seq`. El expediente es la suma de la
@@ -303,7 +303,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 
 ## Mundo vivo (#37)
 
-Cada central tiene móviles simulados siempre en ronda por su sector (D27): dos por central
+Cada central tiene móviles siempre en ronda por su sector (D27): dos por central
 municipal de la etapa y dos de Carabineros (`src/mundo/flota.ts`). Ningún proceso los mueve:
 la posición es una función de la hora (ronda cerrada sobre la red troncal, 25 km/h, todas
 parten en `EPOCA_MUNDO` con un desfase estable por unidad). Misma hora, misma posición.
@@ -331,7 +331,7 @@ su daño esperado (casos × gravedad en el período; casos por unidad vecinal es
 es aproximado: el plan trae el centro de cada unidad vecinal, no su límite.
 
 Los móviles corren también en modo replay: sus IDs (`lc-r1`, `cb-r2`…) no chocan con los de
-los escenarios, pero su posición sigue la hora real, no la simulada. En un incidente del
+los escenarios, pero su posición sigue la hora real, no la del replay. En un incidente del
 replay, una posición más de 1 h adelante de su bitácora se anota a la hora del escenario: así el
 plan no salta a la hora real.
 
@@ -407,7 +407,7 @@ Los radios, la velocidad del auto y la ETA sin matriz son valores de simulación
 
 - **Workflows y Queues en local.** Corren en miniflare con `wrangler dev --local`. La Queue
   entrega en lotes de hasta 2 s (`max_batch_timeout`): una señal del replay llega al
-  orquestador unos segundos reales después de `avanzar`. En un incidente simulado, el plazo de
+  orquestador unos segundos reales después de `avanzar`. En un incidente del replay, el plazo de
   aprobación cuenta en la hora del escenario; la revisión de hallazgos (cada 5 s, hasta 90 s)
   sigue en tiempo real, pero en replay los especialistas responden al momento.
 - **Escenario `las-condes-vitacura`.** Los avistamientos de las 21:09:00 y 21:09:20 quedan a

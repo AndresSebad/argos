@@ -70,13 +70,41 @@ import { nuevoId } from "../ids";
 import { alternativasPropuesta, elegirAlternativa, propuestaParaCambiar } from "../incidente/alternativas";
 import { ejecucionAlDecidir } from "../mundo/despacho";
 import { armarMoviles, unidadDeMovil } from "../mundo/flota";
-import { asentar, asignarMision, liberar, liberarAutomatico, proximoCambio, quedarseEnEscena, type Movil } from "../mundo/rondas";
+import {
+  asentar,
+  asignarMision,
+  liberar,
+  liberarAutomatico,
+  llegada,
+  posicionMovil,
+  proximoCambio,
+  puntoDeRetoma,
+  quedarseEnEscena,
+  type CaminoCalle,
+  type Movil,
+} from "../mundo/rondas";
 import { incidente, orquestador } from "../stubs";
 import { cargarGrafo, clienteRutas, parametrosMotor } from "../tactico";
+import type { Coordenada } from "../contrato";
 
 /** Lo que se guarda de cada móvil: la ronda se vuelve a armar desde la flota. */
 type EventosMovil = Pick<Movil, "ronda_desde_ms" | "desfase_m" | "mision">;
 const CLAVE_MUNDO = "mundo:moviles";
+/** Incidentes resueltos al llegar una unidad (asignar_patrulla): incidente → quién y cuándo. */
+const CLAVE_LLEGADAS = "mundo:llegadas";
+/** Cuántas llegadas se guardan (las más recientes). */
+const MAX_LLEGADAS = 200;
+/** Lo más que se espera a Mapbox por una ruta; si no, la red de la demo. */
+const ESPERA_RUTA_MS = 4000;
+
+/** Un incidente resuelto porque llegó la unidad asignada. */
+export interface Llegada {
+  incidente_id: string;
+  /** La llamada que quedó resuelta, si la misión la nombró. */
+  llamada_id: string | null;
+  unidad_id: string;
+  llego_en: string;
+}
 
 /**
  * Memoria del copiloto para una llamada: presupuesto del LLM y Señales emitidas.
@@ -283,12 +311,72 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
   async unidades(): Promise<Unidad[]> {
     const moviles = await this.cargarMoviles();
     const ahora = Date.now();
+    await this.anotarLlegadas(moviles, ahora);
     const ids = new Set(moviles.map((m) => m.unidad_id));
     const enRonda = moviles.map((m) => unidadDeMovil(m, ahora)).filter((u): u is Unidad => u !== null);
     return [...this.state.unidades.filter((u) => !ids.has(u.id)), ...enRonda];
   }
 
+  /** Incidentes que quedaron resueltos al llegar una unidad de esta central, el más reciente primero. */
+  @callable({ description: "Incidentes resueltos al llegar la unidad" })
+  async llegadas(): Promise<Llegada[]> {
+    const moviles = await this.cargarMoviles();
+    await this.anotarLlegadas(moviles, Date.now());
+    return Object.values(await this.cargarLlegadas()).sort((a, b) => b.llego_en.localeCompare(a.llego_en));
+  }
+
   // ─── Mundo vivo ──────────────────────────────────────────────────────────
+
+  private llegadasCache: Record<string, Llegada> | null = null;
+
+  private async cargarLlegadas(): Promise<Record<string, Llegada>> {
+    return (this.llegadasCache ??= (await this.ctx.storage.get<Record<string, Llegada>>(CLAVE_LLEGADAS)) ?? {});
+  }
+
+  /** Anota los incidentes cuya unidad ya llegó (misiones que resuelven al llegar). */
+  private async anotarLlegadas(moviles: Movil[], ahora: number): Promise<void> {
+    const actuales = await this.cargarLlegadas();
+    const nuevas: Llegada[] = [];
+    for (const m of moviles) {
+      const l = llegada(m, ahora);
+      if (l && !actuales[l.incidente_id]) {
+        nuevas.push({ incidente_id: l.incidente_id, llamada_id: l.llamada_id, unidad_id: m.unidad_id, llego_en: new Date(l.llego_ms).toISOString() });
+      }
+    }
+    if (!nuevas.length) return;
+    const todas = [...Object.values(actuales), ...nuevas]
+      .sort((a, b) => b.llego_en.localeCompare(a.llego_en))
+      .slice(0, MAX_LLEGADAS);
+    this.llegadasCache = Object.fromEntries(todas.map((l) => [l.incidente_id, l]));
+    await this.ctx.storage.put(CLAVE_LLEGADAS, this.llegadasCache);
+  }
+
+  /**
+   * Camino por calle de `desde` a `hasta` con Mapbox (o su fixture). Null si falla o tarda: la
+   * misión usa entonces la red de la demo.
+   */
+  private async caminoCalle(desde: Coordenada, hasta: Coordenada): Promise<CaminoCalle | null> {
+    if (distanciaCorta(desde, hasta)) return null;
+    try {
+      const r = await Promise.race([
+        clienteRutas(this.env).ruta(desde, hasta),
+        new Promise<null>((ok) => setTimeout(() => ok(null), ESPERA_RUTA_MS)),
+      ]);
+      if (!r || !r.ok || r.linea.length < 2) {
+        console.warn(`CentralAgent ${this.name}: sin ruta de Mapbox (${!r ? "tardó" : r.ok ? "línea vacía" : r.codigo}), se usa la red`);
+        return null;
+      }
+      return { geometria: r.linea, tiempo_s: r.segundos };
+    } catch (e) {
+      console.warn(`CentralAgent ${this.name}: sin ruta de Mapbox, se usa la red`, e);
+      return null;
+    }
+  }
+
+  /** Camino de vuelta por calle desde `aqui` al punto de la ronda donde la retoma. */
+  private caminoDeVuelta(m: Movil, aqui: Coordenada): Promise<CaminoCalle | null> {
+    return this.caminoCalle(aqui, puntoDeRetoma(m, aqui).punto);
+  }
 
   private async cargarMoviles(): Promise<Movil[]> {
     if (this.moviles) return this.moviles;
@@ -320,6 +408,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
   async avanzarMundo(): Promise<void> {
     const ahora = Date.now();
     const antes = await this.cargarMoviles();
+    await this.anotarLlegadas(antes, ahora);
     const conMision = antes.filter((m) => m.mision);
     await this.guardarMoviles(antes.map((m) => asentar(m, ahora)));
     const avisadas = conMision.map((m) => unidadDeMovil(m, ahora)).filter((u): u is Unidad => u !== null);
@@ -340,13 +429,35 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     incidenteId: string | null = null,
     propuestaId: string | null = null,
     quedarse = false,
+    resuelve = false,
+    llamadaId: string | null = null,
   ): Promise<Unidad | null> {
     const moviles = await this.cargarMoviles();
-    const m = moviles.find((x) => x.unidad_id === unidadId);
-    if (!m) return null;
+    if (!moviles.some((x) => x.unidad_id === unidadId)) return null;
+    // Rutas reales por calle (Mapbox): ida al destino y vuelta al punto de la ronda más cercano.
+    const t0 = Date.now();
+    const base0 = asentar(moviles.find((x) => x.unidad_id === unidadId)!, t0);
+    const desdeAqui = posicionMovil(base0, t0);
+    const meta: Coordenada = [destino.lon, destino.lat];
+    const [ida, vuelta] = await Promise.all([
+      this.caminoCalle([desdeAqui.lon, desdeAqui.lat], meta),
+      quedarse ? Promise.resolve(null) : this.caminoDeVuelta(base0, meta),
+    ]);
+    // Se vuelve a leer tras esperar a Mapbox: otra llamada pudo cambiar los móviles.
+    const actuales = await this.cargarMoviles();
+    const m = actuales.find((x) => x.unidad_id === unidadId)!;
     const ahora = Date.now();
-    const nuevo = asignarMision(await cargarGrafo(this.env), m, ahora, { destino, incidente_id: incidenteId, propuesta_id: propuestaId, quedarse });
-    await this.guardarMoviles(moviles.map((x) => (x === m ? nuevo : x)));
+    await this.anotarLlegadas(actuales, ahora);
+    const nuevo = asignarMision(await cargarGrafo(this.env), m, ahora, {
+      destino,
+      incidente_id: incidenteId,
+      propuesta_id: propuestaId,
+      quedarse,
+      resuelve,
+      llamada_id: llamadaId,
+      calles: { ida, vuelta },
+    });
+    await this.guardarMoviles(actuales.map((x) => (x === m ? nuevo : x)));
     const u = unidadDeMovil(nuevo, ahora);
     if (u) await this.avisarUnidad(u);
     return u;
@@ -377,9 +488,18 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     const m = moviles.find((x) => x.unidad_id === unidadId);
     if (!m) return false;
     const ahora = Date.now();
-    const r = liberarAutomatico(await cargarGrafo(this.env), m, ahora, { incidente_id: incidenteId, incluye_escena: incluyeEscena });
+    const grafo = await cargarGrafo(this.env);
+    const prueba = liberarAutomatico(grafo, m, ahora, { incidente_id: incidenteId, incluye_escena: incluyeEscena });
+    if (!prueba.volvio) return false;
+    const aqui = posicionMovil(m, ahora);
+    const calle = await this.caminoDeVuelta(m, [aqui.lon, aqui.lat]);
+    const actuales = await this.cargarMoviles();
+    const m2 = actuales.find((x) => x.unidad_id === unidadId)!;
+    const t = Date.now();
+    await this.anotarLlegadas(actuales, t);
+    const r = liberarAutomatico(grafo, m2, t, { incidente_id: incidenteId, incluye_escena: incluyeEscena }, calle);
     if (!r.volvio) return false;
-    await this.guardarMoviles(moviles.map((x) => (x === m ? r.movil : x)));
+    await this.guardarMoviles(actuales.map((x) => (x === m2 ? r.movil : x)));
     const u = unidadDeMovil(r.movil, ahora);
     if (u) await this.avisarUnidad(u);
     return true;
@@ -391,9 +511,15 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     const moviles = await this.cargarMoviles();
     const m = moviles.find((x) => x.unidad_id === unidadId);
     if (!m) return null;
+    const t0 = Date.now();
+    const aqui = posicionMovil(m, t0);
+    const calle = m.mision && aqui.fase !== "ronda" && aqui.fase !== "vuelta" ? await this.caminoDeVuelta(m, [aqui.lon, aqui.lat]) : null;
+    const actuales = await this.cargarMoviles();
+    const m2 = actuales.find((x) => x.unidad_id === unidadId)!;
     const ahora = Date.now();
-    const nuevo = liberar(await cargarGrafo(this.env), m, ahora);
-    await this.guardarMoviles(moviles.map((x) => (x === m ? nuevo : x)));
+    await this.anotarLlegadas(actuales, ahora);
+    const nuevo = liberar(await cargarGrafo(this.env), m2, ahora, calle);
+    await this.guardarMoviles(actuales.map((x) => (x === m2 ? nuevo : x)));
     const u = unidadDeMovil(nuevo, ahora);
     if (u) await this.avisarUnidad(u);
     return u;
@@ -569,4 +695,11 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
       memoria.emitiendo = false;
     }
   }
+}
+
+/** Menos de 30 m: no vale pedir ruta (la red resuelve el tramo). */
+function distanciaCorta(a: Coordenada, b: Coordenada): boolean {
+  const dy = (a[1] - b[1]) * 111_320;
+  const dx = (a[0] - b[0]) * 111_320 * Math.cos((a[1] * Math.PI) / 180);
+  return Math.hypot(dx, dy) < 30;
 }

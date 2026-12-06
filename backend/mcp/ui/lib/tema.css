@@ -31,11 +31,6 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .hora { font: 11px var(--mono); color: var(--tx3); }
-.simulado {
-  font: 600 9.5px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase;
-  padding: 3px 6px; border-radius: 4px; color: var(--tx3); border: 1px dashed var(--bd2);
-  cursor: help;
-}
 .en-vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--critica); flex: none; animation: latido 1.6s ease-in-out infinite; }
 @keyframes latido { 50% { opacity: 0.3; } }
 
@@ -261,6 +256,7 @@ div.fila { cursor: default; }
 /* Popups: la misma caja (negra, cuadrada, borde fino), sin flecha. Título blanco medium; si lleva
    gravedad, con su punto de color; el detalle en gris regular. */
 .marco .mapboxgl-popup .mapboxgl-popup-content {
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.35) transparent;
   background: #000; border: 0.5px solid rgb(255 255 255 / 0.6); border-radius: 0; box-shadow: none;
   padding: 10px 12px; font-size: 11.5px; line-height: 1.5; color: var(--tx2);
 }
@@ -274,7 +270,47 @@ div.fila { cursor: default; }
 .marco .popup-critica strong::before { background: var(--critica); }
 .marco .popup-alta strong::before { background: var(--alta); }
 .marco .popup-media strong::before { background: var(--media); }
+/* Título con el origen: cuadrado del color de la gravedad con el ícono en negro (sin punto). */
+.marco .popup-con-tipo strong::before { display: none; }
+.marco .popup-tipo { display: grid; place-items: center; width: 18px; height: 18px; flex: none; background: var(--baja); color: #000; }
+.marco .popup-tipo svg { width: 11px; height: 11px; }
+.marco .popup-critica .popup-tipo { background: var(--critica); }
+.marco .popup-alta .popup-tipo { background: var(--alta); }
+.marco .popup-media .popup-tipo { background: var(--media); }
 .marco .popup-etiqueta { display: flex; align-items: center; gap: 6px; color: var(--tx2); margin-bottom: 2px; }
+
+/* SoSafe en los popups: lo que escribió el vecino (citado) y sus fotos en miniatura. Tocar una
+   foto la agranda dentro del popup. */
+.marco .popup-texto { display: block; margin: 3px 0 4px; color: var(--tx); quotes: "“" "”"; }
+.marco .popup-fotos { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 5px; }
+.marco .popup-foto {
+  all: unset; box-sizing: border-box; cursor: zoom-in; width: 56px; height: 56px; flex: none;
+  border: 0.5px solid rgb(255 255 255 / 0.6); background: var(--b2); overflow: hidden;
+}
+.marco .popup-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.marco .popup-foto:hover, .marco .popup-foto:focus-visible { border-color: #fff; }
+.marco .popup-foto.grande { cursor: zoom-out; order: -1; width: 100%; height: auto; }
+.marco .popup-foto.grande { border-color: transparent; background: #000; }
+.marco .popup-foto.grande img { height: auto; max-height: 150px; object-fit: contain; }
+
+/* En el popup de una llamada: los reportes de SoSafe cerca, cada uno con la barra de su gravedad. */
+.marco .popup-sosafe { margin-top: 8px; padding-top: 7px; border-top: 0.5px solid rgb(255 255 255 / 0.25); }
+.marco .popup-sosafe-titulo { display: flex; align-items: center; gap: 6px; color: #fff; font-weight: 500; margin-bottom: 4px; }
+.marco .popup-sosafe-fila { position: relative; padding-left: 9px; margin-bottom: 6px; }
+.marco .popup-sosafe-fila::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; background: var(--baja); }
+.marco .popup-sosafe-fila.popup-critica::before { background: var(--critica); }
+.marco .popup-sosafe-fila.popup-alta::before { background: var(--alta); }
+.marco .popup-sosafe-fila.popup-media::before { background: var(--media); }
+.marco .popup-sosafe-cabeza { color: var(--tx2); }
+.marco .popup-sosafe-tipo { color: #fff; }
+.marco .popup-sosafe .popup-texto {
+  margin: 1px 0 2px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.marco .popup-sosafe .popup-foto { width: 44px; height: 44px; }
+.marco .popup-sosafe .popup-foto.grande { width: 100%; height: auto; }
+.marco .popup-hora { white-space: nowrap; }
+.marco .popup-sosafe-fuente { color: var(--tx3); font-size: 10.5px; }
+.marco .popup-sosafe[hidden] { display: none; }
 
 /* Pin del lugar: una cruz blanca, recta, con un filo negro para leerse sobre cualquier fondo. */
 .pin-lugar { position: relative; width: 18px; height: 18px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 4px rgb(0 0 0 / 0.6)); }

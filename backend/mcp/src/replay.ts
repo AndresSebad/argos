@@ -5,7 +5,7 @@
 import { rutaDesde, sumarMinutos, SUPUESTOS_NOTA } from "./durante";
 import { capitalizar } from "./geo";
 import { CENTRALES, CORREDORES, ESCENARIO, EVENTOS, LUGARES, UNIDADES } from "./escenario";
-import { contarPorGravedad, type Incidente } from "./simulado";
+import { contarPorGravedad, type Incidente } from "./incidentes";
 
 function aMinutos(hora: string): number {
   const [h, m] = hora.split(":").map(Number);
@@ -56,7 +56,7 @@ export function estadoReplay(hasta?: string) {
   const porGravedad = contarPorGravedad(incidentes);
 
   return {
-    simulado: true,
+    demo: true,
     modo: "replay" as const,
     generado_en: aIso(hora),
     ventana_minutos: aMinutos(hora) - aMinutos(inicio),

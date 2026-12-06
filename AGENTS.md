@@ -56,6 +56,7 @@ Implicaciones al diseñar cualquier funcionalidad:
 | [backend/shared/](backend/shared/README.md) | Motor táctico único (rutas, zona, intercepción) y cliente de rutas (Mapbox con fixtures). Lo importan el MCP y hack-agents |
 | [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP, Python) que exporta a D1 |
 | `backend/orchestrator/` | API FastAPI y fuentes de datos (`app/sources/`) |
+| [backend/ingest/](backend/ingest/README.md) | Job `hack-ingest` (Workflow Python): prensa y redes → hechos con comuna y gravedad, en D1 y Parquet en R2 |
 | [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común (mock con datos simulados). Tiene su propio `AGENTS.md` |
 | [docs/product/](docs/product/README.md) | Definición de producto y decisiones abiertas |
 | [Issues](https://github.com/AndresSebad/hack-infra-future-26/issues/13) | Tareas en GitHub Issues: la épica #13 agrupa las de la fase Durante |
@@ -79,8 +80,11 @@ Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
   territorial. Nada de reconocimiento facial ni perfiles de personas. No mostrar RUT,
   teléfonos ni nombres de privados. Cada dato muestra su fuente.
 - **Datos de la demo:** lo que se puede conseguir (público) va real y con fuente. Solo se inventa
-  lo que únicamente tendría la municipalidad, verosímil, coherente con lo público y marcado como
-  simulado ([05](docs/product/05-flujo-demo.md)).
+  lo que únicamente tendría la municipalidad, verosímil y coherente con lo público
+  ([05](docs/product/05-flujo-demo.md)). **Nada de lo que muestra el MCP ni el dashboard web dice
+  "simulado"** (D33; instrucciones, tools, respuestas ni paneles): `limpiarSalida`
+  (`backend/mcp/src/salida.ts`) limpia cada respuesta del MCP y `bun run smoke` falla si
+  alguna lo dice. Los avisos a otras centrales igual no se envían a nadie real.
 - **Auth:** el MCP hoy es público porque los datos son públicos y agregados. Antes de exponer
   datos de municipios o de otra fuerza, agregar OAuth.
 - **Decisiones abiertas:** lo marcado **[POR DEFINIR]** está en

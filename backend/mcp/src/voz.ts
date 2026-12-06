@@ -17,7 +17,7 @@ import { normalizar } from "./datos";
 import { LUGARES, type Lugar } from "./escenario";
 import { GRAVEDAD } from "./prevencion";
 import { distanciaM } from "./geo";
-import type { Gravedad, Incidente } from "./simulado";
+import type { Gravedad, Incidente } from "./incidentes";
 import comunasGeo from "../ui/geo/comunas.json";
 import esquinasOSM from "./esquinas.json";
 import {
@@ -405,7 +405,7 @@ export async function armarCrimen(
     arma: e.arma,
     descripcion: sinDatosPersonales(e.descripcion),
     fuente,
-    simulado: true,
+    simulado: true, // contrato con hack-agents (voz-contrato.ts)
   };
 }
 
@@ -498,7 +498,7 @@ export async function manejarVoz(request: Request, env: VozEnv, deps: DepsVoz = 
   }
 
   if (url.pathname === "/voz/crimenes" && request.method === "GET") {
-    return json({ crimenes: await deps.almacen.recientes(20), simulado: true });
+    return json({ crimenes: await deps.almacen.recientes(20), demo: true });
   }
 
   return json({ error: "Ruta de voz desconocida." }, 404);

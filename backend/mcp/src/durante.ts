@@ -459,7 +459,7 @@ export interface Propuesta {
     intercepcion: ResultadoIntercepcion["supuestos"] | null;
     avisos: string[];
   };
-  origen_datos: { calles: "real"; limites_comunales: "real"; unidades: "simulado"; incidente: "extraido_por_el_modelo" };
+  origen_datos: { calles: "real"; limites_comunales: "real"; unidades: "demo"; incidente: "extraido_por_el_modelo" };
 }
 
 /** Resumen del planTactico compartido: sin polilíneas para no llenar el chat. */
@@ -606,6 +606,7 @@ function expedienteDe(inc: IncidenteEntrada, origen: Lugar, hora: string, extra:
       procedencia: { huida: ["llamada"] },
       centrales: [],
       actualizado_en: masTarde(hora, ultima?.ocurrio_en),
+      // Campo del motor compartido (backend/shared): conserva su nombre.
       simulada: true,
     },
     senales: [
@@ -889,7 +890,7 @@ export async function proponer(inc: IncidenteEntrada, opciones: { cliente?: Clie
       intercepcion: res?.supuestos ?? null,
       avisos: [...new Set(avisos)],
     },
-    origen_datos: { calles: "real", limites_comunales: "real", unidades: "simulado", incidente: "extraido_por_el_modelo" },
+    origen_datos: { calles: "real", limites_comunales: "real", unidades: "demo", incidente: "extraido_por_el_modelo" },
   };
 }
 
@@ -938,8 +939,8 @@ export function armarAlertas(a: AlertaEntrada, ahora: Date = new Date()) {
   return {
     id,
     enviada_en: ahora.toISOString(),
-    simulada: true,
+    demo: true,
     contenido,
-    destinatarios: unicas.map((c) => ({ central: c.id, nombre: c.nombre, fuerza: c.fuerza, estado: "simulado, no enviado" })),
+    destinatarios: unicas.map((c) => ({ central: c.id, nombre: c.nombre, fuerza: c.fuerza, estado: "no enviado" })),
   };
 }

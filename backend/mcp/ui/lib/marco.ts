@@ -187,6 +187,11 @@ export function encajarPopups(mapa: mapboxgl.Map) {
     const c = cont.getBoundingClientRect();
     const tope = Math.max(c.top, arriba?.getBoundingClientRect().bottom ?? c.top) + 8;
     const fondo = Math.min(c.bottom, pie?.getBoundingClientRect().top ?? c.bottom) - 8;
+    // Nunca más alta que el hueco entre la pila y el pie: lo que sobra se recorre dentro del popup
+    // (las fotos de SoSafe pueden alargarla).
+    const contenido = popup.querySelector<HTMLElement>(".mapboxgl-popup-content");
+    const hueco = Math.max(120, Math.floor(fondo - tope));
+    if (contenido && contenido.style.maxHeight !== `${hueco}px`) contenido.style.maxHeight = `${hueco}px`;
     // Si no cabe entera, que se vea el principio (el título).
     let dy = 0;
     if (r.bottom > fondo) dy = Math.min(r.bottom - fondo, r.top - tope);

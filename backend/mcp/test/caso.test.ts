@@ -61,12 +61,18 @@ describe("estado_caso", async () => {
   });
 
   test("declara fuente, período, supuestos y que es simulado", () => {
-    assert.equal(fin.simulado, true);
+    assert.equal(fin.demo, true);
     assert.equal(fin.periodo.desde, "21:04");
     assert.equal(fin.periodo.hasta, "21:09");
-    assert.equal(fin.origen_datos.unidades, "simulado");
+    assert.equal(fin.origen_datos.unidades, "simulado"); // del motor compartido; la salida lo quita
     assert.ok(fin.fuentes.tiempos);
     assert.ok(fin.limites.some((l) => /No despacha ni avisa/.test(l)));
+  });
+
+  test("cita el mismo período de Ley STOP que el plan del turno (#30)", () => {
+    assert.equal(fin.fuentes.plan?.texto, "semanas 47 a 48/2026");
+    assert.equal(fin.fuentes.plan?.fuente, "Carabineros de Chile (Ley STOP), semanas 47 a 48/2026");
+    assert.equal(fin.fuentes.plan?.texto_completo, "Plan del turno: Carabineros de Chile (Ley STOP), semanas 47 a 48/2026");
   });
 
   test("antes del primer evento no hay plan", async () => {

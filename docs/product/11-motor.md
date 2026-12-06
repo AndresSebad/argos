@@ -56,7 +56,7 @@ Lo único que las dos fases comparten. Su trabajo:
 - **Salida:** extracción (qué pasó, dónde, hacia dónde, vehículo, arma) + propuesta (unidad más cercana, quién corta la ruta, qué central vecina sumar al incidente) + incidente compartido + estado del replay.
 - **Frecuencia:** *por evento* — en segundos, cuando entra el incidente. No hay schedule.
 - **Lo que no hace:** no despacha solo. El operador confirma o cambia la propuesta.
-- **Cómo está hecho (MCP):** el modelo del host extrae el incidente del texto; `proponer_respuesta` predice la ruta por el corredor de huida (40 km/h, distancia por calles = 1,3 × línea recta), detecta el cruce de comuna y elige unidades: la municipal más cercana sigue (a distancia si hay arma), Carabineros corta la ruta donde alcanza a llegar antes que el vehículo, y una unidad de la comuna vecina espera en el cruce. `enviar_alerta` exige `confirmado_por_operador: true`. Escenario simulado en `backend/mcp/src/escenario.ts`.
+- **Cómo está hecho (MCP):** el modelo del host extrae el incidente del texto; `proponer_respuesta` predice la ruta por el corredor de huida (40 km/h, distancia por calles = 1,3 × línea recta), detecta el cruce de comuna y elige unidades: la municipal más cercana sigue (a distancia si hay arma), Carabineros corta la ruta donde alcanza a llegar antes que el vehículo, y una unidad de la comuna vecina espera en el cruce. `enviar_alerta` exige `confirmado_por_operador: true`. Escenario de la demo en `backend/mcp/src/escenario.ts`.
 
 ## La gravedad (mapeo de categorías)
 
@@ -105,7 +105,7 @@ La prevención es una consulta periódica que refresca la base; durante es una r
 
 Las dos fases se reproducen con datos guardados, en tiempo acelerado:
 
-- **Antes:** el motor recorre la base simulada y muestra el mapa de calor + el plan, y la comparación con el reparto actual.
+- **Antes:** el motor recorre la base de hechos y muestra el mapa de calor + el plan, y la comparación con el reparto actual.
 - **Durante:** el motor reproduce un incidente que cruza entre comunas, la extracción, la propuesta y el incidente compartido entre centrales.
 
 ## Lo que queda fuera

@@ -3,14 +3,26 @@
 direction: right
 title: "C4 nivel 1 · Contexto" { near: top-center; shape: text; style.font-size: 32 }
 
-user: "Usuario\n[Persona]" { class: person }
-dev: "Desarrollador\n[Persona]" { class: person }
-system: "hack-infra-future-26\n[Sistema]\nMuestra el estado del backend\ny guarda archivos" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflare/cloudflare-original.svg }
-github: "GitHub y Actions\n[Sistema externo]\nCódigo y despliegue" { class: external; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/github/github-original.svg }
+ciudadano: "Ciudadano\n[Persona]\nDenuncia por teléfono\no WhatsApp" { class: person }
+director: "Director de seguridad\n[Persona]\nArma el plan del turno" { class: person }
+operador: "Operadores de las centrales\n[Persona]\nCarabineros, PDI y\nSeguridad Ciudadana" { class: person }
 
-client: "Cliente de la API\n[Persona o script]\nSube archivos" { class: person }
+argos: "Argos\n[Sistema]\nPone a todas las fuerzas de seguridad\nen un mismo mapa y un mismo caso,\nantes y durante el delito" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflare/cloudflare-original.svg }
 
-client -> system: "POST /api/files\n[HTTPS + token]"
-user -> system: "Usa desde el navegador\n[HTTPS]"
-dev -> github: "Sube código y lanza el deploy"
-github -> system: "Despliega\n[Wrangler]"
+host: "Claude o ChatGPT\n[Sistema externo]\nHost MCP: el chat es la interfaz" { class: external }
+twilio: "Twilio\n[Sistema externo]\nVoz y WhatsApp" { class: external }
+elevenlabs: "ElevenLabs\n[Sistema externo]\nAgente de voz" { class: external }
+ia: "Modelos de IA\n[Sistemas externos]\nMistral (extracción, Voxtral),\nInkling y Workers AI (Jev)" { class: external }
+mapbox: "Mapbox\n[Sistema externo]\nMapas, geocodificación y rutas" { class: external }
+fuentes: "Fuentes públicas\n[Sistemas externos]\nCarabineros (Ley STOP), prensa,\nX (vía treg.to), SoSafe" { class: external }
+
+ciudadano -> twilio: "Llama o escribe"
+twilio -> argos: "Webhooks firmados\n[HTTPS]"
+elevenlabs -> argos: "Tool del agente\n[HTTPS]"
+director -> host: "Pide el plan del turno"
+operador -> host: "Sigue y decide el caso"
+host -> argos: "Tools y paneles\n[MCP · Streamable HTTP]"
+operador -> argos: "Sala común\n[HTTPS + Cloudflare Access]"
+argos -> ia: "Extrae, transcribe y clasifica"
+argos -> mapbox: "Geocodifica y traza rutas"
+argos -> fuentes: "Lee datos públicos"

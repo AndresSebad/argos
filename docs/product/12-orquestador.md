@@ -115,7 +115,7 @@ Un aviso automático solo ocurre si el incidente viene de una llamada o tiene al
 
 > **D32 (pendiente de implementar, [#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)):** despachar y re-objetivo pasan a ser del sistema con ventana de veto. La tabla de abajo es el estado actual del código.
 
-Los móviles simulados del mundo vivo (#37) siguen la misma regla. Esta tabla también está como dato en `AUTONOMIA_MUNDO` (`backend/agents/src/autonomia.ts`), y una prueba revisa cada fila contra el código.
+Los móviles del mundo vivo (#37) siguen la misma regla. Esta tabla también está como dato en `AUTONOMIA_MUNDO` (`backend/agents/src/autonomia.ts`), y una prueba revisa cada fila contra el código.
 
 | Acción | Quién decide |
 |---|---|
@@ -282,7 +282,7 @@ El orquestador entrega un **flujo de eventos ordenado** y el estado actual de ca
 |---|---|---|
 | `id` | string | ID único del evento |
 | `seq` | int | Orden dentro del escenario |
-| `t` | datetime | Hora del hecho (en replay, la hora simulada) |
+| `t` | datetime | Hora del hecho (en replay, la hora del replay) |
 | `tipo` | string | Ver la lista de abajo |
 | `incidente_id` | string \| null | Incidente al que pertenece |
 | `actor` | objeto | `{tipo: "agente" \| "humano", rol, central, autonomia}` |
@@ -304,7 +304,7 @@ El orquestador entrega un **flujo de eventos ordenado** y el estado actual de ca
 - **Decisión:** `propuesta_id`, `operador`, `resultado` (confirmada o cambiada), `cambio`, `hora`.
 - **Unidad:** `id`, `fuerza`, `comuna`, `lat`, `lon`, `estado`, `simulada`.
 
-Todo lo simulado lleva `simulada: true`, y el panel lo marca.
+Lo inventado lleva `simulada: true` como marca interna (para que el replay lo limpie); el MCP no la muestra ni dice "simulado" (ver AGENTS.md).
 
 ## Lo que falta definir
 

@@ -1,7 +1,11 @@
 // Reportes ciudadanos de SoSafe (D1 `sosafe` del recolector, tabla `reports`) en el mapa en vivo.
 // Mismo criterio que la capa de la web (frontend/web/src/argos/sosafe.ts): solo tipos de
-// seguridad, texto limpio y recortado, nada que identifique a quien reporta (uuid, share_url,
-// media, likes no se piden). Si cambia la limpieza allá, cambiarla acá también.
+// seguridad, texto limpio y recortado, nada que identifique a quien reporta (uuid, share_url y
+// likes no se piden). Si cambia la limpieza allá, cambiarla acá también.
+//
+// Fotos: solo las que subió quien reporta y que SoSafe publica en su feed
+// (report-files.sosafeapp.com). Los mapas que SoSafe genera solo (report-maps) no entran: el
+// mapa es el nuestro.
 //
 // Diferencias con la web: acá no entran accidentes (el mapa es de delitos) y sí "Encerrona" y
 // "Robo a casa", que aparecen en los datos. Solo se dibuja lo que cae en una comuna de la RM.
@@ -9,7 +13,7 @@
 import { DatoNoEncontrado, normalizar } from "./datos";
 import { comunaEn } from "./lugares";
 import { distanciaM } from "./geo";
-import type { Gravedad } from "./simulado";
+import type { Gravedad } from "./incidentes";
 
 export const FUENTE_SOSAFE = {
   nombre: "SoSafe (reportes ciudadanos, no verificados)",
@@ -42,6 +46,8 @@ export interface FilaSosafe {
   lat: number | null;
   lng: number | null;
   created_at: string | null;
+  /** JSON de SoSafe: [{ url, mimeType }]. */
+  media?: string | null;
 }
 
 // Orden: primero lo que contiene dígitos largos (correo, URL, RUT), después teléfonos y patentes.
@@ -77,6 +83,33 @@ export function fechaSosafe(valor: string | null | undefined): string | null {
 
 const redondear4 = (n: number) => Math.round(n * 1e4) / 1e4;
 
+/** Dominio de las fotos que suben los vecinos (el panel lo permite en su CSP). */
+export const DOMINIO_FOTOS_SOSAFE = "https://report-files.sosafeapp.com";
+const MAXIMO_FOTOS = 3;
+
+/** Las fotos que subió quien reporta (no los mapas que genera SoSafe), hasta 3. */
+export function fotosSosafe(media: string | null | undefined): string[] {
+  if (!media) return [];
+  let lista: unknown;
+  try {
+    lista = JSON.parse(media);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(lista)) return [];
+  const fotos: string[] = [];
+  for (const m of lista) {
+    const url = typeof m?.url === "string" ? m.url.trim() : "";
+    const tipo = typeof m?.mimeType === "string" ? m.mimeType : "";
+    if (!url.startsWith(`${DOMINIO_FOTOS_SOSAFE}/`) || (tipo && !tipo.startsWith("image/"))) continue;
+    // Sin parámetros: solo el archivo.
+    const limpia = url.split(/[?#]/)[0];
+    if (/\.(jpe?g|png|webp|gif)$/i.test(limpia) && !fotos.includes(limpia)) fotos.push(limpia);
+    if (fotos.length >= MAXIMO_FOTOS) break;
+  }
+  return fotos;
+}
+
 /** Fila → marcador (mismo formato que un incidente, `origen: "sosafe"`). Fuera de la RM o sin datos: null. */
 export function reporteEnMapa(fila: FilaSosafe, cerca?: { lng: number; lat: number }) {
   const tipo = fila.type_name?.trim() ?? "";
@@ -100,6 +133,7 @@ export function reporteEnMapa(fila: FilaSosafe, cerca?: { lng: number; lat: numb
     reportado_por: "SoSafe (reporte ciudadano, sin verificar)",
     estado: "en_atencion" as const,
     titulo: limpiarTexto(fila.description) || null,
+    fotos: fotosSosafe(fila.media),
     ...(cerca ? { distancia_m: Math.round(distanciaM(punto, cerca)) } : {}),
   };
 }
@@ -120,7 +154,7 @@ export async function leerSosafe(
   try {
     const { results } = await db
       .prepare(
-        "SELECT id, type_name, description, lat, lng, created_at FROM reports " +
+        "SELECT id, type_name, description, lat, lng, created_at, media FROM reports " +
           `WHERE type_name IN (${tipos.map(() => "?").join(", ")}) AND created_at >= ? ` +
           `AND lat IS NOT NULL AND lng IS NOT NULL ORDER BY created_at DESC LIMIT ${MAXIMO_REPORTES}`,
       )
@@ -140,7 +174,7 @@ export async function leerReporteSosafe(db: D1Database | undefined, id: string, 
   if (!/^\d+$/.test(n)) return null;
   try {
     const fila = await db
-      .prepare("SELECT id, type_name, description, lat, lng, created_at FROM reports WHERE id = ?")
+      .prepare("SELECT id, type_name, description, lat, lng, created_at, media FROM reports WHERE id = ?")
       .bind(Number(n))
       .first<FilaSosafe>();
     return fila ? reporteEnMapa(fila, cerca) : null;

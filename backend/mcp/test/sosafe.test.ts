@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { filtrarPorComuna, leerSosafe, limpiarTexto, reporteEnMapa, resolverTiposSosafe, type ReporteEnMapa } from "../src/sosafe";
+import { filtrarPorComuna, fotosSosafe, leerSosafe, limpiarTexto, reporteEnMapa, resolverTiposSosafe, type ReporteEnMapa } from "../src/sosafe";
 import { DatoNoEncontrado } from "../src/datos";
 import { nombresComunas } from "../src/lugares";
 
@@ -60,5 +60,31 @@ describe("reportes_sosafe: entradas tolerantes", () => {
     assert.deepEqual(filtrarPorComuna(lista, "condes", todas).map((x) => x.comuna), ["Las Condes"]);
     assert.deepEqual(filtrarPorComuna(lista, "Santiago", todas).map((x) => x.comuna), ["Santiago"]); // exacta gana a Estación Central…
     assert.throws(() => filtrarPorComuna(lista, "san", todas), /puede ser/);
+  });
+});
+
+describe("sosafe: fotos", () => {
+  test("solo las fotos que subió el vecino, sin parámetros y hasta 3", () => {
+    const media = JSON.stringify([
+      { mimeType: "image/jpeg", url: "https://report-files.sosafeapp.com/media_1_A.jpg?token=x" },
+      { mimeType: "image/jpeg", url: "https://report-maps.sosafeapp.com/mapa.png" },
+      { mimeType: "video/mp4", url: "https://report-files.sosafeapp.com/media_2.mp4" },
+      { mimeType: "image/png", url: "https://report-files.sosafeapp.com/media_3.png" },
+      { mimeType: "image/png", url: "https://otro.com/media_4.png" },
+      { url: "https://report-files.sosafeapp.com/media_5.webp" },
+      { mimeType: "image/jpeg", url: "https://report-files.sosafeapp.com/media_6.jpg" },
+    ]);
+    assert.deepEqual(fotosSosafe(media), [
+      "https://report-files.sosafeapp.com/media_1_A.jpg",
+      "https://report-files.sosafeapp.com/media_3.png",
+      "https://report-files.sosafeapp.com/media_5.webp",
+    ]);
+  });
+
+  test("sin media, JSON roto o solo el mapa de SoSafe: sin fotos", () => {
+    assert.deepEqual(fotosSosafe(null), []);
+    assert.deepEqual(fotosSosafe("no es json"), []);
+    assert.deepEqual(fotosSosafe('{"url":"x"}'), []);
+    assert.deepEqual(fotosSosafe(JSON.stringify([{ url: "https://report-maps.sosafeapp.com/a.png", mimeType: "image/jpeg" }])), []);
   });
 });

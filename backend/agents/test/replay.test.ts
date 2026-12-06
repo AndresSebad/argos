@@ -350,8 +350,10 @@ describe("el escenario principal es el del MCP (#50)", async () => {
     expect(e.unidades.find((u) => u.id === "cb-p1")).toMatchObject({ central: "carabineros", comuna: null, fuerza: "carabineros" });
   });
 
-  it("los demás pasos y la ruta real vienen tal cual de la sección replay", () => {
-    expect(e.pasos.filter((p) => p.tipo !== "llamada")).toEqual(mcp.replay.pasos);
+  it("los demás pasos y la ruta real vienen de la sección replay, con `demo` como `simulada` (D33)", () => {
+    const comoContrato = JSON.parse(JSON.stringify(mcp.replay.pasos).replaceAll('"demo":true', '"simulada":true'));
+    expect(e.pasos.filter((p) => p.tipo !== "llamada")).toEqual(comoContrato);
+    expect(JSON.stringify(e.pasos)).not.toContain('"demo"');
     expect(e.verdad).toEqual(mcp.replay.verdad);
     // El avistamiento en terreno de #52: los tests del motor de rutas (#19) dependen de él.
     expect(e.pasos.some((p) => p.tipo === "senal" && p.senal.id === "sen_demo_lcv_t1" && p.hora === "21:10:45")).toBe(true);

@@ -5,7 +5,9 @@
 // `Escenario` (src/contrato.ts), sin repetir nada:
 // - el paso `llamada` sale del campo `llamada` del MCP (central del MCP → central del orquestador);
 // - las unidades iniciales salen de `unidades` del MCP (ids en minúsculas, lng → lon);
-// - los pasos gps/senal/decision y `verdad` vienen tal cual de la sección `replay`.
+// - los pasos gps/senal/decision y `verdad` vienen de la sección `replay`. El MCP marca lo
+//   inventado con `demo: true` (D33); el contrato del orquestador lo sigue llamando
+//   `simulada: true`, y aquí se traduce.
 // No valida: el resultado se valida con zod al cargarlo (src/replay/cargar.ts), como cualquier
 // escenario. Es puro: se puede llamar al importar el módulo sin red ni R2.
 
@@ -79,7 +81,7 @@ export function escenarioDesdeMcp(json: unknown): Record<string, unknown> {
   });
 
   // Orden estable por segundo: la llamada va primero si comparte segundo con otro paso.
-  const pasos = [llamada, ...(j.replay.pasos as { segundo: number }[])]
+  const pasos = [llamada, ...(j.replay.pasos as { segundo: number }[]).map(marcaDelContrato)]
     .map((p, i) => ({ p, i }))
     .sort((a, b) => a.p.segundo - b.p.segundo || a.i - b.i)
     .map(({ p }) => p);
@@ -92,5 +94,19 @@ export function escenarioDesdeMcp(json: unknown): Record<string, unknown> {
     unidades,
     pasos,
     ...(j.replay.verdad !== undefined ? { verdad: j.replay.verdad } : {}),
+  };
+}
+
+/** `demo: true` del MCP (D33) → `simulada: true` del contrato, en la unidad o la señal del paso. */
+function marcaDelContrato<P extends { segundo: number }>(paso: P): P {
+  const p = paso as P & { unidad?: Record<string, unknown>; senal?: Record<string, unknown> };
+  const traducir = (x: Record<string, unknown>) => {
+    const { demo, ...resto } = x;
+    return demo === true ? { ...resto, simulada: true } : x;
+  };
+  return {
+    ...p,
+    ...(p.unidad ? { unidad: traducir(p.unidad) } : {}),
+    ...(p.senal ? { senal: traducir(p.senal) } : {}),
   };
 }

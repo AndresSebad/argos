@@ -16,7 +16,7 @@
     "dev:remoto": "wrangler dev --port 8790",
     "db:local": "wrangler d1 migrations apply leystop --local",
     "rutas:grabar": "bun ../shared/scripts/grabar-rutas.ts",
-    "casos:borrar-simulados": "bun scripts/borrar-casos-simulados.ts"
+    "casos:borrar-demo": "bun scripts/borrar-casos-demo.ts"
   },
   "dependencies": {
     "agents": "^0.35.0",

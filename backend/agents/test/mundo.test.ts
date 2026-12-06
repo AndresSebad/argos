@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { armarMoviles, EPOCA_MUNDO, FLOTA, unidadDeMovil } from "../src/mundo/flota";
-import { armarRonda, asentar, asignarMision, liberar, posicionMovil, proximoCambio, type Movil } from "../src/mundo/rondas";
+import { armarRonda, asentar, asignarMision, liberar, llegada, posicionMovil, proximoCambio, puntoDeRetoma, type Movil } from "../src/mundo/rondas";
 import { centralActiva } from "../src/config";
 import { grafoEmpaquetado } from "../src/tactico";
 import { distanciaALinea, distanciaM } from "../../shared/tactico/geo";
@@ -135,10 +135,16 @@ describe("misión", () => {
     expect(unidadDeMovil(conMision, t)!.estado).toBe("ocupada");
   });
 
-  it("vuelve al inicio de su ronda y la retoma", () => {
+  it("vuelve al punto de su ronda más cercano al incidente y la retoma desde ahí", () => {
     const p = posicionMovil(conMision, mi.vuelta.hasta_ms);
     expect(p.fase).toBe("ronda");
-    expect(distanciaM(coord(p), m.ronda.geometria[0])).toBeLessThan(5);
+    const retoma = puntoDeRetoma(m, coord(KENNEDY_MANQUEHUE));
+    expect(distanciaM(coord(p), retoma.punto)).toBeLessThan(5);
+    expect(mi.retoma_m).toBeCloseTo(retoma.metros, 3);
+    // Sigue patrullando: un minuto después está sobre su ronda, en otro punto.
+    const luego = posicionMovil(conMision, mi.vuelta.hasta_ms + MIN);
+    expect(distanciaALinea(m.ronda.geometria, coord(luego))).toBeLessThan(5);
+    expect(distanciaM(coord(luego), coord(p))).toBeGreaterThan(50);
     const despues = asentar(conMision, mi.vuelta.hasta_ms + MIN);
     expect(despues.mision).toBeNull();
     expect(posicionMovil(despues, mi.vuelta.hasta_ms + 2 * MIN)).toEqual(posicionMovil(conMision, mi.vuelta.hasta_ms + 2 * MIN));
@@ -162,7 +168,8 @@ describe("misión", () => {
     const p = posicionMovil(libre, t + 1000);
     expect(p.fase).toBe("vuelta");
     expect(distanciaM(coord(p), coord(aqui))).toBeLessThan(50);
-    expect(distanciaM(libre.mision!.vuelta.geometria.at(-1)!, m.ronda.geometria[0])).toBeLessThan(5);
+    expect(distanciaM(libre.mision!.vuelta.geometria.at(-1)!, puntoDeRetoma(m, coord(aqui)).punto)).toBeLessThan(5);
+    expect(libre.mision!.liberada_antes).toBe(true);
   });
 
   it("una nueva misión reemplaza a la anterior desde la posición actual", () => {
@@ -170,5 +177,43 @@ describe("misión", () => {
     const otra = asignarMision(grafo, conMision, t, { destino: { lat: -33.4182, lon: -70.6015 }, incidente_id: "INC-2" });
     expect(distanciaM(otra.mision!.ida.geometria[0], coord(KENNEDY_MANQUEHUE))).toBeLessThan(150);
     expect(posicionMovil(otra, t + 1000).incidente_id).toBe("INC-2");
+  });
+});
+
+describe("misión que resuelve al llegar", () => {
+  const m = movil("lc-r1");
+  const conMision = asignarMision(grafo, m, T, { destino: KENNEDY_MANQUEHUE, incidente_id: "LLAM-1", resuelve: true });
+  const mi = conMision.mision!;
+
+  it("no se queda atendiendo: al llegar vuelve a su ronda", () => {
+    expect(mi.resuelve).toBe(true);
+    expect(mi.atiende_hasta_ms).toBe(mi.ida.hasta_ms);
+    expect(posicionMovil(conMision, mi.ida.hasta_ms + 1000).fase).toBe("vuelta");
+  });
+
+  it("anota la llegada a la hora en que llega, no antes", () => {
+    expect(llegada(conMision, mi.ida.hasta_ms - 1000)).toBeNull();
+    expect(llegada(conMision, mi.ida.hasta_ms + MIN)).toEqual({ incidente_id: "LLAM-1", llamada_id: null, llego_ms: mi.ida.hasta_ms });
+    // Una misión normal (sin resuelve) no cuenta como llegada.
+    const normal = asignarMision(grafo, m, T, { destino: KENNEDY_MANQUEHUE, incidente_id: "INC-1" });
+    expect(llegada(normal, normal.mision!.ida.hasta_ms + MIN)).toBeNull();
+  });
+
+  it("si la liberan antes de llegar, no resuelve", () => {
+    const libre = liberar(grafo, conMision, (T + mi.ida.hasta_ms) / 2);
+    expect(llegada(libre, mi.vuelta.hasta_ms + MIN)).toBeNull();
+  });
+
+  it("usa el camino por calle que le pasan (Mapbox) en vez de la red", () => {
+    const aqui = posicionMovil(m, T);
+    const geometria = [coord(aqui), [-70.58, -33.4], coord(KENNEDY_MANQUEHUE)] as [number, number][];
+    const conCalle = asignarMision(grafo, m, T, {
+      destino: KENNEDY_MANQUEHUE,
+      incidente_id: "LLAM-2",
+      resuelve: true,
+      calles: { ida: { geometria, tiempo_s: 300 } },
+    });
+    expect(conCalle.mision!.ida.geometria).toEqual(geometria);
+    expect(conCalle.mision!.ida.hasta_ms).toBe(T + 300_000);
   });
 });

@@ -44,23 +44,23 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `delitos_comuna` | Desglose de una comuna por delito en una semana |
 | `mostrar_mapa` | Mapa semáforo de las comunas de la RM (MCP App). Primera opción para visualizar |
 | `ver_ciudad` | Durante: la ciudad ahora, solo con llamadas reales a la central. Incidentes abiertos por gravedad (4 niveles), los 3 más graves y las comunas con 3 o más abiertos (MCP App) |
-| `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **solo llamadas reales a la central**, sin simulados). Con `lugar` (esquina, dirección, barrio o hito) se centra ahí y trae `cifras_reales` de Carabineros de su comuna. Es la tool para cualquier pregunta por un lugar |
+| `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **solo llamadas reales a la central**). Con `lugar` (esquina, dirección, barrio o hito) se centra ahí y trae `cifras_reales` de Carabineros de su comuna. Es la tool para cualquier pregunta por un lugar |
 | `dano_esperado` | Daño esperado de una comuna: casos × gravedad (10/6/3/1) × recencia (media vida 2 semanas) |
 | `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos. Los casos cerrados y corroborados (`hechos_cerrados`) entran como término aparte, con peso configurable (`peso_casos_cerrados`, default 1), y `casos_cerrados.cambios` dice qué zona subió o bajó y por qué. Las cifras de Carabineros no cambian |
 | `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
-| `estado_caso` | Durante (simulado): el caso Las Condes → Vitacura a una hora (`hora`), calculado con el motor táctico compartido: rutas probables con trazado y probabilidad, zona (isócronas), patrullas, propuestas pendientes por central, intercepciones, tramos sin cobertura y bitácora. Abre la tarjeta del caso. Sin estado; no despacha ni avisa. `replay_incidente` es su alias (nombre anterior, con `hasta`) |
+| `estado_caso` | Durante: el caso Las Condes → Vitacura a una hora (`hora`), calculado con el motor táctico compartido: rutas probables con trazado y probabilidad, zona (isócronas), patrullas, propuestas pendientes por central, intercepciones, tramos sin cobertura y bitácora. Abre la tarjeta del caso. Sin estado; no despacha ni avisa. `replay_incidente` es su alias (nombre anterior, con `hasta`) |
 | `proponer_respuesta` | Durante: con el incidente que extrae el modelo (y `senales` opcionales: avistamientos con hora, lugar o coordenadas, tipo, confianza y fuente), rutas probables, zona, cruce de comuna y quién sigue, quién corta la ruta y qué central se suma al incidente. Lugar ambiguo → devuelve `opciones`. Solo propone |
 | `llamadas_recientes` | Durante: los crímenes que entraron por teléfono (Twilio o agente de voz), ubicados y con gravedad. Cada uno trae `propuesta_args` para `proponer_respuesta`: así la llamada se vuelve un accionable |
 | `llamar_denunciante` | Durante: Twilio llama a un número de la lista blanca (`VOZ_NUMEROS`) y al contestar sigue el flujo de la puerta de voz. Solo cuando la persona pide «llámame» |
-| `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; el envío es simulado |
+| `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; no se conecta con sistemas externos |
 | `estado_ciudad` | Argos: sala de situación. Incidentes activos, alertas de los vigías, series y unidades por central. Filtra por comunas |
 | `ver_incidente` | Expediente de un incidente compartido para una central: datos con procedencia, señales, centrales sumadas, propuestas, decisiones y bitácora. Con `hasta` rebobina |
 | `bandeja_central` | Propuestas pendientes de una central (Carabineros, PDI o la seguridad municipal de una comuna) |
 | `decidir_propuesta` | Aprobar o cambiar UNA propuesta. Exige `confirmado_por_operador: true` y la central dueña; la vista general no decide |
-| `cerrar_caso` | Cierra un incidente (#31). Exige `confirmado_por_operador: true` y una central sumada; si está `corroborado`, queda en `hechos_cerrados` (lugar a ~100 m) y entra al próximo `plan_despliegue`. Los simulados se borran con `bun run casos:borrar-simulados` en `backend/agents` |
-| `iniciar_replay` | Carga el replay de demo Las Condes → Vitacura en hack-agents y deja el caso en su hora de inicio. Todo lo que genera es simulado |
+| `cerrar_caso` | Cierra un incidente (#31). Exige `confirmado_por_operador: true` y una central sumada; si está `corroborado`, queda en `hechos_cerrados` (lugar a ~100 m) y entra al próximo `plan_despliegue`. Los simulados se borran con `bun run casos:borrar-demo` en `backend/agents` |
+| `iniciar_replay` | Carga el replay de demo Las Condes → Vitacura en hack-agents y deja el caso en su hora de inicio |
 | `avanzar_replay` | Avanza el caso de demo al siguiente evento o, con `hasta` ("HH:MM:SS"), hasta esa hora. Sin reloj ni velocidad (D22). No retrocede y no despacha nada |
-| `patrullas` | Mundo vivo (simulado): posición, estado y central de cada patrulla en ronda (municipalidades de D23 y Carabineros), moviéndose (MCP App) |
+| `patrullas` | Mundo vivo: posición, estado y central de cada patrulla en ronda (municipalidades de D23 y Carabineros), moviéndose (MCP App) |
 | `mover_patrulla` | Mundo vivo: manda una patrulla a un punto o la devuelve a su ronda. Exige `confirmado_por_operador: true` y la central dueña; no mete crímenes |
 | `reiniciar_mundo` | Mundo vivo: devuelve todas las patrullas con misión a su ronda. Exige `confirmado_por_operador: true`; solo para nosotros |
 
@@ -76,11 +76,11 @@ Las comunas y los delitos se pueden pasar por nombre o por parte del nombre
 La extracción la hace el modelo del host (Claude o ChatGPT): lee la llamada transcrita y llena
 los campos de `proponer_respuesta`. El escenario (lugares, corredor de huida, unidades,
 centrales, rondas y eventos) vive en `src/escenarios/las-condes-vitacura.json`, validado con zod
-al cargar (`src/escenarios/esquema.ts`) y leído por `src/escenario.ts`. Es **simulado**: las
+al cargar (`src/escenarios/esquema.ts`) y leído por `src/escenario.ts`. Las
 esquinas están geocodificadas y un test verifica que cada punto cae en su comuna según
 `ui/geo/comunas.json`.
 La lógica está en `src/durante.ts` y el estado del replay en `src/replay.ts`, con el mismo
-contrato de `Incidente` que `src/simulado.ts`; la tarjeta es `ui/caso.ts`. En el host de prueba:
+contrato de `Incidente` que `src/incidentes.ts`; la tarjeta es `ui/caso.ts`. En el host de prueba:
 `?panel=caso&hora=21:07`; `?panel=propuesta` hace el flujo del prompt del portonazo (proponer_respuesta con lo que extrae el modelo y luego estado_caso). El servidor no guarda estado: `enviar_alerta` arma y devuelve la alerta, pero
 no la entrega a otras centrales. Para que otra central la reciba hace falta persistencia
 (Durable Object o D1) y OAuth antes de exponerlo.
@@ -107,7 +107,10 @@ en `src/sala.ts`.
   deploy falla si el binding apunta a un Worker que no existe.
 - **Centrales por texto:** "carabineros", "pdi", "general", "Las Condes", "sc-vitacura" o
   "municipal-13114".
-- **Simulado:** cada salida trae `simulado` con cuántos elementos son simulados.
+- **Sin "simulado":** ninguna salida, descripción ni panel lo dice. `responder` pasa todo por
+  `limpiarSalida` (`src/salida.ts`), que quita los campos `demo`/`demos` y la palabra de los
+  textos (también los de hack-agents); `bun run smoke` falla si alguna lo dice. hack-agents marca
+  lo de la demo con `simulada` (su contrato interno): `ClienteAgentes` lo recibe ya como `demo`.
 
 ### Modo dios (ensayo, solo para el equipo)
 
@@ -227,12 +230,12 @@ gravedad (crítica, alta, media, baja). Los nuevos laten y los cerrados se aten�
 las comunas con 3 o más abiertos se marcan en rojo y debajo van los 3 más graves; con un lugar,
 el mapa se inclina para ver los edificios y debajo va lo más grave cerca y las cifras de Carabineros de la comuna.
 
-- **Ninguna de las dos tiene datos simulados:** solo los crímenes que entraron por llamada
+- **Solo llamadas reales:** los crímenes que entraron por llamada
   (Twilio o el agente de voz) y quedaron ubicados. Si no entró ninguna, el mapa queda vacío y la
-  salida lo dice (`simulado: false`, `abiertos: 0` o `foco.cercanos: 0`).
+  salida lo dice (`abiertos: 0` o `foco.cercanos: 0`).
 - El panel vuelve a llamar la misma tool cada 10 s y compara por `id` para animar los nuevos.
 - Otra fuente real (otra fuerza, botón de pánico) entra con el mismo formato de `Incidente`
-  (`src/simulado.ts`). Antes de exponer datos de otra fuerza hay que agregar OAuth (ver AGENTS.md).
+  (`src/incidentes.ts`). Antes de exponer datos de otra fuerza hay que agregar OAuth (ver AGENTS.md).
 - Con `lugar` ("Dublé Almeyda con Pedro de Valdivia", "Barrio Bellavista") el mapa se centra en
   ese punto, dibuja un radio (500 m, o el del barrio) y resume lo reportado ahí. Las
   actualizaciones piden por coordenadas (`lugar: "lng,lat"`) para no geocodificar cada 10 s.

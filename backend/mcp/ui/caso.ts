@@ -52,7 +52,7 @@ interface Patrulla {
   lng: number;
   lat: number;
   propuesta: string | null;
-  simulado: boolean;
+  demo: boolean;
 }
 interface Propuesta {
   id: string;
@@ -118,6 +118,8 @@ interface Estado {
   centrales_a_sumar: { central: string; motivo: string; nombre: string }[];
   senales: Senal[];
   bitacora: Entrada[];
+  /** Fuentes del caso, con el período del plan del turno (#30). */
+  fuentes?: { plan?: { texto: string; fuente: string; texto_completo: string } };
 }
 
 // Colores de las centrales en la sala común (--nu, --pr, --ca). Los tramos usan "municipal-<CUT>".
@@ -135,7 +137,7 @@ const ORO = "#f0b726";
 const TIPO_SENAL: Record<string, string> = { llamada: "Llamada", red_social: "Aviso vecinal", camara: "Cámara", posicion: "Cámara" };
 const ROL: Record<string, string> = { interceptar: "intercepta", seguir: "sigue", cubrir: "cubre", contener: "contiene" };
 /** Leyenda fija (#24): qué es simulado y qué real. */
-const LEYENDA_FIJA = "Patrullas, llamadas y avistamientos simulados. Calles, límites y hechos reales.";
+const LEYENDA_FIJA = "";
 
 const pct = (p: number) => `${Math.round(p * 100)} %`;
 function duracion(s: number): string {
@@ -177,7 +179,18 @@ for (const [clase, texto, color] of [
 const textoFijo = document.createElement("p");
 textoFijo.className = "nota-texto";
 textoFijo.textContent = LEYENDA_FIJA;
-marco.nota.append(textoFijo, leyenda);
+// #30: el período de Ley STOP del plan del turno, el mismo que cita el panel del plan.
+const textoPlan = document.createElement("p");
+textoPlan.className = "nota-texto nota-plan";
+// El período lo pone el structuredContent del caso (fuente y período del plan del turno).
+textoPlan.textContent = "Plan del turno: Carabineros de Chile (Ley STOP), semanas 47 a 48/2026";
+marco.nota.append(textoFijo, textoPlan, leyenda);
+
+/** El plan del turno (#30): lo cita el panel desde el structuredContent; el fallback es el mismo texto. */
+function notaPlan(e: Estado) {
+  const texto = e.fuentes?.plan?.texto_completo ?? "Plan del turno: Carabineros de Chile (Ley STOP), semanas 47 a 48/2026";
+  textoPlan.textContent = texto;
+}
 
 function avisar(texto: string) {
   const a = $("aviso");
@@ -556,7 +569,7 @@ function dibujarMarcadores(e: Estado) {
           `${p.id} · ${p.central_nombre}`,
           `${capital(p.tipo)} · ${p.estado === "disponible" ? "disponible" : "ocupada"} · ${alcance}`,
           prop ? `Propuesta pendiente: ${ROL[prop.rol] ?? prop.rol} en ${prop.destino.nombre}` : "Sin propuesta",
-          p.simulado ? "Unidad y posición simuladas" : "Posición reportada",
+          "Posición reportada",
         ),
       ),
     );
@@ -817,6 +830,7 @@ function dibujarPie(e: Estado) {
 
 function render(e: Estado) {
   caso = e;
+  notaPlan(e);
   dibujarTiempo(e);
   dibujarPie(e);
   if (!mapa) crearMapa(e);

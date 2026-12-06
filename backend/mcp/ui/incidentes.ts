@@ -27,7 +27,6 @@ import {
   horaCorta,
   iconoDe,
   type Incidente,
-  leyendaGravedad,
   seguirTamano,
   Marcadores,
   textoDeError,
@@ -94,11 +93,6 @@ let alertas: Alerta[] = [];
 let temporizador: ReturnType<typeof setInterval> | undefined;
 
 const marco = armarMarco({ icono: "escudo", enVivo: true, abrir: "Ver los incidentes", cerrar: "Ocultar los incidentes" });
-// Leyenda de gravedad (solo en la ciudad): bajo la hora.
-const leyenda = document.createElement("ul");
-leyenda.className = "leyenda";
-leyenda.hidden = true;
-marco.arriba.append(leyenda);
 const lista = document.createElement("ol");
 lista.className = "pie-lista";
 lista.setAttribute("aria-label", "Incidentes");
@@ -117,10 +111,12 @@ const patrullas = new PatrullasEnMapa(app, {
 });
 let ultimo: Resultado | undefined;
 /** Todo lo que va al mapa como incidente: llamadas, prensa y SoSafe. */
-const enMapa = (r: Resultado) => [...r.incidentes, ...(r.hechos_en_mapa ?? []), ...(r.sosafe_en_mapa ?? [])];
+const enMapa = (r: Resultado) => [...patrullas.marcar(r.incidentes), ...(r.hechos_en_mapa ?? []), ...(r.sosafe_en_mapa ?? [])];
 /** Automático: solo las llamadas de la ventana de la tarjeta (no las de hace un día). */
 const revisarAuto = () => ultimo && void patrullas.revisarAuto(ultimo.incidentes, Date.parse(ultimo.generado_en) - minutos * 60_000);
 patrullas.alCambiarAuto = revisarAuto;
+// Cuando llega una patrulla, su llamada queda resuelta: el marcador y el popup lo dicen.
+patrullas.alResolver = () => ultimo && marcadores?.sincronizar(enMapa(ultimo));
 
 const sinTildes = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -294,9 +290,8 @@ function listaCiudad(r: Resultado) {
   }
   lista.replaceChildren(...filas);
   marco.marcarVacio(filas.length === 0);
-  marco.nota.textContent = filas.length
-    ? `${r.fuente.nombre}. Últimos ${r.ventana_minutos} min.`
-    : `Sin incidentes abiertos en los últimos ${r.ventana_minutos} min. ${r.fuente.nombre}.`;
+  // Sin leyenda ni línea de fuente en el mapa: la gravedad se lee en el color y la fuente en el ícono.
+  marco.nota.textContent = filas.length ? "" : `Sin incidentes abiertos en los últimos ${r.ventana_minutos} min.`;
 }
 
 /** Lugar: todos los incidentes dentro del círculo, del más grave al más leve y, a igual gravedad, el más reciente primero. */
@@ -338,8 +333,6 @@ function render(r: Resultado) {
   if (r.cifras_reales) cifras = r.cifras_reales;
   alertas = r.alertas ?? [];
   marco.hora.textContent = horaCorta.format(new Date(r.generado_en));
-  // Lugar: sin leyenda (cuántos hay y el más grave lo dice el agente en el chat). Ciudad: leyenda de gravedad.
-  leyenda.hidden = foco != null;
   if (foco) {
     $("mapa").setAttribute("aria-label", `Incidentes cerca de ${foco.nombre}`);
     marco.titulo.textContent = `Incidentes en ${foco.nombre}`;
@@ -347,7 +340,6 @@ function render(r: Resultado) {
   } else {
     $("mapa").setAttribute("aria-label", "Incidentes abiertos en la ciudad");
     marco.titulo.textContent = alertas.length ? `Incidentes abiertos · ${alertas.length === 1 ? "1 comuna" : `${alertas.length} comunas`} en alerta` : "Incidentes abiertos en la ciudad";
-    leyendaGravedad(leyenda, r.por_gravedad);
     listaCiudad(r);
   }
   if (!mapa) crearMapa();
