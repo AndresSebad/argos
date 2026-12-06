@@ -68,6 +68,9 @@ jobs:
           rm backend/orchestrator/.env backend/ingest/.env
 
       - name: Deploy
+        env:
+          # La web lo incrusta al compilar (Next NEXT_PUBLIC_*). Sin el secret, la sala muestra un aviso en vez del mapa
+          NEXT_PUBLIC_MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
         run: |
           if [[ "${{ inputs.environment }}" == "production" ]]; then
             make deploy

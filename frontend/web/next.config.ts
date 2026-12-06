@@ -5,6 +5,8 @@ const API_URL = process.env.API_URL ?? "http://localhost:8080";
 
 export default function nextConfig(phase: string): NextConfig {
   return {
+    // La sala ocupa toda la pantalla: el indicador de dev tapa la línea de tiempo
+    devIndicators: false,
     turbopack: {
       rules: {
         "*.css": {

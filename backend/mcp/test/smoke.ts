@@ -100,6 +100,8 @@ check(vivo.simulado === true && vivo.total === vivo.incidentes.length && vivo.to
 const otraVez = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
 check(otraVez.incidentes[0]?.id === vivo.incidentes[0]?.id, "los incidentes simulados son estables entre llamadas");
 const recursoVivo = await rpc("resources/read", { uri: URI_INCIDENTES });
+const viejo = await rpc("resources/read", { uri: "ui://leystop/incidentes.html" });
+check(viejo.contents?.[0]?.text === recursoVivo.contents[0].text, "la URI anterior (sin huella) sigue sirviendo el panel");
 check(/content="pk\./.test(recursoVivo.contents[0].text), `recurso incidentes: ${recursoVivo.contents[0].text.length} bytes`);
 
 const daño = await llamar("dano_esperado", { comuna: "Las Condes" });

@@ -91,11 +91,16 @@ export class Datos {
   }
 
   /** Conteos y ejemplos de la tabla `hechos` (la escribe ingest), sin datos personales. */
-  async hechosRecientes(dias: number, comuna?: string) {
+  /**
+   * Resumen acotado de la tabla `hechos`: la respuesta llega entera al contexto del agente, así
+   * que se limita a `limite` grupos y `ejemplos` por grupo (sin filtro eran 240 a 440 KB).
+   */
+  async hechosRecientes(dias: number, comuna?: string, limite = 15, nEjemplos = 1) {
+    const vacio = { grupos_totales: 0, publicaciones_totales: 0, por_comuna: [], hechos: [] };
     const existe = await this.db
       .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hechos'")
       .first();
-    if (!existe) return [];
+    if (!existe) return vacio;
     const desde = new Date(Date.now() - dias * 86_400_000).toISOString().slice(0, 10);
     const filtro = comuna ? "AND comuna_busqueda LIKE ?" : "";
     const { results } = await this.db
@@ -103,7 +108,7 @@ export class Datos {
         `SELECT comuna, tipo, fuente, COUNT(DISTINCT item_id) AS publicaciones,
                 MAX(gravedad) AS gravedad_maxima, MAX(substr(fecha, 1, 10)) AS ultima_fecha
          FROM hechos WHERE substr(fecha, 1, 10) >= ? ${filtro}
-         GROUP BY comuna, tipo, fuente ORDER BY gravedad_maxima DESC, publicaciones DESC LIMIT 200`,
+         GROUP BY comuna, tipo, fuente ORDER BY gravedad_maxima DESC, publicaciones DESC LIMIT 500`,
       )
       .bind(desde, ...(comuna ? [`%${normalizar(comuna)}%`] : []))
       .all<{
@@ -155,10 +160,10 @@ export class Datos {
     for (const f of filas) {
       const clave = `${f.comuna}|${f.tipo}|${f.fuente}`;
       const lista = ejemplos.get(clave) ?? [];
-      if (lista.length < 3) {
+      if (lista.length < nEjemplos) {
         lista.push({
           titulo: f.titulo,
-          texto: f.texto,
+          texto: f.texto && f.texto.length > 250 ? `${f.texto.slice(0, 249)}…` : f.texto,
           url: f.url,
           fecha: f.fecha,
           ubicacion:
@@ -169,7 +174,19 @@ export class Datos {
       }
       ejemplos.set(clave, lista);
     }
-    return results.map((r) => ({ ...r, ejemplos: ejemplos.get(`${r.comuna}|${r.tipo}|${r.fuente}`) ?? [] }));
+    const porComuna = new Map<string, number>();
+    for (const r of results) porComuna.set(r.comuna, (porComuna.get(r.comuna) ?? 0) + r.publicaciones);
+    return {
+      grupos_totales: results.length,
+      publicaciones_totales: [...porComuna.values()].reduce((a, b) => a + b, 0),
+      por_comuna: [...porComuna.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 15)
+        .map(([nombre, publicaciones]) => ({ comuna: nombre, publicaciones })),
+      hechos: results
+        .slice(0, limite)
+        .map((r) => ({ ...r, ejemplos: ejemplos.get(`${r.comuna}|${r.tipo}|${r.fuente}`) ?? [] })),
+    };
   }
 
   async delitos(): Promise<string[]> {

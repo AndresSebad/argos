@@ -401,7 +401,9 @@ export function crearServidor(env: Env): McpServer {
       description:
         "Cuántas publicaciones recientes (fuentes web y redes sociales) mencionan cada tipo de " +
         "hecho por comuna. No son delitos confirmados ni cifras oficiales: no sumarlas con Ley " +
-        "STOP. Trae conteos y hasta 3 ejemplos por grupo (título sin datos personales; enlace " +
+        "STOP. Devuelve un resumen acotado: los grupos (comuna × tipo × fuente) más relevantes, " +
+        "`por_comuna` con las 15 comunas con más publicaciones y `grupos_totales` para saber si " +
+        "hay más (pide una comuna o sube `limite`). Cada grupo trae ejemplos (título sin datos personales; enlace " +
         "solo en prensa y fuentes oficiales). Cita la fuente de cada ejemplo. Cada ejemplo puede " +
           "traer `ubicacion` (lat/lon redondeados a ~100 m y `precision`: fuente, esquina, " +
           "calle, sector, hito o comuna). Con precision \"comuna\" el punto es solo el centro " +
@@ -409,16 +411,27 @@ export function crearServidor(env: Env): McpServer {
       inputSchema: {
         comuna: z.string().optional().describe('Nombre o parte, por ejemplo "condes".'),
         dias: z.number().int().min(1).max(90).optional().describe("Días hacia atrás (default 7)."),
+        limite: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe("Máximo de grupos a devolver (default 15)."),
+        ejemplos: z
+          .number()
+          .int()
+          .min(0)
+          .max(5)
+          .optional()
+          .describe("Ejemplos por grupo (default 1; 0 para solo conteos)."),
       },
       annotations: SOLO_LECTURA,
     },
-    seguro(async (args: { comuna?: string; dias?: number }) => {
+    seguro(async (args: { comuna?: string; dias?: number; limite?: number; ejemplos?: number }) => {
       const dias = args.dias ?? 7;
-      return {
-        dias,
-        hechos: await datos.hechosRecientes(dias, args.comuna),
-        fuente: FUENTE_HECHOS,
-      };
+      const resumen = await datos.hechosRecientes(dias, args.comuna, args.limite, args.ejemplos);
+      return { dias, ...resumen, fuente: FUENTE_HECHOS };
     }),
   );
 
@@ -927,40 +940,26 @@ export function crearServidor(env: Env): McpServer {
     }),
   );
 
-  registerAppResource(
-    server,
-    "Incidentes en vivo (simulados)",
-    INCIDENTES_URI,
-    { description: "Mapa 3D con incidentes simulados en vivo", mimeType: RESOURCE_MIME_TYPE },
-    async () => ({
+  // Cada panel se publica en su URI con huella y, además, en la URI anterior sin huella: un host
+  // que guardó la lista de tools vieja sigue pidiendo esa y no debe recibir "Resource not found".
+  const panel = (nombre: string, uri: string, descripcion: string, html: string) => {
+    const leer = async (u: URL) => ({
       contents: [
         {
-          uri: INCIDENTES_URI,
-          mimeType: RESOURCE_MIME_TYPE,
-          text: incidentesHtml.replace("__MAPBOX_TOKEN__", env.MAPBOX_TOKEN ?? ""),
-          _meta: { ui: { csp: MAPBOX_CSP } },
-        },
-      ],
-    }),
-  );
-
-  registerAppResource(
-    server,
-    "Mapa semáforo Ley STOP",
-    MAPA_URI,
-    { description: "Mapa de comunas coloreado por variación de casos", mimeType: RESOURCE_MIME_TYPE },
-    async () => ({
-      contents: [
-        {
-          uri: MAPA_URI,
+          uri: u.href,
           mimeType: RESOURCE_MIME_TYPE,
           // El token público de Mapbox (pk.*) se inyecta acá para no pasarlo por el modelo.
-          text: mapaHtml.replace("__MAPBOX_TOKEN__", env.MAPBOX_TOKEN ?? ""),
+          text: html.replace("__MAPBOX_TOKEN__", env.MAPBOX_TOKEN ?? ""),
           _meta: { ui: { csp: MAPBOX_CSP } },
         },
       ],
-    }),
-  );
+    });
+    registerAppResource(server, nombre, uri, { description: descripcion, mimeType: RESOURCE_MIME_TYPE }, leer);
+    const anterior = uri.replace(/-[0-9a-f]{8}\.html$/, ".html");
+    registerAppResource(server, `${nombre} (URI anterior)`, anterior, { description: `${descripcion}. Alias de ${uri}.`, mimeType: RESOURCE_MIME_TYPE }, leer);
+  };
+  panel("Incidentes en vivo (simulados)", INCIDENTES_URI, "Mapa 3D con incidentes simulados en vivo", incidentesHtml);
+  panel("Mapa semáforo Ley STOP", MAPA_URI, "Mapa de comunas coloreado por variación de casos", mapaHtml);
 
   return server;
 }

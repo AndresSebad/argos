@@ -1,10 +1,5 @@
-import { HealthStatus } from "@/components/health-status";
+import { Sala } from "@/components/sala/sala";
 
 export default function Home() {
-  return (
-    <main className="mx-auto max-w-md p-8 font-mono">
-      <h1 className="text-xl font-bold">Estado del backend</h1>
-      <HealthStatus />
-    </main>
-  );
+  return <Sala />;
 }
