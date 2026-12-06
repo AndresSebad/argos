@@ -26,6 +26,9 @@ export interface Incidente {
   distancia_m?: number;
 }
 
+/** Denuncia real recibida por teléfono (no simulada): se marca distinto en el mapa y en las listas. */
+export const esLlamada = (i: Pick<Incidente, "reportado_por">) => i.reportado_por === "Llamada a la central";
+
 export const ESTADOS = { nuevo: "Nuevo", en_atencion: "En atención", cerrado: "Cerrado" } as const;
 
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -121,12 +124,18 @@ function popup(i: Incidente): mapboxgl.Popup {
   const l2 = document.createElement("div");
   l2.textContent = `Gravedad ${NOMBRE_GRAVEDAD[i.gravedad].toLowerCase()} · ${i.reportado_por}`;
   cont.append(t, l1, l2);
+  if (esLlamada(i)) {
+    const real = document.createElement("div");
+    real.className = "popup-llamada";
+    real.textContent = "📞 Denuncia real por teléfono";
+    cont.prepend(real);
+  }
   // La clase con la gravedad deja a cada tarjeta marcar el título (punto de color en la del lugar).
   return new mapboxgl.Popup({ offset: 12, closeButton: false, className: `popup-${i.gravedad}` }).setDOMContent(cont);
 }
 
 const claseMarcador = (i: Incidente) =>
-  `marcador ${i.gravedad}${i.estado === "nuevo" ? " nuevo" : ""}${i.estado === "cerrado" ? " cerrado" : ""}`;
+  `marcador ${i.gravedad}${i.estado === "nuevo" ? " nuevo" : ""}${i.estado === "cerrado" ? " cerrado" : ""}${esLlamada(i) ? " llamada" : ""}`;
 
 /** Marcadores HTML de incidentes: agrega los nuevos, actualiza los que siguen y quita los que salieron. */
 // Mapbox pone sus propias clases en el elemento del marcador: nuestras clases van en un hijo.
@@ -153,8 +162,10 @@ export class Marcadores {
       const caja = document.createElement("div");
       const el = document.createElement("div");
       el.className = claseMarcador(i) + (this.primera ? "" : " llegando");
-      el.setAttribute("aria-label", `${i.tipo}, ${i.comuna}`);
+      el.setAttribute("aria-label", `${esLlamada(i) ? "Llamada: " : ""}${i.tipo}, ${i.comuna}`);
       caja.append(el);
+      // Las llamadas reales encima de los simulados.
+      if (esLlamada(i)) caja.style.zIndex = "2";
       const marker = new mapboxgl.Marker({ element: caja }).setLngLat([i.lng, i.lat]).setPopup(popup(i)).addTo(this.mapa);
       this.porId.set(i.id, { marker, el });
     }
