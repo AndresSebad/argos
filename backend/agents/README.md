@@ -234,7 +234,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/agentes/especialista.ts`, `src/especialistas/**` | Especialistas (LLM con salida JSON y reglas de respaldo) |
 | `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con hack-mcp (rutas, zona, intercepción, D19, D20, D26) |
 | `src/agentes/central.ts`, `src/copiloto/**` | Central y copiloto de voz |
-| `src/mundo/**` | Mundo vivo: flota simulada en ronda por su sector y misiones (#37) |
+| `src/mundo/**`, `data/planes/**`, `scripts/grabar-plan.ts` | Mundo vivo: flota simulada en ronda por el sector del plan del turno y misiones (#37, #30) |
 | `src/agentes/replay.ts`, `src/replay/**`, `data/escenarios/**`, `data/cache/**`, `scripts/grabar-cache.ts` | Replay y caché empaquetada |
 | `migrations/**` | Tablas propias en D1 |
 | `src/voz/**`, `src/agentes/mundo.ts`, `src/criminal/**` | Crimen por llamada (D29) y criminal simulado (D30) |
@@ -264,7 +264,16 @@ En el storage del CentralAgent quedan solo los eventos: la misión confirmada (i
 Un móvil sale de la ronda solo con la confirmación del operador: al confirmar una propuesta
 `unidad.despachar` o `ruta.cortar` sobre él, o con la ruta de despacho, que exige `operador`.
 
-Los sectores están fijos en `FLOTA` hasta que exista el plan de despliegue por turno (#30).
+**Sectores del plan del turno (#30).** El sector de cada móvil sale del plan de despliegue
+(`src/mundo/plan.ts`, `posicionesIniciales`). El plan es la salida de `plan_despliegue` de
+hack-mcp, grabada con período fijo en `data/planes/las-condes-vitacura.json`
+(`bun scripts/grabar-plan.ts`): la demo no cambia con la próxima semana de Ley STOP. Aquí no se
+recalcula el plan: solo se lee. Regla: Carabineros reparte sus móviles entre comunas (nivel
+comuna); en cada comuna, los móviles municipales y los de Carabineros toman las unidades
+vecinales con personas, de mayor a menor daño. La ronda pasa por los tres nodos de la red de la
+comuna más cercanos al centro de la unidad vecinal. Cada sector cita la fuente y el período
+(`Carabineros de Chile (Ley STOP), semanas 47 a 48/2026`). Sin plan para su comuna (Lo
+Barnechea, Providencia), el móvil queda con su sector fijo de `FLOTA`.
 Los móviles corren también en modo replay: sus IDs (`lc-r1`, `cb-r2`…) no chocan con los de
 los escenarios, pero su posición sigue la hora real, no la simulada. En un incidente del
 replay, una posición más de 1 h adelante de su bitácora se anota a la hora del escenario: así el
