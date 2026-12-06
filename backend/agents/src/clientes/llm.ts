@@ -73,6 +73,8 @@ export interface ResultadoLLM<T> {
   tokens: number;
   /** Por qué se usó el fallback, si se usó. */
   error: string | null;
+  /** Clave de caché de la entrada ("<servicio>/<sha256>"). Sirve para registrar fixtures. */
+  clave: string;
 }
 
 // ─── Chat crudo ──────────────────────────────────────────────────────────────
@@ -118,15 +120,16 @@ export async function chatConCache(
   env: EnvLLM,
   mensajes: MensajeChat[],
   opciones: OpcionesChat = {},
-): Promise<{ respuesta: RespuestaChat | null; origen: OrigenRespuesta }> {
+  empaquetada?: Readonly<Record<string, unknown>>,
+): Promise<{ respuesta: RespuestaChat | null; origen: OrigenRespuesta; clave: string }> {
   const { fetch: _f, razonamiento: _r, ...resto } = opciones;
   const r = await conCache<RespuestaChat | null>(env, {
     servicio: "llm",
     entrada: { modelo: env.LLM_MODEL ?? "", mensajes, ...resto },
     llamar: () => chat(env, mensajes, opciones),
     fallback: () => null,
-  });
-  return { respuesta: r.valor, origen: r.origen };
+  }, empaquetada);
+  return { respuesta: r.valor, origen: r.origen, clave: r.clave };
 }
 
 // ─── JSON validado ───────────────────────────────────────────────────────────
@@ -143,6 +146,8 @@ export interface OpcionesJson<T> {
   presupuesto?: Presupuesto;
   max_tokens?: number;
   opciones?: Omit<OpcionesChat, "json" | "max_tokens">;
+  /** Caché empaquetada para pruebas (por defecto: la del paquete). */
+  empaquetada?: Readonly<Record<string, unknown>>;
 }
 
 /** Pide una salida JSON que cumpla `esquema`. Reintenta una vez si no es válida. */
@@ -154,12 +159,14 @@ export async function pedirJson<T>(env: EnvLLM, op: OpcionesJson<T>): Promise<Re
     ...(op.historial ?? []),
     { role: "user", content: op.usuario },
   ];
+  let clave = "";
   const resultado = (valor: T, origen: OrigenRespuesta, error: string | null): ResultadoLLM<T> => ({
     valor,
     origen,
     turnos: presupuesto.turnos - inicio.turnos,
     tokens: presupuesto.tokens - inicio.tokens,
     error,
+    clave,
   });
 
   let ultimoError = "Sin respuesta del LLM";
@@ -167,11 +174,12 @@ export async function pedirJson<T>(env: EnvLLM, op: OpcionesJson<T>): Promise<Re
     const agotado = presupuesto.agotado();
     if (agotado) return resultado(op.fallback(), "fallback", agotado);
 
-    const { respuesta, origen } = await chatConCache(env, mensajes, {
+    const { respuesta, origen, clave: claveLlamada } = await chatConCache(env, mensajes, {
       ...op.opciones,
       json: true,
       max_tokens: op.max_tokens,
-    });
+    }, op.empaquetada);
+    clave = claveLlamada;
     if (!respuesta) return resultado(op.fallback(), "fallback", ultimoError);
     presupuesto.registrar(respuesta);
 
@@ -250,12 +258,14 @@ export async function bucleHerramientas<T>(env: EnvLLM, op: OpcionesBucle<T>): P
     },
     { role: "user", content: op.usuario },
   ];
+  let clave = "";
   const terminar = (valor: T, origen: OrigenRespuesta, error: string | null): ResultadoBucle<T> => ({
     valor,
     origen,
     turnos: presupuesto.turnos - inicio.turnos,
     tokens: presupuesto.tokens - inicio.tokens,
     error,
+    clave,
     pasos,
   });
 
@@ -265,8 +275,9 @@ export async function bucleHerramientas<T>(env: EnvLLM, op: OpcionesBucle<T>): P
     const agotado = presupuesto.agotado();
     if (agotado) return terminar(op.fallback(), "fallback", agotado);
 
-    const { respuesta, origen } = await chatConCache(env, mensajes, { json: true });
+    const { respuesta, origen, clave: claveLlamada } = await chatConCache(env, mensajes, { json: true });
     if (!respuesta) return terminar(op.fallback(), "fallback", "Sin respuesta del LLM");
+    clave = claveLlamada;
     if (origen === "cache") origenFinal = "cache";
     presupuesto.registrar(respuesta);
     mensajes.push({ role: "assistant", content: respuesta.texto });
