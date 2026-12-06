@@ -241,16 +241,20 @@ export interface EntradaRevision {
 /**
  * Revisa el auto a la hora `t_ms`:
  * - avistamiento: un móvil a ≤ radio_avistamiento_m;
- * - atrapado: un móvil con misión confirmada está sobre la ruta (≤ radio_atrapado_m) en un
- *   punto al que el auto todavía no llega, o junto al auto;
+ * - atrapado: el auto llega al punto donde espera un móvil con misión confirmada. El móvil ya
+ *   llegó a su destino (fase "atencion"), ese destino está sobre la ruta del auto
+ *   (≤ radio_atrapado_m) y el móvil llegó antes que el auto. No basta con que el móvil esté
+ *   sobre la ruta mientras va: tiene que estar en su punto, como se ve en el mapa;
  * - escapado: el auto terminó la ruta o salió del radio de escape.
+ *
+ * La captura se mide en metros sobre la ruta, no por cercanía en una revisión: aunque el auto
+ * pase entre dos revisiones (revision_s), la captura no se pierde.
  */
 export function revisarCriminal(e: EntradaRevision, p: ParametrosCriminal = CONFIG.criminal): RevisionCriminal {
   const posicion = posicionCriminal(e.huida.linea, e.inicio_ms, p.velocidad_auto_kmh, e.t_ms);
   const antes = new Set(e.cerca_antes);
   const cerca: string[] = [];
   const nuevos: RevisionCriminal["nuevos_avistamientos"] = [];
-  let final: FinalCriminal | null = null;
 
   for (const u of [...e.unidades].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const pu: Coordenada = [u.lon, u.lat];
@@ -259,30 +263,46 @@ export function revisarCriminal(e: EntradaRevision, p: ParametrosCriminal = CONF
       cerca.push(u.id);
       if (!antes.has(u.id)) nuevos.push({ unidad: u, distancia_m: Math.round(d) });
     }
-    if (!final && e.con_mision.has(u.id)) {
-      const enRuta = proyectar(e.huida.linea, pu);
-      const delante = enRuta.distancia <= p.radio_atrapado_m && enRuta.metros >= posicion.recorrido_m;
-      if (delante || d <= p.radio_atrapado_m) {
-        final = {
-          resultado: "atrapado",
-          unidad: u.id,
-          central: u.central,
-          texto: `Simulado: el móvil ${u.id} llegó a la ruta del auto antes que él. El auto quedó atrapado.`,
-        };
-      }
-    }
   }
-
+  let final: FinalCriminal | null = captura(e, posicion, p);
   if (!final) {
     const lejos = distanciaM(e.huida.linea[0], posicion.punto) > p.radio_escape_m;
     if (posicion.terminada || lejos) {
       final = {
         resultado: "escapado",
         texto: posicion.terminada
-          ? "Simulado: el auto llegó al final de su ruta sin que un móvil lo alcanzara. Escapó."
-          : "Simulado: el auto salió del radio de búsqueda. Escapó.",
+          ? "El auto llegó al final de su ruta sin que un móvil lo alcanzara. Escapó."
+          : "El auto salió del radio de búsqueda. Escapó.",
       };
     }
   }
   return { posicion, nuevos_avistamientos: nuevos, cerca, final };
+}
+
+/**
+ * El móvil que atrapa al auto a la hora de la revisión, o null. De los que esperan en su punto,
+ * gana el primero que el auto alcanza en su ruta (empate: el ID menor).
+ */
+function captura(e: EntradaRevision, posicion: PosicionCriminal, p: ParametrosCriminal): FinalCriminal | null {
+  let mejor: { u: Unidad; metros: number } | null = null;
+  for (const u of e.unidades) {
+    if (!e.con_mision.has(u.id) || u.mision?.fase !== "atencion") continue;
+    const enRuta = proyectar(e.huida.linea, [u.lon, u.lat]);
+    if (enRuta.distancia > p.radio_atrapado_m) continue;
+    // Llegó antes que el auto: a la hora de su llegada, el auto no había pasado su punto.
+    const llega_ms = Date.parse(u.mision.llega_en);
+    const autoAlLlegar = Number.isFinite(llega_ms) ? posicionCriminal(e.huida.linea, e.inicio_ms, p.velocidad_auto_kmh, llega_ms).recorrido_m : Infinity;
+    if (autoAlLlegar > enRuta.metros) continue;
+    // El auto ya llegó a su punto.
+    if (posicion.recorrido_m < enRuta.metros - p.radio_atrapado_m) continue;
+    if (!mejor || enRuta.metros < mejor.metros || (enRuta.metros === mejor.metros && u.id < mejor.u.id)) mejor = { u, metros: enRuta.metros };
+  }
+  if (!mejor) return null;
+  const { u } = mejor;
+  return {
+    resultado: "atrapado",
+    unidad: u.id,
+    central: u.central,
+    texto: `El auto llegó al punto donde esperaba el móvil ${u.id} y quedó atrapado.`,
+  };
 }

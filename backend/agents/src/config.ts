@@ -454,7 +454,7 @@ export const CONFIG = {
     prob_cambio_en_cruce: 0.1,
     /** Un móvil a esta distancia o menos del auto lo ve: emite una señal "terreno". */
     radio_avistamiento_m: 150,
-    /** Un móvil con misión confirmada a esta distancia o menos de la ruta, delante del auto, lo atrapa. */
+    /** Un móvil con misión confirmada que espera en su punto a esta distancia o menos de la ruta lo atrapa cuando el auto llega. */
     radio_atrapado_m: 80,
     /** Más lejos que esto del origen, el auto escapó. */
     radio_escape_m: 8000,

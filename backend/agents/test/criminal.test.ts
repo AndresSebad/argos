@@ -115,7 +115,7 @@ describe("sorteo del criminal (D30)", () => {
 describe("revisión del criminal", () => {
   const h = (): HuidaCriminal => trazarHuida(rutas, 11)!;
 
-  it("un móvil a < 150 m lo ve una vez; uno con misión delante en la ruta lo atrapa", () => {
+  it("un móvil a < 150 m lo ve una vez", () => {
     const huida = h();
     const t = T0 + 30_000;
     const p = posicionCriminal(huida.linea, T0, 40, t).punto;
@@ -125,17 +125,44 @@ describe("revisión del criminal", () => {
     expect(r1.final).toBeNull();
     const r2 = revisarCriminal({ huida, inicio_ms: T0, t_ms: t, unidades: [vecino], cerca_antes: r1.cerca, con_mision: new Set() });
     expect(r2.nuevos_avistamientos).toEqual([]);
+  });
 
-    const delante = posicionCriminal(huida.linea, T0, 40, t + 120_000).punto;
-    const r3 = revisarCriminal({
-      huida,
-      inicio_ms: T0,
-      t_ms: t,
-      unidades: [unidad("cb-r1", delante[0], delante[1], { estado: "en_ruta" })],
-      cerca_antes: [],
-      con_mision: new Set(["cb-r1"]),
+  // El punto de corte: donde pasa el auto 2 min después de T0 + 30 s.
+  const corte = (huida: HuidaCriminal) => posicionCriminal(huida.linea, T0, 40, T0 + 150_000).punto;
+  const enPunto = (huida: HuidaCriminal, llega_ms: number, fase: "ida" | "atencion" = "atencion") => {
+    const c = corte(huida);
+    return unidad("cb-r1", c[0], c[1], {
+      estado: "en_ruta",
+      mundo_vivo: true,
+      mision: { incidente_id: "inc", fase, destino: { lat: c[1], lon: c[0] }, ruta: [], llega_en: new Date(llega_ms).toISOString() },
     });
-    expect(r3.final?.resultado).toBe("atrapado");
+  };
+  const revisar = (huida: HuidaCriminal, t_ms: number, u: Unidad) =>
+    revisarCriminal({ huida, inicio_ms: T0, t_ms, unidades: [u], cerca_antes: [], con_mision: new Set([u.id]) });
+
+  it("una patrulla sobre la ruta que todavía va a su punto no atrapa en el acto", () => {
+    const huida = h();
+    expect(revisar(huida, T0 + 30_000, enPunto(huida, T0 + 60_000, "ida")).final).toBeNull();
+  });
+
+  it("la patrulla en su punto atrapa solo cuando el auto llega a ese punto", () => {
+    const huida = h();
+    const u = enPunto(huida, T0 + 40_000);
+    // Ya llegó, pero el auto todavía no pasa por su punto: la persecución sigue.
+    expect(revisar(huida, T0 + 60_000, u).final).toBeNull();
+    const r = revisar(huida, T0 + 150_000, u);
+    expect(r.final).toMatchObject({ resultado: "atrapado", unidad: "cb-r1", central: "municipal-13114" });
+    expect(r.final?.texto).not.toMatch(/simulad/i);
+  });
+
+  it("la captura no se pierde si el auto pasa el punto entre dos revisiones", () => {
+    const huida = h();
+    expect(revisar(huida, T0 + 180_000, enPunto(huida, T0 + 40_000)).final?.resultado).toBe("atrapado");
+  });
+
+  it("una patrulla que llega después de que el auto pasó no lo atrapa", () => {
+    const huida = h();
+    expect(revisar(huida, T0 + 200_000, enPunto(huida, T0 + 170_000)).final).toBeNull();
   });
 
   it("escapa si termina la ruta sin que lo alcancen", () => {
