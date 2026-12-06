@@ -44,6 +44,7 @@ body { margin: 0; color: var(--tx); }
   border-left: var(--linea-fina); display: flex; flex-direction: column;
   scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.25) transparent;
 }
+.panel > * { flex-shrink: 0; }
 
 /* ── Llamada entrante: el pie del MCP, abajo a la izquierda del mapa ─── */
 .llamada-entrante {
@@ -57,9 +58,12 @@ body { margin: 0; color: var(--tx); }
 .llamada-entrante .icono-bloque svg { width: 20px; height: 20px; }
 .llamada-entrante .que { padding: 8px 12px 10px; display: grid; gap: 2px; min-width: 0; }
 .llamada-entrante .rotulo { font: 500 10.5px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--critica); }
-.llamada-entrante .que b { font-size: 14px; font-weight: 500; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.llamada-entrante .que b { font-size: 14px; font-weight: 500; color: #fff; line-height: 1.2; }
 .llamada-entrante .que .arma { color: var(--red); }
-.llamada-entrante .donde { font-size: 12px; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.llamada-entrante .donde {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere; font-size: 12px; line-height: 1.25; color: var(--tx2);
+}
 .llamada-entrante .cuando { align-self: center; padding: 0 12px; font-size: 12.5px; color: #fff; }
 .llamada-entrante .abrir {
   all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; padding: 0 14px;
