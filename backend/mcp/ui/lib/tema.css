@@ -274,6 +274,13 @@ div.fila { cursor: default; }
 .marco .popup-critica strong::before { background: var(--critica); }
 .marco .popup-alta strong::before { background: var(--alta); }
 .marco .popup-media strong::before { background: var(--media); }
+/* Título con el origen: cuadrado del color de la gravedad con el ícono en negro (sin punto). */
+.marco .popup-con-tipo strong::before { display: none; }
+.marco .popup-tipo { display: grid; place-items: center; width: 18px; height: 18px; flex: none; background: var(--baja); color: #000; }
+.marco .popup-tipo svg { width: 11px; height: 11px; }
+.marco .popup-critica .popup-tipo { background: var(--critica); }
+.marco .popup-alta .popup-tipo { background: var(--alta); }
+.marco .popup-media .popup-tipo { background: var(--media); }
 .marco .popup-etiqueta { display: flex; align-items: center; gap: 6px; color: var(--tx2); margin-bottom: 2px; }
 
 /* Pin del lugar: una cruz blanca, recta, con un filo negro para leerse sobre cualquier fondo. */

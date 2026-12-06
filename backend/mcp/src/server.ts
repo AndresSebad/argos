@@ -1449,7 +1449,9 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "mirar primero. Para un lugar concreto usa mostrar_incidentes con `lugar`; para el caso " +
         "en curso, estado_caso. Solo muestra las denuncias REALES recibidas por teléfono en la " +
         "central (reportado_por \"Llamada a la central\"): no hay incidentes simulados. Si no hubo " +
-        "llamadas en la ventana, dilo así. No incluye lo que no se llamó. No despacha a nadie.",
+        "llamadas en la ventana, dilo así. No incluye lo que no se llamó. El mapa muestra además los " +
+        `reportes de vecinos en SoSafe de las últimas ${HORAS_SOSAFE} h (\`sosafe\`, sin verificar): no ` +
+        "cuentan en la gravedad ni en las alertas. No despacha a nadie.",
       inputSchema: {
         minutos: z
           .number()
@@ -1466,7 +1468,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     seguro(async (args: { minutos?: number }) => {
       const minutos = args.minutos ?? 60;
       const ahora = Date.now();
-      const llamadas = await llamadasEnMapa(ahora - minutos * 60_000);
+      const [llamadas, reportes] = await Promise.all([llamadasEnMapa(ahora - minutos * 60_000), leerSosafe(env.SOSAFE, HORAS_SOSAFE)]);
       const incidentes = llamadas;
       const abiertos = incidentes.filter((i) => i.estado !== "cerrado");
       return {
@@ -1484,6 +1486,18 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         incidentes,
         fuente: FUENTE_LLAMADAS,
         nota_llamadas: NOTA_LLAMADAS,
+        // SoSafe: otra fuente, sin verificar. Va al mapa con su marcador; no entra en los conteos.
+        sosafe: {
+          fuente: FUENTE_SOSAFE,
+          horas: HORAS_SOSAFE,
+          en_el_mapa: reportes.length,
+          por_tipo: contarPor(reportes.map((r) => r.tipo)),
+          recientes: reportes.slice(0, 8).map(reporteParaAgente),
+          limite:
+            "Reportes de vecinos en la app SoSafe, sin verificar: no son denuncias ni delitos confirmados y " +
+            "no se suman a las llamadas. Para uno puntual o más reportes, usa reportes_sosafe.",
+        },
+        sosafe_en_mapa: reportes,
       };
     }),
   );
