@@ -7,9 +7,11 @@ const URL_MCP = params.get("mcp") ?? "http://localhost:8788/mcp";
 const DELITO = params.get("delito") ?? undefined;
 // ?lugar=Dublé Almeyda con Pedro de Valdivia abre el mapa en vivo centrado en ese lugar.
 const LUGAR = params.get("lugar") ?? undefined;
-// ?panel=incidentes (o ?lugar=...) abre el mapa en vivo (simulado); por defecto, el semáforo.
+// ?panel=incidentes (o ?lugar=...) abre el mapa en vivo (simulado); ?panel=replay, el caso de
+// demo de la fase durante (Las Condes → Vitacura); por defecto, el semáforo.
+const REPLAY = params.get("panel") === "replay";
 const EN_VIVO = params.get("panel") === "incidentes" || LUGAR != null;
-const TOOL = EN_VIVO ? "mostrar_incidentes" : "mostrar_mapa";
+const TOOL = REPLAY ? "replay_incidente" : EN_VIVO ? "mostrar_incidentes" : "mostrar_mapa";
 let id = 0;
 
 const registro = document.getElementById("registro")!;
@@ -35,8 +37,10 @@ async function rpc(method: string, p?: unknown): Promise<any> {
   return json.result;
 }
 
-const argumentos = EN_VIVO ? (LUGAR ? { lugar: LUGAR } : {}) : DELITO ? { delito: DELITO } : {};
-const pedido = LUGAR
+const argumentos = REPLAY ? {} : EN_VIVO ? (LUGAR ? { lugar: LUGAR } : {}) : DELITO ? { delito: DELITO } : {};
+const pedido = REPLAY
+  ? "reproduce el incidente de demo"
+  : LUGAR
   ? `¿qué delitos hay en ${LUGAR}?`
   : EN_VIVO
     ? "muéstrame los incidentes en vivo"

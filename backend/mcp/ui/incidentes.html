@@ -19,6 +19,7 @@
           </h1>
           <p id="subtitulo" class="secundario">Esperando datos…</p>
         </div>
+        <button id="avanzar" class="avanzar" type="button" hidden>Siguiente evento ›</button>
       </header>
 
       <div class="lienzo">
@@ -27,6 +28,12 @@
           <li><span class="punto alta"></span>Alta <span id="n-alta" class="secundario">0</span></li>
           <li><span class="punto media"></span>Media <span id="n-media" class="secundario">0</span></li>
           <li><span class="punto baja"></span>Baja <span id="n-baja" class="secundario">0</span></li>
+        </ul>
+        <ul id="leyenda-replay" class="leyenda leyenda-replay" hidden>
+          <li><span class="cuadro" style="--fuerza: #0f8b8d"></span>Seg. Ciudadana Las Condes</li>
+          <li><span class="cuadro" style="--fuerza: #7c5cff"></span>Seg. Ciudadana Vitacura</li>
+          <li><span class="cuadro" style="--fuerza: #2e7d32"></span>Carabineros</li>
+          <li><span class="trazo"></span>Ruta recorrida · <span class="trazo prevista"></span>prevista</li>
         </ul>
         <section class="feed" aria-labelledby="titulo-feed">
           <h2 id="titulo-feed">Últimos reportes</h2>

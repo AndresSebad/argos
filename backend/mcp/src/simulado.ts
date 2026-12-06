@@ -3,6 +3,8 @@
 // así varias llamadas seguidas devuelven lo mismo y el panel puede consultar "lo nuevo desde X".
 // Reemplazar por la fuente real cuando exista; el contrato de salida debería mantenerse.
 
+import { capitalizar, distanciaM as distancia } from "./geo";
+
 export const FUENTE_SIMULADA = {
   nombre: "Datos simulados para demo",
   nota:
@@ -101,9 +103,7 @@ function estadoPorEdad(edadMin: number, gravedad: Gravedad): EstadoIncidente {
 }
 
 function distanciaM(a: { lng: number; lat: number }, b: { lng: number; lat: number }): number {
-  const dx = (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
-  const dy = (a.lat - b.lat) * 110_574;
-  return Math.round(Math.hypot(dx, dy));
+  return Math.round(distancia(a, b));
 }
 
 /**
@@ -184,7 +184,3 @@ export function incidentesSimulados(opciones: {
     .sort((a, b) => b.reportado_en.localeCompare(a.reportado_en));
 }
 
-/** "ÑUÑOA" -> "Ñuñoa" (los nombres de comuna de D1 vienen en mayúsculas). */
-function capitalizar(texto: string): string {
-  return texto.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (l) => l.toUpperCase());
-}

@@ -93,8 +93,10 @@ X, Y, A y B salen de la corrida real con los datos de sectores de la demo (ver p
 - [ ] **Datos de sectores de Las Condes para la demo.** Ideal: los del municipio. Si no, unos
       simulados que se presenten como simulados. Con ellos se calculan X, Y, A y B.
 - [x] **Tools de la fase durante:** `replay_incidente`, `proponer_respuesta` y `enviar_alerta`
-      (con confirmación), escenario simulado. Con el caso de la demo predicen el cruce a
-      Vitacura a las 21:09 y Carabineros llega a Vespucio antes que el auto.
+      (con confirmación), escenario simulado. `replay_incidente` abre el mapa 3D con la ruta,
+      el límite comunal y las unidades, y un botón para avanzar. Con el caso de la demo se
+      predice el cruce a Vitacura a las 21:09 y Carabineros llega a cortar la ruta en Kennedy
+      con Alonso de Córdova antes que el auto.
 - [ ] **Alerta que de verdad llega a otra central:** hoy `enviar_alerta` no guarda nada.
       Para la demo basta mostrar la alerta; para algo real hace falta persistencia y OAuth.
 - [ ] **Ensayar con las preguntas exactas** en Claude y en ChatGPT, y grabar la pantalla como

@@ -4,6 +4,7 @@
 // Las alertas solo se arman con confirmación explícita del operador.
 
 import { normalizar, DatoNoEncontrado } from "./datos";
+import { distanciaM, type Punto } from "./geo";
 import { GRAVEDAD } from "./prevencion";
 import {
   CENTRALES,
@@ -13,7 +14,6 @@ import {
   type Central,
   type Corredor,
   type Lugar,
-  type Punto,
   type Unidad,
 } from "./escenario";
 
@@ -32,14 +32,7 @@ export const SUPUESTOS_NOTA =
 
 export class FaltaConfirmacion extends DatoNoEncontrado {}
 
-export function distanciaM(a: Punto, b: Punto): number {
-  const R = 6371000;
-  const rad = (g: number) => (g * Math.PI) / 180;
-  const dLat = rad(b.lat - a.lat);
-  const dLon = rad(b.lon - a.lon);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
+export { distanciaM };
 
 /** Minutos en recorrer `metros` en línea recta a `kmh`, corregido por calles. */
 export function minutos(metros: number, kmh: number): number {
@@ -58,11 +51,11 @@ function coincide(entrada: string, textos: string[]): boolean {
 export function resolverLugar(entrada: string | Punto): Lugar {
   if (typeof entrada !== "string") {
     const cercano = [...LUGARES].sort((a, b) => distanciaM(entrada, a) - distanciaM(entrada, b))[0];
-    return { ...cercano, id: "coordenadas", nombre: `Coordenadas ${entrada.lat}, ${entrada.lon}`, lat: entrada.lat, lon: entrada.lon };
+    return { ...cercano, id: "coordenadas", nombre: `Coordenadas ${entrada.lng}, ${entrada.lat}`, lng: entrada.lng, lat: entrada.lat };
   }
   const exacto = LUGARES.find((l) => normalizar(l.nombre) === normalizar(entrada) || l.id === entrada);
   if (exacto) return exacto;
-  // El alias más específico (más largo) gana: "kennedy con vespucio" antes que "vespucio".
+  // El alias más específico (más largo) gana: "apoquindo con manquehue" antes que "manquehue".
   const candidatos = LUGARES.map((l) => ({
     l,
     largo: Math.max(0, ...l.alias.filter((a) => normalizar(entrada).includes(normalizar(a))).map((a) => a.length)),
@@ -86,8 +79,8 @@ export function resolverCorredor(entrada: string): Corredor | null {
 export interface PuntoRuta {
   lugar: string;
   comuna: string;
+  lng: number;
   lat: number;
-  lon: number;
   minutos: number; // desde el inicio de la huida
 }
 
@@ -103,7 +96,7 @@ export function rutaDesde(corredor: Corredor, origen: Punto): PuntoRuta[] {
   let acumulado = 0;
   for (const l of lugares.slice(inicio)) {
     acumulado += minutos(distanciaM(previo, l), SUPUESTOS.velocidad_sospechoso_kmh);
-    ruta.push({ lugar: l.nombre, comuna: l.comuna, lat: l.lat, lon: l.lon, minutos: redondear1(acumulado) });
+    ruta.push({ lugar: l.nombre, comuna: l.comuna, lng: l.lng, lat: l.lat, minutos: redondear1(acumulado) });
     previo = l;
   }
   return ruta;
@@ -113,7 +106,7 @@ function redondear1(x: number): number {
   return Math.round(x * 10) / 10;
 }
 
-function sumarMinutos(hora: string | undefined, min: number): string | undefined {
+export function sumarMinutos(hora: string | undefined, min: number): string | undefined {
   if (!hora || !/^\d{1,2}:\d{2}$/.test(hora)) return undefined;
   const [h, m] = hora.split(":").map(Number);
   const total = Math.round(h * 60 + m + min);

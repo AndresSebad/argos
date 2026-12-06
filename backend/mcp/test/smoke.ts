@@ -41,12 +41,13 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
 check(nombres.length === 14, `tools: ${nombres.join(", ")}`);
-// enviar_alerta es la única que actúa (avisa a otras fuerzas, con confirmación del operador).
-const QUE_ACTUAN = new Set(["enviar_alerta"]);
+check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 check(
-  tools.every((t: any) => t.title && (QUE_ACTUAN.has(t.name) || t.annotations?.readOnlyHint === true)),
-  "todas con title y readOnlyHint (salvo enviar_alerta)",
+  tools.every((t: any) => t.title && t.annotations?.readOnlyHint === (t.name !== "enviar_alerta")),
+  "todas con title; solo enviar_alerta no es de solo lectura",
 );
+const replayTool = tools.find((t: any) => t.name === "replay_incidente");
+check(replayTool?._meta?.ui?.resourceUri === "ui://leystop/incidentes.html", "replay_incidente abre el mapa de incidentes");
 const mapa = tools.find((t: any) => t.name === "mostrar_mapa");
 check(mapa?._meta?.ui?.resourceUri === "ui://leystop/mapa.html", "mostrar_mapa apunta al recurso UI");
 
@@ -118,8 +119,11 @@ check(sectores.structuredContent?.nivel === "sector", `plan por sectores: ${sect
 const recursos = await llamar("plan_recursos", { comunas: ["Las Condes", "Vitacura"], tipo: "camioneta" });
 check(recursos.structuredContent?.unidades > 0, `plan_recursos: ${recursos.structuredContent?.unidades} unidades (${recursos.structuredContent?.tipo})`);
 
-const replay = await llamar("replay_incidente", { hasta: "21:07" });
-check(replay.structuredContent?.eventos?.length === 2, `replay_incidente: ${replay.structuredContent?.eventos?.length} eventos hasta 21:07`);
+const replay = (await llamar("replay_incidente", { hasta: "21:07" })).structuredContent;
+check(
+  replay?.modo === "replay" && replay.incidentes?.length === 2 && replay.escenario?.siguiente === "21:09",
+  `replay_incidente: ${replay?.incidentes?.length} eventos a las ${replay?.escenario?.hora}, siguiente ${replay?.escenario?.siguiente}, ${replay?.escenario?.unidades?.length} unidades`,
+);
 
 const propuesta = await llamar("proponer_respuesta", {
   tipo: "portonazo",

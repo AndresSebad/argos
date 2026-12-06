@@ -1,4 +1,6 @@
 import { describe, test } from "node:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import {
   armarAlertas,
@@ -9,7 +11,7 @@ import {
   resolverLugar,
   rutaDesde,
 } from "../src/durante";
-import { CORREDORES, EVENTOS, LUGARES } from "../src/escenario";
+import { CORREDORES, EVENTOS, LUGARES, UNIDADES } from "../src/escenario";
 
 const PORTONAZO = {
   tipo: "portonazo",
@@ -22,7 +24,38 @@ const PORTONAZO = {
   hora: "21:04",
 };
 
+// Límites comunales reales (BCN), los mismos que dibuja el mapa.
+type Anillo = number[][];
+const geo = JSON.parse(readFileSync(join(process.cwd(), "ui/geo/comunas.json"), "utf8")) as {
+  features: { properties: { nombre: string }; geometry: { type: string; coordinates: Anillo[] | Anillo[][] } }[];
+};
+function dentro([x, y]: number[], anillo: Anillo): boolean {
+  let c = false;
+  for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+    const [xi, yi] = anillo[i];
+    const [xj, yj] = anillo[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function comunaReal(lng: number, lat: number): string | undefined {
+  for (const f of geo.features) {
+    const poligonos = (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates) as Anillo[][];
+    if (poligonos.some((p) => dentro([lng, lat], p[0]))) return f.properties.nombre.toUpperCase();
+  }
+}
+
 describe("escenario", () => {
+  test("cada lugar cae en su comuna según los límites de la BCN", () => {
+    for (const l of LUGARES) assert.equal(comunaReal(l.lng, l.lat), l.comuna, l.id);
+  });
+
+  test("cada unidad municipal está dentro de su comuna", () => {
+    for (const u of UNIDADES.filter((u) => u.jurisdiccion !== "region")) {
+      assert.equal(comunaReal(u.lng, u.lat), u.jurisdiccion, u.id);
+    }
+  });
+
   test("los eventos y corredores apuntan a lugares que existen", () => {
     const ids = new Set(LUGARES.map((l) => l.id));
     for (const e of EVENTOS) if (e.lugar) assert.ok(ids.has(e.lugar), e.lugar);
@@ -34,7 +67,7 @@ describe("resolverLugar", () => {
   test("acepta texto parcial, sin tildes y en minúsculas", () => {
     assert.equal(resolverLugar("kennedy con manquehue").id, "kennedy-manquehue");
     assert.equal(resolverLugar("PARQUE ARAUCO").id, "kennedy-parque-arauco");
-    assert.equal(resolverLugar("americo vespucio").id, "kennedy-vespucio");
+    assert.equal(resolverLugar("alonso de cordova con kennedy").id, "kennedy-alonso-cordova");
   });
 
   test("el alias más específico gana", () => {
@@ -46,7 +79,7 @@ describe("resolverLugar", () => {
   });
 
   test("con coordenadas usa la comuna del lugar más cercano", () => {
-    assert.equal(resolverLugar({ lat: -33.3992, lon: -70.6015 }).comuna, "VITACURA");
+    assert.equal(resolverLugar({ lng: -70.5955, lat: -33.403 }).comuna, "VITACURA");
   });
 });
 
@@ -59,9 +92,9 @@ describe("ruta", () => {
     for (let i = 1; i < ruta.length; i++) assert.ok(ruta[i].minutos > ruta[i - 1].minutos);
   });
 
-  test("distancia razonable (Manquehue → Vespucio ≈ 1,6 km)", () => {
-    const d = distanciaM(resolverLugar("Kennedy con Manquehue"), resolverLugar("Kennedy con Vespucio"));
-    assert.ok(d > 1200 && d < 2200, String(d));
+  test("distancia razonable (Manquehue → Alonso de Córdova por Kennedy ≈ 1,4 km)", () => {
+    const d = distanciaM(resolverLugar("Kennedy con Manquehue"), resolverLugar("Kennedy con Alonso de Cordova"));
+    assert.ok(d > 1000 && d < 1800, String(d));
   });
 });
 

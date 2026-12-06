@@ -27,7 +27,8 @@ import {
 } from "./prevencion";
 import { TIPOS_RECURSO, unidadesPorTurno, type Fuerza, type TipoRecurso } from "./recursos";
 import { armarAlertas, proponer, resolverLugar, SUPUESTOS_NOTA } from "./durante";
-import { CENTRALES, CORREDORES, ESCENARIO, EVENTOS, LUGARES, UNIDADES } from "./escenario";
+import { CORREDORES, ESCENARIO } from "./escenario";
+import { estadoReplay, HORAS_REPLAY } from "./replay";
 import { FUENTE_SIMULADA, incidentesSimulados } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
 
@@ -93,7 +94,8 @@ const INSTRUCCIONES = `Datos semanales de seguridad por comuna de Chile, de Ley 
   Presenta los resultados como propuesta para que la persona decida, nunca como orden.
 - Si la persona tiene datos de sus sectores (casos por delito), pásalos en "sectores": Ley STOP
   no tiene datos bajo el nivel de comuna.
-- Durante un incidente (replay_incidente, proponer_respuesta, enviar_alerta): tú extraes los
+- Durante un incidente (replay_incidente, proponer_respuesta, enviar_alerta): replay_incidente
+  abre el mapa del caso de demo; tú extraes los
   datos del texto de la llamada o del mensaje; proponer_respuesta calcula ruta, cruce de comuna y
   quién hace qué. Muestra la propuesta y espera que el operador la confirme. Nunca llames a
   enviar_alerta sin que el operador lo haya aprobado en este chat. El escenario es simulado.`;
@@ -662,49 +664,29 @@ export function crearServidor(env: Env): McpServer {
 
   // ---- Durante: incidente en vivo (escenario simulado, modo replay) ----
 
-  server.registerTool(
+  // MCP App: el mismo mapa 3D de mostrar_incidentes, en modo replay (unidades, ruta y límite).
+  registerAppTool(
+    server,
     "replay_incidente",
     {
-      title: "Replay del incidente",
+      title: "Replay del incidente (simulado)",
       description:
-        "Reproduce el escenario de demo (portonazo en Las Condes con huida hacia Vitacura) hasta " +
-        "una hora dada: eventos que llegaron (llamada transcrita, redes, cámaras), unidades de las " +
-        "tres fuerzas con su posición y las centrales. Úsala para avanzar la demo paso a paso. " +
-        "Todo es simulado; no son datos en vivo.",
+        "Abre el mapa 3D con el escenario de demo (portonazo en Las Condes con huida hacia " +
+        "Vitacura) hasta una hora dada: los eventos que llegaron (llamada transcrita, aviso de " +
+        "vecinos, cámara), la ruta recorrida y la prevista, el límite comunal, y las unidades de " +
+        "Seguridad Ciudadana de ambas comunas y de Carabineros. El panel tiene un botón para " +
+        "avanzar al siguiente evento. Todo es SIMULADO: dilo al mostrarlo. No despacha a nadie.",
       inputSchema: {
         hasta: z
           .string()
           .regex(/^\d{1,2}:\d{2}$/)
           .optional()
-          .describe('Hora del replay, "HH:MM" (default: todo el escenario). Eventos: 21:04, 21:07, 21:09.'),
+          .describe(`Hora del replay, "HH:MM" (default: el primer evento). Eventos: ${HORAS_REPLAY.join(", ")}.`),
       },
       annotations: SOLO_LECTURA,
+      _meta: { ui: { resourceUri: INCIDENTES_URI } },
     },
-    seguro(async (args: { hasta?: string }) => {
-      const minutosDe = (h: string) => {
-        const [hh, mm] = h.split(":").map(Number);
-        return hh * 60 + mm;
-      };
-      const eventos = EVENTOS.filter((e) => !args.hasta || minutosDe(e.hora) <= minutosDe(args.hasta));
-      const ultimo = [...eventos].reverse().find((e) => e.lugar);
-      const lugar = ultimo?.lugar ? LUGARES.find((l) => l.id === ultimo.lugar) : undefined;
-      return {
-        escenario: ESCENARIO.nombre,
-        hasta: args.hasta ?? EVENTOS[EVENTOS.length - 1].hora,
-        eventos: eventos.map((e) => ({
-          ...e,
-          lugar: e.lugar ? LUGARES.find((l) => l.id === e.lugar)?.nombre : undefined,
-        })),
-        ultima_posicion_conocida: lugar
-          ? { lugar: lugar.nombre, comuna: lugar.comuna, lat: lugar.lat, lon: lugar.lon, hora: ultimo!.hora }
-          : null,
-        pendientes: EVENTOS.length - eventos.length,
-        unidades: UNIDADES,
-        centrales: CENTRALES,
-        corredores: CORREDORES.map((c) => ({ id: c.id, nombre: c.nombre })),
-        fuente: ESCENARIO.fuente,
-      };
-    }),
+    seguro(async (args: { hasta?: string }) => estadoReplay(args.hasta ?? HORAS_REPLAY[0])),
   );
 
   server.registerTool(
