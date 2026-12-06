@@ -617,6 +617,32 @@ describe("reglas: decisiones", () => {
     expect(validarDecision(decidido, decision({ resultado: "cambiada", cambio: "x" })).ok).toBe(false);
   });
 
+  it("dos «Cambiar» con alternativas distintas: el segundo no es una repetición", () => {
+    const cambioA = (unidad: string, punto: string) => ({
+      unidad,
+      punto,
+      destino: { lat: -33.4, lon: -70.58, nombre: null },
+      eta_unidad_s: 60,
+      eta_auto_s: 120,
+      margen_s: 60,
+      eta_fuente: "matriz" as const,
+      calculado_en: min(6),
+    });
+    const base = pendiente();
+    const primera = decision({ resultado: "cambiada", cambio: "otra unidad", cambio_a: cambioA("lc-r1", "pi_a") });
+    const decidido = {
+      ...base,
+      propuestas: base.propuestas.map((p) => (p.id === "pro_1" ? { ...p, estado: "cambiada" as const } : p)),
+      decisiones: [...base.decisiones, primera],
+    };
+    const igual = validarDecision(decidido, primera);
+    expect(igual.ok && igual.valor.repetida).toBe(true);
+    const otra = validarDecision(decidido, decision({ resultado: "cambiada", cambio: "otra unidad", cambio_a: cambioA("lc-r2", "pi_a") }));
+    expect(otra.ok).toBe(false);
+    const otroPunto = validarDecision(decidido, decision({ resultado: "cambiada", cambio: "otra unidad", cambio_a: cambioA("lc-r1", "pi_b") }));
+    expect(otroPunto.ok).toBe(false);
+  });
+
   it("propuesta inexistente o de otro incidente", () => {
     expect(validarDecision(pendiente(), decision({ propuesta_id: "nada" })).ok).toBe(false);
     expect(validarDecision(pendiente(), decision({ incidente_id: "inc_otro" })).ok).toBe(false);

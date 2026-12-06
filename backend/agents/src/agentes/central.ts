@@ -151,18 +151,22 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
   @callable({ description: "Confirmar o cambiar una propuesta de la bandeja" })
   async decidirPropuesta(id: string, decision: DatosDecision): Promise<Decision> {
     if (this.decidiendo.has(id)) throw new Error(`La propuesta ${id} ya se está decidiendo`);
-    // Una propuesta simulada de replay sin `t` se decide en su hora simulada; la del mundo vivo
-    // (reloj real), a la hora del clic (horaDecision).
-    const propuesta = this.state.bandeja.find((x) => x.id === id);
-    const ahora = horaDecision(propuesta ?? null, new Date().toISOString());
-    // «Cambiar» con otra unidad u otro punto: se recalcula la opción con el motor y esa versión
-    // es la que se ejecuta (#25 dentro de la ventana de veto, D32).
-    const cambioA = propuesta && decision?.alternativa ? await this.recalcularAlternativa(propuesta, decision.alternativa) : null;
-    const r = prepararDecision(this.name, this.state, id, decision, ahora, cambioA);
-    if (!r.ok) throw new Error(r.error);
-
+    // Se marca antes del primer await: dos «Cambiar» a la vez (con otra alternativa) no pasan
+    // los dos mientras se recalcula la opción con el motor.
     this.decidiendo.add(id);
+    let propuesta: Propuesta | undefined;
+    let r: Extract<ReturnType<typeof prepararDecision>, { ok: true }>;
     try {
+      // Una propuesta simulada de replay sin `t` se decide en su hora simulada; la del mundo vivo
+      // (reloj real), a la hora del clic (horaDecision).
+      propuesta = this.state.bandeja.find((x) => x.id === id);
+      const ahora = horaDecision(propuesta ?? null, new Date().toISOString());
+      // «Cambiar» con otra unidad u otro punto: se recalcula la opción con el motor y esa versión
+      // es la que se ejecuta (#25 dentro de la ventana de veto, D32).
+      const cambioA = propuesta && decision?.alternativa ? await this.recalcularAlternativa(propuesta, decision.alternativa) : null;
+      const preparada = prepararDecision(this.name, this.state, id, decision, ahora, cambioA);
+      if (!preparada.ok) throw new Error(preparada.error);
+      r = preparada;
       await (await incidente(this.env, r.decision.incidente_id)).decidir(r.decision);
     } finally {
       this.decidiendo.delete(id);
