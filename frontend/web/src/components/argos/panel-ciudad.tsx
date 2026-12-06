@@ -17,6 +17,8 @@ interface Props {
   alertas: AlertaComuna[];
   errorCiudad: ErrorArgos | undefined;
   reportes: ReporteSosafe[];
+  /** La D1 de SoSafe no respondió: se dice en su bloque; el resto de la ciudad sigue. */
+  errorSosafe?: ErrorArgos;
   verSosafe: boolean;
   /** Incidentes recién llegados por una llamada: la fila entra iluminada. */
   recientes?: ReadonlySet<string>;
@@ -149,7 +151,13 @@ export function PanelCiudad(p: Props) {
           <span className="niveles">no verificados · 48 h</span>
         </h2>
         {!p.verSosafe ? <p className="vacio">Capa apagada en el mapa.</p> : null}
-        {p.reportes.length === 0 ? <p className="vacio">Sin reportes de seguridad en las últimas 48 h.</p> : null}
+        {p.errorSosafe ? (
+          <p className="vacio">
+            {p.errorSosafe.message} {p.reportes.length ? "Muestro los últimos que llegaron." : ""}
+          </p>
+        ) : p.reportes.length === 0 ? (
+          <p className="vacio">Sin reportes de seguridad en las últimas 48 h.</p>
+        ) : null}
         <ol className="lineas">
           {reportes.map((r) => (
             <li key={r.id}>

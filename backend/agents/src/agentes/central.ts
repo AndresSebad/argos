@@ -45,6 +45,7 @@ import {
   aplicarDecision,
   buscarPendiente,
   describirCentral,
+  liberarUnidad,
   pendientes,
   horaDecision,
   prepararDecision,
@@ -514,12 +515,22 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     return true;
   }
 
-  /** El operador libera un móvil: vuelve a su ronda desde donde está (también desde la escena). */
+  /**
+   * El operador libera un móvil: vuelve a su ronda desde donde está (también desde la escena).
+   * Una unidad que no es del mundo vivo (replay o GPS) queda disponible donde está. Null si la
+   * central no la tiene.
+   */
   @callable({ description: "Liberar un móvil: vuelve a su ronda" })
   async liberarMovil(unidadId: string): Promise<Unidad | null> {
     const moviles = await this.cargarMoviles();
     const m = moviles.find((x) => x.unidad_id === unidadId);
-    if (!m) return null;
+    if (!m) {
+      const suelta = liberarUnidad(this.state.unidades, unidadId, new Date().toISOString());
+      if (!suelta) return null;
+      this.guardar({ unidades: suelta.unidades });
+      await this.avisarUnidad(suelta.unidad);
+      return suelta.unidad;
+    }
     const t0 = Date.now();
     const aqui = posicionMovil(m, t0);
     const calle = m.mision && aqui.fase !== "ronda" && aqui.fase !== "vuelta" ? await this.caminoDeVuelta(m, [aqui.lon, aqui.lat]) : null;

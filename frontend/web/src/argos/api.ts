@@ -30,18 +30,28 @@ export class ErrorArgos extends Error {
   }
 }
 
-async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
+/**
+ * Corte del navegador, algo más largo que el de hack-web (8 s al leer, 15 s al decidir): sin él,
+ * una petición colgada deja a SWR esperando sin error ni reintento y la pantalla parece al día.
+ */
+export const ESPERA_LEER_MS = 10_000;
+export const ESPERA_DECIDIR_MS = 20_000;
+
+async function pedir<T>(ruta: string, init?: RequestInit, espera = ESPERA_LEER_MS): Promise<T> {
+  const signal = init?.signal ?? AbortSignal.timeout(espera);
   let res: Response;
-  try {
-    res = await fetch(`/api/argos${ruta}`, { cache: "no-store", ...init });
-  } catch {
-    throw new ErrorArgos(0, "Sin conexión con hack-web.");
-  }
   let datos: unknown = null;
   try {
-    datos = await res.json();
+    res = await fetch(`/api/argos${ruta}`, { cache: "no-store", ...init, signal });
+    try {
+      datos = await res.json();
+    } catch (e) {
+      if (signal.aborted) throw e;
+      // Sin JSON: el mensaje sale del estado.
+    }
   } catch {
-    // Sin JSON: el mensaje sale del estado.
+    if (signal.aborted) throw new ErrorArgos(0, `hack-web no respondió en ${Math.round(espera / 1000)} s. Reintento solo.`);
+    throw new ErrorArgos(0, "Sin conexión con hack-web.");
   }
   if (!res.ok) {
     const texto =
@@ -108,5 +118,6 @@ export function decidir(central: CentralId, propuesta: string, datos: CuerpoDeci
   return pedir<{ propuesta_id: string; resultado: string; hora: string; operador: string }>(
     `/centrales/${encodeURIComponent(central)}/propuestas/${encodeURIComponent(propuesta)}/decision`,
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos) },
+    ESPERA_DECIDIR_MS,
   );
 }

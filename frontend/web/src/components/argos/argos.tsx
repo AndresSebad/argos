@@ -178,6 +178,7 @@ export function Argos() {
               alertas={alertas}
               errorCiudad={ciudad.error}
               reportes={reportes}
+              errorSosafe={sosafe.error}
               verSosafe={verSosafe}
               recientes={recientes}
               alAbrirCaso={abrirCaso}

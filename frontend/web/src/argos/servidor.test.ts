@@ -197,6 +197,56 @@ describe("manejarArgos", () => {
     assert.match((await sinBinding.json()).error, /AGENTS/);
   });
 
+  test("si hack-agents se cuelga: 504 legible al vencer la espera y aborta la petición", async () => {
+    let abortada = false;
+    const colgado = agentes(
+      (req) =>
+        new Promise<Response>(() => {
+          req.signal.addEventListener("abort", () => (abortada = true));
+        }),
+    );
+    const espera = { leer: 30, decidir: 60 };
+    const t0 = Date.now();
+    const r = (await silencio(() => manejarArgos(pedir("/api/argos/tablero"), colgado.env, Date.now(), espera)))!;
+    assert.equal(r.status, 504);
+    assert.match((await r.json()).error, /hack-agents.*tardó/);
+    assert.ok(Date.now() - t0 < 1_000);
+    assert.ok(abortada);
+
+    // También si responde la cabecera pero el cuerpo no termina de llegar.
+    const lento = agentes(() => new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "application/json" } }));
+    const r2 = (await silencio(() => manejarArgos(pedir("/api/argos/ciudad"), lento.env, Date.now(), espera)))!;
+    assert.equal(r2.status, 504);
+
+    const decision = (await silencio(() =>
+      manejarArgos(
+        pedir("/api/argos/centrales/carabineros/propuestas/pro_1/decision", {
+          method: "POST",
+          headers: { "cf-access-authenticated-user-email": "op@argos.test" },
+          body: JSON.stringify({ resultado: "confirmada" }),
+        }),
+        colgado.env,
+        Date.now(),
+        espera,
+      ),
+    ))!;
+    assert.equal(decision.status, 504);
+  });
+
+  test("decisión demasiado grande: 413 sin llamar a hack-agents", async () => {
+    const { env, pedidos } = agentes(() => Response.json({}));
+    const r = (await manejarArgos(
+      pedir("/api/argos/centrales/carabineros/propuestas/pro_1/decision", {
+        method: "POST",
+        headers: { "cf-access-authenticated-user-email": "op@argos.test" },
+        body: JSON.stringify({ resultado: "confirmada", relleno: "x".repeat(20_000) }),
+      }),
+      env,
+    ))!;
+    assert.equal(r.status, 413);
+    assert.equal(pedidos.length, 0);
+  });
+
   test("rutas desconocidas y métodos", async () => {
     const { env } = agentes(() => Response.json({}));
     assert.equal((await manejarArgos(pedir("/api/argos/dios"), env))!.status, 404);
@@ -222,5 +272,25 @@ describe("manejarArgos", () => {
     assert.doesNotMatch(JSON.stringify(lista), /uuid|share_url|media|likes|\+56|@ejemplo/);
     const vacia = (await manejarArgos(pedir("/api/argos/sosafe"), {}))!;
     assert.deepEqual(await vacia.json(), []);
+  });
+
+  test("sosafe: si la D1 falla o tarda, 503 legible (la web sigue con la ciudad)", async () => {
+    const rota: BaseD1 = {
+      prepare() {
+        throw new Error("no such table: reports");
+      },
+    };
+    const colgada: BaseD1 = { prepare: () => ({ bind: () => ({ all: () => new Promise(() => {}) }) }) };
+    const original = console.warn;
+    console.warn = () => {};
+    try {
+      for (const SOSAFE of [rota, colgada]) {
+        const r = (await manejarArgos(pedir("/api/argos/sosafe"), { SOSAFE }, Date.now(), { leer: 30, decidir: 60 }))!;
+        assert.equal(r.status, 503);
+        assert.match((await r.json()).error, /SoSafe/);
+      }
+    } finally {
+      console.warn = original;
+    }
   });
 });

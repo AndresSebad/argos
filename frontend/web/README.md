@@ -64,10 +64,24 @@ enviar el resto de `/api/*` a hack-api. Usa el service binding `AGENTS` (hack-ag
 `SOSAFE` (ver `wrangler.jsonc`). Reglas:
 
 - Si hack-agents falla o no responde: 502 con `{ error }`. Sus errores 4xx pasan con su texto.
+- Si hack-agents tarda más de 8 s al leer o 15 s al decidir (`ESPERA_AGENTES_MS`), hack-web corta
+  la petición y responde 504 con `{ error }`. El navegador corta a los 10 s (20 s al decidir), así
+  SWR recibe el error, la web lo muestra con la última versión y reintenta cada 2,5 s. Sin estos
+  cortes, una petición colgada dejaba la ciudad congelada sin aviso.
+- El cuerpo de una decisión tiene un tope de 16 000 caracteres (413 si lo pasa). Los logs llevan
+  solo la ruta sin consulta, el estado y el mensaje de error, nunca el cuerpo ni el correo.
 - El operador sale de la cabecera `Cf-Access-Authenticated-User-Email` que pone Cloudflare Access;
   el `operador` del cuerpo se ignora. Sin la cabecera, la decisión y `/yo` responden 401 («Falta la
   identidad de Cloudflare Access»), salvo en local con `ARGOS_LOCAL=1`, que usa
   `ARGOS_OPERADOR_LOCAL` (por defecto `operador-local`). El correo no se guarda ni va a los logs.
+- **Límite conocido:** hack-web confía en esa cabecera y no valida el JWT de Access
+  (`Cf-Access-Jwt-Assertion`). Es seguro solo si toda entrada a hack-web pasa por Access: cualquier
+  URL sin Access (por ejemplo una `*.workers.dev` o una de preview sin la política) deja escribir
+  la cabecera a mano y decidir como otro operador. Revisar en el panel de Access que cubra todas
+  las URLs de hack-web. Antes de exponer datos de una central real: además, validar el JWT con las
+  claves de `https://<equipo>.cloudflareaccess.com/cdn-cgi/access/certs`
+  y el AUD de la aplicación (firma RS256, `aud`, `iss` y `exp`). No se hizo para la demo porque
+  pide el AUD y el equipo de Access, que no están en el repo.
 - La decisión acepta `resultado: "frenada"` o `"rechazada"` con el motivo en `cambio` o `motivo`,
   y `"cambiada"` con `alternativa: { unidad, punto }`. Necesita un hack-agents con D32 y #25:
   uno anterior responde 400.
@@ -76,7 +90,9 @@ enviar el resto de `/api/*` a hack-api. Usa el service binding `AGENTS` (hack-ag
 - SoSafe: solo los tipos de seguridad. Cada reporte sale como `{ id, tipo, gravedad, lng, lat,
   reportado_en, texto, fuente }`, con 4 decimales y el texto limpio (máximo 140 caracteres, sin
   teléfonos, RUT, patentes, correos ni enlaces). Nunca salen `uuid`, `share_url`, `media` ni
-  `likes`. Si falta el binding o la tabla, la lista queda vacía. Los reportes no están verificados.
+  `likes`. Si falta el binding, la lista queda vacía. Si la D1 falla o tarda más de 8 s, 503 con
+  `{ error }`: el bloque SoSafe lo dice y sigue con los últimos reportes que llegaron; el resto de
+  la ciudad no cambia. Los reportes no están verificados.
 
 Todo lo del mundo vivo (móviles, incidentes, propuestas) es simulado, y la web lo marca.
 
