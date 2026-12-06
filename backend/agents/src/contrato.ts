@@ -517,6 +517,24 @@ export interface RutaProbable {
   senales: string[];
 }
 
+/**
+ * La ruta favorita (la más probable) cambió entre dos predicciones (A3). Lo anota el reductor al
+ * aplicar una predicción nueva; queda el último giro. `reanclada`: el motor recalculó las rutas
+ * desde otro punto (un avistamiento que no calzaba con ninguna), así que los ids no se comparan y
+ * `a.antes` es null.
+ */
+export interface GiroRuta {
+  /** Hora del evento que trajo la predicción nueva. */
+  hora: string;
+  /** La favorita anterior, con su geometría (el mapa la deja como trazo fantasma). */
+  de: { id: string; probabilidad: number; polilinea: Polilinea };
+  /** La favorita nueva; `antes`: la probabilidad que tenía esa misma ruta en la predicción previa. */
+  a: { id: string; probabilidad: number; antes: number | null };
+  reanclada: boolean;
+  /** La señal que movió la predicción: la más nueva con lugar. Null si no se sabe. */
+  senal: { id: string; puerta: Puerta; fuente: string; hora: string; lat: number | null; lon: number | null } | null;
+}
+
 export interface Prediccion {
   incidente_id: string;
   rutas: RutaProbable[];
@@ -871,6 +889,8 @@ export interface Expediente {
   senales: Senal[];
   razones_union: Record<string, RazonUnion>;
   prediccion: Prediccion | null;
+  /** Último cambio de la ruta favorita (A3). Puede faltar en estados viejos. */
+  giro_ruta?: GiroRuta | null;
   zona: ZonaBusqueda | null;
   plan: PlanTactico | null;
   puntos: PuntoIntercepcion[];
@@ -1435,6 +1455,8 @@ export interface VistaCaso {
   ultimo_avistamiento: { lat: number; lon: number; hora: string; senal_id: string } | null;
   /** Ordenadas por probabilidad, de mayor a menor. */
   rutas: RutaDibujo[];
+  /** Último cambio de la ruta favorita, con la señal que lo causó (A3). Null si no cambió nunca. */
+  giro_ruta: GiroRuta | null;
   /** Isócronas con 1 de cada 2 vértices; cada anillo cerrado. */
   zona: { velocidad_kmh: number; isocronas: { minutos: number; anillo: Polilinea }[] } | null;
   puntos: {

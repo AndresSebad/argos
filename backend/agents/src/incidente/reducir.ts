@@ -21,6 +21,7 @@ import type {
 } from "../contrato";
 import { confianzaIncidente } from "../autonomia";
 import { eventosHasta } from "../eventos";
+import { giroDe } from "./giro";
 import { aporteDeHallazgo, contarFuentes, fusionarAporte, fusionarSenal } from "./fusion";
 
 /** Expediente vacío: el estado antes del primer evento. */
@@ -29,6 +30,7 @@ export const EXPEDIENTE_VACIO: Expediente = {
   senales: [],
   razones_union: {},
   prediccion: null,
+  giro_ruta: null,
   zona: null,
   plan: null,
   puntos: [],
@@ -100,7 +102,7 @@ function aplicarCuerpo(exp: Expediente, e: EventoCualquiera): Expediente {
       return { ...exp, incidente: cambiarIncidente(exp.incidente, e.t, (inc) => sumarCentral(inc, e.payload)) };
 
     case "prediccion.actualizada":
-      return aplicarPrediccion({ ...exp, prediccion: e.payload }, e.payload, e.t);
+      return aplicarPrediccion({ ...exp, prediccion: e.payload, giro_ruta: girar(exp, e.payload, e.t) }, e.payload, e.t);
 
     case "zona.actualizada":
       return { ...exp, zona: e.payload };
@@ -115,6 +117,7 @@ function aplicarCuerpo(exp: Expediente, e: EventoCualquiera): Expediente {
         puntos: plan.puntos,
         zona: plan.zona ?? exp.zona,
         prediccion: plan.prediccion,
+        giro_ruta: girar(exp, plan.prediccion, e.t),
         sin_cobertura: [],
       };
       return aplicarPrediccion(conPlan, plan.prediccion, e.t);
@@ -220,6 +223,11 @@ function cambiarIncidente(inc: Incidente | null, t: string, cambio: (i: Incident
 }
 
 /** La ruta más probable pasa a ser la ruta_probable del incidente. */
+/** El último giro de la favorita: el nuevo si la predicción lo trae, si no el que había (A3). */
+function girar(exp: Expediente, p: Prediccion, t: string): Expediente["giro_ruta"] {
+  return giroDe(exp.prediccion, p, exp.senales, t) ?? exp.giro_ruta ?? null;
+}
+
 function aplicarPrediccion(exp: Expediente, p: Prediccion, t: string): Expediente {
   const mejor = [...p.rutas].sort((a, b) => b.probabilidad - a.probabilidad)[0];
   if (!mejor) return exp;

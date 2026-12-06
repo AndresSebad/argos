@@ -142,6 +142,17 @@ export function vistaCaso(
     .sort((a, b) => b.probabilidad - a.probabilidad)
     .map((r) => ({ id: r.id, probabilidad: r.probabilidad, duracion_s: r.duracion_s ?? null, polilinea: redondearLinea(r.polilinea) }));
 
+  const giro = v.giro_ruta ?? null;
+  const giro_ruta = giro
+    ? {
+        ...giro,
+        de: { ...giro.de, polilinea: redondearLinea(giro.de.polilinea) },
+        senal: giro.senal
+          ? { ...giro.senal, lat: giro.senal.lat === null ? null : r5(giro.senal.lat), lon: giro.senal.lon === null ? null : r5(giro.senal.lon) }
+          : null,
+      }
+    : null;
+
   const zona = v.zona
     ? {
         velocidad_kmh: v.zona.velocidad_estimada,
@@ -248,6 +259,7 @@ export function vistaCaso(
     recorrido,
     ultimo_avistamiento,
     rutas,
+    giro_ruta,
     zona,
     puntos,
     sin_cobertura: v.sin_cobertura.map((s) => ({ ruta: s.ruta, comuna: s.comuna, central: s.central, tramo: redondearLinea(s.tramo) })),
