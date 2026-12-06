@@ -271,4 +271,4 @@ Estas ideas vienen de los subagentes de exploración. No entran al MVP, pero la 
 
 ## Lo que falta definir
 
-- Velocidad del replay y formato del escenario. **[POR DEFINIR]** D22.
+- El replay avanza evento a evento, sin reloj; el escenario es un JSON con eventos con hora (D22).

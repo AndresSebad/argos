@@ -293,5 +293,5 @@ Todo lo simulado lleva `simulada: true`, y el panel lo marca.
 - Umbrales de probabilidad de Jev para cada nivel de autonomía. **[POR DEFINIR]** D16.
 - Ventana de tiempo y distancia de la regla de unión. **[POR DEFINIR]** D18.
 - Cuándo se suma una central: a qué distancia o tiempo del límite. **[POR DEFINIR]** D19.
-- De dónde salen los tiempos de viaje por calle (precalculados para la demo o un motor de rutas). **[POR DEFINIR]** D20.
+- Los tiempos de viaje por calle salen de Mapbox con fixtures grabadas (D20).
 - Cuántas páginas trae la búsqueda por delito cada 5 min. **[POR DEFINIR]** D15.
