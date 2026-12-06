@@ -181,7 +181,7 @@ export function PanelCiudad(p: Props) {
         <section className="bloque">
           <h2>
             Reportes SoSafe <Cuenta n={p.reportes.length} />
-            <span className="derecha">sin verificar · 48 h</span>
+            <span className="derecha">48 h</span>
           </h2>
           {p.errorSosafe ? <p className="vacio">SoSafe no disponible ahora.</p> : null}
           <ol className="filas">
