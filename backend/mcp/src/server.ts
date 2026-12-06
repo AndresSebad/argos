@@ -46,8 +46,18 @@ import { clienteRutasMcp } from "./motor_tactico";
 import { CORREDORES, ESCENARIO } from "./escenario";
 import { HORAS_REPLAY } from "./replay";
 import { alertasPorComuna, contarPorGravedad, type Incidente, masGraves } from "./simulado";
-import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
-import { FUENTE_SOSAFE, HORAS_SOSAFE, leerSosafe } from "./sosafe";
+import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, nombresComunas as comunasDelMapa, ubicarLugar } from "./lugares";
+import {
+  filtrarPorComuna,
+  FUENTE_SOSAFE,
+  HORAS_SOSAFE,
+  HORAS_SOSAFE_MAX,
+  leerReporteSosafe,
+  leerSosafe,
+  type ReporteEnMapa,
+  resolverTiposSosafe,
+  TIPOS_SOSAFE,
+} from "./sosafe";
 import { hechoEnMapa, hechosDibujables, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
 import { ClienteAgentes, type CentralId } from "./agentes_cliente";
 import {
@@ -109,6 +119,21 @@ export const PATRULLAS_URI = `ui://argos/patrullas-${huella(patrullasHtml)}.html
 const RADIO_CERCA_M = 500;
 /** Días de prensa y redes que se cruzan con un lugar (ingest guarda ~30). */
 const DIAS_HECHOS = 7;
+
+/** Lo que necesita el agente de un reporte de SoSafe para citarlo y ubicarlo. */
+function reporteParaAgente(r: ReporteEnMapa) {
+  return {
+    id: r.id,
+    tipo: r.tipo,
+    gravedad: r.gravedad,
+    texto: r.titulo,
+    fecha: r.reportado_en,
+    comuna: r.comuna,
+    lng: r.lng,
+    lat: r.lat,
+    ...(r.distancia_m != null ? { distancia_m: r.distancia_m } : {}),
+  };
+}
 
 function contarPor(claves: string[]): Record<string, number> {
   const n: Record<string, number> = {};
@@ -180,8 +205,11 @@ Detalle de los datos de Carabineros:
   \`hechos\`: lo publicado en prensa y redes cerca (\`hechos.cerca\`) y en la comuna
   (\`hechos.en_la_comuna\`), sin verificar: cuenta de qué se habla (balazos, turbazos…) con
   título, fecha y medio; (3) \`sosafe\`: reportes de vecinos en la app SoSafe cerca
-  (\`sosafe.cerca\`) y en la comuna, sin verificar; (4) \`cifras_reales\` de Carabineros, de la
+  (\`sosafe.cerca\`) y en la comuna (\`sosafe.en_la_comuna.recientes\`), sin verificar, con su
+  texto: cita lo que dicen; (4) \`cifras_reales\` de Carabineros, de la
   comuna completa.
+- "¿Qué reportan los vecinos en <comuna o lugar>?", más reportes de SoSafe o uno puntual
+  ("sosafe-123", lo que trae un clic en el mapa) → reportes_sosafe: trae texto, tipo, hora y punto.
 - "¿Hubo balazos / turbazos / homicidios en <comuna>?" → hechos_recientes con \`comuna\` y \`tipo\`
   (como lo dijo la persona). Si no trae nada, dilo: no es lo mismo que "no pasó".
 - No agregues riesgos, consejos ni explicaciones que no salgan de los datos (por ejemplo, qué
@@ -620,6 +648,78 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       const resumen = await datos.hechosRecientes(dias, args.comuna, args.limite, args.ejemplos, tipos);
       return { dias, ...(tipos ? { tipos } : {}), ...resumen, fuente: FUENTE_HECHOS };
     }),
+  );
+
+  server.registerTool(
+    "reportes_sosafe",
+    {
+      title: "Reportes de vecinos en SoSafe",
+      description:
+        "Reportes que publican los vecinos en la app SoSafe, con su texto, tipo, hora y punto. " +
+        "Úsala para \"qué reportan los vecinos en <comuna o lugar>\", para abrir un reporte por su `id` " +
+        "(\"sosafe-123\", el que trae mostrar_incidentes o un clic en el mapa) o para ver más allá " +
+        "del radio del mapa. Solo tipos de seguridad (" +
+        Object.keys(TIPOS_SOSAFE).join(", ") +
+        "), sin accidentes ni avisos comunitarios. No son denuncias ni delitos confirmados: no los " +
+        "sumes a Carabineros, llamadas ni prensa. El texto viene recortado a 140 caracteres y sin " +
+        "teléfonos, RUT, correos ni patentes; no trae quién reporta. El punto (redondeado a ~10 m) " +
+        "lo marca quien reporta. No avisa a nadie ni cambia nada.",
+      inputSchema: {
+        id: z.string().optional().describe('Un reporte puntual: "sosafe-123" o "123". Con esto se ignora lo demás.'),
+        comuna: z.string().optional().describe('Nombre o parte, sin tildes: "las condes", "nunoa".'),
+        lugar: lugarSchema.optional(),
+        radio_m: z.number().int().min(100).max(5000).optional().describe("Con `lugar`: radio en metros (default el del lugar o 500)."),
+        tipo: z.string().optional().describe('Como lo diga la persona: "robos", "encerrona", "sospechoso", "disturbios".'),
+        horas: z.number().int().min(1).max(HORAS_SOSAFE_MAX).optional().describe(`Horas hacia atrás (default ${HORAS_SOSAFE}, máximo ${HORAS_SOSAFE_MAX}).`),
+        limite: z.number().int().min(1).max(100).optional().describe("Máximo de reportes a devolver (default 20)."),
+      },
+      // openWorldHint: con `lugar` consulta Mapbox.
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    seguro(
+      async (args: { id?: string; comuna?: string; lugar?: string; radio_m?: number; tipo?: string; horas?: number; limite?: number }) => {
+        const limites =
+          "Reportes de vecinos sin verificar (SoSafe): no son denuncias ni delitos confirmados y no se " +
+          "suman a otras fuentes. Texto recortado y sin datos personales.";
+        if (args.id) {
+          const r = await leerReporteSosafe(env.SOSAFE, args.id);
+          if (!r) throw new DatoNoEncontrado(`No encontré el reporte de SoSafe "${args.id}" (o no es de seguridad).`);
+          return { fuente: FUENTE_SOSAFE, reporte: reporteParaAgente(r), limite: limites };
+        }
+        const horas = args.horas ?? HORAS_SOSAFE;
+        let centro: (Lugar & { radio_m: number }) | undefined;
+        if (args.lugar) {
+          const opciones = await ubicar(args.lugar, env);
+          if (opciones.length > 1) {
+            throw new LugarNoEncontrado(
+              `"${args.lugar}" puede ser: ${opciones.map((o) => `${o.nombre} (${o.comuna ?? "fuera de la RM"})`).join("; ")}. Pregunta cuál.`,
+            );
+          }
+          centro = { ...opciones[0], radio_m: args.radio_m ?? opciones[0].radio_m ?? RADIO_CERCA_M };
+        }
+        const tipos = args.tipo ? resolverTiposSosafe(args.tipo) : undefined;
+        let reportes = await leerSosafe(env.SOSAFE, horas, centro, tipos);
+        if (args.comuna) reportes = filtrarPorComuna(reportes, args.comuna, comunasDelMapa());
+        if (centro) {
+          reportes = reportes
+            .filter((r) => (r.distancia_m ?? Infinity) <= centro.radio_m)
+            .sort((a, b) => (a.distancia_m ?? 0) - (b.distancia_m ?? 0));
+        }
+        const limite = args.limite ?? 20;
+        return {
+          fuente: FUENTE_SOSAFE,
+          horas,
+          ...(tipos ? { tipos } : {}),
+          ...(centro ? { lugar: { nombre: centro.nombre, comuna: centro.comuna, lng: centro.lng, lat: centro.lat, radio_m: centro.radio_m } } : {}),
+          total: reportes.length,
+          por_tipo: contarPor(reportes.map((r) => r.tipo)),
+          ...(args.comuna || centro ? {} : { por_comuna: contarPor(reportes.map((r) => r.comuna)) }),
+          reportes: reportes.slice(0, limite).map(reporteParaAgente),
+          hay_mas: reportes.length > limite,
+          limite: limites + (env.SOSAFE ? "" : " Este servidor no tiene la base de SoSafe conectada."),
+        };
+      },
+    ),
   );
 
   server.registerTool(
@@ -1465,20 +1565,21 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         en_el_mapa: sosafeEnMapa.length,
         ...(foco
           ? {
-              cerca: sosafeEnMapa.slice(0, 10).map((r) => ({
-                tipo: r.tipo,
-                texto: r.titulo,
-                fecha: r.reportado_en,
-                distancia_m: r.distancia_m,
-              })),
-              en_la_comuna: { comunas: nombresComunasFoco, total: sosafeComuna.length, por_tipo: contarPor(sosafeComuna.map((r) => r.tipo)) },
+              cerca: sosafeEnMapa.slice(0, 10).map(reporteParaAgente),
+              en_la_comuna: {
+                comunas: nombresComunasFoco,
+                total: sosafeComuna.length,
+                por_tipo: contarPor(sosafeComuna.map((r) => r.tipo)),
+                recientes: sosafeComuna.slice(0, 8).map(reporteParaAgente),
+              },
             }
           : { por_tipo: contarPor(reportes.map((r) => r.tipo)) }),
         limite:
           "Reportes de vecinos en la app SoSafe, sin verificar: no son denuncias ni delitos confirmados " +
           "y no se suman a Carabineros, a las llamadas ni a la prensa. El punto lo marca quien reporta. " +
           "El texto viene recortado y sin datos personales (teléfonos, RUT, patentes). Solo tipos de " +
-          `seguridad, sin accidentes; últimas ${HORAS_SOSAFE} h.`,
+          `seguridad, sin accidentes; últimas ${HORAS_SOSAFE} h. Para ver más reportes, o uno por su ` +
+          "`id`, usa reportes_sosafe.",
       };
       const hechos = {
         fuente: FUENTE_HECHOS,

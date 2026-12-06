@@ -298,7 +298,7 @@ function listaLugar(r: Resultado, f: Foco) {
         esHecho(i)
           ? `¿Qué se sabe de "${i.titulo ?? i.tipo}" (${i.comuna})?`
           : esSosafe(i)
-          ? `¿Qué más reportan los vecinos en SoSafe cerca de ${f.nombre}?`
+          ? `¿Qué dice el reporte de SoSafe ${i.id} (${i.tipo}, ${i.comuna})?`
           : `¿Qué más se sabe del ${i.tipo.toLowerCase()} a ${Math.round(i.distancia_m ?? 0)} m de ${f.nombre}? (${i.lng.toFixed(5)},${i.lat.toFixed(5)})`,
       ),
     ),

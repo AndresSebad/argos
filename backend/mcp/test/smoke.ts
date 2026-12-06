@@ -50,7 +50,7 @@ check(favicon.ok && favicon.headers.get("content-type") === "image/x-icon", `fav
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 28, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 29, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 // Las únicas que cambian algo: la alerta simulada, la decisión del operador, el replay de demo,
 // la llamada al denunciante y las dos tools que mueven el mundo vivo.
@@ -129,6 +129,13 @@ check(
 check(
   prensa?.sosafe?.fuente?.nombre?.includes("SoSafe") && Array.isArray(prensa.sosafe_en_mapa) && prensa.sosafe_en_mapa.every((r) => r.origen === "sosafe" && !("uuid" in r)),
   `SoSafe en el lugar: ${prensa?.sosafe?.en_el_mapa} en el radio, ${prensa?.sosafe?.en_la_comuna?.total} en la comuna (${JSON.stringify(prensa?.sosafe?.en_la_comuna?.por_tipo ?? {}).slice(0, 80)})`,
+);
+const vecinos = await llamar("reportes_sosafe", { comuna: "las condes", horas: 168 });
+const primero = vecinos.structuredContent?.reportes?.[0];
+const uno = primero ? await llamar("reportes_sosafe", { id: primero.id }) : undefined;
+check(
+  !vecinos.isError && vecinos.structuredContent?.reportes?.every((r) => r.comuna === "Las Condes" && "texto" in r && r.lat) && (!primero || uno?.structuredContent?.reporte?.id === primero.id),
+  `reportes_sosafe en Las Condes: ${vecinos.structuredContent?.total} en 7 días; abre ${primero?.id ?? "(ninguno)"}: "${(primero?.texto ?? "").slice(0, 40)}"`,
 );
 const balazos = await llamar("hechos_recientes", { comuna: "ñuñoa", tipo: "balazos", dias: 30 });
 check(!balazos.isError && balazos.structuredContent?.tipos?.[0] === "disparos", `hechos_recientes "balazos" en Ñuñoa → disparos: ${balazos.structuredContent?.hechos_totales} hechos`);
