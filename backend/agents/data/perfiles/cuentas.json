@@ -1,0 +1,21 @@
+{
+  "_nota": "Cuentas públicas de X por comuna. Se revisan a mano. 'verificada': enlazada desde el sitio oficial del municipio (revisado el 2026-12-06). 'por_verificar': candidata sin confirmar; la ronda local no la usa hasta verificarla. Sin @.",
+  "comunas": {
+    "13114": [
+      { "usuario": "muni_lascondes", "tipo": "municipio", "estado": "verificada", "evidencia": "Enlace a X desde www.lascondes.cl (portada y sección de seguridad), 2026-12-06" },
+      { "usuario": "SeguridadLC", "tipo": "seguridad", "estado": "por_verificar", "evidencia": "Candidata. El sitio oficial no enlaza una cuenta de X de seguridad" }
+    ],
+    "13132": [
+      { "usuario": "munivitacura", "tipo": "municipio", "estado": "verificada", "evidencia": "Enlace a X desde www.vitacura.cl (portada y sección de seguridad ciudadana), 2026-12-06" },
+      { "usuario": "SeguridadVitacura", "tipo": "seguridad", "estado": "por_verificar", "evidencia": "Candidata. El sitio oficial no enlaza una cuenta de X de seguridad" }
+    ],
+    "13115": [
+      { "usuario": "lo_barnechea", "tipo": "municipio", "estado": "verificada", "evidencia": "Enlace a X desde lobarnechea.cl (portada y sección de seguridad), 2026-12-06" },
+      { "usuario": "SeguridadLoBarnechea", "tipo": "seguridad", "estado": "por_verificar", "evidencia": "Candidata. El sitio oficial no enlaza una cuenta de X de seguridad" }
+    ],
+    "13123": [
+      { "usuario": "Muni_provi", "tipo": "municipio", "estado": "verificada", "evidencia": "Enlace a X desde providencia.cl (portada), 2026-12-06" },
+      { "usuario": "ProviSegura", "tipo": "seguridad", "estado": "por_verificar", "evidencia": "Candidata. seguridadprovidencia.myfront.cl no enlaza una cuenta de X" }
+    ]
+  }
+}

@@ -119,7 +119,7 @@ describe("proponer", () => {
 
   test("Carabineros corta la ruta y una unidad de Vitacura toma el seguimiento", () => {
     assert.ok(p.acciones.some((a) => a.accion === "cortar_ruta" && a.unidad?.startsWith("CB-")));
-    assert.ok(p.acciones.some((a) => a.accion === "traspasar"));
+    assert.ok(p.acciones.some((a) => a.accion === "sumar_central"));
     const vitacura = p.acciones.find((a) => a.unidad?.startsWith("VI-"));
     assert.ok(vitacura);
     assert.equal(vitacura!.llega_antes, true);

@@ -40,11 +40,13 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 14, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 19, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
+// Las únicas que cambian algo: la alerta simulada, la decisión del operador y el replay de demo.
+const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay"]);
 check(
-  tools.every((t: any) => t.title && t.annotations?.readOnlyHint === (t.name !== "enviar_alerta")),
-  "todas con title; solo enviar_alerta no es de solo lectura",
+  tools.every((t: any) => t.title && t.annotations?.readOnlyHint === !ESCRITURA.has(t.name)),
+  `todas con title; solo ${[...ESCRITURA].join(", ")} no son de solo lectura`,
 );
 const replayTool = tools.find((t: any) => t.name === "replay_incidente");
 check(replayTool?._meta?.ui?.resourceUri === "ui://leystop/incidentes.html", "replay_incidente abre el mapa de incidentes");
@@ -148,5 +150,35 @@ check(enviada.structuredContent?.destinatarios?.length === 2, `enviar_alerta: ${
 
 const error = await llamar("serie_semanal", { comunas: ["San"] });
 check(error.isError && /varias comunas/.test(error.content[0].text), `nombre ambiguo: "${error.content[0].text.slice(0, 70)}…"`);
+
+// Palantir Santiago (hack-agents por service binding AGENTS).
+const sinConfirmarDecision = await llamar("decidir_propuesta", {
+  confirmado_por_operador: false,
+  central: "vitacura",
+  propuesta_id: "pro_x",
+  resultado: "aprobar",
+});
+check(sinConfirmarDecision.isError && /confirmación explícita/.test(sinConfirmarDecision.content[0].text), "decidir_propuesta sin confirmación no decide nada");
+const bandejaGeneral = await llamar("bandeja_central", { central: "vista general" });
+check(bandejaGeneral.isError && /no confirma nada/.test(bandejaGeneral.content[0].text), "la vista general no tiene bandeja");
+
+const sala = await llamar("estado_ciudad");
+if (sala.isError) {
+  // Sin hack-agents (dev local sin el Worker): el error debe decirlo claro.
+  check(/hack-agents/.test(sala.content[0].text), `estado_ciudad sin hack-agents: "${sala.content[0].text.slice(0, 80)}…"`);
+  const verSin = await llamar("ver_incidente");
+  check(verSin.isError && /hack-agents/.test(verSin.content[0].text), "ver_incidente sin hack-agents responde un error claro");
+} else {
+  const sc = sala.structuredContent;
+  check(sc.fuente?.nombre?.includes("hack-agents") && sc.simulado && sc.periodo, `estado_ciudad: ${sc.conteo.incidentes_activos} incidentes, ${sc.conteo.alertas_vigia} alertas (${sc.simulado.texto})`);
+  const rep = await llamar("iniciar_replay", { velocidad: 10 });
+  check(rep.isError ? /hack-agents/.test(rep.content[0].text) : rep.structuredContent?.simulado?.simulado === true, `iniciar_replay: ${rep.isError ? rep.content[0].text.slice(0, 80) : rep.structuredContent.replay.estado}`);
+  const bandeja = await llamar("bandeja_central", { central: "sc-vitacura" });
+  check(bandeja.isError ? /hack-agents/.test(bandeja.content[0].text) : bandeja.structuredContent?.central?.id === "municipal-13132", `bandeja_central Vitacura: ${bandeja.isError ? bandeja.content[0].text.slice(0, 80) : `${bandeja.structuredContent.total} pendientes`}`);
+  if (sc.incidentes_activos.length) {
+    const ver = await llamar("ver_incidente", { incidente: sc.incidentes_activos[0].id, central: "las condes" });
+    check(!ver.isError && ver.structuredContent?.bitacora && ver.structuredContent?.simulado, `ver_incidente ${sc.incidentes_activos[0].id}: ${ver.structuredContent?.bitacora?.total} eventos`);
+  }
+}
 
 console.log("\nTodo bien.");

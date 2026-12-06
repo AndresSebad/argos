@@ -17,7 +17,7 @@ muestra dentro del chat.
 
 ## Tools
 
-Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`.
+Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`, `decidir_propuesta` e `iniciar_replay`.
 Cada panel es un recurso `ui://leystop/<panel>.html`; `bun run build:ui` compila uno por uno.
 
 | Tool | Para qué |
@@ -33,8 +33,13 @@ Cada panel es un recurso `ui://leystop/<panel>.html`; `bun run build:ui` compila
 | `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos |
 | `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
 | `replay_incidente` | Durante (simulado): abre el mapa 3D de incidentes con el caso Las Condes → Vitacura: eventos, ruta recorrida y prevista, límite comunal y unidades de las tres fuerzas. Botón para avanzar (MCP App) |
-| `proponer_respuesta` | Durante: con el incidente que extrae el modelo, ruta probable, cruce de comuna y quién sigue, quién corta la ruta y a quién se traspasa. Solo propone |
+| `proponer_respuesta` | Durante: con el incidente que extrae el modelo, ruta probable, cruce de comuna y quién sigue, quién corta la ruta y qué central se suma al incidente. Solo propone |
 | `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; el envío es simulado |
+| `estado_ciudad` | Palantir Santiago: sala de situación. Incidentes activos, alertas de los vigías, series y unidades por central. Filtra por comunas |
+| `ver_incidente` | Expediente de un incidente compartido para una central: datos con procedencia, señales, centrales sumadas, propuestas, decisiones y bitácora. Con `hasta` rebobina |
+| `bandeja_central` | Propuestas pendientes de una central (Carabineros, PDI o la seguridad municipal de una comuna) |
+| `decidir_propuesta` | Aprobar o cambiar UNA propuesta. Exige `confirmado_por_operador: true` y la central dueña; la vista general no decide |
+| `iniciar_replay` | Arranca el replay de demo Las Condes → Vitacura en hack-agents. Todo lo que genera es simulado |
 
 Los nombres de tools son solo ASCII (`dano_esperado`, sin ñ): Claude y ChatGPT exigen
 `^[a-zA-Z0-9_-]{1,64}$`. El modelo de cobertura y la escala de gravedad son provisionales
@@ -55,6 +60,26 @@ monitoreo en vivo y para el replay. En el host de prueba: `?panel=replay`. El se
 no la entrega a otras centrales. Para que otra central la reciba hace falta persistencia
 (Durable Object o D1) y OAuth antes de exponerlo.
 
+### Palantir Santiago (hack-agents)
+
+Las cinco tools de arriba hablan con `hack-agents` (backend/agents) por el service binding
+`AGENTS` (`hack-agents` en producción, `hack-agents-preview` en preview). El cliente está en
+`src/agentes_cliente.ts` y la lógica pura (resolver centrales, privacidad, forma de la salida)
+en `src/sala.ts`.
+
+- **Rutas que usa:** `GET /api/ciudad`, `GET /api/incidentes`, `GET /api/incidentes/:id?central=X&t=ISO`,
+  `GET /api/incidentes/:id/eventos?desde=N&central=X`, `GET /api/centrales/:id/bandeja`,
+  `POST /api/centrales/:id/propuestas/:pid/decision` y `POST /api/replay/iniciar`.
+- **Sin hack-agents** (dev local sin el Worker, o una ruta que aún no existe), las tools
+  responden un error claro y las demás siguen funcionando. Para probar en local, levanta
+  primero `make agents-dev` (:8790) y luego `make mcp-dev`. `wrangler dev` conecta el binding
+  `AGENTS` con el Worker local (`env.AGENTS (hack-agents) … local [connected]`).
+- **Desplegar:** hack-agents va antes que hack-mcp y en la misma cuenta de Cloudflare: el
+  deploy falla si el binding apunta a un Worker que no existe.
+- **Centrales por texto:** "carabineros", "pdi", "general", "Las Condes", "sc-vitacura" o
+  "municipal-13114".
+- **Simulado:** cada salida trae `simulado` con cuántos elementos son simulados.
+
 ## Local
 
 ```bash
@@ -67,6 +92,7 @@ Con el servidor corriendo:
 ```bash
 cd backend/mcp
 bun run smoke       # prueba de humo: initialize, tools, recurso UI y cada tool
+bun test test/sala.test.ts test/agentes_cliente.test.ts   # lógica de las tools de hack-agents
 bun run host        # host de prueba en http://localhost:5174 que muestra el mapa
                     # (?delito=sorpresa&tema=oscuro, ?panel=incidentes para el mapa en vivo,
                     #  ?lugar=Dublé Almeyda con Pedro de Valdivia para el mapa en vivo en esa esquina)

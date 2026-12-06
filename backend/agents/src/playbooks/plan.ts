@@ -1,0 +1,57 @@
+// Puente entre el playbook y el plan táctico (src/tactico/**, dueño: tactico).
+// Dueño: playbook. El plan es código, no LLM: rutas probables, zona, puntos de intercepción
+// y asignación con el GPS de cada central. Aquí solo se adapta la salida de planTactico()
+// a lo que necesita el playbook.
+
+import type { CentralId, Expediente, PayloadsEvento, PlanTactico, PlanTurno, Propuesta, Unidad } from "../contrato";
+import { planTactico, type Grafo } from "../tactico";
+import type { TipoPlan } from "./definiciones";
+
+export interface EntradaPlan {
+  expediente: Expediente;
+  /** Unidades con GPS de las centrales sumadas y de Carabineros. */
+  unidades: Unidad[];
+  /** Hora del cálculo (en replay, la simulada). */
+  ahora: string;
+  /** "huida" (rutas e intercepción) o "zona" (zona de búsqueda y sectores). */
+  tipo_plan: Exclude<TipoPlan, "ninguno">;
+  /** Plan de patrullaje del turno, si hay (cobertura mínima). */
+  plan_turno?: PlanTurno[] | null;
+  /** Grafo de tiempos (cargarGrafo(env) en vivo). Por defecto, el empaquetado. */
+  grafo?: Grafo;
+}
+
+export interface SalidaPlan {
+  plan: PlanTactico;
+  /** Una propuesta por unidad asignada, cada una para la central dueña. */
+  propuestas: Propuesta[];
+  /** Centrales que la regla D19 (CONFIG.sumar_central) pide sumar, con su motivo. */
+  centrales_a_sumar: { central: CentralId; motivo: string }[];
+  /** Payload de limite.cruzado si el último avistamiento está en otra comuna. */
+  limite_cruzado: PayloadsEvento["limite.cruzado"] | null;
+  /** Límites del cálculo, para citar. */
+  notas: string[];
+}
+
+/** Arma el plan táctico. Null si no hay datos para un plan (sin incidente ni último punto). */
+export function armarPlan(entrada: EntradaPlan): SalidaPlan | null {
+  if (!entrada.expediente.incidente) return null;
+  const r = planTactico(entrada.expediente, entrada.unidades, entrada.plan_turno ?? null, entrada.ahora, {
+    grafo: entrada.grafo,
+  });
+  if (!r.prediccion.rutas.length && !r.zona) return null;
+  // Un plan de zona (persona o teléfono) no corta rutas: sus propuestas son de búsqueda.
+  const propuestas =
+    entrada.tipo_plan === "zona"
+      ? r.propuestas_base.map((p) =>
+          p.accion === "ruta.cortar" ? { ...p, accion: "unidad.despachar" as const, rol: "cubrir" as const } : p,
+        )
+      : r.propuestas_base;
+  return {
+    plan: r.plan,
+    propuestas,
+    centrales_a_sumar: r.comunas_en_ruta.filter((c) => c.sumar).map((c) => ({ central: c.central, motivo: c.motivo })),
+    limite_cruzado: r.limite_cruzado,
+    notas: r.notas,
+  };
+}

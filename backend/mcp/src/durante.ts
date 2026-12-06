@@ -1,6 +1,6 @@
 // Fase "durante": a partir de un incidente ya extraído (lo extrae el modelo del host desde la
 // llamada o el mensaje), predice la ruta de huida, detecta el cruce de límite comunal y
-// propone qué unidad sigue, quién corta la ruta y a quién se traspasa. No despacha: propone.
+// propone qué unidad sigue, quién corta la ruta y qué central se suma. No despacha: propone.
 // Las alertas solo se arman con confirmación explícita del operador.
 
 import { normalizar, DatoNoEncontrado } from "./datos";
@@ -126,7 +126,7 @@ export interface IncidenteEntrada {
 
 export interface Accion {
   orden: number;
-  accion: "seguir" | "acudir" | "avisar_carabineros" | "cortar_ruta" | "traspasar";
+  accion: "seguir" | "acudir" | "avisar_carabineros" | "cortar_ruta" | "sumar_central";
   unidad?: string;
   fuerza: string;
   donde: string;
@@ -242,17 +242,18 @@ export function proponer(inc: IncidenteEntrada): Propuesta {
     });
   }
 
-  // 3. Cruce de límite comunal: traspaso a la central vecina y unidad que espera del otro lado.
+  // 3. Cruce de límite comunal: la central vecina se suma al incidente compartido (no hay
+  // traspaso) y una unidad suya espera del otro lado.
   if (cruce) {
     if (local) {
       acciones.push({
         orden: 0,
-        accion: "traspasar",
+        accion: "sumar_central",
         fuerza: nombreFuerza(local.unidad.fuerza),
         donde: cruce.lugar,
         motivo:
-          `La unidad ${local.unidad.id} no puede seguir fuera de ${origen.comuna}: el seguimiento ` +
-          `pasa a la central de ${cruce.comuna} antes de que el vehículo cruce (≈ ${cruce.minutos} min).`,
+          `La central de ${cruce.comuna} se suma al mismo incidente antes de que el vehículo cruce ` +
+          `(≈ ${cruce.minutos} min). La unidad ${local.unidad.id} no sigue fuera de ${origen.comuna}.`,
       });
     }
     const vecina = interceptar(ruta, iCruce, (u) => u.jurisdiccion === cruce.comuna);

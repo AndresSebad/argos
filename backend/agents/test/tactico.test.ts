@@ -1,0 +1,456 @@
+// Pruebas del plan táctico (src/tactico). Caso: portonazo con arma en Av. Kennedy con Manquehue
+// (Las Condes) y huida al poniente y luego al norte, hacia Vitacura. Todo simulado, sin red: usa
+// la red y la matriz empaquetadas en data/matriz.
+
+import { describe, expect, it } from "vitest";
+import type { Coordenada, DireccionHuida, Expediente, Incidente, PlanTurno, Senal, Unidad } from "../src/contrato";
+import {
+  cargarGrafo,
+  comunaDe,
+  duracionMs,
+  grafoEmpaquetado,
+  grafoSinMatriz,
+  hashCorto,
+  planTactico,
+  puntoDeCruce,
+  tramosPorComuna,
+} from "../src/tactico";
+import { distanciaALinea, distanciaM, rumbo } from "../src/tactico/geo";
+
+// ─── Caso ────────────────────────────────────────────────────────────────────
+
+const T0 = "2026-12-05T21:04:00-03:00";
+const LAS_CONDES = "13114";
+const VITACURA = "13132";
+
+const KENNEDY_MANQUEHUE: Coordenada = [-70.57118, -33.39793];
+const PARQUE_ARAUCO: Coordenada = [-70.57817, -33.40223];
+const KENNEDY_ALONSO: Coordenada = [-70.58448, -33.40348];
+const ALONSO_VITACURA: Coordenada = [-70.59404, -33.40195];
+
+function senal(id: string, c: Coordenada, hora: string, direccion: DireccionHuida | null): Senal {
+  return {
+    id,
+    puerta: id === "sen_llamada" ? "llamada" : "monitoreo",
+    fuente: id === "sen_llamada" ? "llamada" : "x",
+    url: null,
+    extracto: "",
+    comuna: null,
+    comunas_posibles: [],
+    lat: c[1],
+    lon: c[0],
+    ocurrio_en: hora,
+    recibida_en: hora,
+    confianza: 0.8,
+    fuente_raiz: id,
+    clasificacion: null,
+    datos: direccion
+      ? {
+          tipo: "robo_vehiculo",
+          arma: true,
+          vehiculo: null,
+          ocupantes: 2,
+          huida: { direccion, punto: null, lat: c[1], lon: c[0], hora },
+          lugar: null,
+          incertidumbre: [],
+        }
+      : null,
+    simulada: true,
+  };
+}
+
+const S_LLAMADA = senal("sen_llamada", KENNEDY_MANQUEHUE, T0, "poniente");
+const S_PARQUE = senal("sen_parque", PARQUE_ARAUCO, "2026-12-05T21:07:00-03:00", null);
+const S_CAMARA = senal("sen_camara", KENNEDY_ALONSO, "2026-12-05T21:09:00-03:00", "norte");
+const S_VITACURA = senal("sen_vitacura", ALONSO_VITACURA, "2026-12-05T21:10:00-03:00", null);
+
+function incidente(senales: Senal[], extra: Partial<Incidente> = {}): Incidente {
+  return {
+    id: "inc_kennedy",
+    version: senales.length,
+    estado: "abierto",
+    tipo: "robo_vehiculo",
+    gravedad: 4,
+    prioridad: "alta",
+    arma: true,
+    vehiculo: { marca_modelo: "sedán", color: "gris", patente: null, descripcion: "auto gris tipo sedán" },
+    huida: { direccion: "poniente", punto: "Av. Kennedy al poniente", lat: null, lon: null, hora: T0 },
+    comuna_actual: LAS_CONDES,
+    ruta_probable: null,
+    senales: senales.map((s) => s.id),
+    procedencia: { huida: ["sen_llamada"] },
+    centrales: [{ central: "municipal-13114", motivo: "origen", sumada_en: T0, no_confirmado: false, unidades: [] }],
+    origen: "llamada",
+    fuentes_independientes: senales.length,
+    abierto_en: T0,
+    actualizado_en: T0,
+    cerrado_en: null,
+    playbook_id: null,
+    simulada: true,
+    ...extra,
+  };
+}
+
+function expediente(senales: Senal[], extra: Partial<Incidente> = {}): Expediente {
+  return {
+    incidente: incidente(senales, extra),
+    senales,
+    razones_union: {},
+    prediccion: null,
+    zona: null,
+    plan: null,
+    puntos: [],
+    propuestas: [],
+    decisiones: [],
+    hallazgos: [],
+    consultas: [],
+    mensajes: [],
+    avisos: [],
+    sin_cobertura: [],
+    especialistas: [],
+    unidades: [],
+    ultimo_seq: 0,
+    t: null,
+  };
+}
+
+function unidad(
+  id: string,
+  fuerza: Unidad["fuerza"],
+  central: string,
+  comuna: string | null,
+  c: Coordenada,
+  estado: Unidad["estado"] = "disponible",
+): Unidad {
+  return { id, fuerza, central, comuna, lat: c[1], lon: c[0], estado, actualizada_en: T0, simulada: true };
+}
+
+/** Las unidades del escenario del MCP (backend/mcp/src/escenario.ts), en el formato del contrato. */
+const UNIDADES: Unidad[] = [
+  unidad("LC-M12", "seguridad_municipal", "municipal-13114", LAS_CONDES, [-70.5685, -33.401]),
+  unidad("LC-M07", "seguridad_municipal", "municipal-13114", LAS_CONDES, [-70.56728, -33.40872]),
+  unidad("LC-B03", "seguridad_municipal", "municipal-13114", LAS_CONDES, [-70.575, -33.405], "ocupada"),
+  unidad("VI-M04", "seguridad_municipal", "municipal-13132", VITACURA, [-70.58336, -33.39721]),
+  unidad("VI-M02", "seguridad_municipal", "municipal-13132", VITACURA, [-70.5985, -33.4005]),
+  unidad("CB-P1", "carabineros", "carabineros", null, [-70.575, -33.41]),
+  unidad("CB-P2", "carabineros", "carabineros", null, [-70.59, -33.398]),
+];
+
+const DESPUES_LLAMADA = "2026-12-05T21:05:00-03:00";
+const DESPUES_CAMARA = "2026-12-05T21:09:30-03:00";
+
+/** Área aproximada de un anillo en grados² (fórmula del cordón). */
+function area(anillo: Coordenada[]): number {
+  let s = 0;
+  for (let i = 1; i < anillo.length; i++) s += anillo[i - 1][0] * anillo[i][1] - anillo[i][0] * anillo[i - 1][1];
+  return Math.abs(s / 2);
+}
+
+// ─── Geometría y comunas ─────────────────────────────────────────────────────
+
+describe("geometría y comunas", () => {
+  it("reconoce la comuna de puntos conocidos (límites BCN)", () => {
+    expect(comunaDe(KENNEDY_MANQUEHUE)).toBe(LAS_CONDES);
+    expect(comunaDe(ALONSO_VITACURA)).toBe(VITACURA);
+    expect(comunaDe([-70.614, -33.4247])).toBe("13123"); // Av. Providencia con Pedro de Valdivia
+    expect(comunaDe([-70.5185, -33.353])).toBe("13115"); // La Dehesa
+    expect(comunaDe([-71.5, -33])).toBeNull();
+  });
+
+  it("encuentra el punto de cruce entre Las Condes y Vitacura", () => {
+    const cruce = puntoDeCruce(KENNEDY_ALONSO, ALONSO_VITACURA)!;
+    expect(cruce).not.toBeNull();
+    expect(distanciaM(cruce, KENNEDY_ALONSO)).toBeLessThan(distanciaM(KENNEDY_ALONSO, ALONSO_VITACURA));
+    expect(puntoDeCruce(KENNEDY_MANQUEHUE, PARQUE_ARAUCO)).toBeNull();
+  });
+
+  it("corta una línea por comuna en orden de recorrido", () => {
+    const tramos = tramosPorComuna([KENNEDY_MANQUEHUE, [-70.58, -33.42], [-70.614, -33.4247]]);
+    expect(tramos.map((t) => t.comuna)).toEqual([LAS_CONDES, "13123"]);
+    expect(tramos[0].desde_m).toBe(0);
+    expect(tramos[1].desde_m).toBeCloseTo(tramos[0].hasta_m, 5);
+  });
+
+  it("calcula distancias y rumbos", () => {
+    expect(distanciaM(KENNEDY_MANQUEHUE, KENNEDY_ALONSO)).toBeGreaterThan(1200);
+    expect(distanciaM(KENNEDY_MANQUEHUE, KENNEDY_ALONSO)).toBeLessThan(1500);
+    const r = rumbo(KENNEDY_MANQUEHUE, KENNEDY_ALONSO); // Kennedy al poniente: oeste-suroeste
+    expect(r).toBeGreaterThan(230);
+    expect(r).toBeLessThan(270);
+  });
+});
+
+// ─── Red y tiempos (D20) ─────────────────────────────────────────────────────
+
+describe("red y tiempos de viaje", () => {
+  it("usa la matriz OSRM empaquetada y cita la fuente", () => {
+    const g = grafoEmpaquetado();
+    expect(g.nodos.size).toBeGreaterThan(20);
+    expect(g.fuente_tiempos).toContain("OSRM");
+    expect(g.fuente_tiempos).toContain("POR DEFINIR D20");
+    for (const t of g.tramos) {
+      expect(t.t_unidad_s).toBeGreaterThan(0);
+      expect(t.distancia_m).toBeGreaterThan(0);
+    }
+  });
+
+  it("sin matriz usa el respaldo haversine × tortuosidad", () => {
+    const g = grafoSinMatriz();
+    expect(g.fuente_tiempos).toContain("sin matriz");
+    const r = planTactico(expediente([S_LLAMADA]), UNIDADES, null, DESPUES_LLAMADA, { grafo: g });
+    expect(r.prediccion.rutas.length).toBeGreaterThan(0);
+    expect(r.fuente_tiempos).toContain("sin matriz");
+  });
+
+  it("en replay no toca R2; en vivo usa la matriz de R2 si es válida", async () => {
+    const sinR2 = {
+      get: async () => {
+        throw new Error("no debe llamarse");
+      },
+    } as unknown as R2Bucket;
+    expect(await cargarGrafo({ MODO: "replay", ARCHIVO: sinR2 })).toBe(grafoEmpaquetado());
+
+    const invalida = { get: async () => ({ json: async () => ({ hola: 1 }) }) } as unknown as R2Bucket;
+    expect(await cargarGrafo({ MODO: "vivo", ARCHIVO: invalida })).toBe(grafoEmpaquetado());
+  });
+});
+
+// ─── Plan táctico: caso Las Condes → Vitacura ────────────────────────────────
+
+describe("plan táctico, recién llamado (huida al poniente)", () => {
+  const r = planTactico(expediente([S_LLAMADA]), UNIDADES, null, DESPUES_LLAMADA);
+
+  it("da 2 o 3 rutas probables, ordenadas, que suman 1", () => {
+    const rutas = r.prediccion.rutas;
+    expect(rutas.length).toBeGreaterThanOrEqual(2);
+    expect(rutas.length).toBeLessThanOrEqual(3);
+    const suma = rutas.reduce((s, x) => s + x.probabilidad, 0);
+    expect(suma).toBeCloseTo(1, 2);
+    for (let i = 1; i < rutas.length; i++) expect(rutas[i - 1].probabilidad).toBeGreaterThanOrEqual(rutas[i].probabilidad);
+    expect(rutas[0].senales).toContain("sen_llamada");
+  });
+
+  it("la ruta más probable va al poniente", () => {
+    const linea = r.prediccion.rutas[0].polilinea;
+    expect(linea[linea.length - 1][0]).toBeLessThan(KENNEDY_MANQUEHUE[0]);
+  });
+
+  it("arma la zona de búsqueda con isócronas que crecen", () => {
+    expect(r.zona).not.toBeNull();
+    const iso = r.zona!.isocronas;
+    expect(iso.map((i) => i.minutos)).toEqual([2, 5, 10]);
+    expect(area(iso[1].poligono[0])).toBeGreaterThan(area(iso[0].poligono[0]));
+    expect(area(iso[2].poligono[0])).toBeGreaterThan(area(iso[1].poligono[0]));
+    expect(r.zona!.ultimo_avistamiento.senal_id).toBe("sen_llamada");
+    expect(r.prediccion.area_alcanzable).not.toBeNull();
+  });
+
+  it("marca Vitacura en la ruta y propone sumar su central", () => {
+    const vitacura = r.comunas_en_ruta.find((c) => c.comuna === VITACURA)!;
+    expect(vitacura).toBeDefined();
+    expect(vitacura.sumar).toBe(true);
+    expect(vitacura.central).toBe("municipal-13132");
+    const origen = r.comunas_en_ruta.find((c) => c.comuna === LAS_CONDES)!;
+    expect(origen.actual).toBe(true);
+  });
+
+  it("con arma, solo Carabineros intercepta y la seguridad municipal sigue u observa", () => {
+    expect(r.propuestas_base.length).toBeGreaterThan(0);
+    for (const p of r.propuestas_base) {
+      const u = UNIDADES.find((x) => x.id === p.unidad)!;
+      if (p.rol === "interceptar") expect(u.fuerza).toBe("carabineros");
+      if (u.fuerza === "seguridad_municipal") {
+        expect(["seguir", "observar"]).toContain(p.rol);
+        expect(p.motivo).toContain("no interviene");
+      }
+    }
+    expect(r.propuestas_base.some((p) => p.rol === "interceptar")).toBe(true);
+  });
+
+  it("cada propuesta espera a una persona de la central dueña de la unidad", () => {
+    for (const p of r.propuestas_base) {
+      const u = UNIDADES.find((x) => x.id === p.unidad)!;
+      expect(p.central).toBe(u.central);
+      expect(p.autonomia).toBe("aprobacion");
+      expect(p.estado).toBe("pendiente");
+      expect(p.vence_en).not.toBeNull();
+      expect(p.simulada).toBe(true);
+      expect(p.evidencia).toContain("sen_llamada");
+      expect(p.ruta.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("no asigna unidades ocupadas ni de la cobertura mínima", () => {
+    const asignadas = new Set(r.propuestas_base.map((p) => p.unidad));
+    expect(asignadas.has("LC-B03")).toBe(false);
+    for (const c of r.cobertura_minima) expect(asignadas.has(c.unidad)).toBe(false);
+    expect(r.cobertura_minima.length).toBeGreaterThan(0);
+    expect(new Set(r.propuestas_base.map((p) => p.unidad)).size).toBe(r.propuestas_base.length);
+  });
+
+  it("la seguridad municipal solo trabaja en su comuna", () => {
+    for (const p of r.propuestas_base) {
+      const u = UNIDADES.find((x) => x.id === p.unidad)!;
+      if (u.fuerza === "seguridad_municipal") expect(comunaDe([p.destino.lon, p.destino.lat])).toBe(u.comuna);
+    }
+  });
+
+  it("los puntos de intercepción tienen margen positivo", () => {
+    const conUnidad = r.intercepciones.filter((p) => p.unidad);
+    expect(conUnidad.length).toBeGreaterThan(0);
+    for (const p of conUnidad) {
+      expect(p.margen).toBe(p.eta_auto - p.eta_unidad!);
+      expect(p.margen!).toBeGreaterThanOrEqual(30);
+    }
+  });
+
+  it("es determinista: misma entrada, misma salida", () => {
+    const otra = planTactico(expediente([S_LLAMADA]), UNIDADES, null, DESPUES_LLAMADA);
+    expect(JSON.stringify(otra)).toBe(JSON.stringify(r));
+  });
+
+  it("el PlanTactico del contrato lista lo mismo", () => {
+    expect(r.plan.incidente_id).toBe("inc_kennedy");
+    expect(r.plan.propuestas).toEqual(r.propuestas_base.map((p) => p.id));
+    expect(r.plan.puntos).toEqual(r.intercepciones);
+    expect(r.plan.sin_cobertura).toEqual(r.tramos_sin_cobertura);
+    expect(r.plan.cobertura_minima).toEqual(r.cobertura_minima.map((c) => c.unidad));
+  });
+});
+
+describe("plan táctico, después de la cámara (dobla al norte en Alonso de Córdova)", () => {
+  const r = planTactico(expediente([S_LLAMADA, S_PARQUE, S_CAMARA]), UNIDADES, null, DESPUES_CAMARA);
+
+  it("estima la velocidad con los dos últimos avistamientos", () => {
+    expect(r.notas.join(" ")).toContain("estimada");
+    expect(r.zona!.ultimo_avistamiento.senal_id).toBe("sen_camara");
+  });
+
+  it("la ruta más probable entra a Vitacura y no vuelve atrás por Kennedy", () => {
+    const principal = r.prediccion.rutas[0];
+    expect(principal.probabilidad).toBeGreaterThan(0.5);
+    expect(tramosPorComuna(principal.polilinea).some((t) => t.comuna === VITACURA)).toBe(true);
+    expect(distanciaALinea(principal.polilinea, PARQUE_ARAUCO)).toBeGreaterThan(300);
+    expect(principal.senales).toContain("sen_camara");
+  });
+
+  it("la zona se cierra sobre el último avistamiento y vuelve a crecer", () => {
+    const antes = planTactico(expediente([S_LLAMADA, S_PARQUE, S_CAMARA]), UNIDADES, null, "2026-12-05T21:14:00-03:00");
+    const ahora = planTactico(expediente([S_LLAMADA, S_PARQUE, S_CAMARA]), UNIDADES, null, "2026-12-05T21:09:20-03:00");
+    expect(area(ahora.prediccion.area_alcanzable![0])).toBeLessThan(area(antes.prediccion.area_alcanzable![0]));
+  });
+
+  it("propone que la seguridad municipal de Vitacura siga al auto", () => {
+    const seguir = r.propuestas_base.find((p) => p.rol === "seguir");
+    expect(seguir).toBeDefined();
+    expect(seguir!.central).toBe("municipal-13132");
+    expect(seguir!.margen).toBeNull();
+  });
+});
+
+describe("cruce de límite comunal", () => {
+  it("emite limite.cruzado cuando el último avistamiento está en otra comuna", () => {
+    const r = planTactico(expediente([S_LLAMADA, S_PARQUE, S_CAMARA, S_VITACURA]), UNIDADES, null, "2026-12-05T21:10:20-03:00");
+    expect(r.limite_cruzado).not.toBeNull();
+    expect(r.limite_cruzado).toMatchObject({ desde: LAS_CONDES, hacia: VITACURA, hora: S_VITACURA.ocurrio_en });
+    expect(r.comunas_en_ruta[0]).toMatchObject({ comuna: VITACURA, actual: true });
+  });
+
+  it("no emite cruce si sigue en la misma comuna", () => {
+    const r = planTactico(expediente([S_LLAMADA, S_PARQUE]), UNIDADES, null, "2026-12-05T21:07:30-03:00");
+    expect(r.limite_cruzado).toBeNull();
+  });
+});
+
+describe("reglas de asignación", () => {
+  it("sin arma, la seguridad municipal tampoco intercepta (sigue, observa y reporta)", () => {
+    const r = planTactico(expediente([S_LLAMADA], { arma: false }), UNIDADES, null, DESPUES_LLAMADA);
+    for (const p of r.propuestas_base) {
+      if (p.rol === "interceptar") expect(p.central).toBe("carabineros");
+      expect(p.motivo).not.toContain("Hay un arma");
+    }
+  });
+
+  it("sin Carabineros disponibles quedan tramos sin cobertura para la central de cada comuna", () => {
+    const sinCarabineros = UNIDADES.map((u) => (u.fuerza === "carabineros" ? { ...u, estado: "ocupada" as const } : u));
+    const r = planTactico(expediente([S_LLAMADA]), sinCarabineros, null, DESPUES_LLAMADA);
+    expect(r.propuestas_base.some((p) => p.rol === "interceptar")).toBe(false);
+    expect(r.tramos_sin_cobertura.length).toBeGreaterThan(0);
+    for (const t of r.tramos_sin_cobertura) {
+      expect(t.central).toBe(`municipal-${t.comuna}`);
+      expect(t.incidente_id).toBe("inc_kennedy");
+      expect(t.tramo.length).toBeGreaterThanOrEqual(2);
+    }
+    expect(r.intercepciones.some((p) => p.unidad === null)).toBe(true);
+  });
+
+  it("la cobertura mínima respeta el plan de turno", () => {
+    const plan: PlanTurno = {
+      id: "pt_1",
+      comuna: LAS_CONDES,
+      inicio: "2026-12-05T20:00:00-03:00",
+      fin: "2026-12-06T04:00:00-03:00",
+      sectores: [
+        { sector: "El Golf", unidades: ["LC-M12"], dano_esperado: 8 },
+        { sector: "San Carlos", unidades: ["LC-M07"], dano_esperado: 0 },
+      ],
+      fuente: "Ley STOP, semana 48/2026",
+      generado_en: T0,
+      simulada: true,
+    };
+    const r = planTactico(expediente([S_LLAMADA]), UNIDADES, plan, DESPUES_LLAMADA);
+    const lc = r.cobertura_minima.filter((c) => c.comuna === LAS_CONDES);
+    expect(lc.map((c) => c.unidad)).toEqual(["LC-M12"]);
+    expect(lc[0].motivo).toContain("Ley STOP, semana 48/2026");
+    expect(r.propuestas_base.some((p) => p.unidad === "LC-M12")).toBe(false);
+  });
+
+  it("el respaldo de Jev sube la probabilidad de una ruta", () => {
+    const base = planTactico(expediente([S_LLAMADA]), UNIDADES, null, DESPUES_LLAMADA);
+    const segunda = base.prediccion.rutas[1];
+    const con = planTactico(expediente([S_LLAMADA]), UNIDADES, null, DESPUES_LLAMADA, {
+      respaldo: { [segunda.id]: ["sen_jev_1"] },
+    });
+    const misma = con.prediccion.rutas.find((x) => x.id === segunda.id)!;
+    expect(misma.probabilidad).toBeGreaterThan(segunda.probabilidad);
+    expect(misma.senales).toContain("sen_jev_1");
+  });
+});
+
+describe("casos límite", () => {
+  it("sin lugar no hay rutas ni zona, y lo dice", () => {
+    const sinLugar = { ...S_LLAMADA, lat: null, lon: null };
+    const r = planTactico(expediente([sinLugar]), UNIDADES, null, DESPUES_LLAMADA);
+    expect(r.prediccion.rutas).toEqual([]);
+    expect(r.zona).toBeNull();
+    expect(r.propuestas_base).toEqual([]);
+    expect(r.notas[0]).toContain("Sin último punto conocido");
+  });
+
+  it("acepta un Incidente solo, con la huida como último punto", () => {
+    const inc = incidente([S_LLAMADA], {
+      huida: { direccion: "poniente", punto: "Kennedy con Manquehue", lat: KENNEDY_MANQUEHUE[1], lon: KENNEDY_MANQUEHUE[0], hora: T0 },
+    });
+    const r = planTactico(inc, UNIDADES, null, DESPUES_LLAMADA);
+    expect(r.prediccion.rutas.length).toBeGreaterThan(0);
+    expect(r.zona!.ultimo_avistamiento.senal_id).toBe("sen_llamada");
+  });
+
+  it("dirección desconocida reparte la probabilidad", () => {
+    const r = planTactico(
+      expediente([{ ...S_LLAMADA, datos: null }], { huida: null }),
+      UNIDADES,
+      null,
+      DESPUES_LLAMADA,
+    );
+    expect(r.notas.join(" ")).toContain("desconocida");
+    expect(r.prediccion.rutas[0].probabilidad).toBeLessThan(0.8);
+  });
+
+  it("ayudas: duración del plazo y hash corto", () => {
+    expect(duracionMs("3 minutes")).toBe(180_000);
+    expect(duracionMs("30 seconds")).toBe(30_000);
+    expect(hashCorto("a")).toBe(hashCorto("a"));
+    expect(hashCorto("a")).not.toBe(hashCorto("b"));
+  });
+});

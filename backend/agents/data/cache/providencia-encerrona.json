@@ -1,0 +1,44 @@
+{
+  "jev/7a1a7374331c5a657a3f0321bbf5891977df4a59b1fb7a278cc1cce582f07609": {
+    "model": "typesafe/jev",
+    "answers": {
+      "tipo": {
+        "choice": "robo_vehiculo",
+        "probabilities": {
+          "robo_vehiculo": 0.9,
+          "robo_sin_urgencia": 0.06,
+          "otro": 0.04
+        }
+      },
+      "gravedad": {
+        "score": "3: delito con riesgo para personas o con intimidación",
+        "probabilities": {
+          "2": 0.18,
+          "3": 0.7,
+          "4": 0.12
+        }
+      },
+      "arma": {
+        "noul": 0.22
+      }
+    }
+  },
+  "llm/3edab9d2e8f1e80f90b1395fde45c1ba70d40d826ef63ed62a726c99c1d4c6c5": {
+    "texto": "{\"tipo\":\"robo_vehiculo\",\"arma\":null,\"vehiculo\":null,\"ocupantes\":null,\"huida\":null,\"lugar\":\"Providencia con Pedro de Valdivia\",\"incertidumbre\":[\"arma\",\"vehiculo\",\"ocupantes\",\"huida\"]}",
+    "tokens_entrada": 600,
+    "tokens_salida": 46,
+    "modelo": "inkling-2-mini"
+  },
+  "llm/4fb783798815c48f568fc8e78963dde65f93f174a59975fa9d5f2503ce567bd2": {
+    "texto": "{\"tipo\":\"robo_vehiculo\",\"arma\":false,\"vehiculo\":{\"marca_modelo\":null,\"color\":\"blanco\",\"patente\":null,\"descripcion\":\"auto blanco\"},\"ocupantes\":3,\"huida\":null,\"lugar\":\"Providencia con Pedro de Valdivia\",\"incertidumbre\":[\"huida\",\"vehiculo.patente\",\"vehiculo.marca_modelo\"]}",
+    "tokens_entrada": 600,
+    "tokens_salida": 68,
+    "modelo": "inkling-2-mini"
+  },
+  "llm/b9d4719e0e6dc907c9a7dc6bb2b9c23055daf1a0d1a3980fe67bc36941cd0c05": {
+    "texto": "{\"tipo\":\"robo_vehiculo\",\"arma\":false,\"vehiculo\":{\"marca_modelo\":null,\"color\":\"blanco\",\"patente\":null,\"descripcion\":\"auto blanco\"},\"ocupantes\":3,\"huida\":{\"direccion\":\"norte\",\"punto\":\"por Pedro de Valdivia hacia el norte\",\"lat\":null,\"lon\":null,\"hora\":null},\"lugar\":\"Providencia con Pedro de Valdivia\",\"incertidumbre\":[\"vehiculo.patente\",\"vehiculo.marca_modelo\"]}",
+    "tokens_entrada": 600,
+    "tokens_salida": 90,
+    "modelo": "inkling-2-mini"
+  }
+}
