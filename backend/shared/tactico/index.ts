@@ -8,6 +8,7 @@ export {
   planTactico,
   hashCorto,
   duracionMs,
+  type AjusteRutas,
   type OpcionesPlan,
   type OrigenDatos,
   type ResultadoPlanTactico,

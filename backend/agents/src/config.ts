@@ -421,6 +421,32 @@ export const CONFIG = {
     semilla: null as number | null,
   },
 
+  /**
+   * Agentes de IA en los flujos (T33, #51). El agente propone o comenta; la regla y Jev deciden
+   * y la persona confirma. Sin respuesta válida, cada flujo sigue con su regla determinista.
+   * Apagado = el flujo queda igual que antes del cableo.
+   */
+  agentes_ia: {
+    /** Vigía (T29): segunda opinión con texto en la banda "señal" de Jev (D16, 0,5 a 0,8). */
+    vigia: true,
+    /** Unión (T30): narrativa (`justificacion`) cuando Jev desempata la unión. */
+    union: true,
+    /**
+     * Asignación (T31): ajustes del agente como propuestas extra con aprobación. Apagado para
+     * la demo: suma propuestas a la bandeja de las centrales.
+     */
+    asignacion: false,
+    /**
+     * Rutas (T28): el agente ajusta la distribución de rutas probables del plan. Apagado para
+     * la demo: cambia las probabilidades, la zona y la intercepción del plan.
+     */
+    rutas: false,
+    /** Razonamiento en el camino caliente (vigía, unión, plan): rápido. */
+    razonamiento: "low" as "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max",
+    /** Tope de cada llamada en el camino caliente, en ms. Después, la regla determinista. */
+    timeout_ms: 8000,
+  },
+
   /** Caché por hash de entrada. */
   cache: {
     prefijo_r2: "cache/",
