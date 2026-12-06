@@ -127,6 +127,13 @@ calzar). La llamada trae su transcripción por trozos, cada uno con hora opciona
 (opcional) es la ruta que toma el auto de verdad (polilínea y un segundo por punto): solo para
 tests y para mover el auto en el panel; el motor nunca la lee.
 
+El escenario principal (`las-condes-vitacura`) es el mismo del MCP (#50): vive en
+`backend/mcp/src/escenarios/las-condes-vitacura.json` y `src/replay/mcp.ts` lo traduce a este
+contrato. La llamada sale de su campo `llamada` (central `sc-las-condes` → `municipal-13114`),
+las unidades iniciales de `unidades` (ids en minúsculas) y los pasos `gps`/`senal`/`decision`
+y `verdad` de su sección `replay`. Para cambiar la demo se edita ese JSON; no hay copia aquí.
+Los demás escenarios (`providencia-encerrona`) siguen como JSON propio en `data/escenarios/`.
+
 Al iniciar un replay, `ReplayRunner` borra lo simulado de la corrida anterior: archiva los
 incidentes simulados (termina su playbook), y limpia el índice del orquestador, las bandejas,
 unidades y llamadas simuladas de las centrales, y las señales simuladas de los vigías. Lo real

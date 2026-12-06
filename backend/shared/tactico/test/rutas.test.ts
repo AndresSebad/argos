@@ -2,8 +2,7 @@
 // simulado, fixtures y grabar), los errores legibles y que el escenario base corre sin red.
 
 import { describe, expect, it } from "vitest";
-import escenarioBase from "../../../agents/data/escenarios/las-condes-vitacura.json";
-import escenarioProvidencia from "../../../agents/data/escenarios/providencia-encerrona.json";
+import { ESCENARIOS_EMPAQUETADOS } from "../../../agents/data/escenarios/index";
 import {
   bloquesMatriz,
   claveDe,
@@ -202,6 +201,10 @@ describe("proveedor grabar y fixtures", () => {
     expect(!r.ok && r.mensaje).toContain("bun run rutas:grabar");
   });
 });
+
+// Los escenarios del replay; el base (las-condes-vitacura) es el del MCP (#50).
+const escenarioBase = ESCENARIOS_EMPAQUETADOS["las-condes-vitacura"];
+const escenarioProvidencia = ESCENARIOS_EMPAQUETADOS["providencia-encerrona"];
 
 describe("escenarios sin red (RUTAS_PROVEEDOR=fixtures)", () => {
   const escenarios = [escenarioBase, escenarioProvidencia] as unknown as EscenarioGrabable[];
