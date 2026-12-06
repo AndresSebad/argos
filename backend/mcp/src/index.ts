@@ -1,10 +1,13 @@
 // Servidor MCP sin estado: cada petición crea su McpServer (no hace falta Durable Object).
 import { createMcpHandler } from "agents/mcp/server";
 import { crearServidor, type Env } from "./server";
+import { manejarVoz, type VozEnv } from "./voz";
 
 export default {
-  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  fetch(request: Request, env: Env & VozEnv, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
+    // Puerta de voz (D29): webhooks del agente de ElevenLabs. La única forma de meter un crimen.
+    if (pathname.startsWith("/voz/")) return manejarVoz(request, env);
     if (pathname === "/mcp/health") {
       return Promise.resolve(Response.json({ ok: true, servidor: "leystop" }));
     }
@@ -13,4 +16,4 @@ export default {
     const handler = createMcpHandler(() => crearServidor(env), { route: "/mcp" });
     return handler(request, env, ctx);
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Env & VozEnv>;
