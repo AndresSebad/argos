@@ -107,6 +107,12 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
   font-size: 10px; line-height: 1; color: #111;
 }
 .linea.llamada .principal { font-weight: 600; }
+/* Publicado en prensa o redes (sin verificar): anillo hueco del color de su gravedad. */
+.marcador.hecho {
+  background: transparent; border: 3px solid currentColor;
+  box-shadow: 0 0 0 1.5px var(--b0);
+}
+.popup-hecho { color: var(--tx2); font-size: 0.92em; margin-bottom: 2px; }
 .popup-llamada { font-weight: 600; margin-bottom: 2px; }
 .marcador.nuevo::after {
   content: ""; position: absolute; inset: -2px; border-radius: 50%;

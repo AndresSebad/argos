@@ -43,6 +43,22 @@ export function variacion(actual: number | null, anterior: number | null): numbe
 
 export class DatoNoEncontrado extends Error {}
 
+/** Fila de `hechos` con punto (ver hechosConPunto). Se define acá para no importar hechos.ts. */
+export interface FilaHecho {
+  item_id: string;
+  comuna: string;
+  tipo: string;
+  fuentes: string | null;
+  fecha: string;
+  titulo: string | null;
+  url: string | null;
+  lat: number;
+  lon: number;
+  lugar: string | null;
+  precision: string | null;
+  menciones: number | null;
+}
+
 export const FUENTE_HECHOS = {
   nombre: "Publicaciones recolectadas por ingest (prensa, fuentes web y redes sociales)",
   nota:
@@ -96,14 +112,18 @@ export class Datos {
    * Resumen acotado de la tabla `hechos`: la respuesta llega entera al contexto del agente, así
    * que se limita a `limite` grupos y `ejemplos` por grupo (sin filtro eran 240 a 440 KB).
    */
-  async hechosRecientes(dias: number, comuna?: string, limite = 15, nEjemplos = 1) {
+  async hechosRecientes(dias: number, comuna?: string, limite = 15, nEjemplos = 1, tipos?: string[]) {
     const vacio = { grupos_totales: 0, hechos_totales: 0, menciones_totales: 0, por_comuna: [], hechos: [] };
     const existe = await this.db
       .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hechos'")
       .first();
     if (!existe) return vacio;
     const desde = new Date(Date.now() - dias * 86_400_000).toISOString().slice(0, 10);
-    const filtro = comuna ? "AND comuna_busqueda LIKE ?" : "";
+    const filtro = [
+      comuna ? "AND comuna_busqueda LIKE ?" : "",
+      tipos?.length ? `AND tipo IN (${tipos.map(() => "?").join(", ")})` : "",
+    ].join(" ");
+    const params = [...(comuna ? [`%${normalizar(comuna)}%`] : []), ...(tipos ?? [])];
     const { results } = await this.db
       .prepare(
         `SELECT comuna, tipo, fuente, COUNT(*) AS hechos_distintos,
@@ -112,7 +132,7 @@ export class Datos {
          FROM hechos WHERE substr(fecha, 1, 10) >= ? ${filtro}
          GROUP BY comuna, tipo, fuente ORDER BY gravedad_maxima DESC, hechos_distintos DESC LIMIT 500`,
       )
-      .bind(desde, ...(comuna ? [`%${normalizar(comuna)}%`] : []))
+      .bind(desde, ...params)
       .all<{
         comuna: string;
         tipo: string;
@@ -148,7 +168,7 @@ export class Datos {
            FROM hechos WHERE substr(fecha, 1, 10) >= ? ${filtro} AND titulo IS NOT NULL
            GROUP BY item_id, comuna, tipo ORDER BY fecha DESC LIMIT 600`,
         )
-        .bind(desde, ...(comuna ? [`%${normalizar(comuna)}%`] : []))
+        .bind(desde, ...params)
         .all<Fila>();
     let filas: Fila[] = [];
     try {
@@ -197,6 +217,48 @@ export class Datos {
         .slice(0, limite)
         .map((r) => ({ ...r, ejemplos: ejemplos.get(`${r.comuna}|${r.tipo}|${r.fuente}`) ?? [] })),
     };
+  }
+
+  /**
+   * Hechos con punto de los últimos `dias`, uno por suceso (item_id), del más reciente al más
+   * antiguo. `comunas` son nombres ("Ñuñoa"); `precisos` deja fuera los que solo tienen el centro
+   * de la comuna. `excluir`: tipos que no son delitos. Una base sin la tabla o sin las columnas de
+   * ubicación devuelve [].
+   */
+  async hechosConPunto(opciones: {
+    dias: number;
+    comunas?: string[];
+    tipos?: string[];
+    excluir?: string[];
+    precisos?: boolean;
+    limite?: number;
+  }): Promise<FilaHecho[]> {
+    const { dias, comunas, tipos, excluir, precisos, limite = 300 } = opciones;
+    const desde = new Date(Date.now() - dias * 86_400_000).toISOString().slice(0, 10);
+    const marcas = (n: number) => Array.from({ length: n }, () => "?").join(", ");
+    const donde = [
+      "substr(fecha, 1, 10) >= ?",
+      "lat IS NOT NULL AND lon IS NOT NULL",
+      comunas?.length ? `comuna_busqueda IN (${marcas(comunas.length)})` : "",
+      tipos?.length ? `tipo IN (${marcas(tipos.length)})` : "",
+      excluir?.length ? `tipo NOT IN (${marcas(excluir.length)})` : "",
+      precisos ? "COALESCE(precision, 'comuna') != 'comuna'" : "",
+    ].filter(Boolean);
+    try {
+      const { results } = await this.db
+        .prepare(
+          `SELECT item_id, comuna, tipo, fuentes, fecha, titulo, url, lat, lon, lugar, precision, menciones
+           FROM hechos WHERE ${donde.join(" AND ")} ORDER BY fecha DESC LIMIT ?`,
+        )
+        .bind(desde, ...(comunas ?? []).map(normalizar), ...(tipos ?? []), ...(excluir ?? []), limite * 2)
+        .all<FilaHecho>();
+      // Un suceso puede estar en varias comunas o tipos: se deja la primera fila (la más reciente).
+      const vistos = new Set<string>();
+      return results.filter((f) => !vistos.has(f.item_id) && vistos.add(f.item_id)).slice(0, limite);
+    } catch (error) {
+      console.error("hechos con punto:", error); // sin tabla o sin columnas de ubicación
+      return [];
+    }
   }
 
   async delitos(): Promise<string[]> {

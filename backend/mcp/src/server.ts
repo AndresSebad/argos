@@ -46,6 +46,7 @@ import { CORREDORES, ESCENARIO } from "./escenario";
 import { HORAS_REPLAY } from "./replay";
 import { alertasPorComuna, contarPorGravedad, FUENTE_SIMULADA, type Incidente, incidentesSimulados, masGraves } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
+import { hechoEnMapa, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
 import { ClienteAgentes, type CentralId } from "./agentes_cliente";
 import {
   CENTRALES_MUNDO,
@@ -102,6 +103,14 @@ export const PATRULLAS_URI = `ui://argos/patrullas-${huella(patrullasHtml)}.html
 
 /** "Cerca" de un lugar pedido, para la lista y el círculo del mapa en vivo. */
 const RADIO_CERCA_M = 500;
+/** Días de prensa y redes que se cruzan con un lugar (ingest guarda ~30). */
+const DIAS_HECHOS = 7;
+
+function contarPor(claves: string[]): Record<string, number> {
+  const n: Record<string, number> = {};
+  for (const k of claves) n[k] = (n[k] ?? 0) + 1;
+  return Object.fromEntries(Object.entries(n).sort((a, b) => b[1] - a[1]));
+}
 
 /** Hoy el mapa solo trae límites comunales de la RM (ui/geo/comunas.json). */
 const REGION_MAPA = 13;
@@ -162,10 +171,13 @@ Detalle de los datos de Carabineros:
   con \`lugar\` (pasa el nombre tal como lo dijo la persona): muestra el mapa en vivo centrado ahí
   y trae \`cifras_reales\` (cifras de Carabineros de la comuna). Si el lugar cruza un límite
   comunal trae además \`cifras_reales_por_comuna\` y \`foco.nota\`: da las cifras de cada comuna.
-  Los incidentes del mapa son solo llamadas reales recibidas por la central: si \`foco.cercanos\`
-  es 0, di que no entraron llamadas cerca (no que no pase nada). Las cifras son de la comuna
-  completa, no del barrio ni de la calle. Para noticias del lugar, sigue con hechos_recientes de
-  la comuna (otra fuente, sin verificar).
+  Trae tres fuentes; preséntalas por separado y no las sumes: (1) llamadas reales a la central
+  (\`foco.cercanos\`; si es 0, di que no entraron llamadas cerca, no que no pase nada); (2)
+  \`hechos\`: lo publicado en prensa y redes cerca (\`hechos.cerca\`) y en la comuna
+  (\`hechos.en_la_comuna\`), sin verificar: cuenta de qué se habla (balazos, turbazos…) con
+  título, fecha y medio; (3) \`cifras_reales\` de Carabineros, de la comuna completa.
+- "¿Hubo balazos / turbazos / homicidios en <comuna>?" → hechos_recientes con \`comuna\` y \`tipo\`
+  (como lo dijo la persona). Si no trae nada, dilo: no es lo mismo que "no pasó".
 - No agregues riesgos, consejos ni explicaciones que no salgan de los datos (por ejemplo, qué
   delitos "son típicos" en una calle).
 - hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Carabineros.
@@ -554,7 +566,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       title: "Hechos recientes por comuna (prensa y redes)",
       description:
         "Úsala para preguntas como \"qué pasó en <comuna>\", \"qué hechos o noticias de delitos hubo " +
-        "esta semana\" o \"hubo balaceras / robos / homicidios en <comuna>\", antes de buscar en la " +
+        "esta semana\" o \"hubo balazos / balaceras / turbazos / homicidios en <comuna>\" (con `tipo`), antes de buscar en la " +
         "web. Hechos recientes publicados en prensa, fuentes web y redes sociales, por comuna y tipo. " +
         "Cada hecho junta las publicaciones que hablan de lo mismo: `hechos_distintos` cuenta " +
         "sucesos y `menciones` cuántas publicaciones los citan (un mismo robo sale en varios " +
@@ -568,6 +580,13 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           "de la comuna, no dónde ocurrió: no lo presentes como dirección.",
       inputSchema: {
         comuna: z.string().optional().describe('Nombre o parte, por ejemplo "condes".'),
+        tipo: z
+          .string()
+          .optional()
+          .describe(
+            'Qué tipo de hecho, como lo diga la persona: "balazos", "balacera", "turbazo", "portonazo", ' +
+              '"homicidios", "robos", "drogas". Sin esto, todos.',
+          ),
         dias: z.number().int().min(1).max(90).optional().describe("Días hacia atrás (default 7)."),
         limite: z
           .number()
@@ -586,10 +605,11 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       },
       annotations: SOLO_LECTURA,
     },
-    seguro(async (args: { comuna?: string; dias?: number; limite?: number; ejemplos?: number }) => {
+    seguro(async (args: { comuna?: string; tipo?: string; dias?: number; limite?: number; ejemplos?: number }) => {
       const dias = args.dias ?? 7;
-      const resumen = await datos.hechosRecientes(dias, args.comuna, args.limite, args.ejemplos);
-      return { dias, ...resumen, fuente: FUENTE_HECHOS };
+      const tipos = args.tipo ? resolverTiposHecho(args.tipo) : undefined;
+      const resumen = await datos.hechosRecientes(dias, args.comuna, args.limite, args.ejemplos, tipos);
+      return { dias, ...(tipos ? { tipos } : {}), ...resumen, fuente: FUENTE_HECHOS };
     }),
   );
 
@@ -1371,8 +1391,9 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "barrio como \"Bellavista\" o \"Barrio Yungay\", hito como \"Plaza Italia\"), aunque pidan " +
         "cifras: con `lugar` centra el mapa ahí, lista lo reportado cerca y devuelve " +
         "`cifras_reales` (Carabineros, comuna completa; por cada comuna si el barrio cruza un " +
-        "límite). No hay datos simulados: si no entraron llamadas, el mapa queda vacío. No " +
-        "despacha unidades ni avisa a nadie.",
+        "límite). Trae además `hechos`: lo que se publicó en prensa y redes (balazos, turbazos, " +
+        "homicidios…) cerca del lugar y en su comuna, sin verificar; los que tienen punto propio " +
+        "salen en el mapa con otro marcador. No hay datos simulados. No despacha unidades ni avisa a nadie.",
       inputSchema: {
         minutos: z
           .number()
@@ -1382,13 +1403,20 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           .optional()
           .describe("Ventana hacia atrás desde ahora, en minutos (default 60)."),
         lugar: lugarSchema.optional(),
+        dias_hechos: z
+          .number()
+          .int()
+          .min(1)
+          .max(30)
+          .optional()
+          .describe(`Días hacia atrás para lo publicado en prensa y redes (default ${DIAS_HECHOS}).`),
       },
       // openWorldHint: con `lugar` consulta Mapbox.
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: { ui: { resourceUri: INCIDENTES_URI } },
     },
     // `solo_llamadas` (lo manda el panel) no hace falta: acá no hay simulados. Zod lo descarta.
-    seguro(async (args: { minutos?: number; lugar?: string }) => {
+    seguro(async (args: { minutos?: number; lugar?: string; dias_hechos?: number }) => {
       const minutos = args.minutos ?? 60;
       const ahora = Date.now();
       let foco: (Lugar & { radio_m: number; cercanos: number }) | undefined;
@@ -1410,6 +1438,60 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       const cifras = foco && foco.precision !== "coordenadas" ? await cifrasDeComunas(datos, comunasFoco) : undefined;
       // `cifras_reales` es la comuna del punto (la que lee la tarjeta); con varias, todas aparte.
       const cifrasReales = cifras?.[Math.max(0, comunasFoco.indexOf(foco?.comuna_id ?? null))];
+      // Prensa y redes: al mapa solo lo que tiene punto propio; de la comuna, la lista para el agente.
+      const diasHechos = args.dias_hechos ?? DIAS_HECHOS;
+      const enMapa = (await datos.hechosConPunto({ dias: diasHechos, excluir: NO_DELITOS, precisos: true }))
+        .map((f) => hechoEnMapa(f, foco))
+        .filter((h) => !foco || (h.distancia_m ?? Infinity) <= foco.radio_m);
+      const nombresComunasFoco = foco?.comunas?.map((c) => c.nombre) ?? (foco?.comuna ? [foco.comuna] : []);
+      const deLaComuna =
+        foco && foco.precision !== "coordenadas" && nombresComunasFoco.length
+          ? await datos.hechosConPunto({ dias: diasHechos, comunas: nombresComunasFoco, excluir: NO_DELITOS })
+          : undefined;
+      const hechos = {
+        fuente: FUENTE_HECHOS,
+        dias: diasHechos,
+        en_el_mapa: enMapa.length,
+        ...(foco
+          ? {
+              cerca: enMapa.slice(0, 10).map((h) => ({
+                titulo: h.titulo,
+                tipo: h.tipo,
+                fecha: h.reportado_en,
+                lugar: h.lugar,
+                precision: h.precision,
+                distancia_m: h.distancia_m,
+                url: h.url,
+                menciones: h.menciones,
+              })),
+            }
+          : {}),
+        ...(deLaComuna
+          ? {
+              en_la_comuna: {
+                comunas: nombresComunasFoco,
+                total: deLaComuna.length,
+                por_tipo: contarPor(deLaComuna.map((f) => nombreTipoHecho(f.tipo))),
+                recientes: deLaComuna.slice(0, 8).map((f) => ({
+                  titulo: f.titulo,
+                  tipo: nombreTipoHecho(f.tipo),
+                  fecha: f.fecha.slice(0, 16),
+                  comuna: f.comuna,
+                  lugar: f.lugar,
+                  precision: f.precision ?? "comuna",
+                  url: f.url,
+                  menciones: f.menciones ?? 1,
+                })),
+              },
+            }
+          : {}),
+        limite:
+          "Publicaciones sin verificar (no son delitos confirmados ni se suman a Carabineros). " +
+          "`total` y `por_tipo` cuentan sucesos según ingest, que a veces no junta notas del mismo " +
+          "hecho: si los títulos cuentan lo mismo (mismo lugar, fecha y víctima), dilo como uno. Sin " +
+          "accidentes ni incendios. En el mapa solo las que traen un punto propio (calle, esquina, " +
+          'sector, hito); las de precision "comuna" no dicen dónde pasó, solo en qué comuna.',
+      };
       return {
         modo: foco ? "lugar" : "ciudad",
         ...(cifrasReales ? { cifras_reales: cifrasReales } : {}),
@@ -1426,6 +1508,9 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         llamadas: incidentes,
         incidentes,
         fuente: FUENTE_LLAMADAS,
+        hechos,
+        // Para el panel: marcadores de prensa, aparte de las llamadas.
+        hechos_en_mapa: enMapa,
       };
     }),
   );
