@@ -1,0 +1,11 @@
+// hack-sosafe: recolector del feed público de reportes de SoSafe. Ver README.md.
+// Lo que trae el Worker en local. Copiar a `.dev.vars` (ignorado por git).
+
+SOSAFE_TOKEN=
+SOSAFE_ADMIN_TOKEN=dev-admin
+SOSAFE_DEVICE_ID=853fa103-b443-498c-a75a-354618632438
+
+# Ritmo corto para ver el ciclo sin esperar la hora.
+PASADA_MIN=10
+PASADA_DENSA_MIN=5
+TOPE_DIARIO=2000

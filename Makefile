@@ -6,12 +6,14 @@ LEYSTOP := backend/collectors/leystop
 MCP := backend/mcp
 AGENTS := backend/agents
 INGEST := backend/ingest
+SOSAFE := backend/collectors/sosafe/worker
 
 .PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview diagrams \
 	mcp-dev mcp-db-local mcp-db-remote \
 	agents-dev agents-db-local agents-test agents-e2e agents-deploy agents-deploy-preview \
 	ingest-sync-sources ingest-dev ingest-test ingest-cf-dev ingest-deploy ingest-deploy-preview \
-	ingest-infra ingest-seed ingest-stream-reset leystop-sync leystop-infra leystop-deploy leystop-deploy-preview leystop-run
+	ingest-infra ingest-seed ingest-stream-reset leystop-sync leystop-infra leystop-deploy leystop-deploy-preview leystop-run \
+	sosafe-dev sosafe-test sosafe-token sosafe-infra sosafe-migrate sosafe-deploy sosafe-deploy-preview sosafe-run sosafe-estado
 
 help: ## Mostrar comandos disponibles
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -24,6 +26,7 @@ install: ## Instalar dependencias de web, orchestrator, recolector, MCP, agentes
 	cd $(MCP) && bun install
 	cd $(AGENTS) && bun install
 	cd $(INGEST) && uv sync
+	cd $(SOSAFE) && bun install
 
 dev: ## Local: Next (:3000) + Granian (:8080)
 	@echo "Levantando web (:3000) y orchestrator (:8080)... Ctrl+C para detener."
@@ -37,6 +40,7 @@ test: ingest-sync-sources ## Tests del orchestrator, recolector, agentes e inges
 	cd $(LEYSTOP) && uv run poe test
 	cd $(AGENTS) && bun run test
 	cd $(INGEST) && uv run poe test
+	cd $(SOSAFE) && bun run test
 
 lint: ## Lint de web, orchestrator, recolector, MCP, agentes e ingest
 	cd $(WEB) && bun run lint
@@ -45,6 +49,7 @@ lint: ## Lint de web, orchestrator, recolector, MCP, agentes e ingest
 	cd $(MCP) && bun run build:ui && bun run typecheck
 	cd $(AGENTS) && bun run typecheck
 	cd $(INGEST) && uv run poe lint
+	cd $(SOSAFE) && bun run typecheck
 
 fmt: ## Formatear orchestrator e ingest
 	cd $(API) && uv run poe fmt
@@ -106,6 +111,45 @@ agents-deploy: ## Desplegar hack-agents a producción (antes que el MCP)
 agents-deploy-preview: ## Desplegar hack-agents a preview
 	cd $(AGENTS) && bun run deploy --env=preview
 
+# --- Reportes ciudadanos de SoSafe (backend/collectors/sosafe/worker) ---
+# La D1 `sosafe` y sus tablas ya existen. El bucket y su retención se crean una vez con
+# `make sosafe-infra`. El token se renueva a mano: ver README.
+
+sosafe-dev: ## hack-sosafe en local (:8792), con `.dev.vars`
+	cd $(SOSAFE) && bun run dev
+
+sosafe-test: ## Typecheck y tests de hack-sosafe
+	cd $(SOSAFE) && bun run typecheck && bun run test
+
+sosafe-db-local: ## Migraciones de la D1 local de hack-sosafe
+	cd $(SOSAFE) && bun run db:local
+
+sosafe-token: ## Renovar SOSAFE_TOKEN (llamada + 4 dígitos; ENV=preview|production)
+	cd $(SOSAFE) && bun scripts/login.ts --subir $(or $(ENV),preview)
+
+sosafe-infra: ## Crear los buckets R2 y su retención de 7 días
+	cd $(SOSAFE) && bunx wrangler@4.171.0 r2 bucket create hack-sosafe || true
+	cd $(SOSAFE) && bunx wrangler@4.171.0 r2 bucket create hack-sosafe-preview || true
+	cd $(SOSAFE) && bunx wrangler@4.171.0 r2 bucket lifecycle add hack-sosafe --expire-days 7 || true
+	cd $(SOSAFE) && bunx wrangler@4.171.0 r2 bucket lifecycle add hack-sosafe-preview --expire-days 7 || true
+
+sosafe-migrate: ## Aplicar migraciones D1 (ENV=preview|production)
+	cd $(SOSAFE) && bunx wrangler@4.171.0 d1 migrations apply sosafe --remote \
+		$(if $(filter production,$(ENV)),,--env preview)
+
+sosafe-deploy: ## Desplegar hack-sosafe a producción
+	cd $(SOSAFE) && bun run deploy
+
+sosafe-deploy-preview: ## Desplegar hack-sosafe a preview
+	cd $(SOSAFE) && bun run deploy:preview
+
+sosafe-run: ## Adelantar una pasada (SOSAFE_URL=... ZONA=densa|completa)
+	curl -sS -X POST -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" \
+		"$${SOSAFE_URL:?falta SOSAFE_URL}/api/run" -d '{"zona":"$(or $(ZONA),densa)"}'
+
+sosafe-estado: ## Ver el estado del recolector (SOSAFE_URL=...)
+	curl -sS -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" "$${SOSAFE_URL:?falta SOSAFE_URL}/api/estado"
+
 # --- Servicio de ingesta (backend/ingest) ---
 
 ingest-sync-sources: ## Copia las fuentes del orchestrator al servicio de ingesta
@@ -116,6 +160,7 @@ ingest-dev: ingest-sync-sources ## Ingest local con Granian (:8081), datos en .l
 
 ingest-test: ingest-sync-sources ## Tests del servicio de ingesta
 	cd $(INGEST) && uv run poe test
+	cd $(SOSAFE) && bun run test
 
 ingest-cf-dev: ingest-sync-sources ## Worker hack-ingest en local con Wrangler (:8788)
 	cd $(INGEST) && uv run poe cf-dev

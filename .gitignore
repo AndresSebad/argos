@@ -127,3 +127,6 @@ backend/collectors/leystop/.venv-workers/
 
 # MCP server de búsqueda (contiene la API key de Brave — no commitear)
 .mcp.json
+
+# ---------- Scrapeo local (SOSAFE) ----------
+.scratch/

@@ -109,5 +109,33 @@ jobs:
             printf '%s' "$TREG_TOKEN" | bunx wrangler@4.171.0 secret put TREG_TOKEN --env="$WORKER_ENV"
           fi
 
+      # hack-sosafe: recolector de reportes ciudadanos (D1 `sosafe`). Buckets, migraciones y
+      # deploy; el secret del token se sube si existe, y si no queda en `degradado`.
+      - name: Infra y migraciones de sosafe
+        run: |
+          make sosafe-infra
+          make sosafe-migrate ENV=${{ inputs.environment }}
+
+      - name: Deploy sosafe
+        env:
+          SOSAFE_TOKEN: ${{ secrets.SOSAFE_TOKEN }}
+          SOSAFE_ADMIN_TOKEN: ${{ secrets.SOSAFE_ADMIN_TOKEN }}
+        run: |
+          ENTORNO="${{ inputs.environment }}"
+          if [[ "$ENTORNO" == "production" ]]; then
+            make sosafe-deploy
+          else
+            make sosafe-deploy-preview
+          fi
+          cd backend/collectors/sosafe/worker
+          if [[ -n "$SOSAFE_TOKEN" ]]; then
+            printf '%s' "$SOSAFE_TOKEN" | bunx wrangler@4.171.0 secret put SOSAFE_TOKEN --env="$([[ "$ENTORNO" == "production" ]] && echo "" || echo preview)"
+          else
+            echo "::warning::sin el secret SOSAFE_TOKEN, hack-sosafe arranca en degradado"
+          fi
+          if [[ -n "$SOSAFE_ADMIN_TOKEN" ]]; then
+            printf '%s' "$SOSAFE_ADMIN_TOKEN" | bunx wrangler@4.171.0 secret put SOSAFE_ADMIN_TOKEN --env="$([[ "$ENTORNO" == "production" ]] && echo "" || echo preview)"
+          fi
+
       # hack-leystop no se despliega: Carabineros no responde a Cloudflare (HTTP 522).
       # Los datos de Carabineros se cargan desde un computador con `make leystop-sync`.
