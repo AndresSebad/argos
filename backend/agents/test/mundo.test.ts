@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { armarMoviles, EPOCA_MUNDO, FLOTA, unidadDeMovil } from "../src/mundo/flota";
-import { armarRonda, asentar, asignarMision, liberar, llegada, posicionMovil, proximoCambio, puntoDeRetoma, type Movil } from "../src/mundo/rondas";
+import { armarRonda, asentar, asignarMision, cortarAlLlegar, liberar, llegada, posicionMovil, proximoCambio, puntoDeRetoma, type Movil } from "../src/mundo/rondas";
 import { centralActiva } from "../src/config";
 import { grafoEmpaquetado } from "../src/tactico";
 import { distanciaALinea, distanciaM } from "../../shared/tactico/geo";
@@ -215,5 +215,24 @@ describe("misión que resuelve al llegar", () => {
     });
     expect(conCalle.mision!.ida.geometria).toEqual(geometria);
     expect(conCalle.mision!.ida.hasta_ms).toBe(T + 300_000);
+  });
+});
+
+describe("la patrulla se detiene al llegar a su destino", () => {
+  it("corta el camino que pasa por el destino y sigue hasta un retorno; el tiempo baja en proporción", () => {
+    // Pasa por el destino (vértice 2) y sigue 1 km más para volver por la otra pista.
+    const destino: [number, number] = [-70.5776, -33.4003];
+    const geometria: [number, number][] = [[-70.5700, -33.3980], [-70.5740, -33.3992], destino, [-70.5820, -33.4016], [-70.5780, -33.4005]];
+    const c = cortarAlLlegar({ geometria, tiempo_s: 300 }, destino);
+    expect(c.geometria[c.geometria.length - 1]).toEqual(destino);
+    expect(c.geometria.length).toBe(4);
+    expect(c.tiempo_s).toBeLessThan(150);
+    expect(c.tiempo_s).toBeGreaterThan(0);
+  });
+
+  it("sin pasar por el destino antes del final, el camino queda igual", () => {
+    const destino: [number, number] = [-70.5776, -33.4003];
+    const c = { geometria: [[-70.5700, -33.3980], [-70.5740, -33.3992], destino] as [number, number][], tiempo_s: 100 };
+    expect(cortarAlLlegar(c, destino)).toBe(c);
   });
 });

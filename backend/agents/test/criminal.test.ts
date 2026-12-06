@@ -3,6 +3,7 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  velocidadDe,
   ajustarDesvio,
   posicionCriminal,
   revisarCriminal,
@@ -12,6 +13,8 @@ import {
   type HuidaCriminal,
 } from "../src/criminal/criminal";
 import { estadoPublico, hallazgoFinal, senalTerreno } from "../src/criminal/vistas";
+import { CONFIG } from "../src/config";
+import { largoM } from "../../shared/tactico/geo";
 import type { ResumenIncidente, Unidad } from "../src/contrato";
 import { MARCA_CERCANA, proponerMasCercana } from "../src/mundo/cercana";
 import { decidirSenal } from "../src/orquestador/recepcion";
@@ -103,6 +106,18 @@ describe("sorteo del criminal (D30)", () => {
     expect(primera / 1000).toBeLessThan(ajustadas[0] + 0.05);
   });
 
+  it("con velocidad_desde_ruta, el auto va al ritmo que el motor le estima a su ruta (largo / segundos)", () => {
+    const conRitmo = { ...CONFIG.criminal, velocidad_desde_ruta: true } as unknown as typeof CONFIG.criminal;
+    const h = trazarHuida(rutas, 7, conRitmo)!;
+    expect(trazarHuida(rutas, 7)!.velocidad_kmh).toBeUndefined();
+    const r = rutas.find((x) => x.id === h.ruta_inicial)!;
+    const esperado = (largoM(r.polilinea) / r.segundos) * 3.6;
+    expect(h.velocidad_kmh).toBeCloseTo(Math.min(60, Math.max(25, esperado)), 0);
+    const sin = trazarHuida(rutas.map((x) => ({ id: x.id, probabilidad: x.probabilidad, polilinea: x.polilinea })), 7, conRitmo)!;
+    expect(sin.velocidad_kmh).toBeUndefined();
+    expect(velocidadDe(sin)).toBe(CONFIG.criminal.velocidad_auto_kmh);
+  });
+
   it("la posición es función del tiempo y termina al final de la ruta", () => {
     const h = trazarHuida(rutas, 7)!;
     const a = posicionCriminal(h.linea, T0, 40, T0 + 60_000);
@@ -115,7 +130,7 @@ describe("sorteo del criminal (D30)", () => {
 describe("revisión del criminal", () => {
   const h = (): HuidaCriminal => trazarHuida(rutas, 11)!;
 
-  it("un móvil a < 150 m lo ve una vez; uno con misión delante en la ruta lo atrapa", () => {
+  it("un móvil a < 150 m lo ve una vez", () => {
     const huida = h();
     const t = T0 + 30_000;
     const p = posicionCriminal(huida.linea, T0, 40, t).punto;
@@ -125,17 +140,74 @@ describe("revisión del criminal", () => {
     expect(r1.final).toBeNull();
     const r2 = revisarCriminal({ huida, inicio_ms: T0, t_ms: t, unidades: [vecino], cerca_antes: r1.cerca, con_mision: new Set() });
     expect(r2.nuevos_avistamientos).toEqual([]);
+  });
 
-    const delante = posicionCriminal(huida.linea, T0, 40, t + 120_000).punto;
-    const r3 = revisarCriminal({
-      huida,
-      inicio_ms: T0,
-      t_ms: t,
-      unidades: [unidad("cb-r1", delante[0], delante[1], { estado: "en_ruta" })],
-      cerca_antes: [],
-      con_mision: new Set(["cb-r1"]),
+  // El punto de corte: donde pasa el auto 2 min después de T0 + 30 s.
+  const corte = (huida: HuidaCriminal) => posicionCriminal(huida.linea, T0, velocidadDe(huida), T0 + 150_000).punto;
+  const enPunto = (huida: HuidaCriminal, llega_ms: number, fase: "ida" | "atencion" = "atencion") => {
+    const c = corte(huida);
+    return unidad("cb-r1", c[0], c[1], {
+      estado: "en_ruta",
+      mundo_vivo: true,
+      mision: { incidente_id: "inc", fase, destino: { lat: c[1], lon: c[0] }, ruta: [], llega_en: new Date(llega_ms).toISOString() },
     });
-    expect(r3.final?.resultado).toBe("atrapado");
+  };
+  const revisar = (huida: HuidaCriminal, t_ms: number, u: Unidad) =>
+    revisarCriminal({ huida, inicio_ms: T0, t_ms, unidades: [u], cerca_antes: [], con_mision: new Set([u.id]) });
+
+  it("una patrulla sobre la ruta que todavía va a su punto no atrapa en el acto", () => {
+    const huida = h();
+    expect(revisar(huida, T0 + 30_000, enPunto(huida, T0 + 60_000, "ida")).final).toBeNull();
+  });
+
+  it("la patrulla en su punto atrapa solo cuando el auto llega a ese punto", () => {
+    const huida = h();
+    const u = enPunto(huida, T0 + 40_000);
+    // Ya llegó, pero el auto todavía no pasa por su punto: la persecución sigue.
+    expect(revisar(huida, T0 + 60_000, u).final).toBeNull();
+    const r = revisar(huida, T0 + 150_000, u);
+    expect(r.final).toMatchObject({ resultado: "atrapado", unidad: "cb-r1", central: "municipal-13114" });
+    expect(r.final?.texto).not.toMatch(/simulad/i);
+  });
+
+  it("la captura no se pierde si el auto pasa el punto entre dos revisiones", () => {
+    const huida = h();
+    expect(revisar(huida, T0 + 180_000, enPunto(huida, T0 + 40_000)).final?.resultado).toBe("atrapado");
+  });
+
+  it("una patrulla que llega después de que el auto pasó no lo atrapa", () => {
+    const huida = h();
+    expect(revisar(huida, T0 + 200_000, enPunto(huida, T0 + 170_000)).final).toBeNull();
+  });
+
+  it("sin captura en max_persecucion_s desde la llamada, se pierde el rastro y escapa", () => {
+    const huida = h();
+    const p = { ...CONFIG.criminal, radio_escape_m: 1e9 } as unknown as typeof CONFIG.criminal;
+    const antes = revisarCriminal({ huida, inicio_ms: T0, t_ms: T0 + (p.max_persecucion_s - 1) * 1000, unidades: [], cerca_antes: [], con_mision: new Set() }, p);
+    const largo = posicionCriminal(huida.linea, T0, velocidadDe(huida), T0 + (p.max_persecucion_s - 1) * 1000);
+    if (!largo.terminada) expect(antes.final).toBeNull();
+    const r = revisarCriminal({ huida, inicio_ms: T0, t_ms: T0 + p.max_persecucion_s * 1000, unidades: [], cerca_antes: [], con_mision: new Set() }, p);
+    expect(r.final?.resultado).toBe("escapado");
+  });
+
+  it("el tope de tiempo espera a la patrulla que ya va a un punto de la ruta y llega antes", () => {
+    const huida = h();
+    const v = velocidadDe(huida);
+    const largo = posicionCriminal(huida.linea, T0, v, T0 + 3_600_000).recorrido_m;
+    const p = { ...CONFIG.criminal, radio_escape_m: 1e9, max_persecucion_s: 30 } as unknown as typeof CONFIG.criminal;
+    // Punto de corte al 90 % de la ruta; la patrulla llega 5 s antes que el auto.
+    const metros = largo * 0.9;
+    const autoLlega = T0 + (metros / (v / 3.6)) * 1000;
+    const c = posicionCriminal(huida.linea, T0, v, autoLlega).punto;
+    const u = unidad("cb-r1", -70.6, -33.45, {
+      estado: "en_ruta",
+      mundo_vivo: true,
+      mision: { incidente_id: "inc", fase: "ida", destino: { lat: c[1], lon: c[0] }, ruta: [], llega_en: new Date(autoLlega - 5_000).toISOString() },
+    });
+    const r = revisarCriminal({ huida, inicio_ms: T0, t_ms: T0 + 60_000, unidades: [u], cerca_antes: [], con_mision: new Set(["cb-r1"]) }, p);
+    expect(r.final).toBeNull();
+    const sola = revisarCriminal({ huida, inicio_ms: T0, t_ms: T0 + 60_000, unidades: [], cerca_antes: [], con_mision: new Set() }, p);
+    expect(sola.final?.resultado).toBe("escapado");
   });
 
   it("escapa si termina la ruta sin que lo alcancen", () => {
