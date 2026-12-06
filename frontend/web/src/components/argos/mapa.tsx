@@ -313,7 +313,7 @@ export function MapaArgos(props: Props) {
           hijo.className = `patrulla ${claseMovil(u.estado)}${u.en_plan ? "" : " fuera-plan"}${u.en_escena ? " en-escena" : ""}`;
           hijo.style.setProperty("--central", colorCentral(u.central));
           hijo.textContent = u.id;
-          hijo.title = `${u.id} · ${nombreCentral(u.central)} · ${ESTADO_UNIDAD_TEXTO[u.estado] ?? u.estado} (simulada)`;
+          hijo.title = `${u.id} · ${nombreCentral(u.central)} · ${ESTADO_UNIDAD_TEXTO[u.estado] ?? u.estado}`;
         }),
         puntos: new Marcadores(marcador({}), (hijo, p) => {
           hijo.className = `punto-intercepcion${p.unidad ? "" : " sin-unidad"}`;

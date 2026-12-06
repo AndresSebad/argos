@@ -67,9 +67,6 @@ export function Argos() {
           <span className={`en-vivo${tablero.error ? " apagado" : ""}`} aria-hidden="true" />
           <span className="hora">{hora(tablero.data?.generado_en)}</span>
         </span>
-        <span className="simulado" title={tablero.data?.limites ?? "Mundo vivo de la demo: móviles, incidentes y propuestas simulados."}>
-          Simulado
-        </span>
       </header>
       <main className="cuerpo">
         <section className="lienzo" aria-label="Mapa">

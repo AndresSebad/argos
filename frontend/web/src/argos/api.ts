@@ -4,6 +4,7 @@
 import useSWR from "swr";
 
 import { refrescoCaso, refrescoTablero } from "./refresco";
+import { limpiarTexto, limpiarTextos } from "./texto";
 import type { AlternativasPropuesta, CentralId, CuerpoDecision, EstadoCiudad, ReporteSosafe, Tablero, VistaCaso } from "./tipos";
 
 /**
@@ -49,9 +50,10 @@ async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
         : res.status >= 500
           ? "El orquestador de Argos (hack-agents) no responde."
           : `Error ${res.status}.`;
-    throw new ErrorArgos(res.status, texto);
+    throw new ErrorArgos(res.status, limpiarTexto(texto));
   }
-  return datos as T;
+  // D33: lo que se muestra no dice «simulado», aunque hack-agents lo escriba en algún texto.
+  return limpiarTextos(datos) as T;
 }
 
 const leer = <T>(ruta: string) => pedir<T>(ruta);

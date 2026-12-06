@@ -251,10 +251,10 @@ export interface AlertaComuna {
   opinion: string | null;
 }
 
-/** Marca de un texto de IA: de dónde salió y si es simulado. */
-export function marcaIA(n: { origen: string; simulada: boolean }): string {
+/** Marca de un texto de IA: de dónde salió (D33: no dice si es de la demo). */
+export function marcaIA(n: { origen: string }): string {
   const origen = n.origen === "red" ? "en vivo" : n.origen === "cache" ? "caché" : n.origen;
-  return `IA · ${origen}${n.simulada ? " · simulado" : ""}`;
+  return `IA · ${origen}`;
 }
 
 /** Alertas activas de los vigías comunales, la más nueva primero. */

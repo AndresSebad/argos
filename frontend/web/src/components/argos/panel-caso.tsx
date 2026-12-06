@@ -178,7 +178,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         <section className="bloque">
           <h2>
             Avisos a otras centrales <span className="cuenta">{avisos.length}</span>
-            <span className="marca-simulado">Simulado, no enviado</span>
+            <span className="marca-aviso">Aviso preparado · no se envía</span>
           </h2>
           <ol className="senales">
             {avisos.map((a) => (
@@ -304,7 +304,6 @@ function ContextoLugar({ plan, calor }: { plan: ContextoPlanCaso | null; calor: 
             <span className="que">Plan del turno: {textoSectorPlan(plan)}</span>
             <span className="cita">
               {plan.fuente}
-              {plan.simulado ? " · móviles simulados" : ""}
             </span>
           </li>
         ) : null}
@@ -393,8 +392,8 @@ function Propuesta({
       const efecto = !ejecuta
         ? " No se ejecuta y no se arma aviso."
         : accion === "cambiar"
-          ? " Se ejecuta la versión cambiada; el aviso a las otras centrales del caso queda armado (simulado, no enviado)."
-          : " El aviso a las otras centrales del caso queda armado (simulado, no enviado).";
+          ? " Se ejecuta la versión cambiada; el aviso a las otras centrales del caso queda preparado (no se envía)."
+          : " El aviso a las otras centrales del caso queda preparado (no se envía).";
       setMensaje({ ok: true, texto: `${hecho} por ${d.operador ?? operador} a las ${hora(d.hora)}.${efecto}` });
       setModo("botones");
       alDecidir();

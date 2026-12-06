@@ -159,7 +159,7 @@ export function PanelCiudad(p: Props) {
       </section>
 
       <p className="fuente">
-        {p.tablero?.fuente ?? "Orquestador de Argos"} · {FUENTE_SOSAFE} · Vigías comunales (simulados). Mapa © Mapbox © OpenStreetMap.
+        {p.tablero?.fuente ?? "Orquestador de Argos"} · {FUENTE_SOSAFE} · Vigías comunales. Mapa © Mapbox © OpenStreetMap.
       </p>
     </>
   );

@@ -217,7 +217,7 @@ export interface VistaCaso {
     /** La versión cambiada que se ejecutó (otra unidad u otro punto, con el margen recalculado). */
     cambio_a?: CambioEjecutado | null;
   }[];
-  /** Avisos armados cuando la acción se ejecuta, para las otras centrales: simulados, no enviados. */
+  /** Avisos armados cuando la acción se ejecuta, para las otras centrales: preparados, no se envían. */
   avisos?: AvisoArmado[];
   unidades: UnidadCaso[];
   unidades_vivas: boolean;

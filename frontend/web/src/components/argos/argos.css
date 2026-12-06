@@ -42,10 +42,6 @@ body { margin: 0; color: var(--tx); }
 .en-vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--critica); flex: none; animation: latido 1.6s ease-in-out infinite; }
 .en-vivo.apagado { background: var(--tx3); animation: none; }
 @keyframes latido { 50% { opacity: 0.3; } }
-.simulado {
-  font: 500 9.5px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase;
-  padding: 4px 6px; color: var(--tx3); border: 1px dashed var(--bd2); cursor: help;
-}
 
 /* Cuerpo: mapa a sangre y panel a la derecha */
 .cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: 0; }
@@ -177,7 +173,7 @@ body { margin: 0; color: var(--tx); }
 .cambio .recalculo .tarde { color: var(--red); }
 .vencidas summary { cursor: pointer; color: var(--tx3); font-size: 12px; margin: 8px 0 6px; }
 .vencidas summary .cuenta { color: var(--tx2); }
-.marca-simulado {
+.marca-aviso {
   margin-left: auto; font: 500 9.5px/1 var(--sans); letter-spacing: 0.06em; padding: 3px 6px;
   color: var(--tx3); border: 1px dashed var(--bd2);
 }
