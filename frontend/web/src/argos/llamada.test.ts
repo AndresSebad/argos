@@ -64,6 +64,20 @@ describe("C1: llamada entrante", () => {
     assert.deepEqual(novedades(r.vistos, [inc("a"), inc("c")]).nuevos, []);
   });
 
+  it("un incidente recién abierto sin su llamada todavía no queda visto: avisa en la lectura siguiente", () => {
+    const ahora = Date.parse("2026-12-06T12:52:30.000Z");
+    const r1 = novedades(new Set(), [inc("n", { llamadas: [] })], ahora);
+    assert.deepEqual(r1.nuevos, []);
+    assert.equal(r1.vistos.has("n"), false);
+    const r2 = novedades(r1.vistos, [inc("n")], ahora + 1000);
+    assert.deepEqual(
+      r2.nuevos.map((i) => i.id),
+      ["n"],
+    );
+    // Pasado el plazo sin llamada, queda visto sin aviso.
+    assert.equal(novedades(new Set(), [inc("m", { llamadas: [] })], ahora + 120_000).vistos.has("m"), true);
+  });
+
   it("saca el lugar del texto de la llamada", () => {
     assert.equal(lugarDeLlamada(caso("portonazo. en Kennedy con Manquehue. huyen por Kennedy hacia el poniente. auto gris")), "Kennedy con Manquehue");
     assert.equal(lugarDeLlamada(caso("portonazo")), null);

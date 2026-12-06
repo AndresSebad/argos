@@ -12,12 +12,21 @@ export interface Novedades {
   nuevos: IncidenteTablero[];
 }
 
-/** `previos` null = primera lectura: todo queda como visto y no hay novedades. */
-export function novedades(previos: ReadonlySet<string> | null, incidentes: readonly IncidenteTablero[]): Novedades {
+/** Un incidente recién abierto sin su llamada registrada todavía se espera hasta esto. */
+export const ESPERA_LLAMADA_MS = 60_000;
+
+/**
+ * `previos` null = primera lectura: todo queda como visto y no hay novedades. Un incidente recién
+ * abierto puede llegar antes que el registro de su llamada: no se marca como visto hasta que la
+ * trae (o pasa ESPERA_LLAMADA_MS), para no perder el aviso.
+ */
+export function novedades(previos: ReadonlySet<string> | null, incidentes: readonly IncidenteTablero[], ahora = Date.now()): Novedades {
   const vistos = new Set(previos ?? []);
   const nuevos: IncidenteTablero[] = [];
   for (const i of incidentes) {
-    if (!vistos.has(i.id) && previos && !i.resultado && i.llamadas.length > 0) nuevos.push(i);
+    const nuevo = previos !== null && !vistos.has(i.id) && !i.resultado;
+    if (nuevo && i.llamadas.length > 0) nuevos.push(i);
+    else if (nuevo && ahora - (Date.parse(i.abierto_en ?? i.ultima_senal_en) || 0) < ESPERA_LLAMADA_MS) continue;
     vistos.add(i.id);
   }
   const desde = (i: IncidenteTablero) => Date.parse(i.abierto_en ?? i.ultima_senal_en) || 0;
