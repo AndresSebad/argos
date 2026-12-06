@@ -5,7 +5,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 // srcdoc (así lo monta el host) y nunca termina de cargar.
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import { ESTILO_MAPBOX, FUENTE_MAPA, configBase } from "./lib/estilo";
-import { $, aplicarFuentes, capital, crearApp, linea, textoDeError, token } from "./lib/tarjeta";
+import { $, aplicarFuentes, capital, crearApp, linea, textoDeError, token, seguirTamano } from "./lib/tarjeta";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -85,6 +85,7 @@ function crearMapa() {
     attributionControl: false,
     cooperativeGestures: true, // dentro del chat, la rueda no debe secuestrar el scroll
   });
+  seguirTamano(mapa);
   mapa.addControl(new mapboxgl.AttributionControl({ compact: true }));
   // Al cambiar de estilo (tema) se borran las capas propias: se vuelven a agregar.
   mapa.on("style.load", agregarCapas);

@@ -24,10 +24,19 @@ export interface Incidente {
   reportado_por: string;
   estado: "nuevo" | "en_atencion" | "cerrado";
   distancia_m?: number;
+  /** "prensa": lo publicado en prensa y redes (hechos de ingest), sin verificar. */
+  origen?: "prensa";
+  titulo?: string | null;
+  lugar?: string | null;
 }
 
 /** Denuncia real recibida por teléfono (no simulada): se marca distinto en el mapa y en las listas. */
 export const esLlamada = (i: Pick<Incidente, "reportado_por">) => i.reportado_por === "Llamada a la central";
+
+/** Publicado en prensa o redes (sin verificar): anillo hueco en el mapa, 📰 en las listas. */
+export const esHecho = (i: Pick<Incidente, "origen">) => i.origen === "prensa";
+
+const fechaCorta = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export const ESTADOS = { nuevo: "Nuevo", en_atencion: "En atención", cerrado: "Cerrado" } as const;
 
@@ -47,6 +56,29 @@ export function crearApp(nombre: string): App {
 }
 export function aplicarFuentes(ctx: McpUiHostContext | undefined) {
   if (ctx?.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
+  ajustarAlto(ctx);
+}
+
+/**
+ * Responsiva: en pantalla completa o en un panel de alto fijo (el lateral de ChatGPT), la tarjeta
+ * llena el alto del host y el mapa se estira (clase `llena`, ver tema.css). En línea no: ahí el alto
+ * lo pone el contenido, y si se llenara el viewport la tarjeta no volvería a achicarse al salir de
+ * pantalla completa (autoResize informaría el alto grande de antes). `ctx` puede venir parcial
+ * (hostcontextchanged): solo se cambia si trae el modo o las medidas.
+ */
+function ajustarAlto(ctx: McpUiHostContext | undefined) {
+  if (!ctx || (ctx.displayMode === undefined && ctx.containerDimensions === undefined)) return;
+  const modo = ctx.displayMode ?? "inline";
+  const altoFijo = ctx.containerDimensions != null && "height" in ctx.containerDimensions;
+  document.documentElement.classList.toggle("llena", modo !== "inline" || altoFijo);
+}
+
+/**
+ * Mapbox (3.25) solo se redimensiona con el resize de la ventana; el contenedor también cambia sin
+ * él (la clase `llena` al pasar a pantalla completa o al panel lateral). Esto lo sigue directo.
+ */
+export function seguirTamano(m: mapboxgl.Map) {
+  new ResizeObserver(() => m.resize()).observe(m.getContainer());
 }
 
 /** Le pregunta al agente como si lo escribiera la persona. */
@@ -117,6 +149,17 @@ export function leyendaGravedad(ul: HTMLElement, conteo: Record<Gravedad, number
 
 function popup(i: Incidente): mapboxgl.Popup {
   const cont = document.createElement("div");
+  if (esHecho(i)) {
+    const cab = document.createElement("div");
+    cab.className = "popup-hecho";
+    cab.textContent = `📰 ${i.tipo} · prensa y redes, sin verificar`;
+    const t = document.createElement("strong");
+    t.textContent = i.titulo ?? i.tipo;
+    const l1 = document.createElement("div");
+    l1.textContent = [i.lugar, i.comuna, fechaCorta.format(new Date(i.reportado_en))].filter(Boolean).join(" · ");
+    cont.append(cab, t, l1);
+    return new mapboxgl.Popup({ offset: 12, closeButton: false, className: `popup-${i.gravedad}` }).setDOMContent(cont);
+  }
   const t = document.createElement("strong");
   t.textContent = i.tipo;
   const l1 = document.createElement("div");
@@ -135,7 +178,7 @@ function popup(i: Incidente): mapboxgl.Popup {
 }
 
 const claseMarcador = (i: Incidente) =>
-  `marcador ${i.gravedad}${i.estado === "nuevo" ? " nuevo" : ""}${i.estado === "cerrado" ? " cerrado" : ""}${esLlamada(i) ? " llamada" : ""}`;
+  `marcador ${i.gravedad}${i.estado === "nuevo" ? " nuevo" : ""}${i.estado === "cerrado" ? " cerrado" : ""}${esLlamada(i) ? " llamada" : ""}${esHecho(i) ? " hecho" : ""}`;
 
 /** Marcadores HTML de incidentes: agrega los nuevos, actualiza los que siguen y quita los que salieron. */
 // Mapbox pone sus propias clases en el elemento del marcador: nuestras clases van en un hijo.
@@ -162,7 +205,7 @@ export class Marcadores {
       const caja = document.createElement("div");
       const el = document.createElement("div");
       el.className = claseMarcador(i) + (this.primera ? "" : " llegando");
-      el.setAttribute("aria-label", `${esLlamada(i) ? "Llamada: " : ""}${i.tipo}, ${i.comuna}`);
+      el.setAttribute("aria-label", `${esLlamada(i) ? "Llamada: " : esHecho(i) ? "En prensa: " : ""}${i.tipo}, ${i.comuna}`);
       caja.append(el);
       // Las llamadas reales encima de los simulados.
       if (esLlamada(i)) caja.style.zIndex = "2";

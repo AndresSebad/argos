@@ -1,6 +1,10 @@
-// Ubica un lugar escrito por la persona ("Dublé Almeyda con Pedro de Valdivia", "Plaza Ñuñoa")
-// y dice en qué comuna cae. Todo con Mapbox:
-// - Lugares sueltos: Geocoding API v6.
+// Ubica un lugar escrito por la persona ("Dublé Almeyda con Pedro de Valdivia", "Barrio
+// Bellavista", "Plaza Italia") y dice en qué comuna cae. En este orden:
+// - Barrios e hitos conocidos (src/barrios.ts): Mapbox casi no tiene barrios de Santiago ni los
+//   nombres populares ("Plaza Italia" es Plaza Baquedano).
+// - Lugares sueltos: Geocoding API v6 (direcciones, calles, localidades).
+// - Hitos y puntos de interés (plazas, parques, malls, estaciones): Search Box API, que sí los
+//   tiene pero mezclados con hoteles, departamentos y tiendas que se llaman igual; se filtran.
 // - Esquinas: Mapbox no resuelve intersecciones en Chile (probado; las devuelve como calles
 //   sueltas), así que se calcula: se geocodifica cada calle, se bajan los vector tiles de
 //   Mapbox Streets alrededor y se cruzan las líneas de las dos calles.
@@ -11,10 +15,11 @@ import { VectorTile } from "@mapbox/vector-tile";
 // Mapbox Streets fallan al decodificar ("Unimplemented type: 3").
 import Pbf from "pbf";
 import limites from "../ui/geo/comunas.json";
+import { lugarConocido } from "./barrios";
 import { DatoNoEncontrado, normalizar } from "./datos";
 
 export const FUENTE_LUGAR = {
-  nombre: "Mapbox (geocodificación y calles de Mapbox Streets / OpenStreetMap)",
+  nombre: "Mapbox (geocodificación, puntos de interés y calles de Mapbox Streets / OpenStreetMap) y lista propia de barrios de Santiago",
   nota:
     "Ubicación aproximada para centrar el mapa. Carabineros no publica datos por calle: lo más fino " +
     "es la comuna completa.",
@@ -36,10 +41,18 @@ export interface Punto {
 }
 export interface Lugar extends Punto {
   nombre: string;
-  /** "esquina" = cruce calculado de dos calles; "calle"/"direccion"/"zona" = geocodificación. */
-  precision: "esquina" | "direccion" | "calle" | "zona" | "coordenadas";
+  /**
+   * "barrio"/"hito" = lista propia (src/barrios.ts); "esquina" = cruce calculado de dos calles;
+   * "calle"/"direccion"/"zona" = geocodificación; "punto_de_interes" = Search Box.
+   */
+  precision: "barrio" | "hito" | "punto_de_interes" | "esquina" | "direccion" | "calle" | "zona" | "coordenadas";
   comuna_id: number | null;
   comuna: string | null;
+  /** Radio "cerca" propio del lugar (barrios). Sin esto se usa el del servidor. */
+  radio_m?: number;
+  /** Todas las comunas que toca, si cruza un límite comunal (Bellavista: Recoleta y Providencia). */
+  comunas?: { id: number; nombre: string }[];
+  nota?: string;
 }
 
 // ---------- texto ----------
@@ -85,12 +98,12 @@ function casiIgual(a: string, b: string): boolean {
  * El geocodificador es tolerante de más ("Calle Inventada Falsa" -> "Pasaje de Falla"): se
  * exige que al menos 2/3 de las palabras pedidas aparezcan en el resultado.
  */
-function seParece(pedido: string, encontrado: string): boolean {
+function seParece(pedido: string, encontrado: string, minimo = 2 / 3): boolean {
   const q = palabras(pedido);
   const r = palabras(encontrado);
   if (!q.length) return false;
   const coinciden = q.filter((p) => r.some((x) => casiIgual(p, x))).length;
-  return coinciden / q.length >= 2 / 3;
+  return coinciden / q.length >= minimo;
 }
 
 // ---------- comuna ----------
@@ -113,6 +126,21 @@ function dentroDeAnillo(p: Punto, anillo: Anillo): boolean {
   return dentro;
 }
 
+/** "lng,lat" aproximado del centro de una comuna (promedio de su borde), para ordenar resultados. */
+function centroComuna(id: number): string {
+  const f = comunas.features.find((x) => x.properties.id === id);
+  if (!f) return CENTRO;
+  const borde = f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0];
+  const lng = borde.reduce((s, p) => s + p[0], 0) / borde.length;
+  const lat = borde.reduce((s, p) => s + p[1], 0) / borde.length;
+  return `${lng.toFixed(4)},${lat.toFixed(4)}`;
+}
+
+/** Comuna cargada por nombre ("Ñuñoa", "nunoa"). */
+function comunaPorNombre(nombre: string): { id: number; nombre: string } | null {
+  return comunas.features.find((f) => normalizar(f.properties.nombre) === normalizar(nombre))?.properties ?? null;
+}
+
 /** Comuna (de las cargadas en ui/geo) que contiene el punto. */
 export function comunaEn(p: Punto): { id: number; nombre: string } | null {
   for (const f of comunas.features) {
@@ -132,18 +160,21 @@ interface Candidato extends Punto {
   lugar: string;
 }
 
+/** Centro de Santiago: los resultados se ordenan por cercanía a esto, o a la comuna pedida. */
+const CENTRO = "-70.65,-33.45";
+
 /** Candidatos de Mapbox cuyo nombre se parece de verdad a lo pedido. */
-async function geocodificar(q: string, token: string, tipos?: string): Promise<Candidato[]> {
-  return (await geocodificarCrudo(q, token, tipos)).filter((c) => seParece(q, c.nombre));
+async function geocodificar(q: string, token: string, tipos?: string, cerca = CENTRO): Promise<Candidato[]> {
+  return (await geocodificarCrudo(q, token, tipos, cerca)).filter((c) => seParece(q, c.nombre));
 }
 
-async function geocodificarCrudo(q: string, token: string, tipos?: string): Promise<Candidato[]> {
+async function geocodificarCrudo(q: string, token: string, tipos?: string, cerca = CENTRO): Promise<Candidato[]> {
   const url = new URL(`${API}/search/geocode/v6/forward`);
   url.searchParams.set("q", q);
   url.searchParams.set("country", "cl");
   url.searchParams.set("language", "es");
   url.searchParams.set("bbox", BBOX_RM.join(","));
-  url.searchParams.set("proximity", "-70.65,-33.45");
+  url.searchParams.set("proximity", cerca);
   // autocomplete tolera errores de tipeo ("Pdro de Valdivia"); seParece filtra lo que se pase.
   url.searchParams.set("autocomplete", "true");
   url.searchParams.set("limit", "5");
@@ -165,6 +196,59 @@ async function geocodificarCrudo(q: string, token: string, tipos?: string): Prom
     lugar: f.properties.full_address ?? `${f.properties.name}, ${f.properties.place_formatted ?? ""}`,
   }));
 }
+
+// ---------- puntos de interés (Search Box) ----------
+
+/** Categorías de Search Box (vienen en español o inglés) que son hitos de la ciudad. */
+const HITO =
+  /plaza|parque|park|al aire libre|outdoors|atracci[oó]n tur[ií]stica|tourist|sitio hist[oó]rico|historic|monumento|monument|mercado|market|centro comercial|mall|shopping_mall|estadio|stadium|estaci[oó]n|station|museo|museum|universidad|university|hospital|iglesia|church|gobierno|government|mirador|cerro|mountain/i;
+/** Lo que se llama igual que un barrio pero no lo es ("Departamento Barrio Bellavista"). */
+const NO_HITO = /alojamiento|apartamento|condominio|hotel|hostal|lodging|servicios|oficina|restaurante|comida|tienda|gimnasio|consultor/i;
+
+interface Poi extends Candidato {
+  categorias: string[];
+}
+
+async function puntosDeInteres(q: string, token: string, cerca = CENTRO): Promise<Poi[]> {
+  const url = new URL(`${API}/search/searchbox/v1/forward`);
+  url.searchParams.set("q", q);
+  url.searchParams.set("country", "cl");
+  url.searchParams.set("language", "es");
+  url.searchParams.set("bbox", BBOX_RM.join(","));
+  url.searchParams.set("proximity", cerca);
+  url.searchParams.set("types", "poi");
+  url.searchParams.set("limit", "10");
+  url.searchParams.set("access_token", token);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Mapbox Search Box: HTTP ${res.status}`);
+  const json = (await res.json()) as {
+    features: {
+      geometry: { coordinates: [number, number] };
+      properties: { name: string; full_address?: string; place_formatted?: string; feature_type: string; poi_category?: string[] };
+    }[];
+  };
+  return json.features
+    .map((f) => ({
+      lng: f.geometry.coordinates[0],
+      lat: f.geometry.coordinates[1],
+      nombre: f.properties.name,
+      tipo: f.properties.feature_type,
+      // El nombre del sitio, no su dirección ("Plaza Las Lilas, Providencia", no "Eliodoro Yáñez").
+      lugar: `${f.properties.name}, ${f.properties.place_formatted ?? ""}`.replace(/,\s*$/, ""),
+      categorias: f.properties.poi_category ?? [],
+    }))
+    .filter((p) => {
+      const cat = p.categorias.join(" ");
+      // Sin categoría solo si el nombre es el pedido (Costanera Center viene sin categoría).
+      const esHito = HITO.test(cat) || HITO.test(p.nombre) || (!cat && palabras(p.nombre).length <= palabras(q).length + 1);
+      // Debe empezar por lo pedido: "Colectivos Mall Plaza Oeste" o "Subway Mall…" no son el mall.
+      const empieza = casiIgual(palabras(p.nombre)[0] ?? "", palabras(q)[0] ?? "-");
+      return esHito && empieza && !NO_HITO.test(cat) && seParece(q, p.nombre) && seParece(p.nombre, q);
+    });
+}
+
+/** Palabras que dicen "esto es un sitio, no una calle": si el geocodificador solo da calles, se buscan hitos. */
+const SITIO = /^(PLAZA|PARQUE|CERRO|MERCADO|MALL|ESTADIO|ESTACION|METRO|MUSEO|HOSPITAL|UNIVERSIDAD|CAMPUS|PERSA|FERIA|VEGA|TERMINAL|POBLACION|VILLA|BARRIO|SECTOR)\b/;
 
 // ---------- calles (vector tiles) ----------
 
@@ -315,7 +399,8 @@ async function ubicarEsquina(calles: [string, string], token: string): Promise<L
 
 /**
  * Ubica `texto` en la RM. Devuelve una o más opciones (más de una si es ambiguo, por ejemplo
- * dos calles que se cruzan en dos puntos lejanos).
+ * dos calles que se cruzan en dos puntos lejanos). Un ", <comuna>" al final ("Bellavista, La
+ * Florida") deja solo lo que cae en esa comuna.
  */
 export async function ubicarLugar(texto: string, token: string | undefined): Promise<Lugar[]> {
   // "lng,lat" (lo usa el panel en vivo para no geocodificar en cada actualización).
@@ -325,12 +410,65 @@ export async function ubicarLugar(texto: string, token: string | undefined): Pro
     return [conComuna(p, `${p.lng}, ${p.lat}`, "coordenadas")];
   }
   if (!token) throw new LugarNoEncontrado("El servidor no tiene MAPBOX_TOKEN: no puedo ubicar lugares.");
+  const conSufijo = texto.match(/^(.{3,}?),\s*([^,]+?)\s*$/);
+  const comuna = conSufijo ? comunaPorNombre(conSufijo[2]) : null;
+  if (!comuna) return ubicarTexto(texto, token);
+  const enComuna = (await ubicarTexto(conSufijo![1], token, comuna.id)).filter(
+    (o) => o.comuna_id === comuna.id || o.comunas?.some((c) => c.id === comuna.id),
+  );
+  if (!enComuna.length) throw new LugarNoEncontrado(`No encontré "${conSufijo![1]}" en ${comuna.nombre}.`);
+  return enComuna;
+}
+
+async function ubicarTexto(texto: string, token: string, comunaId?: number): Promise<Lugar[]> {
+  const conocido = lugarConocido(texto);
+  // "Bellavista, La Florida" no es el barrio Bellavista: el conocido solo vale en sus comunas.
+  const conocidoEnComuna =
+    conocido &&
+    (comunaId === undefined ||
+      comunaEn(conocido)?.id === comunaId ||
+      conocido.comunas?.some((n) => comunaPorNombre(n)?.id === comunaId));
+  if (conocido && conocidoEnComuna) {
+    const lugar = conComuna(conocido, conocido.nombre, conocido.tipo);
+    const todas = (conocido.comunas ?? []).map(comunaPorNombre).filter((c) => c !== null);
+    return [
+      {
+        ...lugar,
+        radio_m: conocido.radio_m,
+        ...(todas.length > 1 ? { comunas: todas } : {}),
+        ...(conocido.nota ? { nota: conocido.nota } : {}),
+      },
+    ];
+  }
   const esquina = parsearEsquina(texto);
   if (esquina) return ubicarEsquina(esquina, token);
-  const candidatos = await geocodificar(texto, token, "address,street,neighborhood,locality,place");
+  const cerca = comunaId === undefined ? CENTRO : centroComuna(comunaId);
+  // "Barrio X" / "sector X": se busca X como barrio o localidad, nunca como calle (Pasaje X).
+  const sinBarrio = texto.replace(/^\s*(el\s+)?(barrio|sector)\s+/i, "");
+  const barrio = sinBarrio !== texto && sinBarrio.trim().length >= 3;
+  const sitio = SITIO.test(normalizar(texto).replace(/^(EL|LA|LOS|LAS)\s+/, ""));
+  let [geo, pois] = await Promise.all([
+    barrio
+      ? geocodificar(sinBarrio, token, "neighborhood,locality", cerca)
+      : geocodificar(texto, token, "address,street,neighborhood,locality,place", cerca),
+    sitio ? puntosDeInteres(texto, token, cerca) : Promise.resolve([]),
+  ]);
+  // Un sitio ("Plaza Las Lilas", "Parque Bicentenario") gana a una calle que se llama igual, y un
+  // "Barrio X" de Search Box (atracción turística) a la localidad homónima del geocodificador.
+  // Para un sitio, una calle solo vale si tiene todas las palabras: "Mall Plaza Oeste" no es la
+  // calle "Mall Plaza Norte".
+  if (sitio) geo = geo.filter((c) => c.tipo !== "street" || seParece(texto, c.nombre, 1));
+  const soloCalles = geo.every((c) => c.tipo === "street");
+  let candidatos: Candidato[] = pois.length && (soloCalles || barrio) ? pois : geo;
+  // Nada en el geocodificador: queda buscarlo como hito ("Costanera Center", "Mall Florida Center").
+  if (!candidatos.length) candidatos = sitio ? pois : await puntosDeInteres(texto, token, cerca);
+  const tipoDe = (t: string): Lugar["precision"] =>
+    t === "poi" ? "punto_de_interes" : t === "address" ? "direccion" : t === "street" ? "calle" : "zona";
   if (!candidatos.length) throw new LugarNoEncontrado(`No encontré "${texto}" en la Región Metropolitana.`);
-  const precision = (t: string): Lugar["precision"] => (t === "address" ? "direccion" : t === "street" ? "calle" : "zona");
-  const opciones = candidatos.map((c) => conComuna(c, c.lugar, precision(c.tipo)));
+  // El bbox de la RM es un rectángulo: deja pasar Valparaíso ("Avenida Matta"). Se descarta si hay algo dentro.
+  const enRM = candidatos.filter((c) => comunaEn(c));
+  if (enRM.length) candidatos = enRM;
+  const opciones = candidatos.map((c) => conComuna(c, c.lugar, tipoDe(c.tipo)));
   // Solo se ofrecen alternativas si el mismo nombre existe en otra comuna (ambigüedad real).
   const primero = opciones[0];
   const mismas = opciones.filter(

@@ -38,6 +38,16 @@ const init = await rpc("initialize", {
 check(init.serverInfo?.name === "argos", `initialize: ${init.serverInfo?.name} ${init.serverInfo?.version}`);
 check(init.instructions?.includes("Carabineros"), "el servidor entrega instrucciones");
 
+// Ícono oficial: declarado en serverInfo y servido por el Worker (Claude y ChatGPT lo muestran).
+const iconos: { src: string; mimeType?: string }[] = init.serverInfo?.icons ?? [];
+check(iconos.some((i) => i.src.endsWith("/icon.svg")), `serverInfo declara el ícono (${iconos.length} íconos)`);
+for (const icono of iconos) {
+  const r = await fetch(icono.src);
+  check(r.ok && r.headers.get("content-type") === icono.mimeType, `ícono ${icono.src} (${r.status} ${r.headers.get("content-type")})`);
+}
+const favicon = await fetch(new URL("/favicon.ico", URL_MCP));
+check(favicon.ok && favicon.headers.get("content-type") === "image/x-icon", `favicon.ico (${favicon.status})`);
+
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
 check(nombres.length === 28, `tools: ${nombres.join(", ")}`);
@@ -103,7 +113,21 @@ check(vistaDelito.delito === "ROBOS POR SORPRESA" && vistaDelito.periodo.semanas
 
 // Estas llaman a Mapbox (necesitan red y MAPBOX_TOKEN).
 const enVivo = (await llamar("mostrar_incidentes", { lugar: "Duble Almeyda con Pedro de Valdivia" })).structuredContent;
-check(enVivo.simulado && enVivo.foco?.precision === "esquina" && enVivo.foco.comuna === "Ñuñoa" && enVivo.foco.cercanos > 0, `mostrar_incidentes con lugar: ${enVivo.foco?.nombre} (${enVivo.foco?.lng}, ${enVivo.foco?.lat}) → ${enVivo.foco?.cercanos} reportes simulados a menos de ${enVivo.foco?.radio_m} m`);
+check(enVivo.simulado === false && enVivo.foco?.precision === "esquina" && enVivo.foco.comuna === "Ñuñoa" && enVivo.foco.cercanos >= 0, `mostrar_incidentes con lugar: ${enVivo.foco?.nombre} (${enVivo.foco?.lng}, ${enVivo.foco?.lat}) → ${enVivo.foco?.cercanos} llamadas a menos de ${enVivo.foco?.radio_m} m`);
+const barrio = (await llamar("mostrar_incidentes", { lugar: "Barrio Bellavista" })).structuredContent;
+check(
+  barrio?.foco?.precision === "barrio" && barrio.cifras_reales_por_comuna?.length === 2 && /Pío Nono/.test(barrio.foco.nota ?? ""),
+  `barrio: ${barrio?.foco?.nombre} (${barrio?.cifras_reales_por_comuna?.map((c) => c.comuna).join(" y ")}), radio ${barrio?.foco?.radio_m} m`,
+);
+const hito = (await llamar("mostrar_incidentes", { lugar: "plaza italia" })).structuredContent;
+check(hito?.foco?.precision === "hito" && /Baquedano/.test(hito.foco.nombre), `hito: "plaza italia" → ${hito?.foco?.nombre}`);
+const prensa = (await llamar("mostrar_incidentes", { lugar: "Plaza Ñuñoa", dias_hechos: 30 })).structuredContent;
+check(
+  prensa?.hechos?.fuente && Array.isArray(prensa.hechos_en_mapa) && prensa.hechos_en_mapa.every((h) => h.origen === "prensa"),
+  `prensa y redes en el lugar: ${prensa?.hechos?.en_la_comuna?.total ?? 0} en ${prensa?.hechos?.en_la_comuna?.comunas?.join(", ")} (${JSON.stringify(prensa?.hechos?.en_la_comuna?.por_tipo ?? {}).slice(0, 80)}), ${prensa?.hechos?.en_el_mapa} con punto en el radio`,
+);
+const balazos = await llamar("hechos_recientes", { comuna: "ñuñoa", tipo: "balazos", dias: 30 });
+check(!balazos.isError && balazos.structuredContent?.tipos?.[0] === "disparos", `hechos_recientes "balazos" en Ñuñoa → disparos: ${balazos.structuredContent?.hechos_totales} hechos`);
 const reales = enVivo.cifras_reales;
 check(reales?.comuna === "ÑUÑOA" && reales.casos > 0 && reales.fuente?.nombre?.includes("Carabineros"), `cifras reales junto al mapa: ${reales?.comuna} ${reales?.casos} casos vs ${reales?.casos_anno_anterior} (${reales?.variacion_pct} %), ${reales?.periodo?.texto}`);
 const porCoords = (await llamar("mostrar_incidentes", { lugar: `${enVivo.foco.lng},${enVivo.foco.lat}` })).structuredContent;
@@ -119,9 +143,12 @@ check(
 );
 
 const vivo = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
-check(vivo.simulado === true && vivo.total === vivo.incidentes.length && vivo.total > 0, `mostrar_incidentes: ${vivo.total} incidentes simulados en ${vivo.ventana_minutos} min`);
-const otraVez = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
-check(otraVez.incidentes[0]?.id === vivo.incidentes[0]?.id, "los incidentes simulados son estables entre llamadas");
+check(
+  vivo.simulado === false && vivo.total === vivo.incidentes.length && vivo.incidentes.every((i) => i.reportado_por === "Llamada a la central"),
+  `mostrar_incidentes: ${vivo.total} llamadas reales en ${vivo.ventana_minutos} min, sin simulados`,
+);
+const delPanel = await llamar("mostrar_incidentes", { minutos: 60, lugar: "-70.6,-33.45", solo_llamadas: true });
+check(!delPanel.isError && delPanel.structuredContent?.simulado === false, "el panel puede seguir mandando solo_llamadas");
 const recursoVivo = await rpc("resources/read", { uri: URI_INCIDENTES });
 const viejo = await rpc("resources/read", { uri: "ui://argos/incidentes.html" });
 check(viejo.contents?.[0]?.text === recursoVivo.contents[0].text, "la URI anterior (sin huella) sigue sirviendo el panel");
