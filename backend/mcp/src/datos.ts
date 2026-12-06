@@ -49,7 +49,8 @@ export const FUENTE_HECHOS = {
     "Son publicaciones sin verificar, no delitos confirmados: un mismo suceso puede aparecer " +
     "varias veces. gravedad_maxima viene vacía (null) hasta que se integre el clasificador; " +
     "cuando exista irá de 1 a 5 y no es la escala del daño esperado. " +
-    "No sumar con las cifras de Ley STOP. Los títulos van sin @usuarios, RUT, teléfonos ni " +
+    "No sumar con las cifras de Ley STOP. `texto` es el contenido (post o bajada) para entender " +
+    "qué pasó. Títulos y textos van sin @usuarios, RUT, teléfonos ni " +
     "patentes, y las publicaciones de redes sociales no llevan enlace.",
 } as const;
 
@@ -88,7 +89,7 @@ export class Datos {
     return s;
   }
 
-  /** Conteos de la tabla `hechos` (la escribe ingest). Sin textos ni enlaces. */
+  /** Conteos y ejemplos de la tabla `hechos` (la escribe ingest), sin datos personales. */
   async hechosRecientes(dias: number, comuna?: string) {
     const existe = await this.db
       .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hechos'")
@@ -113,20 +114,23 @@ export class Datos {
         ultima_fecha: string;
       }>();
     // Hasta 3 ejemplos por grupo (lo más reciente). Una base sin las columnas nuevas no los tiene.
-    const ejemplos = new Map<string, { titulo: string; url: string | null; fecha: string }[]>();
+    type Ejemplo = { titulo: string; texto: string | null; url: string | null; fecha: string };
+    const ejemplos = new Map<string, Ejemplo[]>();
     try {
       const { results: filas } = await this.db
         .prepare(
-          `SELECT comuna, tipo, fuente, titulo, url, substr(fecha, 1, 16) AS fecha
+          `SELECT comuna, tipo, fuente, titulo, texto, url, substr(fecha, 1, 16) AS fecha
            FROM hechos WHERE substr(fecha, 1, 10) >= ? ${filtro} AND titulo IS NOT NULL
            GROUP BY item_id, comuna, tipo ORDER BY fecha DESC LIMIT 600`,
         )
         .bind(desde, ...(comuna ? [`%${normalizar(comuna)}%`] : []))
-        .all<{ comuna: string; tipo: string; fuente: string; titulo: string; url: string | null; fecha: string }>();
+        .all<Ejemplo & { comuna: string; tipo: string; fuente: string }>();
       for (const f of filas) {
         const clave = `${f.comuna}|${f.tipo}|${f.fuente}`;
         const lista = ejemplos.get(clave) ?? [];
-        if (lista.length < 3) lista.push({ titulo: f.titulo, url: f.url, fecha: f.fecha });
+        if (lista.length < 3) {
+          lista.push({ titulo: f.titulo, texto: f.texto, url: f.url, fecha: f.fecha });
+        }
         ejemplos.set(clave, lista);
       }
     } catch {
