@@ -93,6 +93,24 @@ El host de prueba hace lo mismo que Claude o ChatGPT: llama `mostrar_mapa`, lee 
 `ui://`, monta el iframe con sandbox y conecta el puente (`AppBridge`). Los mensajes que la
 tarjeta le manda al agente (clics) aparecen en el registro.
 
+### Vitrina: cómo se ven los paneles en Claude y ChatGPT
+
+```bash
+cd backend/mcp
+bun run vitrina          # http://localhost:5175/test/vitrina/ — no necesita servidor
+bun run vitrina:grabar   # vuelve a grabar las respuestas de producción en test/vitrina/fixtures/
+```
+
+Muestra cada tarjeta dentro de una maqueta de Claude y de ChatGPT, en escritorio (columna de
+~768 px) y móvil (390 px), con tema claro u oscuro y en pantalla completa (botón ⤢). El panel
+es el real: Vite sirve `ui/*.html` desde el código fuente, así que un cambio en `ui/` se ve al
+guardar, sin compilar ni desplegar. Los datos salen de `test/vitrina/fixtures/` (respuestas
+reales grabadas, con las horas corridas a "ahora") o, si se elige, del servidor local o de
+producción. Cada ventana se puede achicar arrastrando su esquina; arriba se ve el ancho del
+panel. Los clics del panel (`sendMessage`) aparecen en el chat y en el registro. El chat
+alrededor es aproximado: sirve para ver anchos y alto visible, no para medir píxeles. Los
+escenarios están en `test/vitrina/escenarios.ts`.
+
 También se puede probar con el inspector oficial:
 `bunx @modelcontextprotocol/inspector` → Streamable HTTP → `http://localhost:8788/mcp`.
 

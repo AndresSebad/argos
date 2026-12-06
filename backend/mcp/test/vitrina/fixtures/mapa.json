@@ -1,0 +1,507 @@
+{
+  "grabado_en": "2026-12-06T05:47:10.436Z",
+  "desde": "https://hack-mcp.andres-seba-ai.workers.dev/mcp",
+  "tool": "mostrar_mapa",
+  "argumentos": {},
+  "resultado": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"region\":\"Región Metropolitana de Santiago\",\"delito\":\"TOTAL\",\"periodo\":{\"semanas\":3,\"desde\":\"SEMANA 46/2026 (del 09/11/2026 al 15/11/2026)\",\"hasta\":\"SEMANA 48/2026 (del 23/11/2026 al 29/11/2026)\",\"texto\":\"semanas 46 a 48/2026\"},\"criterio\":\"Casos sumados de 3 semana(s) vs. las mismas semanas del año anterior. Rojo: subió más de 10 %. Verde: bajó más de 10 %. Amarillo: entre medio. Gris: sin datos o menos de 10 casos el año anterior (la variación no es confiable).\",\"umbral_pct\":10,\"resumen\":{\"rojo\":1,\"amarillo\":11,\"verde\":40,\"sin_datos\":0},\"comunas\":[{\"comuna_id\":13502,\"comuna\":\"ALHUÉ\",\"semanas\":3,\"casos\":40,\"casos_anno_anterior\":31,\"variacion_pct\":29,\"estado\":\"rojo\"},{\"comuna_id\":13402,\"comuna\":\"BUÍN\",\"semanas\":3,\"casos\":281,\"casos_anno_anterior\":297,\"variacion_pct\":-5.4,\"estado\":\"amarillo\"},{\"comuna_id\":13403,\"comuna\":\"CALERA DE TANGO\",\"semanas\":3,\"casos\":57,\"casos_anno_anterior\":67,\"variacion_pct\":-14.9,\"estado\":\"verde\"},{\"comuna_id\":13102,\"comuna\":\"CERRILLOS\",\"semanas\":2,\"casos\":194,\"casos_anno_anterior\":252,\"variacion_pct\":-23,\"estado\":\"verde\"},{\"comuna_id\":13103,\"comuna\":\"CERRO NAVIA\",\"semanas\":2,\"casos\":210,\"casos_anno_anterior\":295,\"variacion_pct\":-28.8,\"estado\":\"verde\"},{\"comuna_id\":13301,\"comuna\":\"COLINA\",\"semanas\":3,\"casos\":370,\"casos_anno_anterior\":472,\"variacion_pct\":-21.6,\"estado\":\"verde\"},{\"comuna_id\":13104,\"comuna\":\"CONCHALÍ\",\"semanas\":2,\"casos\":149,\"casos_anno_anterior\":239,\"variacion_pct\":-37.7,\"estado\":\"verde\"},{\"comuna_id\":13503,\"comuna\":\"CURACAVÍ\",\"semanas\":3,\"casos\":88,\"casos_anno_anterior\":87,\"variacion_pct\":1.1,\"estado\":\"amarillo\"},{\"comuna_id\":13105,\"comuna\":\"EL BOSQUE\",\"semanas\":2,\"casos\":266,\"casos_anno_anterior\":337,\"variacion_pct\":-21.1,\"estado\":\"verde\"},{\"comuna_id\":13602,\"comuna\":\"EL MONTE\",\"semanas\":2,\"casos\":73,\"casos_anno_anterior\":92,\"variacion_pct\":-20.7,\"estado\":\"verde\"},{\"comuna_id\":13106,\"comuna\":\"ESTACIÓN CENTRAL\",\"semanas\":2,\"casos\":522,\"casos_anno_anterior\":630,\"variacion_pct\":-17.1,\"estado\":\"verde\"},{\"comuna_id\":13107,\"comuna\":\"HUECHURABA\",\"semanas\":2,\"casos\":162,\"casos_anno_anterior\":232,\"variacion_pct\":-30.2,\"estado\":\"verde\"},{\"comuna_id\":13108,\"comuna\":\"INDEPENDENCIA\",\"semanas\":2,\"casos\":201,\"casos_anno_anterior\":269,\"variacion_pct\":-25.3,\"estado\":\"verde\"},{\"comuna_id\":13603,\"comuna\":\"ISLA DE MAIPO\",\"semanas\":2,\"casos\":66,\"casos_anno_anterior\":103,\"variacion_pct\":-35.9,\"estado\":\"verde\"},{\"comuna_id\":13109,\"comuna\":\"LA CISTERNA\",\"semanas\":2,\"casos\":227,\"casos_anno_anterior\":263,\"variacion_pct\":-13.7,\"estado\":\"verde\"},{\"comuna_id\":13110,\"comuna\":\"LA FLORIDA\",\"semanas\":2,\"casos\":535,\"casos_anno_anterior\":712,\"variacion_pct\":-24.9,\"estado\":\"verde\"},{\"comuna_id\":13111,\"comuna\":\"LA GRANJA\",\"semanas\":2,\"casos\":222,\"casos_anno_anterior\":242,\"variacion_pct\":-8.3,\"estado\":\"amarillo\"},{\"comuna_id\":13112,\"comuna\":\"LA PINTANA\",\"semanas\":2,\"casos\":287,\"casos_anno_anterior\":379,\"variacion_pct\":-24.3,\"estado\":\"verde\"},{\"comuna_id\":13113,\"comuna\":\"LA REINA\",\"semanas\":2,\"casos\":137,\"casos_anno_anterior\":204,\"variacion_pct\":-32.8,\"estado\":\"verde\"},{\"comuna_id\":13302,\"comuna\":\"LAMPA\",\"semanas\":3,\"casos\":295,\"casos_anno_anterior\":321,\"variacion_pct\":-8.1,\"estado\":\"amarillo\"},{\"comuna_id\":13114,\"comuna\":\"LAS CONDES\",\"semanas\":2,\"casos\":307,\"casos_anno_anterior\":386,\"variacion_pct\":-20.5,\"estado\":\"verde\"},{\"comuna_id\":13115,\"comuna\":\"LO BARNECHEA\",\"semanas\":2,\"casos\":89,\"casos_anno_anterior\":127,\"variacion_pct\":-29.9,\"estado\":\"verde\"},{\"comuna_id\":13116,\"comuna\":\"LO ESPEJO\",\"semanas\":2,\"casos\":166,\"casos_anno_anterior\":209,\"variacion_pct\":-20.6,\"estado\":\"verde\"},{\"comuna_id\":13117,\"comuna\":\"LO PRADO\",\"semanas\":2,\"casos\":207,\"casos_anno_anterior\":202,\"variacion_pct\":2.5,\"estado\":\"amarillo\"},{\"comuna_id\":13118,\"comuna\":\"MACUL\",\"semanas\":2,\"casos\":233,\"casos_anno_anterior\":252,\"variacion_pct\":-7.5,\"estado\":\"amarillo\"},{\"comuna_id\":13119,\"comuna\":\"MAIPÚ\",\"semanas\":2,\"casos\":872,\"casos_anno_anterior\":952,\"variacion_pct\":-8.4,\"estado\":\"amarillo\"},{\"comuna_id\":13504,\"comuna\":\"MARÍA PINTO\",\"semanas\":3,\"casos\":23,\"casos_anno_anterior\":32,\"variacion_pct\":-28.1,\"estado\":\"verde\"},{\"comuna_id\":13501,\"comuna\":\"MELIPILLA\",\"semanas\":2,\"casos\":230,\"casos_anno_anterior\":286,\"variacion_pct\":-19.6,\"estado\":\"verde\"},{\"comuna_id\":13604,\"comuna\":\"PADRE HURTADO\",\"semanas\":2,\"casos\":97,\"casos_anno_anterior\":154,\"variacion_pct\":-37,\"estado\":\"verde\"},{\"comuna_id\":13404,\"comuna\":\"PAINE\",\"semanas\":3,\"casos\":243,\"casos_anno_anterior\":253,\"variacion_pct\":-4,\"estado\":\"amarillo\"},{\"comuna_id\":13121,\"comuna\":\"PEDRO AGUIRRE CERDA\",\"semanas\":2,\"casos\":159,\"casos_anno_anterior\":250,\"variacion_pct\":-36.4,\"estado\":\"verde\"},{\"comuna_id\":13605,\"comuna\":\"PEÑAFLOR\",\"semanas\":2,\"casos\":126,\"casos_anno_anterior\":180,\"variacion_pct\":-30,\"estado\":\"verde\"},{\"comuna_id\":13122,\"comuna\":\"PEÑALOLÉN\",\"semanas\":2,\"casos\":252,\"casos_anno_anterior\":391,\"variacion_pct\":-35.5,\"estado\":\"verde\"},{\"comuna_id\":13202,\"comuna\":\"PIRQUE\",\"semanas\":3,\"casos\":68,\"casos_anno_anterior\":82,\"variacion_pct\":-17.1,\"estado\":\"verde\"},{\"comuna_id\":13123,\"comuna\":\"PROVIDENCIA\",\"semanas\":2,\"casos\":465,\"casos_anno_anterior\":665,\"variacion_pct\":-30.1,\"estado\":\"verde\"},{\"comuna_id\":13124,\"comuna\":\"PUDAHUEL\",\"semanas\":2,\"casos\":435,\"casos_anno_anterior\":549,\"variacion_pct\":-20.8,\"estado\":\"verde\"},{\"comuna_id\":13201,\"comuna\":\"PUENTE ALTO\",\"semanas\":3,\"casos\":1248,\"casos_anno_anterior\":1654,\"variacion_pct\":-24.5,\"estado\":\"verde\"},{\"comuna_id\":13125,\"comuna\":\"QUILICURA\",\"semanas\":2,\"casos\":308,\"casos_anno_anterior\":416,\"variacion_pct\":-26,\"estado\":\"verde\"},{\"comuna_id\":13126,\"comuna\":\"QUINTA NORMAL\",\"semanas\":2,\"casos\":247,\"casos_anno_anterior\":294,\"variacion_pct\":-16,\"estado\":\"verde\"},{\"comuna_id\":13127,\"comuna\":\"RECOLETA\",\"semanas\":2,\"casos\":320,\"casos_anno_anterior\":460,\"variacion_pct\":-30.4,\"estado\":\"verde\"},{\"comuna_id\":13128,\"comuna\":\"RENCA\",\"semanas\":2,\"casos\":202,\"casos_anno_anterior\":298,\"variacion_pct\":-32.2,\"estado\":\"verde\"},{\"comuna_id\":13401,\"comuna\":\"SAN BERNARDO\",\"semanas\":3,\"casos\":834,\"casos_anno_anterior\":1074,\"variacion_pct\":-22.3,\"estado\":\"verde\"},{\"comuna_id\":13129,\"comuna\":\"SAN JOAQUÍN\",\"semanas\":2,\"casos\":169,\"casos_anno_anterior\":232,\"variacion_pct\":-27.2,\"estado\":\"verde\"},{\"comuna_id\":13203,\"comuna\":\"SAN JOSÉ DE MAIPO\",\"semanas\":3,\"casos\":47,\"casos_anno_anterior\":86,\"variacion_pct\":-45.3,\"estado\":\"verde\"},{\"comuna_id\":13130,\"comuna\":\"SAN MIGUEL\",\"semanas\":2,\"casos\":278,\"casos_anno_anterior\":344,\"variacion_pct\":-19.2,\"estado\":\"verde\"},{\"comuna_id\":13505,\"comuna\":\"SAN PEDRO\",\"semanas\":2,\"casos\":23,\"casos_anno_anterior\":23,\"variacion_pct\":0,\"estado\":\"amarillo\"},{\"comuna_id\":13131,\"comuna\":\"SAN RAMÓN\",\"semanas\":2,\"casos\":151,\"casos_anno_anterior\":183,\"variacion_pct\":-17.5,\"estado\":\"verde\"},{\"comuna_id\":13101,\"comuna\":\"SANTIAGO\",\"semanas\":2,\"casos\":1311,\"casos_anno_anterior\":1956,\"variacion_pct\":-33,\"estado\":\"verde\"},{\"comuna_id\":13601,\"comuna\":\"TALAGANTE\",\"semanas\":2,\"casos\":155,\"casos_anno_anterior\":154,\"variacion_pct\":0.6,\"estado\":\"amarillo\"},{\"comuna_id\":13303,\"comuna\":\"TILTIL\",\"semanas\":3,\"casos\":44,\"casos_anno_anterior\":74,\"variacion_pct\":-40.5,\"estado\":\"verde\"},{\"comuna_id\":13132,\"comuna\":\"VITACURA\",\"semanas\":2,\"casos\":115,\"casos_anno_anterior\":118,\"variacion_pct\":-2.5,\"estado\":\"amarillo\"},{\"comuna_id\":13120,\"comuna\":\"ÑUÑOA\",\"semanas\":2,\"casos\":322,\"casos_anno_anterior\":537,\"variacion_pct\":-40,\"estado\":\"verde\"}],\"fuente\":{\"nombre\":\"Ley STOP, Carabineros de Chile\",\"url\":\"https://leystop.carabineros.cl/estadistica/registros\",\"nota\":\"Casos policiales registrados por Carabineros en la semana. casos_anno_anterior es la misma semana del año anterior.\"}}"
+      }
+    ],
+    "structuredContent": {
+      "region": "Región Metropolitana de Santiago",
+      "delito": "TOTAL",
+      "periodo": {
+        "semanas": 3,
+        "desde": "SEMANA 46/2026 (del 09/11/2026 al 15/11/2026)",
+        "hasta": "SEMANA 48/2026 (del 23/11/2026 al 29/11/2026)",
+        "texto": "semanas 46 a 48/2026"
+      },
+      "criterio": "Casos sumados de 3 semana(s) vs. las mismas semanas del año anterior. Rojo: subió más de 10 %. Verde: bajó más de 10 %. Amarillo: entre medio. Gris: sin datos o menos de 10 casos el año anterior (la variación no es confiable).",
+      "umbral_pct": 10,
+      "resumen": {
+        "rojo": 1,
+        "amarillo": 11,
+        "verde": 40,
+        "sin_datos": 0
+      },
+      "comunas": [
+        {
+          "comuna_id": 13502,
+          "comuna": "ALHUÉ",
+          "semanas": 3,
+          "casos": 40,
+          "casos_anno_anterior": 31,
+          "variacion_pct": 29,
+          "estado": "rojo"
+        },
+        {
+          "comuna_id": 13402,
+          "comuna": "BUÍN",
+          "semanas": 3,
+          "casos": 281,
+          "casos_anno_anterior": 297,
+          "variacion_pct": -5.4,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13403,
+          "comuna": "CALERA DE TANGO",
+          "semanas": 3,
+          "casos": 57,
+          "casos_anno_anterior": 67,
+          "variacion_pct": -14.9,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13102,
+          "comuna": "CERRILLOS",
+          "semanas": 2,
+          "casos": 194,
+          "casos_anno_anterior": 252,
+          "variacion_pct": -23,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13103,
+          "comuna": "CERRO NAVIA",
+          "semanas": 2,
+          "casos": 210,
+          "casos_anno_anterior": 295,
+          "variacion_pct": -28.8,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13301,
+          "comuna": "COLINA",
+          "semanas": 3,
+          "casos": 370,
+          "casos_anno_anterior": 472,
+          "variacion_pct": -21.6,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13104,
+          "comuna": "CONCHALÍ",
+          "semanas": 2,
+          "casos": 149,
+          "casos_anno_anterior": 239,
+          "variacion_pct": -37.7,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13503,
+          "comuna": "CURACAVÍ",
+          "semanas": 3,
+          "casos": 88,
+          "casos_anno_anterior": 87,
+          "variacion_pct": 1.1,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13105,
+          "comuna": "EL BOSQUE",
+          "semanas": 2,
+          "casos": 266,
+          "casos_anno_anterior": 337,
+          "variacion_pct": -21.1,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13602,
+          "comuna": "EL MONTE",
+          "semanas": 2,
+          "casos": 73,
+          "casos_anno_anterior": 92,
+          "variacion_pct": -20.7,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13106,
+          "comuna": "ESTACIÓN CENTRAL",
+          "semanas": 2,
+          "casos": 522,
+          "casos_anno_anterior": 630,
+          "variacion_pct": -17.1,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13107,
+          "comuna": "HUECHURABA",
+          "semanas": 2,
+          "casos": 162,
+          "casos_anno_anterior": 232,
+          "variacion_pct": -30.2,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13108,
+          "comuna": "INDEPENDENCIA",
+          "semanas": 2,
+          "casos": 201,
+          "casos_anno_anterior": 269,
+          "variacion_pct": -25.3,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13603,
+          "comuna": "ISLA DE MAIPO",
+          "semanas": 2,
+          "casos": 66,
+          "casos_anno_anterior": 103,
+          "variacion_pct": -35.9,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13109,
+          "comuna": "LA CISTERNA",
+          "semanas": 2,
+          "casos": 227,
+          "casos_anno_anterior": 263,
+          "variacion_pct": -13.7,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13110,
+          "comuna": "LA FLORIDA",
+          "semanas": 2,
+          "casos": 535,
+          "casos_anno_anterior": 712,
+          "variacion_pct": -24.9,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13111,
+          "comuna": "LA GRANJA",
+          "semanas": 2,
+          "casos": 222,
+          "casos_anno_anterior": 242,
+          "variacion_pct": -8.3,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13112,
+          "comuna": "LA PINTANA",
+          "semanas": 2,
+          "casos": 287,
+          "casos_anno_anterior": 379,
+          "variacion_pct": -24.3,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13113,
+          "comuna": "LA REINA",
+          "semanas": 2,
+          "casos": 137,
+          "casos_anno_anterior": 204,
+          "variacion_pct": -32.8,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13302,
+          "comuna": "LAMPA",
+          "semanas": 3,
+          "casos": 295,
+          "casos_anno_anterior": 321,
+          "variacion_pct": -8.1,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13114,
+          "comuna": "LAS CONDES",
+          "semanas": 2,
+          "casos": 307,
+          "casos_anno_anterior": 386,
+          "variacion_pct": -20.5,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13115,
+          "comuna": "LO BARNECHEA",
+          "semanas": 2,
+          "casos": 89,
+          "casos_anno_anterior": 127,
+          "variacion_pct": -29.9,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13116,
+          "comuna": "LO ESPEJO",
+          "semanas": 2,
+          "casos": 166,
+          "casos_anno_anterior": 209,
+          "variacion_pct": -20.6,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13117,
+          "comuna": "LO PRADO",
+          "semanas": 2,
+          "casos": 207,
+          "casos_anno_anterior": 202,
+          "variacion_pct": 2.5,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13118,
+          "comuna": "MACUL",
+          "semanas": 2,
+          "casos": 233,
+          "casos_anno_anterior": 252,
+          "variacion_pct": -7.5,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13119,
+          "comuna": "MAIPÚ",
+          "semanas": 2,
+          "casos": 872,
+          "casos_anno_anterior": 952,
+          "variacion_pct": -8.4,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13504,
+          "comuna": "MARÍA PINTO",
+          "semanas": 3,
+          "casos": 23,
+          "casos_anno_anterior": 32,
+          "variacion_pct": -28.1,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13501,
+          "comuna": "MELIPILLA",
+          "semanas": 2,
+          "casos": 230,
+          "casos_anno_anterior": 286,
+          "variacion_pct": -19.6,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13604,
+          "comuna": "PADRE HURTADO",
+          "semanas": 2,
+          "casos": 97,
+          "casos_anno_anterior": 154,
+          "variacion_pct": -37,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13404,
+          "comuna": "PAINE",
+          "semanas": 3,
+          "casos": 243,
+          "casos_anno_anterior": 253,
+          "variacion_pct": -4,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13121,
+          "comuna": "PEDRO AGUIRRE CERDA",
+          "semanas": 2,
+          "casos": 159,
+          "casos_anno_anterior": 250,
+          "variacion_pct": -36.4,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13605,
+          "comuna": "PEÑAFLOR",
+          "semanas": 2,
+          "casos": 126,
+          "casos_anno_anterior": 180,
+          "variacion_pct": -30,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13122,
+          "comuna": "PEÑALOLÉN",
+          "semanas": 2,
+          "casos": 252,
+          "casos_anno_anterior": 391,
+          "variacion_pct": -35.5,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13202,
+          "comuna": "PIRQUE",
+          "semanas": 3,
+          "casos": 68,
+          "casos_anno_anterior": 82,
+          "variacion_pct": -17.1,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13123,
+          "comuna": "PROVIDENCIA",
+          "semanas": 2,
+          "casos": 465,
+          "casos_anno_anterior": 665,
+          "variacion_pct": -30.1,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13124,
+          "comuna": "PUDAHUEL",
+          "semanas": 2,
+          "casos": 435,
+          "casos_anno_anterior": 549,
+          "variacion_pct": -20.8,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13201,
+          "comuna": "PUENTE ALTO",
+          "semanas": 3,
+          "casos": 1248,
+          "casos_anno_anterior": 1654,
+          "variacion_pct": -24.5,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13125,
+          "comuna": "QUILICURA",
+          "semanas": 2,
+          "casos": 308,
+          "casos_anno_anterior": 416,
+          "variacion_pct": -26,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13126,
+          "comuna": "QUINTA NORMAL",
+          "semanas": 2,
+          "casos": 247,
+          "casos_anno_anterior": 294,
+          "variacion_pct": -16,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13127,
+          "comuna": "RECOLETA",
+          "semanas": 2,
+          "casos": 320,
+          "casos_anno_anterior": 460,
+          "variacion_pct": -30.4,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13128,
+          "comuna": "RENCA",
+          "semanas": 2,
+          "casos": 202,
+          "casos_anno_anterior": 298,
+          "variacion_pct": -32.2,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13401,
+          "comuna": "SAN BERNARDO",
+          "semanas": 3,
+          "casos": 834,
+          "casos_anno_anterior": 1074,
+          "variacion_pct": -22.3,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13129,
+          "comuna": "SAN JOAQUÍN",
+          "semanas": 2,
+          "casos": 169,
+          "casos_anno_anterior": 232,
+          "variacion_pct": -27.2,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13203,
+          "comuna": "SAN JOSÉ DE MAIPO",
+          "semanas": 3,
+          "casos": 47,
+          "casos_anno_anterior": 86,
+          "variacion_pct": -45.3,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13130,
+          "comuna": "SAN MIGUEL",
+          "semanas": 2,
+          "casos": 278,
+          "casos_anno_anterior": 344,
+          "variacion_pct": -19.2,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13505,
+          "comuna": "SAN PEDRO",
+          "semanas": 2,
+          "casos": 23,
+          "casos_anno_anterior": 23,
+          "variacion_pct": 0,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13131,
+          "comuna": "SAN RAMÓN",
+          "semanas": 2,
+          "casos": 151,
+          "casos_anno_anterior": 183,
+          "variacion_pct": -17.5,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13101,
+          "comuna": "SANTIAGO",
+          "semanas": 2,
+          "casos": 1311,
+          "casos_anno_anterior": 1956,
+          "variacion_pct": -33,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13601,
+          "comuna": "TALAGANTE",
+          "semanas": 2,
+          "casos": 155,
+          "casos_anno_anterior": 154,
+          "variacion_pct": 0.6,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13303,
+          "comuna": "TILTIL",
+          "semanas": 3,
+          "casos": 44,
+          "casos_anno_anterior": 74,
+          "variacion_pct": -40.5,
+          "estado": "verde"
+        },
+        {
+          "comuna_id": 13132,
+          "comuna": "VITACURA",
+          "semanas": 2,
+          "casos": 115,
+          "casos_anno_anterior": 118,
+          "variacion_pct": -2.5,
+          "estado": "amarillo"
+        },
+        {
+          "comuna_id": 13120,
+          "comuna": "ÑUÑOA",
+          "semanas": 2,
+          "casos": 322,
+          "casos_anno_anterior": 537,
+          "variacion_pct": -40,
+          "estado": "verde"
+        }
+      ],
+      "fuente": {
+        "nombre": "Ley STOP, Carabineros de Chile",
+        "url": "https://leystop.carabineros.cl/estadistica/registros",
+        "nota": "Casos policiales registrados por Carabineros en la semana. casos_anno_anterior es la misma semana del año anterior."
+      }
+    }
+  }
+}

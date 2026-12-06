@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vitrina de paneles · Claude y ChatGPT</title>
+    <link rel="stylesheet" href="./vitrina.css" />
+  </head>
+  <body>
+    <header class="barra">
+      <div class="marca">
+        <strong>Vitrina de paneles</strong>
+        <span>Así se verían en Claude y ChatGPT. Maqueta aproximada: el panel es el real, el chat no.</span>
+      </div>
+      <div class="controles">
+        <div class="grupo" role="group" aria-label="Escenario" id="escenarios"></div>
+        <div class="grupo" role="group" aria-label="Hosts">
+          <label><input type="checkbox" name="host" value="claude" /> Claude</label>
+          <label><input type="checkbox" name="host" value="chatgpt" /> ChatGPT</label>
+        </div>
+        <div class="grupo" role="group" aria-label="Dispositivos">
+          <label><input type="checkbox" name="disp" value="escritorio" /> Escritorio</label>
+          <label><input type="checkbox" name="disp" value="movil" /> Móvil</label>
+        </div>
+        <div class="grupo" role="group" aria-label="Tema del host">
+          <label><input type="radio" name="tema" value="dark" /> Oscuro</label>
+          <label><input type="radio" name="tema" value="light" /> Claro</label>
+        </div>
+        <label class="grupo" title="De dónde salen los datos del panel. El HTML del panel siempre es el de ui/ (código fuente).">
+          Datos
+          <select id="fuente">
+            <option value="grabado">Grabados (sin servidor)</option>
+            <option value="local">Servidor local :8788</option>
+            <option value="produccion">Producción</option>
+          </select>
+        </label>
+        <label class="grupo" title="Corta cada ventana a su alto real, como se ve sin hacer scroll.">
+          <input type="checkbox" id="recortar" /> Alto real
+        </label>
+      </div>
+    </header>
+    <main id="escenario" class="escenario"></main>
+    <details class="registro" id="registro-caja">
+      <summary>Registro del puente <span id="registro-n">0</span></summary>
+      <ol id="registro"></ol>
+    </details>
+    <script type="module" src="./vitrina.ts"></script>
+  </body>
+</html>
