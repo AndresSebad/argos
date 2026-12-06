@@ -21,7 +21,7 @@ Son dos golpes:
 
 | Criterio | Peso | Qué tiene que quedar claro |
 |---|---|---|
-| Impacto | 35 % | Un delincuente ya no se escapa por cruzar una línea en el mapa, y la gente está donde están los delitos graves |
+| Impacto | 35 % | Las fuerzas que cruzan comunas detrás de un auto trabajan sobre un solo caso, y la gente está donde están los delitos graves |
 | Creatividad | 25 % | No es otro dashboard: todo vive en el chat (Claude o ChatGPT), y una llamada real abre un caso que comparten todas las fuerzas |
 | Funcionalidad | 25 % | La llamada, el caso y el plan corren en vivo, con datos reales de Carabineros |
 | Complejidad técnica | 15 % | Recolector propio de Ley STOP para todo Chile, MCP en Cloudflare con paneles en el chat, optimizador de despliegue, transcripción en vivo y orquestador de incidentes |
@@ -40,10 +40,12 @@ Son dos golpes:
 
 ### 1. El caso (0:00–0:15)
 
-> «Un móvil de Seguridad Ciudadana de Las Condes sigue a un auto que acaba de hacer un
-> portonazo. El auto cruza a Vitacura y el móvil se tiene que detener. Nadie de Vitacura toma
-> el seguimiento. El delincuente se escapa por una línea en el mapa. Nos lo contó Joaquín
-> Lavín.»
+> «Julio de 2023, Vitacura. Un portonazo termina con quince móviles municipales de tres
+> comunas detrás del mismo auto, cada comuna desde su propia central. Los delincuentes cruzan
+> comunas en segundos. La seguridad las cruza a ciegas.»
+
+Fuente: [Meganoticias, 24/07/2023](https://www.meganoticias.cl/nacional/420616-persecucion-vitacura-robo-auto-portonazo-dos-menores-detenidos-24-07-2023.html).
+Este y otros casos están en [02-caso-frontera.md](research/02-caso-frontera.md).
 
 ### 2. El turno empieza (0:15–0:40)
 
@@ -88,10 +90,14 @@ En el mapa se marca la unidad que corta la ruta: es la del plan de hace un minut
 > «Esto no es una maqueta. Construimos un recolector de los datos de Carabineros para todas
 > las comunas de Chile, un optimizador que reparte a la gente según el daño y no según la
 > cantidad, y un orquestador que convierte una llamada en un caso compartido por todas las
-> fuerzas. Todo vive dentro del chat que ya usan, en Claude o en ChatGPT. Los delincuentes no
-> respetan los límites comunales. La seguridad tampoco debería.»
+> fuerzas. Todo vive dentro del chat que ya usan, en Claude o en ChatGPT. Los delincuentes
+> cruzan comunas en segundos. Ahora la seguridad también, con un solo caso para todos.»
 
 ## Lo que no decimos
+
+- **Que el móvil municipal se detiene en el límite.** Solo lo respalda el relato de Lavín
+  ([10](product/10-entrevista-lavin.md)). La prensa muestra lo contrario: los móviles cruzan,
+  pero sin coordinación ([02-caso-frontera.md](research/02-caso-frontera.md)).
 
 - **Cifras sin respaldo.** Nada de "41 % → 73 %". Entre comunas, con Ley STOP, el plan casi no
   cambia la cobertura (Las Condes y Vitacura: 68,7 % → 69,1 %), porque la mezcla de delitos es

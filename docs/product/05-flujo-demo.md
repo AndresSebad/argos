@@ -51,10 +51,10 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 1. **Suena el teléfono.** Un compañero llama a nuestro número desde la sala, en altavoz: portonazo en Av. Kennedy, auto gris, dos personas, **arma a la vista**, huyen hacia el poniente.
 2. **El caso se arma solo.** Un agente de ElevenLabs transcribe en vivo. En el panel de la vista del caso aparecen la transcripción, lo extraído y la ruta probable.
 3. **El agente propone y el operador confirma.** El móvil municipal más cercano sigue a distancia (hay un arma). Carabineros recibe su punto de intercepción. El agente nunca despacha solo.
-4. **Vitacura ya está dentro.** Antes de que el auto cruce, la central de Vitacura aparece en el mismo caso, con la ruta, el auto y el arma. **Hoy**, el móvil de Las Condes se detiene en el límite y el caso se pierde.
+4. **Vitacura ya está dentro.** Antes de que el auto cruce, la central de Vitacura aparece en el mismo caso, con la ruta, el auto y el arma. **Hoy**, cada comuna sigue al auto desde su propia central: en julio de 2023, quince móviles municipales de tres comunas persiguieron al mismo auto ([02](../research/02-caso-frontera.md)).
 5. *Opcional:* tras la confirmación, una voz le habla a la patrulla por radio: «Patrulla 3, corta en Kennedy con Alonso de Córdova» (D24).
 
-**Caso real de base:** el ejemplo de la frontera Las Condes–Vitacura que contó Lavín, más casos de prensa de huidas que cruzan comunas en el sector oriente ([02-caso-frontera.md](../research/02-caso-frontera.md)). Ojo: la prensa muestra móviles municipales que cruzan sin coordinación, no que se detengan en el límite.
+**Caso real de base:** el ejemplo de la frontera Las Condes–Vitacura que contó Lavín, más casos de prensa de huidas que cruzan comunas en el sector oriente ([02-caso-frontera.md](../research/02-caso-frontera.md)). La prensa muestra móviles municipales que cruzan sin coordinación, no que se detengan en el límite: la demo cuenta esa versión.
 
 **Qué se necesita:** número de teléfono con el agente de ElevenLabs, orquestador mínimo (un incidente, sin vigías), panel de la vista del caso que se actualiza solo, incidente compartido entre centrales y unidades simuladas de las tres fuerzas. El detalle del orquestador está en [12-orquestador.md](12-orquestador.md).
 
@@ -64,7 +64,7 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 
 En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. Al cerrarlo (lo cierra una persona), el caso se guarda como hecho simulado y el plan del próximo turno se recalcula y muestra qué cambió ([#31](https://github.com/AndresSebad/hack-infra-future-26/issues/31)).
 
-> *"Los delincuentes no respetan los límites comunales. La seguridad tampoco debería."*
+> *"Los delincuentes cruzan comunas en segundos. Ahora la seguridad también, con un solo caso para todos."*
 
 ## Plan B
 
