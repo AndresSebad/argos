@@ -1,106 +1,197 @@
-# hack-infra-future-26
+<p align="center">
+  <img src="docs/assets/argos-banner.svg" alt="Argos: todas las fuerzas de seguridad de una ciudad, trabajando como una sola" width="100%">
+</p>
 
-Código de **Argos**: un producto para que todas las fuerzas de seguridad de una ciudad trabajen como
-una sola, antes y durante el delito. Ver [AGENTS.md](AGENTS.md) y [docs/product/](docs/product/README.md).
+<p align="center">
+  <a href="docs/product/README.md"><b>Producto</b></a> ·
+  <a href="docs/product/05-flujo-demo.md"><b>Demo</b></a> ·
+  <a href="backend/mcp/README.md"><b>Servidor MCP</b></a> ·
+  <a href="docs/pitch.md"><b>Pitch</b></a> ·
+  <a href="AGENTS.md"><b>Guía para agentes</b></a>
+</p>
 
-Monorepo con un frontend Next.js y un backend FastAPI, desplegados como dos Workers
-de Cloudflare bajo el mismo dominio.
+<p align="center">
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-Claude%20%C2%B7%20ChatGPT-111111">
+  <img alt="Cloudflare Workers" src="https://img.shields.io/badge/Cloudflare-Workers%20%C2%B7%20D1%20%C2%B7%20Durable%20Objects-F38020?logo=cloudflare&logoColor=white">
+  <img alt="Twilio" src="https://img.shields.io/badge/Twilio-voz%20%C2%B7%20WhatsApp-F22F46?logo=twilio&logoColor=white">
+  <img alt="Mistral" src="https://img.shields.io/badge/Mistral-extracci%C3%B3n%20%C2%B7%20Voxtral-FA520F">
+  <img alt="Mapbox" src="https://img.shields.io/badge/Mapbox-mapas%203D-000000?logo=mapbox&logoColor=white">
+</p>
 
-## Stack
+---
 
-| Parte | Tecnología |
-|---|---|
-| `frontend/web` | Next.js 16, React 19, TypeScript, Tailwind CSS 4, SWR, Bun |
-| `backend/orchestrator` | FastAPI, Pydantic, uv, Python 3.14 (Granian en local) |
-| Deploy | Cloudflare Workers (OpenNext + Python Workers) |
+**Argos** hace que Carabineros, la PDI y la Seguridad Ciudadana de cada comuna trabajen como una
+sola fuerza, **antes** del delito (dónde poner a cada persona del turno) y **durante** el delito
+(un caso compartido en vivo entre centrales). El después, la investigación y las causas judiciales,
+queda fuera.
+
+No es una web más: **la interfaz es el chat**. Argos es un servidor MCP que se conecta a Claude o
+ChatGPT, y sus tools abren paneles con mapas dentro de la conversación.
+
+## El problema
+
+| | Hoy | Con Argos |
+|---|---|---|
+| **P1. Recursos** | Se reparten por cantidad de denuncias | Se reparten por **daño esperado**: cantidad × gravedad (crítico 10, alto 6, medio 3, bajo 1) |
+| **P2. Coordinación** | Cada comuna sigue al auto desde su central; en 2023, quince móviles de tres comunas persiguieron al mismo auto | Un **caso compartido**: la central vecina se suma antes de que el auto cruce el límite |
+| **P3. Cifra negra** | Solo se ve lo denunciado | Llamadas, WhatsApp, prensa, redes y reportes vecinales en el **mismo mapa**, con su fuente |
+
+Detalle en [01-problema.md](docs/product/01-problema.md) y
+[03-propuesta-de-valor.md](docs/product/03-propuesta-de-valor.md).
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    subgraph Entrada["📞 Entrada del delito"]
+        L["Llamada<br/>(Twilio Voice)"]
+        W["WhatsApp<br/>texto · audio · 📍"]
+        E["Agente de voz<br/>(ElevenLabs)"]
+    end
+
+    subgraph Fuentes["🗂️ Fuentes públicas"]
+        C["Carabineros<br/>(Ley STOP, semanal)"]
+        P["Prensa y redes"]
+        S["Reportes vecinales<br/>(SoSafe)"]
+    end
+
+    subgraph Argos["🛡️ Argos (Cloudflare Workers)"]
+        M["hack-mcp<br/>servidor MCP + paneles"]
+        X["Mistral<br/>extrae qué, dónde, arma, huida<br/>Voxtral transcribe audios"]
+        D[("D1<br/>crímenes y datos")]
+        A["hack-agents<br/>orquestador + motor táctico<br/>(Durable Objects)"]
+    end
+
+    subgraph Personas["👥 Quién lo usa (en Claude o ChatGPT)"]
+        DIR["Director de seguridad<br/>plan del turno"]
+        OP["Operadores de las centrales<br/>caso en vivo"]
+    end
+
+    L --> M
+    W --> M
+    E --> M
+    M <--> X
+    M --> D
+    C --> D
+    P --> D
+    S --> M
+    M <--> A
+    D --> M
+    M --> DIR
+    M --> OP
+    OP -- "aprueba, cambia o veta" --> A
+```
+
+### Antes: el plan del turno
+
+1. El director le pide el plan a Claude: `plan_despliegue` reparte a las personas del turno por
+   **daño esperado** y lo muestra al lado del reparto por cantidad.
+2. Los datos son reales: Carabineros por comuna y semana, más los casos cerrados y corroborados.
+
+### Durante: del llamado al accionable
+
+1. **Entra la denuncia** por una llamada o un WhatsApp (texto, nota de voz o ubicación) a la
+   central. Solo números de la lista blanca.
+2. **Mistral extrae** qué pasó, dónde, el vehículo, si hay arma y hacia dónde huyeron. Los audios
+   se transcriben con Voxtral.
+3. **Aparece en el mapa** al instante (`ver_ciudad`, `mostrar_incidentes`), marcado como denuncia
+   real, primero y distinto de lo que viene de prensa.
+4. **Se vuelve un accionable:** `llamadas_recientes` trae cada crimen listo para
+   `proponer_respuesta`, que calcula rutas probables, zona de búsqueda, quién sigue, quién corta la
+   ruta y qué central se suma.
+5. **El sistema propone y la persona decide:** cada central aprueba o cambia sus propuestas
+   (`bandeja_central`, `decidir_propuesta`). El despacho automático con ventana de veto (D32) está
+   en camino. Cerrar el caso es siempre del operador.
+
+## Pruébalo
+
+Agrega el conector en Claude o ChatGPT con esta URL:
+
+```
+https://hack-mcp.andres-seba-ai.workers.dev/mcp
+```
+
+Y pregúntale, por ejemplo:
+
+- *¿Cómo está la ciudad ahora?*
+- *¿Qué pasa cerca de Kennedy con Manquehue?*
+- *Arma el plan del turno de noche para Las Condes con 120 personas.*
+- *¿Qué denuncias entraron por teléfono?* → *Proponme una respuesta para la última.*
+- *Llámame* (Twilio llama a un número de la lista blanca y toma la denuncia).
+
+La puerta de voz y WhatsApp están en [backend/mcp/voz/README.md](backend/mcp/voz/README.md).
+Todas las tools están en [backend/mcp/README.md](backend/mcp/README.md#tools).
 
 ## Arquitectura
 
 ![Arquitectura general](docs/architecture/general.svg)
 
-El frontend siempre llama a rutas relativas (`/api/...`), sin CORS.
+<details>
+<summary><b>C4: contexto y contenedores</b></summary>
 
-### C4 nivel 1: contexto
+### Nivel 1: contexto
 
 ![C4 nivel 1: contexto](docs/architecture/c4-context.svg)
 
-### C4 nivel 2: contenedores
+### Nivel 2: contenedores
 
 ![C4 nivel 2: contenedores](docs/architecture/c4-containers.svg)
 
 Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagrams`
 (requiere [D2](https://d2lang.com/) y conexión para descargar los logos).
 
-## Estructura
+</details>
+
+| Pieza | Qué es | Tecnología |
+|---|---|---|
+| [backend/mcp](backend/mcp/README.md) | **La puerta de entrada del producto:** servidor MCP, paneles (MCP Apps) y puerta de voz y WhatsApp | Worker TS, D1, Mapbox GL, Twilio, Mistral |
+| [backend/agents](backend/agents/README.md) | Orquestador `hack-agents`: incidente compartido entre centrales, mundo vivo y replay | Durable Objects, Workflows, Queues |
+| [backend/shared](backend/shared/README.md) | Motor táctico único: rutas probables, zona e intercepción | TypeScript, Mapbox Directions (con fixtures) |
+| [backend/collectors/leystop](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP) | Python, exporta a D1 |
+| [backend/ingest](backend/ingest/README.md) | Ingesta y gravedad de prensa y redes | Workflow, R2, Parquet |
+| `backend/orchestrator` | API y fuentes de datos (`app/sources/`) | FastAPI, Python Workers |
+| [frontend/web](frontend/web/README.md) | La sala común (secundaria: el producto vive en el chat) | Next.js 16, React 19, Tailwind 4 |
+| [docs/product](docs/product/README.md) | Definición de producto y decisiones | Markdown |
+
+## Privacidad (Ley 21.719)
+
+- El foco es **territorial**: nada de reconocimiento facial ni perfiles de personas.
+- No se muestran RUT, teléfonos ni nombres de privados. El número de quien denuncia solo se compara
+  con la lista blanca y no se guarda; el texto pasa por un filtro de datos personales.
+- Cada dato muestra su **fuente**. Lo que solo tendría la municipalidad (sectores, dotación,
+  móviles) es simulado y lo dice.
+
+Detalle en [07-legal-y-privacidad.md](docs/product/07-legal-y-privacidad.md).
+
+---
+
+## Para desarrollar
+
+Todo se despliega en Cloudflare Workers. Las reglas del repo están en [AGENTS.md](AGENTS.md):
+léelas antes de tocar código.
 
 ```
 .
+├── backend/mcp/                # servidor MCP, paneles y puerta de voz/WhatsApp
+├── backend/agents/             # orquestador hack-agents
+├── backend/shared/             # motor táctico compartido
+├── backend/collectors/leystop/ # datos de Carabineros
+├── backend/ingest/             # ingesta y gravedad (Workflow + R2/Parquet)
+├── backend/orchestrator/       # API FastAPI y fuentes de datos
 ├── frontend/web/               # Next.js
-│   ├── src/app/                # páginas
-│   ├── src/api/                # llamadas al backend
-│   ├── src/hooks/              # datos con SWR
-│   ├── src/components/         # componentes
-│   ├── worker.ts               # entrada en Cloudflare: reparte /api/* y Next
-│   └── wrangler.jsonc
-├── backend/collectors/leystop/ # recolector de datos de Carabineros, del portal Ley STOP (ver su README)
-├── backend/mcp/                # servidor MCP + panel (MCP App) sobre D1 (ver su README)
-├── backend/orchestrator/       # API (FastAPI)
-│   ├── src/app/                # código de la API
-│   ├── src/worker.py           # entrada del Python Worker
-│   ├── tests/
-│   └── wrangler.jsonc
-├── backend/ingest/             # job de ingesta y gravedad (Workflow + R2/Parquet)
+├── docs/product/               # producto
 ├── docs/architecture/          # diagramas D2
-├── Makefile
-└── hack-infra-future.code-workspace
+└── Makefile
 ```
 
-## Capa de datos (fuentes)
-
-Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contrato de
-[`app/sources/base.py`](backend/orchestrator/src/app/sources/base.py):
-
-- Crea un archivo por fuente en `backend/orchestrator/src/app/sources/` (ej. `pdi.py`).
-- Hereda de `DataSource` e implementa `async search(data: SourceInput) -> list[SourceOutput]`.
-- Solo lectura de datos: sin lógica de API, worker ni MCP.
-- Para sitios web, hereda de `WebSource` (`sources/common.py`) e implementa `_fetch()`.
-- Registra el conector en `sources/registry.py` y agrega su caso en `tests/sources/`.
-- Un criterio que no aparece en los datos devuelve `[]`; nunca se ignora.
-- No cambies `base.py` sin acordarlo con el equipo.
-
-### Redes sociales (TikTok, Instagram, Facebook)
-
-`tiktok.py`, `instagram.py` y `facebook.py` buscan contenido público a través de
-[treg.to](https://treg.to) (`clients/treg_client.py`). Requieren `TREG_TOKEN`
-(en `.env` y con `bunx wrangler secret put TREG_TOKEN --name hack-api`).
-
-| `SourceInput` | Qué hace |
-|---|---|
-| `query` (+ `commune`) | Búsqueda por palabra clave. La comuna se agrega al texto: las redes no buscan por lugar. En Instagram, cada `#hashtag` se busca aparte |
-| `plate` (sin `query`) | Busca la patente como texto |
-| `username` | Publicaciones de esa cuenta (en Facebook, página o perfil) |
-| `since` / `until` | Facebook filtra en el proveedor; TikTok e Instagram, por fecha de publicación |
-
-- Los comentarios de los primeros videos/posts salen como `SourceOutput` propios con
-  `category="comentario"` y `metadata.parent_id`.
-- `occurred_at` queda vacío: la hora de publicación no es la del hecho.
-- Se extraen patentes, teléfonos, RUT y @usuarios del texto.
-- Cada llamada tiene un tope de USD 0,05 (`X-Treg-Route-Max-Cost`).
-
-## Servicio de ingesta
-
-`backend/ingest` es un Worker aparte (`hack-ingest`) que, lanzado a mano por ahora, lee las fuentes,
-las cruza con la config de comunas y tipos de delito, asigna gravedad y guarda los incidentes
-como Parquet en R2. Detalle en [backend/ingest/README.md](backend/ingest/README.md).
-
-## Requisitos
+### Requisitos
 
 - [Bun](https://bun.sh/) ≥ 1.4
 - [uv](https://docs.astral.sh/uv/) ≥ 0.13.4 (`uv self update`)
 - Node.js ≥ 22 (lo usa Wrangler)
 - Python 3.14 (lo gestiona uv)
 
-## Setup
+### Setup
 
 ```bash
 make install
@@ -109,7 +200,7 @@ make install
 cp backend/orchestrator/.env.example backend/orchestrator/.env
 ```
 
-## Desarrollo
+### Desarrollo
 
 ```bash
 make dev
@@ -123,7 +214,7 @@ Para apuntar el rewrite a otra API: `API_URL=http://host:puerto bun run dev`.
 Local usa Granian y producción no, así que antes de desplegar conviene probar los
 Workers con `make cf-preview` (http://localhost:3000).
 
-## Comandos (`make help`)
+### Comandos (`make help`)
 
 | Comando | Descripción |
 |---|---|
@@ -137,8 +228,11 @@ Workers con `make cf-preview` (http://localhost:3000).
 | `make deploy` | Deploy a producción |
 | `make deploy-preview` | Deploy a preview |
 | `make diagrams` | Regenera los diagramas |
+| `make mcp-dev` | MCP en local (:8788) con la D1 local |
+| `make agents-dev` | hack-agents en local (:8790), modo replay sin red |
+| `make leystop-sync` | Baja las últimas semanas de Carabineros y las carga en la D1 del MCP |
 
-### Llamar al backend desde el frontend
+#### Llamar al backend desde el frontend
 
 1. Define el tipo y la función en `src/api/<recurso>.ts` usando `apiFetch`.
 2. Crea el hook en `src/hooks/use-<recurso>.ts`.
@@ -146,7 +240,7 @@ Workers con `make cf-preview` (http://localhost:3000).
 
 No crees `src/app/api/`: en Cloudflare `/api/*` va al backend FastAPI.
 
-## Variables de entorno
+### Variables de entorno
 
 El backend no tiene defaults: `APP_ENV`, `APP_HOST`, `APP_PORT` y `HTTP_TIMEOUT`.
 
@@ -155,7 +249,7 @@ El backend no tiene defaults: `APP_ENV`, `APP_HOST`, `APP_PORT` y `HTTP_TIMEOUT`
   `bunx wrangler secret put NOMBRE --name hack-api`.
 - Cada variable nueva se agrega también a la lista de `src/worker.py`.
 
-## Deploy en Cloudflare
+### Deploy en Cloudflare
 
 | Entorno | Rama | URL |
 |---|---|---|
@@ -179,17 +273,49 @@ gh workflow run deploy-cloudflare.yml --ref dev -f environment=preview
 gh workflow run deploy-cloudflare.yml --ref main -f environment=production
 ```
 
-## Tests y calidad
+### Tests y calidad
 
 ```bash
 make test   # pytest
 make lint   # eslint + ruff
 ```
 
-## VS Code
+### VS Code
 
 Abrir el workspace con `web` y `orchestrator` como raíces:
 
 ```bash
 code hack-infra-future.code-workspace
 ```
+### Capa de datos (fuentes)
+
+Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contrato de
+[`app/sources/base.py`](backend/orchestrator/src/app/sources/base.py):
+
+- Crea un archivo por fuente en `backend/orchestrator/src/app/sources/` (ej. `pdi.py`).
+- Hereda de `DataSource` e implementa `async search(data: SourceInput) -> list[SourceOutput]`.
+- Solo lectura de datos: sin lógica de API, worker ni MCP.
+- Para sitios web, hereda de `WebSource` (`sources/common.py`) e implementa `_fetch()`.
+- Registra el conector en `sources/registry.py` y agrega su caso en `tests/sources/`.
+- Un criterio que no aparece en los datos devuelve `[]`; nunca se ignora.
+- No cambies `base.py` sin acordarlo con el equipo.
+
+#### Redes sociales (TikTok, Instagram, Facebook)
+
+`tiktok.py`, `instagram.py` y `facebook.py` buscan contenido público a través de
+[treg.to](https://treg.to) (`clients/treg_client.py`). Requieren `TREG_TOKEN`
+(en `.env` y con `bunx wrangler secret put TREG_TOKEN --name hack-api`).
+
+| `SourceInput` | Qué hace |
+|---|---|
+| `query` (+ `commune`) | Búsqueda por palabra clave. La comuna se agrega al texto: las redes no buscan por lugar. En Instagram, cada `#hashtag` se busca aparte |
+| `plate` (sin `query`) | Busca la patente como texto |
+| `username` | Publicaciones de esa cuenta (en Facebook, página o perfil) |
+| `since` / `until` | Facebook filtra en el proveedor; TikTok e Instagram, por fecha de publicación |
+
+- Los comentarios de los primeros videos/posts salen como `SourceOutput` propios con
+  `category="comentario"` y `metadata.parent_id`.
+- `occurred_at` queda vacío: la hora de publicación no es la del hecho.
+- Se extraen patentes, teléfonos, RUT y @usuarios del texto.
+- Cada llamada tiene un tope de USD 0,05 (`X-Treg-Route-Max-Cost`).
+

@@ -7,7 +7,10 @@ las tarjetas del chat, leídos de hack-agents. Tiene dos vistas:
   las patrullas en movimiento, las alertas de los vigías por comuna y los reportes de SoSafe.
 - **Caso** (`/#caso=<id>&como=<central>`): rutas probables (el grosor es la probabilidad), zona
   alcanzable (isócronas), puntos de intercepción, unidades, señales y propuestas. «Ver como» elige
-  la vista general o una central.
+  la vista general o una central. La capa de calor (oro, se apaga con «Hechos recientes») muestra
+  los hechos recientes cerca del origen, con su período y fuente en la leyenda. El panel
+  «Contexto del lugar» cita el plan del turno (Carabineros, Ley STOP, mismo período que el plan)
+  con el daño esperado del sector, y los hechos recientes (#26, #30).
 
 El sistema propone y la persona decide. Solo la central dueña de una propuesta pendiente ve
 **Confirmar** y **Rechazar**, y el clic del operador es la decisión. La web va detrás de

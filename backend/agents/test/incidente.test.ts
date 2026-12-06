@@ -525,16 +525,16 @@ describe("reglas: quién se suma", () => {
 describe("reglas: propuestas", () => {
   const inc = (arma: boolean | null = null): Incidente => ({ ...reducir(casoCompleto()).incidente!, arma });
 
-  it("despachar pide aprobación de la central dueña", () => {
+  it("despachar se ejecuta tras la ventana de veto (D32)", () => {
     const v = evaluarPropuesta(propuesta("p"), inc(), INC, ACTORES.playbook);
-    expect(v).toMatchObject({ resultado: "aprobacion", central_aprueba: "municipal-13132" });
-    expect(propuestaSegunVeredicto(propuesta("p"), v)).toMatchObject({ estado: "pendiente", autonomia: "aprobacion" });
+    expect(v).toMatchObject({ resultado: "ejecutar_con_veto", central_aprueba: "municipal-13132" });
+    expect(propuestaSegunVeredicto(propuesta("p"), v)).toMatchObject({ estado: "pendiente", autonomia: "veto" });
   });
 
   it("si hay un arma, la seguridad municipal no intercepta; Carabineros sí", () => {
     expect(evaluarPropuesta(propuesta("p", { rol: "interceptar" }), inc(true), INC, ACTORES.playbook).resultado).toBe("bloquear");
-    expect(evaluarPropuesta(propuesta("p", { rol: "seguir" }), inc(true), INC, ACTORES.playbook).resultado).toBe("aprobacion");
-    expect(evaluarPropuesta(propuesta("p", { rol: "interceptar", central: "carabineros" }), inc(true), INC, ACTORES.playbook).resultado).toBe("aprobacion");
+    expect(evaluarPropuesta(propuesta("p", { rol: "seguir" }), inc(true), INC, ACTORES.playbook).resultado).toBe("ejecutar_con_veto");
+    expect(evaluarPropuesta(propuesta("p", { rol: "interceptar", central: "carabineros" }), inc(true), INC, ACTORES.playbook).resultado).toBe("ejecutar_con_veto");
   });
 
   it("bloquea propuestas a la vista general, sin unidad o de otro incidente", () => {

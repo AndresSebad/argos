@@ -3,7 +3,9 @@
 // Mapbox, para probarlos con node:test.
 
 import type {
+  CapaPuntosCalientes,
   CentralId,
+  ContextoPlanCaso,
   CuerpoDecision,
   DatosDecision,
   EstadoCiudad,
@@ -47,6 +49,7 @@ export const ESTADO_PROPUESTA_TEXTO: Readonly<Record<string, string>> = {
   cambiada: "Cambiada",
   vencida: "Vencida",
   bloqueada: "Bloqueada",
+  frenada: "Frenada",
 };
 
 export const ESTADO_UNIDAD_TEXTO: Readonly<Record<string, string>> = {
@@ -352,6 +355,79 @@ export function sosafeGeo(reportes: readonly ReporteSosafe[]): Coleccion {
   );
 }
 
+/** Puntos calientes del caso (#26): un punto por coordenada, `n` = hechos en ese punto. */
+export function calorGeo(caso: Pick<VistaCaso, "puntos_calientes">): Coleccion {
+  const capa = caso.puntos_calientes;
+  if (!capa) return VACIA;
+  return coleccion(
+    capa.puntos.map((p, i) => ({
+      type: "Feature",
+      id: i,
+      properties: { n: p.n, tipos: p.tipos.map(textoTipoHecho).join(", "), ultima: p.ultima },
+      geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+    })),
+  );
+}
+
+// ─── Contexto del lugar (#26, #30) ───────────────────────────────────────────
+
+/** Nombres de los tipos de `hechos` (los de backend/mcp/src/hechos.ts, copiados). */
+const TIPO_HECHO_TEXTO: Readonly<Record<string, string>> = {
+  "robo-vehiculo": "Robo de vehículo",
+  "robo-violento": "Robo violento",
+  "robo-sorpresa": "Robo por sorpresa",
+  "robo-fuerza": "Robo con fuerza",
+  "robo-comercio": "Robo a comercio",
+  "robo-domicilio": "Robo en domicilio",
+  "robo-otros": "Otros robos",
+  persecucion: "Persecución",
+  receptacion: "Receptación",
+  "violencia-intrafamiliar": "Violencia intrafamiliar",
+  "delito-sexual": "Delito sexual",
+  danos: "Daños",
+  desorden: "Desórdenes",
+  "desorden-publico": "Desórdenes públicos",
+  "consumo-via-publica": "Consumo en la vía pública",
+  menores: "Menores involucrados",
+};
+
+/** "robo-vehiculo" → "Robo de vehículo"; un tipo nuevo, con los guiones como espacios. */
+export function textoTipoHecho(tipo: string): string {
+  if (TIPO_HECHO_TEXTO[tipo]) return TIPO_HECHO_TEXTO[tipo];
+  const t = tipo.replace(/-/g, " ").trim();
+  return t ? t[0].toUpperCase() + t.slice(1) : "Hecho";
+}
+
+const NUMERO = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+/** 92.6 → "92,6". */
+export const numero = (n: number) => NUMERO.format(n);
+
+/** "Hechos recientes, 06/11 a 06/12/2026" con mayúscula: el período tal como lo manda hack-agents. */
+export function periodoCalor(capa: Pick<CapaPuntosCalientes, "periodo">): string {
+  const t = capa.periodo.texto;
+  return t ? t[0].toUpperCase() + t.slice(1) : "";
+}
+
+/** Línea de la leyenda del mapa: período, cuántos hechos y de dónde salen. */
+export function leyendaCalor(capa: CapaPuntosCalientes): string {
+  return `${periodoCalor(capa)} · ${capa.total} ${capa.total === 1 ? "hecho" : "hechos"} · prensa y redes, sin verificar`;
+}
+
+/** Texto del popup de un punto caliente. */
+export function detalleCalor(p: { n: number; tipos: string; ultima: string }): string {
+  const [a, m, d] = p.ultima.split("-");
+  const fecha = d && m && a ? `${d}/${m}/${a}` : p.ultima;
+  return `${p.n} ${p.n === 1 ? "hecho" : "hechos"} · último ${fecha} · prensa y redes, sin verificar`;
+}
+
+/** Sector del plan del turno: "Unidad vecinal C1 (LAS CONDES) · daño esperado 92,6 · 1 móvil en el plan". */
+export function textoSectorPlan(ctx: ContextoPlanCaso): string {
+  const s = ctx.sector;
+  if (!s) return "La comuna del origen no tiene plan del turno: sus móviles usan el sector fijo.";
+  const moviles = s.moviles_plan === 0 ? "sin móviles en el plan" : `${s.moviles_plan} ${s.moviles_plan === 1 ? "móvil" : "móviles"} en el plan`;
+  return `${s.nombre} · daño esperado ${numero(s.dano_esperado)} · ${numero(s.casos)} casos estimados · ${moviles}`;
+}
+
 /** Caja [[oeste, sur], [este, norte]] de varias líneas. Sin puntos: null. */
 export function caja(lineas: readonly Polilinea[]): [[number, number], [number, number]] | null {
   let o = Infinity;
@@ -397,16 +473,18 @@ export function puedeDecidir(p: PropuestaCaso, central: CentralId): boolean {
   return central !== "general" && p.central === central && p.estado === "pendiente" && p.puede_confirmar;
 }
 
-export type Accion = "confirmar" | "rechazar";
+export type Accion = "confirmar" | "rechazar" | "frenar";
 
 /**
- * Cuerpo de la decisión que el operador toma con un clic. hack-agents conoce "confirmada" y
- * "cambiada": rechazar se registra como "cambiada" con el motivo ("Rechazada por el operador: …").
+ * Cuerpo de la decisión que el operador toma con un clic. hack-agents conoce "confirmada",
+ * "cambiada" y "frenada": rechazar se registra como "cambiada" con el motivo ("Rechazada por el
+ * operador: …"); frenar se registra como "frenada" (la ventana de veto: no se ejecuta).
  * No lleva operador: hack-web lo pone con la identidad de Cloudflare Access. Devuelve un texto de
  * error si falta el motivo del rechazo.
  */
 export function cuerpoDecision(accion: Accion, motivo = ""): CuerpoDecision | string {
   if (accion === "confirmar") return { resultado: "confirmada" };
+  if (accion === "frenar") return { resultado: "frenada" };
   const porque = motivo.trim();
   if (porque.length < 3) return "Di en pocas palabras por qué la rechazas.";
   return { resultado: "cambiada", cambio: `Rechazada por el operador: ${porque}`.slice(0, 500) };
@@ -432,12 +510,14 @@ export function normalizarDecision(
     case "cambiada":
       if (cambio.length < 3) return { ok: false, error: "Si cambias la propuesta, di qué cambió y por qué." };
       return { ok: true, datos: { resultado: "cambiada", operador: quien, cambio: cambio.slice(0, 500) } };
+    case "frenada":
+      return { ok: true, datos: { resultado: "frenada", operador: quien } };
     case "rechazada": {
       const r = cuerpoDecision("rechazar", cambio.replace(/^Rechazada por el operador:\s*/i, ""));
       return typeof r === "string" ? { ok: false, error: r } : { ok: true, datos: { ...r, operador: quien } };
     }
     default:
-      return { ok: false, error: 'resultado debe ser "confirmada", "cambiada" o "rechazada".' };
+      return { ok: false, error: 'resultado debe ser "confirmada", "cambiada", "frenada" o "rechazada".' };
   }
 }
 

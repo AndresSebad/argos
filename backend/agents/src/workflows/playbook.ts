@@ -38,6 +38,7 @@ import { eventoAprobacion, idDeterminista, nombreEspecialista } from "../ids";
 import { especialistasDe, PARAMS_PLAYBOOK, playbookDe, type DefinicionPlaybook } from "../playbooks/definiciones";
 import { redactarMensaje } from "../playbooks/mensajes";
 import { ajusteRutasDelAgente, ajustesAsignacion } from "../playbooks/agentes-ia";
+import { historialDelPlan } from "../historial/contexto";
 import { armarPlan } from "../playbooks/plan";
 import {
   ajustarPropuesta,
@@ -80,9 +81,13 @@ export interface ResultadoPlaybook {
   aprobadas: number;
   cambiadas: number;
   vencidas: number;
+  /** Ejecutadas por el sistema tras la ventana de veto (D32). */
+  automaticas: number;
+  /** Frenadas por el operador dentro de la ventana de veto (D32). */
+  frenadas: number;
 }
 
-type ResultadoEspera = "confirmada" | "cambiada" | "vencida";
+type ResultadoEspera = "confirmada" | "cambiada" | "frenada" | "vencida";
 
 /**
  * Lo que se lee del evento de aprobación. Es parte de ApprovalEventPayload de agents/workflows
@@ -92,7 +97,7 @@ interface PayloadAprobacion {
   approved: boolean;
   reason?: string;
   /** IncidenteAgent la marca así cuando vence el plazo en la hora del escenario (simulado). */
-  metadata?: { vencida?: boolean };
+  metadata?: { vencida?: boolean; decision?: { resultado?: string } };
 }
 
 /** Lo que deja el paso de plan de un ciclo. Serializable (lo guarda Workflows). */
@@ -109,7 +114,7 @@ function horaDe(e: Expediente): string {
 export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybook> {
   async run(event: AgentWorkflowEvent<ParamsPlaybook>, step: AgentWorkflowStep): Promise<ResultadoPlaybook> {
     const { incidente_id } = event.payload;
-    const cuenta: ResultadoPlaybook = { incidente_id, planes: 0, propuestas: 0, aprobadas: 0, cambiadas: 0, vencidas: 0 };
+    const cuenta: ResultadoPlaybook = { incidente_id, planes: 0, propuestas: 0, aprobadas: 0, cambiadas: 0, vencidas: 0, automaticas: 0, frenadas: 0 };
 
     // 1. Clasificar: el tipo lo decidió Jev al abrir. Si el incidente cambió de tipo, manda el incidente.
     const tipo = await step.do("clasificar", async () => {
@@ -182,6 +187,9 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
       const sumar: CentralASumar[] = [];
       if (def.plan !== "ninguno") {
         const unidades = await this.unidades(e);
+        // #26: hechos recientes con punto propio cerca del origen (D1), para el término historial.
+        const historial = await historialDelPlan(this.env.DB, e);
+        if (historial.nota) console.info(`${inc.id} ciclo ${ciclo}: ${historial.nota}`);
         const r = await armarPlan({
           expediente: e,
           unidades,
@@ -191,6 +199,8 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
           cliente: clienteRutas(this.env),
           // T28 (CONFIG.agentes_ia.rutas): el agente ajusta la distribución, no elige una ruta.
           ajustarRutas: CONFIG.agentes_ia.rutas ? ajusteRutasDelAgente(this.env, e) : undefined,
+          hechos: historial.hechos,
+          nota_historial: historial.nota,
         });
         if (r) {
           // Una unidad que ya confirmó ese rol en este incidente sigue en lo suyo: el plan nuevo
@@ -293,10 +303,17 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
       });
     }
 
-    // Aprobaciones: cada propuesta que espera a una persona, en paralelo. Una propuesta igual a
-    // una de un ciclo anterior (mismo ID) que ya se decidió no se vuelve a esperar.
+    // Aprobaciones y ventanas de veto: cada propuesta que espera a una persona o al sistema
+    // (D32), en paralelo. Una propuesta igual a una de un ciclo anterior (mismo ID) que ya se
+    // decidió no se vuelve a esperar.
     const porId = new Map(salida.propuestas.map((p) => [p.id, p]));
-    const esperan = resultados.filter((r) => r.veredicto.resultado === "aprobacion").map((r) => r.propuesta_id);
+    const veredictos = new Map(resultados.map((r) => [r.propuesta_id, r.veredicto]));
+    const esperan = resultados
+      .filter((r) => r.veredicto.resultado === "aprobacion" || r.veredicto.resultado === "ejecutar_con_veto")
+      .map((r) => r.propuesta_id);
+    const veto = new Set(
+      resultados.filter((r) => r.veredicto.resultado === "ejecutar_con_veto").map((r) => r.propuesta_id),
+    );
     const vigentes = esperan.length
       ? await step.do(`pendientes-${ciclo}`, async () => {
           const e = await this.expediente();
@@ -310,12 +327,30 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
     // paralelo con las decisiones: la que llegue primero manda. El ganador se fija en un paso
     // para que la re-ejecución del workflow tome siempre el mismo camino.
     const replan = this.esperarReplan(step, ciclo, salida.version);
-    const decisiones = this.esperarDecisiones(step, pendientes, cuenta);
+    const decisiones = this.esperarDecisiones(step, pendientes, veto);
     const primero = await Promise.race([decisiones.then(() => "decididas" as const), replan]);
     const ganador = await step.do(`espera-${ciclo}`, async () => primero);
     // El plan siguiente reemplaza a este: sus propuestas pendientes vencen en plan-(n+1).
     if (ganador !== "decididas") return false;
-    const vencidas = await decisiones;
+    const resultadosEspera = await decisiones;
+
+    // Si vence el plazo, se propone escalar a Carabineros (una vez por propuesta). Con la ventana
+    // de veto (D32), vencer no escala: el sistema ejecuta la acción sola.
+    const vencidas: Propuesta[] = [];
+    for (const { p, resultado } of resultadosEspera) {
+      if (resultado === "confirmada") cuenta.aprobadas += 1;
+      else if (resultado === "cambiada") cuenta.cambiadas += 1;
+      else if (resultado === "frenada") cuenta.frenadas += 1;
+      else if (veredictos.get(p.id)?.resultado === "ejecutar_con_veto") {
+        await step.do(`sistema-${p.id}`, async () => {
+          await this.agent.ejecutarAutomatico(p);
+        });
+        cuenta.automaticas += 1;
+      } else {
+        cuenta.vencidas += 1;
+        vencidas.push(p);
+      }
+    }
 
     // Si vence el plazo, se propone escalar a Carabineros (una vez por propuesta).
     const escalar: Propuesta[] = [];
@@ -341,7 +376,7 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
       const r = await step.do(`escalar-${ciclo}`, async () => (await this.agent.proponer(escalar)) as ResultadoPropuesta[]);
       cuenta.propuestas += escalar.length;
       const ids = new Set(r.filter((x) => x.veredicto.resultado === "aprobacion").map((x) => x.propuesta_id));
-      const escalamiento = this.esperarDecisiones(step, escalar.filter((p) => ids.has(p.id)), cuenta);
+      const escalamiento = this.esperarDecisiones(step, escalar.filter((p) => ids.has(p.id)), new Set());
       const otra = await Promise.race([escalamiento.then(() => "decididas" as const), replan]);
       if ((await step.do(`espera-escalar-${ciclo}`, async () => otra)) !== "decididas") return false;
     }
@@ -369,19 +404,13 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
     return "replanificar";
   }
 
-  /** Espera la decisión de cada propuesta. Devuelve las que vencieron. */
-  private async esperarDecisiones(step: AgentWorkflowStep, propuestas: Propuesta[], cuenta: ResultadoPlaybook): Promise<Propuesta[]> {
-    const resultados = await Promise.all(propuestas.map((p) => this.esperarDecision(step, p)));
-    const vencidas: Propuesta[] = [];
-    resultados.forEach((r, i) => {
-      if (r === "confirmada") cuenta.aprobadas += 1;
-      else if (r === "cambiada") cuenta.cambiadas += 1;
-      else {
-        cuenta.vencidas += 1;
-        vencidas.push(propuestas[i]);
-      }
-    });
-    return vencidas;
+  /** Espera la decisión de cada propuesta. Devuelve cada propuesta con su resultado. */
+  private async esperarDecisiones(
+    step: AgentWorkflowStep,
+    propuestas: Propuesta[],
+    veto: Set<string>,
+  ): Promise<{ p: Propuesta; resultado: ResultadoEspera }[]> {
+    return Promise.all(propuestas.map(async (p) => ({ p, resultado: await this.esperarDecision(step, p, veto.has(p.id)) })));
   }
 
   /**
@@ -390,14 +419,18 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
    * En un incidente simulado el plazo cuenta en la hora del escenario (el replay no tiene
    * reloj, D22): IncidenteAgent manda el evento con metadata.vencida cuando la hora del
    * escenario pasa `vence_en`. El timeout real es solo un tope.
+   * Con la ventana de veto (D32), el timeout es la ventana de veto (CONFIG.autonomia.veto_s).
    */
-  private async esperarDecision(step: AgentWorkflowStep, p: Propuesta): Promise<ResultadoEspera> {
+  private async esperarDecision(step: AgentWorkflowStep, p: Propuesta, veto: boolean): Promise<ResultadoEspera> {
+    const timeout = p.simulada ? CONFIG.replay.plazo_real_simulado : veto ? CONFIG.autonomia.veto_s : CONFIG.aprobacion.plazo;
     try {
       const evento = await step.waitForEvent<PayloadAprobacion>(`aprobacion-${p.id}`, {
         type: eventoAprobacion(p.id),
-        timeout: p.simulada ? CONFIG.replay.plazo_real_simulado : CONFIG.aprobacion.plazo,
+        timeout,
       });
       if (evento.payload.metadata?.vencida === true) return "vencida";
+      const resultado = evento.payload.metadata?.decision?.resultado;
+      if (resultado === "confirmada" || resultado === "cambiada" || resultado === "frenada") return resultado;
       return evento.payload.approved ? "confirmada" : "cambiada";
     } catch {
       return "vencida";

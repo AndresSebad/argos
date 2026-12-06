@@ -1,4 +1,5 @@
-// Re-objetivo por cambio de ruta (#43, D30). El agente propone, la persona decide.
+// Re-objetivo por cambio de ruta (#43, D30). El sistema propone y ejecuta tras la ventana de
+// veto (D32): el operador frena o cambia.
 //
 // El criminal puede cambiarse de ruta en un cruce (src/criminal/criminal.ts, trazarHuida), pero
 // el sistema no ve el sorteo (D30): solo ve las señales que van llegando. Cuando una señal nueva
@@ -7,9 +8,9 @@
 // en el plan nuevo (PlanTactico.puntos).
 //
 // - La propuesta es normal: va a la bandeja de la central dueña, pasa por el supervisor y espera
-//   la decisión del operador (decidir_propuesta). Hasta entonces la unidad sigue al punto viejo.
-// - Al confirmarla, CentralAgent.decidirPropuesta la despacha al punto nuevo (misionAlDecidir).
-//   Al cambiarla, nada se mueve.
+//   la ventana de veto (o la decisión del operador). Hasta entonces la unidad sigue al punto viejo.
+// - Al confirmarla (o tras la ventana de veto), CentralAgent.decidirPropuesta la despacha al
+//   punto nuevo (misionAlDecidir). Al cambiarla, la versión cambiada se ejecuta.
 // - Entra solo el plan del incidente (la vista del sistema). La ruta sorteada del criminal nunca
 //   llega aquí: no es parte de la entrada.
 //
@@ -149,7 +150,7 @@ export async function proponerReobjetivo(e: EntradaReobjetivo): Promise<Resultad
     );
     const llega = punto.eta_unidad !== null ? ` Llega en ~${minutos(punto.eta_unidad)} min` : "";
     const margen = punto.margen !== null ? `${llega ? "," : " Llega"} ${Math.round(punto.margen)} s antes que el auto.` : llega ? "." : "";
-    const plazo_s = e.plazo_s ?? 180;
+    const plazo_s = e.plazo_s ?? 15;
     propuestas.push({
       id,
       incidente_id: e.incidente.id,
@@ -163,10 +164,10 @@ export async function proponerReobjetivo(e: EntradaReobjetivo): Promise<Resultad
       motivo:
         `${MARCA_REOBJETIVO}: con la señal nueva, la ruta más probable cambió (${primera.id}, ${pct} %). ` +
         `El motor propone mover ${unidad} a un punto nuevo.${llega}${margen} ` +
-        `Sigue al punto anterior hasta que lo confirmes. Simulado.`,
+        `Se ejecuta en ${plazo_s} s, salvo que el operador frené o cambie. Simulado.`,
       evidencia: [...new Set([...primera.senales, ...m.evidencia])],
       accion: m.accion,
-      autonomia: "aprobacion",
+      autonomia: "veto",
       estado: "pendiente",
       version_plan: plan.version,
       creada_en: e.ahora,

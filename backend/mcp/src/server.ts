@@ -1803,7 +1803,7 @@ function registrarOrquestador(
           agentes.eventos(id, 0, audiencia.id),
         ]);
         return {
-          ...resumirVista(vista, eventos, nombres, { hasta, maxEventos: args.eventos ?? 30 }),
+          ...resumirVista(vista, eventos, nombres, { hasta, maxEventos: args.eventos ?? 30, ahora: ahora() }),
           limites: LIMITES_AGENTES,
           siguiente_paso:
             audiencia.id === "general"
@@ -1822,8 +1822,9 @@ function registrarOrquestador(
       description:
         "Propuestas pendientes de una central (Carabineros, PDI o la seguridad municipal de una " +
         "comuna): qué unidad, qué rol (seguir, observar, interceptar, cubrir), destino, ETA, " +
-        "margen, motivo y cuándo vence. Son propuestas del sistema: no se ejecutan hasta que el " +
-        "operador de ESA central las apruebe con decidir_propuesta.",
+        "margen, motivo y cuándo vence. Son propuestas del sistema: las de despacho y corte " +
+        "se ejecutan solas tras la ventana de veto (cuenta_regresiva_s), salvo que el operador " +
+        "frené o cambie con decidir_propuesta; las demás esperan al operador.",
       inputSchema: { central: centralSchema },
       annotations: SOLO_LECTURA,
     },
@@ -1836,7 +1837,7 @@ function registrarOrquestador(
       }
       const [propuestas, nombres] = await Promise.all([agentes.bandeja(central.id), nombresComunas(datos)]);
       return {
-        ...resumirBandeja(central, propuestas, nombres),
+        ...resumirBandeja(central, propuestas, nombres, ahora()),
         periodo: { texto: `bandeja al ${ahora()}`, consultada_en: ahora() },
         siguiente_paso:
           "Muestra cada propuesta al operador. Solo si la aprueba o la cambia en este chat, llama a " +
@@ -1852,18 +1853,21 @@ function registrarOrquestador(
     {
       title: "Decidir una propuesta",
       description:
-        "Registra la decisión del operador sobre UNA propuesta de su bandeja: aprobarla o " +
-        "cambiarla (con el cambio y el motivo). Úsala SOLO después de que el operador lo dijo " +
-        "explícitamente en este chat, con confirmado_por_operador = true y la central dueña de " +
-        "la unidad; sin eso no hace nada. La vista general no decide. Nunca la llames por tu " +
-        "cuenta ni para varias propuestas a la vez sin aprobación de cada una.",
+        "Registra la decisión del operador sobre UNA propuesta de su bandeja: aprobarla, " +
+        "cambiarla (con el cambio y el motivo) o frenarla (la ventana de veto: no se ejecuta). " +
+        "Úsala SOLO después de que el operador lo dijo explícitamente en este chat, con " +
+        "confirmado_por_operador = true y la central dueña de la unidad; sin eso no hace nada. " +
+        "La vista general no decide. Nunca la llames por tu cuenta ni para varias propuestas a " +
+        "la vez sin aprobación de cada una.",
       inputSchema: {
         confirmado_por_operador: z
           .boolean()
-          .describe("true solo si el operador aprobó o cambió esta propuesta explícitamente en este chat."),
+          .describe("true solo si el operador aprobó, cambió o frenó esta propuesta explícitamente en este chat."),
         central: centralSchema.describe("La central dueña de la unidad (la de la bandeja)."),
         propuesta_id: z.string().min(1).describe('Id de la propuesta ("pro_..."), como lo da bandeja_central.'),
-        resultado: z.enum(["aprobar", "cambiar"]).describe("aprobar = confirmar tal cual; cambiar = con un cambio."),
+        resultado: z
+          .enum(["aprobar", "cambiar", "frenar"])
+          .describe('aprobar = confirmar tal cual; cambiar = con un cambio; frenar = frenar la acción (ventana de veto).'),
         cambio: z
           .string()
           .min(3)
@@ -1884,7 +1888,7 @@ function registrarOrquestador(
         confirmado_por_operador: boolean;
         central: string;
         propuesta_id: string;
-        resultado: "aprobar" | "cambiar";
+        resultado: "aprobar" | "cambiar" | "frenar";
         cambio?: string;
         operador?: string;
       }) => {
@@ -1895,6 +1899,8 @@ function registrarOrquestador(
         const bandeja = await agentes.bandeja(central.id);
         const { propuesta, datos: decision } = validarDecision(args, central, args.propuesta_id, bandeja);
         const registrada = await agentes.decidir(central.id, propuesta.id, decision);
+        const textoResultado =
+          args.resultado === "frenar" ? "Frenada" : args.resultado === "cambiar" ? "Cambiada" : "Confirmada";
         return {
           decision: registrada,
           propuesta: {
@@ -1906,7 +1912,7 @@ function registrarOrquestador(
           },
           central,
           nota:
-            "La decisión la tomó el operador. El sistema solo la registra en el incidente compartido " +
+            `La decisión la tomó el operador: ${textoResultado.toLowerCase()}. El sistema solo la registra en el incidente compartido ` +
             "y avisa a las demás centrales sumadas." +
             (propuesta.simulada ? " La unidad y la propuesta son SIMULADAS: no se mueve nada real." : ""),
           simulado: { simulado: propuesta.simulada, simulados: propuesta.simulada ? 1 : 0, total: 1, texto: propuesta.simulada ? "Propuesta simulada (replay de demo)." : "Propuesta en vivo." },

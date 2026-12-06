@@ -218,7 +218,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `GET /api/incidentes` | Índice de incidentes abiertos |
 | `GET /api/incidentes/:id?central=X&t=ISO` | Expediente para esa audiencia. Con `t`, rebobinado a esa hora |
 | `GET /api/incidentes/:id/eventos?desde=N&central=X` | Eventos con `seq > N` visibles para esa central |
-| `GET /api/incidentes/:id/caso?central=X&t=ISO` | `VistaCaso`: recorte para dibujar el caso (~15 KB): señales, rutas, zona, puntos, propuestas y unidades. Sin patente ni ruta real |
+| `GET /api/incidentes/:id/caso?central=X&t=ISO` | `VistaCaso`: recorte para dibujar el caso (~15 KB): señales, rutas, zona, puntos, propuestas y unidades, más `puntos_calientes` y `contexto_plan` (#26). Sin patente ni ruta real |
 | `GET /api/centrales/:id/bandeja` | Propuestas pendientes de la central |
 | `GET /api/centrales/:id/unidades` | Unidades de la central con su GPS, más sus móviles en ronda a la hora actual |
 | `POST /api/centrales/:id/moviles/:uid/despacho` | `{ lat, lon, operador, incidente_id? }`: orden del operador. El móvil sale de su ronda por calles, atiende y vuelve. 404 si no es un móvil de esa central |
@@ -254,6 +254,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/agentes/especialista.ts`, `src/especialistas/**` | Especialistas (LLM con salida JSON y reglas de respaldo) |
 | `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con hack-mcp (rutas, zona, intercepción, D19, D20, D26) |
 | `src/agentes/central.ts`, `src/copiloto/**` | Central y copiloto de voz |
+| `src/historial/**` | Hechos recientes de D1 (`hechos`): término historial del plan táctico y puntos calientes del caso (#26) |
 | `src/mundo/**`, `data/planes/**`, `scripts/grabar-plan.ts` | Mundo vivo: flota simulada en ronda por el sector del plan del turno y misiones (#37, #30) |
 | `src/agentes/replay.ts`, `src/replay/**`, `data/escenarios/**`, `data/cache/**`, `scripts/grabar-cache.ts` | Replay y caché empaquetada |
 | `migrations/**` | Tablas propias en D1 |
@@ -294,10 +295,32 @@ vecinales con personas, de mayor a menor daño. La ronda pasa por los tres nodos
 comuna más cercanos al centro de la unidad vecinal. Cada sector cita la fuente y el período
 (`Carabineros de Chile (Ley STOP), semanas 47 a 48/2026`). Sin plan para su comuna (Lo
 Barnechea, Providencia), el móvil queda con su sector fijo de `FLOTA`.
+**El caso cita el plan (#30, #26).** `VistaCaso.contexto_plan` lleva el período y la fuente del
+plan que dio los sectores, tal como los cita el plan (`semanas 47 a 48/2026`, `Carabineros de
+Chile (Ley STOP), semanas 47 a 48/2026`), y la unidad vecinal del plan más cercana al origen con
+su daño esperado (casos × gravedad en el período; casos por unidad vecinal estimados). El sector
+es aproximado: el plan trae el centro de cada unidad vecinal, no su límite.
+
 Los móviles corren también en modo replay: sus IDs (`lc-r1`, `cb-r2`…) no chocan con los de
 los escenarios, pero su posición sigue la hora real, no la simulada. En un incidente del
 replay, una posición más de 1 h adelante de su bitácora se anota a la hora del escenario: así el
 plan no salta a la hora real.
+
+## Historial de hechos (#26)
+
+`src/historial/` lee la tabla `hechos` de la D1 `leystop` (la llena ingest: prensa, fuentes web
+y redes, sin verificar). No crea ni cambia la tabla. Solo toma hechos con punto propio
+(precisión mejor que `comuna`), sin accidentes ni incendios, a 6,3 km o menos del origen y en los
+30 días antes de la hora del origen (`CONFIG.historial`). Sin tabla o sin columnas de ubicación
+(la D1 local), la lista queda vacía y nada falla.
+
+- **Plan táctico.** El playbook pasa los hechos parecidos al tipo del incidente
+  (`CONFIG.historial.tipos_por_incidente`, provisional) al término historial del motor (D26,
+  peso 0,5). Sin hechos, el término vale 0 y el motor lo avisa. El log del Worker dice cuántos
+  hechos usó cada ciclo.
+- **Vista del caso.** `puntos_calientes`: hasta 40 puntos agrupados por coordenada (3
+  decimales), con `fuente`, `periodo.texto` ("hechos recientes, 06/11 a 06/12/2026") y
+  `limites`. Solo tipo, fecha y punto: nunca título, texto ni enlace.
 
 ## Crimen por llamada y criminal (#38, #39)
 

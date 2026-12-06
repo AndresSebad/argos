@@ -170,6 +170,9 @@ export async function estadoCaso(opciones: OpcionesCaso = {}) {
     requiere_confirmacion: true,
     vence_en: p.vence_en,
     simulado: p.simulada,
+    /** Segundos de ventana de veto que le quedan. Null si no es una ventana de veto. */
+    cuenta_regresiva_s: p.vence_en ? Math.max(0, Math.round((Date.parse(p.vence_en) - Date.parse(ahora)) / 1000)) : null,
+    autonomia: p.autonomia,
   }));
   const patrullas = UNIDADES.map((u) => ({
     id: u.id,

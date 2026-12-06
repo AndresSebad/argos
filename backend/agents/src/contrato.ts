@@ -74,9 +74,10 @@ export interface Central {
  * - "solo": el sistema la hace solo (investigar, actualizar el incidente).
  * - "no_confirmado": el sistema la hace sin pedir permiso, con la marca "no confirmado".
  * - "aprobacion": solo una persona, en su propia central.
+ * - "veto": el sistema la hace sola tras la ventana de veto (D32); el operador puede frenarla o cambiarla.
  * - "humano": la hizo una persona.
  */
-export type NivelAutonomia = "solo" | "no_confirmado" | "aprobacion" | "humano";
+export type NivelAutonomia = "solo" | "no_confirmado" | "aprobacion" | "veto" | "humano";
 
 /**
  * Rol de quien produce un evento. Libre para especialistas ("especialista:patente").
@@ -413,7 +414,7 @@ export interface MisionUnidad {
 /** Rol de una unidad en el plan. La seguridad municipal no intercepta si hay un arma. */
 export type RolUnidad = "seguir" | "observar" | "interceptar" | "cubrir";
 
-export type EstadoPropuesta = "pendiente" | "confirmada" | "cambiada" | "vencida" | "bloqueada";
+export type EstadoPropuesta = "pendiente" | "confirmada" | "cambiada" | "vencida" | "bloqueada" | "frenada";
 
 /** Lo que sugiere el investigador. Una persona la confirma o la cambia. */
 export interface Propuesta {
@@ -444,14 +445,14 @@ export interface Propuesta {
   simulada: boolean;
 }
 
-export type ResultadoDecision = "confirmada" | "cambiada";
+export type ResultadoDecision = "confirmada" | "cambiada" | "frenada";
 
-/** Lo que hizo el operador con una propuesta. */
+/** Lo que hizo el operador o el sistema con una propuesta. */
 export interface Decision {
   propuesta_id: string;
   incidente_id: string;
   central: CentralId;
-  /** ID del operador (cuenta de la central), no su nombre. */
+  /** ID del operador (cuenta de la central), no su nombre. "sistema" si lo hizo el sistema. */
   operador: string;
   resultado: ResultadoDecision;
   /** Qué cambió y por qué, si la cambió. */
@@ -459,6 +460,8 @@ export interface Decision {
   hora: string;
   /** Versión del plan sobre la que decidió. */
   version_plan: number;
+  /** Quién decidió: "sistema" (ventana de veto vencida) u "operador". Por defecto "operador". */
+  decidido_por?: "sistema" | "operador";
 }
 
 // ─── Plan táctico ────────────────────────────────────────────────────────────
@@ -855,15 +858,16 @@ export type MensajeWs =
  * Resultado del supervisor para una acción:
  * - "ejecutar": se hace sola.
  * - "ejecutar_no_confirmado": se hace sola, con la marca "no confirmado".
+ * - "ejecutar_con_veto": se hace sola tras la ventana de veto (D32); el operador puede frenarla o cambiarla.
  * - "aprobacion": espera a una persona de la central dueña (waitForApproval).
  * - "bloquear": no se hace y queda registrada.
  */
-export type ResultadoSupervision = "ejecutar" | "ejecutar_no_confirmado" | "aprobacion" | "bloquear";
+export type ResultadoSupervision = "ejecutar" | "ejecutar_no_confirmado" | "ejecutar_con_veto" | "aprobacion" | "bloquear";
 
 export interface VeredictoSupervisor {
   resultado: ResultadoSupervision;
   motivo: string;
-  /** Central que debe aprobar, si resultado = "aprobacion". */
+  /** Central que debe aprobar o frenar, si resultado = "aprobacion" o "ejecutar_con_veto". */
   central_aprueba: CentralId | null;
   /** Nivel de autonomía según Jev (D16). Solo en avisos y sumas de centrales. */
   nivel_jev?: "automatico" | "senal" | "revision_humana";
@@ -1224,6 +1228,54 @@ export interface Tablero {
 }
 
 /**
+ * Hechos recientes cerca del caso (tabla `hechos` de D1: prensa y redes, sin verificar), agrupados
+ * por coordenada (#26). Contexto del lugar, no señales del incidente.
+ */
+export interface CapaPuntosCalientes {
+  fuente: string;
+  /** Ventana de la consulta (fechas ISO) y su texto: "hechos recientes, 06/11 a 06/12/2026". */
+  periodo: { desde: string; hasta: string; texto: string };
+  radio_m: number;
+  /** Hechos en el radio y la ventana (uno por suceso). */
+  total: number;
+  /** De esos, los parecidos al tipo del incidente: los que cuentan para el término historial. */
+  parecidos: number;
+  /** Grupos por coordenada (3 decimales), los 40 más cercanos al origen. `n`: hechos en el punto; `tipos`: los 2 más frecuentes. */
+  puntos: { lat: number; lon: number; n: number; tipos: string[]; ultima: string }[];
+  limites: string;
+  simulado: false;
+}
+
+/**
+ * El plan de despliegue del turno que dio los sectores de la flota (#30) y el daño esperado del
+ * sector del caso (#26), con su fuente y período de Ley STOP.
+ */
+export interface ContextoPlanCaso {
+  plan_id: string;
+  /** "Carabineros de Chile (Ley STOP), semanas 47 a 48/2026". */
+  fuente: string;
+  /** "semanas 47 a 48/2026". */
+  periodo: string;
+  /** Unidad vecinal del plan más cercana al origen, en su comuna. Null si la comuna no tiene plan. */
+  sector: {
+    id: string;
+    nombre: string;
+    comuna: CodigoComuna;
+    /** Daño esperado del sector en el período del plan (casos × gravedad). */
+    dano_esperado: number;
+    casos: number;
+    /** Móviles que el plan del turno pone en el sector. */
+    moviles_plan: number;
+    /** Distancia del origen al centro de la unidad vecinal, m. */
+    distancia_m: number;
+  } | null;
+  /** Fuente del reparto por sector (casos estimados por unidad vecinal). */
+  nota: string;
+  /** Las posiciones de la flota son simuladas; los totales por comuna son reales. */
+  simulado: boolean;
+}
+
+/**
  * Recorte del expediente para dibujar el caso (GET /api/incidentes/:id/caso). Lo visto (señales)
  * y lo previsto (rutas, zona, puntos). Sin patente, sin la ruta real del auto.
  */
@@ -1283,6 +1335,10 @@ export interface VistaCaso {
     motivo: string;
     /** true si esta audiencia puede confirmarla (la central dueña, con la propuesta pendiente). */
     puede_confirmar: boolean;
+    /** Nivel de autonomía (D32): "veto" = la ventana de veto; "aprobacion" = espera al operador. */
+    autonomia?: string;
+    /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */
+    cuenta_regresiva_s?: number | null;
   }[];
   decisiones: { propuesta_id: string; central: CentralId; resultado: ResultadoDecision; cambio: string | null; hora: string; operador: string }[];
   unidades: {
@@ -1301,6 +1357,10 @@ export interface VistaCaso {
   /** true: posición de ahora (centrales); false: la del expediente (con `t` o sin centrales). */
   unidades_vivas: boolean;
   resultado: "atrapado" | "escapado" | null;
+  /** Hechos recientes cerca del origen (#26). Null sin origen o sin consultar. */
+  puntos_calientes: CapaPuntosCalientes | null;
+  /** Plan del turno: período de Ley STOP y daño esperado del sector (#26, #30). Null sin plan. */
+  contexto_plan: ContextoPlanCaso | null;
   fuente_tiempos: string;
   fuente: string;
   limites: string;

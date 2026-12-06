@@ -15,7 +15,7 @@
 // Sin plan para su comuna o sin cupo, el móvil conserva su sector fijo de flota.ts (fallback).
 // Todo simulado: las posiciones son de la flota simulada, no de un GPS real.
 
-import type { CodigoComuna, Coordenada } from "../contrato";
+import type { CodigoComuna, ContextoPlanCaso, Coordenada } from "../contrato";
 import { distanciaM } from "../../../shared/tactico/geo";
 import type { Grafo } from "../../../shared/tactico/red";
 import type { SectorMovil } from "./flota";
@@ -134,4 +134,47 @@ export function posicionesIniciales(flota: readonly SectorMovil[], plan: PlanDes
       sector_plan: { id: z.id, nombre: z.zona, comuna: z.comuna, centro: z.centro, dano_esperado: z.daño, fuente: plan.fuente },
     };
   });
+}
+
+const NOTA_REPARTO =
+  "Daño esperado = casos × gravedad en el período del plan. Los totales por comuna son de Carabineros; " +
+  "el reparto entre unidades vecinales es un modelo (casos estimados con hogares y comercio, INE), no un registro. " +
+  "El sector es la unidad vecinal del plan con el centro más cercano al origen (aproximado, sin el límite exacto).";
+
+/**
+ * El plan del turno para la vista del caso (#26, #30): su período de Ley STOP y la unidad vecinal
+ * del plan más cercana al origen, con su daño esperado. Puro. `comuna` es la del origen; sin ella,
+ * se busca en todas las comunas del plan. Null sin plan.
+ */
+export function contextoDelPlan(
+  plan: PlanDespliegue | null,
+  origen: { lat: number; lon: number; comuna?: CodigoComuna | null } | null,
+): ContextoPlanCaso | null {
+  if (!plan) return null;
+  const candidatas = plan.comunas
+    .filter((c) => !origen?.comuna || c.comuna === origen.comuna)
+    .flatMap((c) => c.plan.zonas.flatMap((z) => (z.centro ? [{ z, centro: z.centro, comuna: c.comuna }] : [])));
+  const cercana = origen
+    ? candidatas
+        .map((x) => ({ ...x, d: distanciaM([origen.lon, origen.lat], x.centro) }))
+        .sort((a, b) => a.d - b.d || (a.z.id < b.z.id ? -1 : 1))[0]
+    : undefined;
+  return {
+    plan_id: plan.id,
+    fuente: plan.fuente,
+    periodo: plan.periodo.texto,
+    sector: cercana
+      ? {
+          id: cercana.z.id,
+          nombre: cercana.z.zona,
+          comuna: cercana.comuna,
+          dano_esperado: Math.round(cercana.z.daño * 10) / 10,
+          casos: Math.round(cercana.z.casos * 10) / 10,
+          moviles_plan: cercana.z.nuestro_plan,
+          distancia_m: Math.round(cercana.d),
+        }
+      : null,
+    nota: NOTA_REPARTO,
+    simulado: plan.simulada,
+  };
 }

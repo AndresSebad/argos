@@ -8,7 +8,7 @@
 // Nunca sale: la patente (ni como campo ni en el texto) ni la ruta real del auto. Esta vista
 // solo lee el expediente; la verdad del criminal vive en MundoAgent y no llega aquí.
 
-import type { Polilinea, Unidad, VistaCaso, VistaIncidente } from "../contrato";
+import type { CodigoComuna, Polilinea, Unidad, VistaCaso, VistaIncidente } from "../contrato";
 import { limpiarTexto } from "../especialistas/privacidad";
 
 export const FUENTE_CASO = "Orquestador de Argos: expediente del incidente (simulado)";
@@ -68,17 +68,42 @@ export function aligerarAnillo(anillo: Polilinea, paso = 2): Polilinea {
 /** Hora de una señal: la del hecho si se sabe; si no, la de llegada. */
 const horaDe = (s: { ocurrio_en: string | null; recibida_en: string }) => s.ocurrio_en ?? s.recibida_en;
 
+/** Señales del incidente en orden de hora. */
+function senalesDelCaso(v: VistaIncidente) {
+  const inc = v.incidente;
+  return [...v.senales]
+    .filter((s) => !inc || inc.senales.length === 0 || inc.senales.includes(s.id))
+    .sort((a, b) => Date.parse(horaDe(a)) - Date.parse(horaDe(b)));
+}
+
+/**
+ * Origen del caso: la primera señal con lugar (igual que el motor de rutas), con su hora y comuna.
+ * Null si ninguna señal trae lugar.
+ */
+export function origenCaso(v: VistaIncidente): { lat: number; lon: number; hora: string; comuna: CodigoComuna | null } | null {
+  const s = senalesDelCaso(v).find((x) => x.lat !== null && x.lon !== null);
+  return s ? { lat: s.lat as number, lon: s.lon as number, hora: horaDe(s), comuna: s.comuna } : null;
+}
+
+/** Capas de contexto que arma la ruta con D1 y el plan del turno (#26). */
+export type ContextoCaso = Partial<Pick<VistaCaso, "puntos_calientes" | "contexto_plan">>;
+
 /**
  * Arma la vista del caso. `vivas`: unidades de ahora (null con `t` o si no se pudieron leer; se
- * usan las del expediente). `resultado`: final de la persecución según MundoAgent.
+ * usan las del expediente). `resultado`: final de la persecución según MundoAgent. `contexto`:
+ * puntos calientes y plan del turno (sin ellos, null).
  */
-export function vistaCaso(v: VistaIncidente, vivas: Unidad[] | null, resultado: VistaCaso["resultado"], ahora: string): VistaCaso {
+export function vistaCaso(
+  v: VistaIncidente,
+  vivas: Unidad[] | null,
+  resultado: VistaCaso["resultado"],
+  ahora: string,
+  contexto: ContextoCaso = {},
+): VistaCaso {
   const inc = v.incidente;
   if (!inc) throw new Error("El expediente no tiene incidente abierto");
 
-  const senales = [...v.senales]
-    .filter((s) => inc.senales.length === 0 || inc.senales.includes(s.id))
-    .sort((a, b) => Date.parse(horaDe(a)) - Date.parse(horaDe(b)));
+  const senales = senalesDelCaso(v);
 
   const recorrido: Polilinea = [];
   for (const s of senales) {
@@ -134,6 +159,9 @@ export function vistaCaso(v: VistaIncidente, vivas: Unidad[] | null, resultado: 
     vence_en: p.vence_en,
     motivo: textoSeguro(p.motivo),
     puede_confirmar: confirmables.has(p.id) && p.estado === "pendiente",
+    autonomia: p.autonomia,
+    /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */
+    cuenta_regresiva_s: p.autonomia === "veto" && p.vence_en ? Math.max(0, Math.round((Date.parse(p.vence_en) - Date.parse(ahora)) / 1000)) : null,
   }));
 
   const enPlan = new Set<string>([
@@ -210,6 +238,8 @@ export function vistaCaso(v: VistaIncidente, vivas: Unidad[] | null, resultado: 
     unidades,
     unidades_vivas: usarVivas,
     resultado,
+    puntos_calientes: contexto.puntos_calientes ?? null,
+    contexto_plan: contexto.contexto_plan ?? null,
     fuente_tiempos: v.plan?.fuente_tiempos ?? "Sin plan táctico todavía",
     fuente: FUENTE_CASO,
     limites: LIMITES_CASO,

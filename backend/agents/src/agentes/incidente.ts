@@ -80,6 +80,7 @@ import {
   type SumaSugerida,
 } from "../incidente/reglas";
 import { audienciaDeUri, eventoVisible, resumenDe, vistaPara } from "../incidente/vistas";
+import { misionAlDecidir } from "../mundo/despacho";
 import { central, especialista, orquestador } from "../stubs";
 import { evaluarAccion } from "../supervisor";
 import { EVENTO_REPLANIFICAR, type PayloadReplanificar } from "../workflows/playbook";
@@ -295,7 +296,12 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       if (this.state.propuestas.some((x) => x.id === p.id)) continue;
 
       const t = p.creada_en || this.ahora();
-      const final = propuestaSegunVeredicto(p, veredicto);
+      let final = propuestaSegunVeredicto(p, veredicto);
+      // Con la ventana de veto (D32), la propuesta vence al terminar la ventana: el sistema la
+      // ejecuta sola (o el operador frena o cambia). Sin veto, vence al plazo normal.
+      if (veredicto.resultado === "ejecutar_con_veto") {
+        final = { ...final, vence_en: new Date(Date.parse(final.creada_en || t) + CONFIG.autonomia.veto_s * 1000).toISOString() };
+      }
 
       if (veredicto.resultado === "bloquear") {
         this.auditar(p.accion, actor.rol, veredicto, { propuesta_id: p.id, incidente_id: p.incidente_id }, t);
@@ -308,7 +314,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
 
       this.anotar({ tipo: "propuesta.creada", payload: final, actor, t });
 
-      if (veredicto.resultado === "aprobacion") {
+      if (veredicto.resultado === "aprobacion" || veredicto.resultado === "ejecutar_con_veto") {
         const destino = veredicto.central_aprueba ?? p.central;
         await this.sumarInterno(destino, "Tiene una propuesta sobre sus unidades", true, t);
         await this.llamarCentral(destino, (c) => c.recibirPropuesta(final));
@@ -335,7 +341,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
     const veredicto = evaluarAccion(accion, { incidente_del_agente: incidenteDelAgente, incidente: this.state.incidente });
     const t = this.ahora();
     this.auditar(accion.tipo, accion.actor?.rol ?? "desconocido", veredicto, { incidente_id: accion.incidente_id }, t);
-    if (veredicto.resultado === "bloquear" || veredicto.resultado === "aprobacion") return veredicto;
+    if (veredicto.resultado === "bloquear" || veredicto.resultado === "aprobacion" || veredicto.resultado === "ejecutar_con_veto") return veredicto;
 
     const noConfirmado = veredicto.resultado === "ejecutar_no_confirmado";
     const inc = this.incidenteActual();
@@ -381,6 +387,34 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   }
 
   /**
+   * El sistema ejecuta una propuesta de despacho o corte tras la ventana de veto (D32):
+   * registra la decisión (decidido_por "sistema") y mueve la unidad. Lo llama el playbook tras
+   * el timeout de la ventana. Sin unidad no mueve nada.
+   */
+  async ejecutarAutomatico(p: Propuesta): Promise<void> {
+    const decision: Decision = {
+      propuesta_id: p.id,
+      incidente_id: p.incidente_id,
+      central: p.central,
+      operador: "sistema",
+      resultado: "confirmada",
+      cambio: null,
+      hora: p.creada_en,
+      version_plan: p.version_plan,
+      decidido_por: "sistema",
+    };
+    const t = p.creada_en || this.ahora();
+    this.anotar({ tipo: "decision.tomada", payload: decision, actor: actorAgente("sistema"), t });
+    const mision = misionAlDecidir(p, "confirmada");
+    if (mision && p.unidad) {
+      await this.llamarCentral(p.central, (c) =>
+        c.despacharMovil(p.unidad!, mision.destino, p.incidente_id ?? null, p.id, mision.quedarse === true),
+      );
+    }
+    await this.notificarOrquestador();
+  }
+
+  /**
    * Una central decidió sobre una propuesta (la llama CentralAgent.decidirPropuesta).
    * Valida que la central sea la dueña, emite decision.tomada (quién, cuándo y sobre qué
    * versión del plan) y envía el evento de aprobación al playbook:
@@ -395,13 +429,19 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
 
     const d = v.valor.decision;
     const t = d.hora || this.ahora();
-    this.anotar({ tipo: "decision.tomada", payload: d, actor: actorHumano(d.central), t });
+    const actor = d.decidido_por === "sistema" ? actorAgente("sistema") : actorHumano(d.central);
+    this.anotar({ tipo: "decision.tomada", payload: d, actor, t });
 
     const playbook = this.state.incidente?.playbook_id;
     if (playbook) {
       const payload: ApprovalEventPayload = {
         approved: d.resultado === "confirmada",
-        reason: d.resultado === "confirmada" ? `Confirmada por ${d.central}` : (d.cambio ?? `Cambiada por ${d.central}`),
+        reason:
+          d.resultado === "confirmada"
+            ? `Confirmada por ${d.central}`
+            : d.resultado === "frenada"
+              ? (d.cambio ?? `Frenada por ${d.central}`)
+              : (d.cambio ?? `Cambiada por ${d.central}`),
         metadata: { decision: d },
       };
       try {

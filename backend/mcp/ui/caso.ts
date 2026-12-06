@@ -66,6 +66,10 @@ interface Propuesta {
   margen_s: number | null;
   motivo: string;
   estado: string;
+  /** Nivel de autonomía (D32): "veto" = la ventana de veto. */
+  autonomia?: string;
+  /** Segundos de ventana de veto que le quedan. Null si no es una ventana de veto. */
+  cuenta_regresiva_s?: number | null;
 }
 interface Intercepcion {
   id: string;
@@ -672,7 +676,7 @@ function grupo(titulo: string): HTMLElement {
   return h;
 }
 
-function botonAccion(clase: "confirmar" | "cambiar", texto: string, pregunta: string): HTMLButtonElement {
+function botonAccion(clase: "confirmar" | "cambiar" | "frenar", texto: string, pregunta: string): HTMLButtonElement {
   const b = document.createElement("button");
   b.type = "button";
   b.className = `accion ${clase}`;
@@ -683,7 +687,7 @@ function botonAccion(clase: "confirmar" | "cambiar", texto: string, pregunta: st
   return b;
 }
 
-/** Una propuesta: unidad, qué hace, cuándo llega, el motivo y Confirmar o Cambiar. */
+/** Una propuesta: unidad, qué hace, cuándo llega, el motivo y Confirmar o Cambiar (o Frenar o Cambiar en la ventana de veto). */
 function tarjetaPropuesta(p: Propuesta): HTMLLIElement {
   const li = document.createElement("li");
   li.className = "propuesta";
@@ -700,7 +704,8 @@ function tarjetaPropuesta(p: Propuesta): HTMLLIElement {
   detalle.textContent = `${p.central_nombre} · ${p.destino.nombre}`;
   const cuando = document.createElement("span");
   cuando.className = "cuando";
-  cuando.textContent = `llega en ${duracion(p.eta_s)}${p.margen_s != null ? ` · margen ${duracion(p.margen_s)}` : ""}`;
+  const veto = p.autonomia === "veto" || p.cuenta_regresiva_s != null;
+  cuando.textContent = veto && p.cuenta_regresiva_s != null ? `se despacha en ${p.cuenta_regresiva_s} s` : `llega en ${duracion(p.eta_s)}${p.margen_s != null ? ` · margen ${duracion(p.margen_s)}` : ""}`;
   cab.append(tipo, detalle, cuando);
   const motivo = document.createElement("p");
   motivo.className = "motivo";
@@ -708,10 +713,17 @@ function tarjetaPropuesta(p: Propuesta): HTMLLIElement {
   const acciones = document.createElement("div");
   acciones.className = "acciones";
   const que = `${p.unidad} (${p.central_nombre}) ${ROL[p.rol] ?? p.rol} en ${p.destino.nombre}`;
-  acciones.append(
-    botonAccion("confirmar", "Confirmar", `Confirmo la propuesta ${p.id}: ${que}.`),
-    botonAccion("cambiar", "Cambiar", `Quiero cambiar la propuesta ${p.id} (${que}). ¿Qué otras opciones hay?`),
-  );
+  if (veto) {
+    acciones.append(
+      botonAccion("frenar", "Frenar", `Freno la propuesta ${p.id} (${que}): no se ejecuta.`),
+      botonAccion("cambiar", "Cambiar", `Quiero cambiar la propuesta ${p.id} (${que}). ¿Qué otras opciones hay?`),
+    );
+  } else {
+    acciones.append(
+      botonAccion("confirmar", "Confirmar", `Confirmo la propuesta ${p.id}: ${que}.`),
+      botonAccion("cambiar", "Cambiar", `Quiero cambiar la propuesta ${p.id} (${que}). ¿Qué otras opciones hay?`),
+    );
+  }
   li.append(cab, motivo, acciones);
   return li;
 }

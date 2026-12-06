@@ -11,7 +11,8 @@
 //   GET  /api/ciudad/eventos?desde=N               eventos de ciudad (serie, conflicto, vigía) con seq > N
 //   GET  /api/incidentes                           índice de incidentes abiertos
 //   GET  /api/incidentes/:id?central=X&t=ISO       VistaIncidente para esa audiencia; con t, rebobinada
-//   GET  /api/incidentes/:id/caso?central=X&t=ISO  VistaCaso: recorte para dibujar el caso (~15 KB)
+//   GET  /api/incidentes/:id/caso?central=X&t=ISO  VistaCaso: recorte para dibujar el caso (~15 KB), con
+//                                                  puntos calientes (hechos de D1) y el plan del turno
 //   GET  /api/incidentes/:id/eventos?desde=N&central=X   eventos con seq > N visibles para X
 //   POST /api/incidentes/:id/cerrar                { central, operador, motivo, corroborado, confirmado_por_operador: true } → Incidente
 //   GET  /api/centrales/:id/bandeja                propuestas pendientes de esa central
@@ -36,6 +37,7 @@ import { tokenRealtime } from "./clientes/elevenlabs";
 import type { EventoCualquiera, Expediente, Unidad, VistaCaso, VistaIncidente } from "./contrato";
 import { CENTRAL_GENERAL } from "./ids";
 import type { Env } from "./env";
+import { contextoDelCaso } from "./historial/contexto";
 import { vistaCaso } from "./incidente/caso";
 import { eventoVisible, vistaPara } from "./incidente/vistas";
 import { central, incidente, mundo, orquestador, replay } from "./stubs";
@@ -68,7 +70,7 @@ const cierreSchema = z.object({
 /** DatosDecision (src/contrato.ts). "cambiada" exige `cambio`. */
 const decisionSchema = z
   .object({
-    resultado: z.enum(["confirmada", "cambiada"]),
+    resultado: z.enum(["confirmada", "cambiada", "frenada"]),
     operador: z.string().trim().min(1),
     cambio: z.string().nullable().optional(),
     /** Solo en replay: hora simulada de la decisión. */
@@ -143,8 +145,12 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       const stub = await incidente(env, caso[1]);
       const v = t ? vistaPara((await stub.estadoEn(t)) as Expediente, audiencia) : ((await stub.vistaPara(audiencia)) as VistaIncidente);
       if (!v.incidente) throw new ErrorHttp(404, `No hay un incidente ${caso[1]}${t ? ` a las ${t}` : ""}`);
-      const [vivas, resultado] = await Promise.all([t ? null : unidadesVivas(env, v), resultadoDe(env, caso[1])]);
-      return json(vistaCaso(v, vivas, resultado, new Date().toISOString()));
+      const [vivas, resultado, contexto] = await Promise.all([
+        t ? null : unidadesVivas(env, v),
+        resultadoDe(env, caso[1]),
+        contextoDelCaso(env.DB, v),
+      ]);
+      return json(vistaCaso(v, vivas, resultado, new Date().toISOString(), contexto));
     }
 
     const cierre = ruta.match(/^\/api\/incidentes\/([\w-]+)\/cerrar$/);

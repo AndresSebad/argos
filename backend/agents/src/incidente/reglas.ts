@@ -224,9 +224,15 @@ export function vencidasEnEscenario(exp: Pick<Expediente, "propuestas">, t: stri
 /** La propuesta con el estado y la autonomía que le dio el supervisor. */
 export function propuestaSegunVeredicto(p: Propuesta, v: VeredictoSupervisor): Propuesta {
   const estado: Propuesta["estado"] =
-    v.resultado === "bloquear" ? "bloqueada" : v.resultado === "aprobacion" ? "pendiente" : "confirmada";
+    v.resultado === "bloquear" ? "bloqueada" : v.resultado === "aprobacion" || v.resultado === "ejecutar_con_veto" ? "pendiente" : "confirmada";
   const autonomia: NivelAutonomia =
-    v.resultado === "ejecutar" ? "solo" : v.resultado === "ejecutar_no_confirmado" ? "no_confirmado" : "aprobacion";
+    v.resultado === "ejecutar"
+      ? "solo"
+      : v.resultado === "ejecutar_no_confirmado"
+        ? "no_confirmado"
+        : v.resultado === "ejecutar_con_veto"
+          ? "veto"
+          : "aprobacion";
   return { ...p, estado, autonomia };
 }
 

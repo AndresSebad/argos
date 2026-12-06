@@ -15,16 +15,19 @@ import {
   NIVEL_TEXTO,
   nombreCentral,
   nombreComuna,
+  periodoCalor,
   porcentaje,
   propuestasPara,
   puedeDecidir,
   ROL_TEXTO,
+  textoSectorPlan,
   textoTipo,
+  textoTipoHecho,
   vence,
 } from "@/argos/adaptadores";
 import { decidir, type ErrorArgos, useYo } from "@/argos/api";
 import { irA, useAhora } from "@/argos/estado";
-import type { CentralId, PropuestaCaso, VistaCaso } from "@/argos/tipos";
+import type { CapaPuntosCalientes, CentralId, ContextoPlanCaso, PropuestaCaso, VistaCaso } from "@/argos/tipos";
 
 interface Props {
   id: string;
@@ -139,6 +142,10 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         </p>
       </section>
 
+      {caso.contexto_plan || caso.puntos_calientes ? (
+        <ContextoLugar plan={caso.contexto_plan ?? null} calor={caso.puntos_calientes ?? null} />
+      ) : null}
+
       <section className="bloque">
         <h2>
           Señales <span className="cuenta">{caso.senales.length}</span>
@@ -183,7 +190,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
                 <span className="cuando">{hora(d.hora)}</span>
                 <span className="fuente-senal">{nombreCentral(d.central)}</span>
                 <span className="texto">
-                  {d.resultado === "confirmada" ? "Confirmó" : "Cambió"} {d.propuesta_id} · {d.operador}
+                  {d.resultado === "confirmada" ? "Confirmó" : d.resultado === "frenada" ? "Frenó" : "Cambió"} {d.propuesta_id} · {d.operador}
                   {d.cambio ? ` · ${d.cambio}` : ""}
                 </span>
               </li>
@@ -198,6 +205,53 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
     </>
   );
 }
+
+/** Contexto del lugar (#26, #30): plan del turno del sector y hechos recientes cerca, cada uno con su fuente y período. */
+function ContextoLugar({ plan, calor }: { plan: ContextoPlanCaso | null; calor: CapaPuntosCalientes | null }) {
+  const tipos = calor ? tiposFrecuentes(calor) : [];
+  return (
+    <section className="bloque">
+      <h2>Contexto del lugar</h2>
+      <ul className="contexto-lugar">
+        {plan ? (
+          <li>
+            <span className="que">Plan del turno: {textoSectorPlan(plan)}</span>
+            <span className="cita">
+              {plan.fuente}
+              {plan.simulado ? " · móviles simulados" : ""}
+            </span>
+          </li>
+        ) : null}
+        {calor ? (
+          <li>
+            <span className="que">
+              {calor.total === 0
+                ? "Sin hechos recientes con lugar preciso cerca del origen."
+                : `${calor.total} ${calor.total === 1 ? "hecho reciente" : "hechos recientes"} a ${numeroKm(calor.radio_m)} del origen · ${calor.parecidos} parecidos al caso${tipos.length ? ` · ${tipos.join(", ")}` : ""}`}
+            </span>
+            <span className="cita">
+              {periodoCalor(calor)} · {calor.fuente}
+            </span>
+          </li>
+        ) : null}
+      </ul>
+      {plan ? <p className="nota">{plan.nota}</p> : null}
+      {calor ? <p className="nota">{calor.limites}</p> : null}
+    </section>
+  );
+}
+
+/** Los 3 tipos con más hechos en la capa. */
+function tiposFrecuentes(calor: CapaPuntosCalientes): string[] {
+  const cuenta = new Map<string, number>();
+  for (const p of calor.puntos) for (const t of p.tipos) cuenta.set(t, (cuenta.get(t) ?? 0) + p.n);
+  return [...cuenta.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([t]) => textoTipoHecho(t).toLowerCase());
+}
+
+const numeroKm = (m: number) => `${(m / 1000).toLocaleString("es-CL", { maximumFractionDigits: 1 })} km`;
 
 function Volver() {
   return (
@@ -214,6 +268,7 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
   const [enviando, setEnviando] = useState(false);
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const decide = puedeDecidir(p, como);
+  const veto = p.autonomia === "veto";
 
   async function enviar(accion: Accion) {
     const cuerpo = cuerpoDecision(accion, motivo);
@@ -225,7 +280,8 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
     setMensaje(null);
     try {
       const d = await decidir(p.central, p.id, cuerpo);
-      setMensaje({ ok: true, texto: `${accion === "confirmar" ? "Confirmada" : "Rechazada"} por ${d.operador ?? operador} a las ${hora(d.hora)}.` });
+      const texto = accion === "confirmar" ? "Confirmada" : accion === "frenar" ? "Frenada" : "Rechazada";
+      setMensaje({ ok: true, texto: `${texto} por ${d.operador ?? operador} a las ${hora(d.hora)}.` });
       setRechazando(false);
       alDecidir();
     } catch (e) {
@@ -248,7 +304,8 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
         {p.destino.nombre ?? `${p.destino.lat.toFixed(4)}, ${p.destino.lon.toFixed(4)}`}
         {p.eta_s != null ? ` · llega en ${duracion(p.eta_s)}` : ""}
         {p.margen_s != null ? ` · margen ${duracion(p.margen_s)}` : ""}
-        {p.estado === "pendiente" && p.vence_en ? ` · ${vence(p.vence_en, ahora)}` : ""}
+        {p.estado === "pendiente" && veto && p.cuenta_regresiva_s != null ? ` · se despacha en ${p.cuenta_regresiva_s} s` : ""}
+        {p.estado === "pendiente" && !veto && p.vence_en ? ` · ${vence(p.vence_en, ahora)}` : ""}
       </p>
       <p className="motivo">{p.motivo}</p>
       {decide ? (
@@ -276,6 +333,16 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
                 Cancelar
               </button>
             </form>
+          ) : veto ? (
+            <>
+              <button type="button" className="boton peligro" disabled={enviando || !operador} onClick={() => void enviar("frenar")}>
+                {enviando ? "Enviando…" : "Frenar"}
+              </button>
+              <button type="button" className="boton" disabled={enviando || !operador} onClick={() => setRechazando(true)}>
+                Cambiar
+              </button>
+              {!operador ? <span className="nota">Falta la identidad de Cloudflare Access: no puedes decidir.</span> : null}
+            </>
           ) : (
             <>
               <button type="button" className="boton confirmar" disabled={enviando || !operador} onClick={() => void enviar("confirmar")}>

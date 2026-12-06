@@ -3,7 +3,8 @@
 // Argos en la web: la segunda pantalla de la central. Dos vistas sobre los mismos datos que usan
 // las tarjetas del chat, leídos de hack-agents por /api/argos/*:
 // - Ciudad: incidentes vivos, ruta probable, patrullas, alertas de vigías y reportes de SoSafe.
-// - Caso: rutas probables, zona, puntos de intercepción, unidades y propuestas por central.
+// - Caso: rutas probables, zona, puntos de intercepción, unidades y propuestas por central, con
+//   el contexto del lugar: calor de hechos recientes y el plan del turno (#26, #30).
 // El sistema propone; solo el clic del operador en Confirmar o Rechazar registra una decisión.
 
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -11,9 +12,10 @@ import "./argos.css";
 
 import { useCallback, useMemo, useState } from "react";
 
-import { alertasDeVigias, hora, incidenteVista, ordenarIncidentes } from "@/argos/adaptadores";
+import { alertasDeVigias, hora, incidenteVista, leyendaCalor, ordenarIncidentes } from "@/argos/adaptadores";
 import { useCaso, useCiudad, useSosafe, useTablero, useYo } from "@/argos/api";
 import { irA, leerVista, useHash } from "@/argos/estado";
+import type { CapaPuntosCalientes } from "@/argos/tipos";
 
 import { type Foco, MapaArgos } from "./mapa";
 import { PanelCaso } from "./panel-caso";
@@ -28,6 +30,7 @@ export function Argos() {
   const yo = useYo();
   const caso = useCaso(enCaso ? vista.id : null, enCaso ? vista.como : "general");
   const [verSosafe, setVerSosafe] = useState(true);
+  const [verCalor, setVerCalor] = useState(true);
   const [foco, setFoco] = useState<Foco | null>(null);
 
   const moviles = useMemo(() => tablero.data?.moviles ?? [], [tablero.data]);
@@ -78,13 +81,31 @@ export function Argos() {
             verSosafe={verSosafe}
             alertas={comunasConAlerta}
             caso={casoActual}
+            verCalor={verCalor}
             foco={foco}
             alAbrirCaso={abrirCaso}
           />
-          <Leyenda enCaso={enCaso} patrullas={moviles.length} vivos={incidentes.length} verSosafe={verSosafe} sosafe={reportes.length} />
+          <Leyenda
+            enCaso={enCaso}
+            patrullas={moviles.length}
+            vivos={incidentes.length}
+            verSosafe={verSosafe}
+            sosafe={reportes.length}
+            calor={verCalor ? (casoActual?.puntos_calientes ?? null) : null}
+          />
           {!enCaso ? (
             <button type="button" className="interruptor-capa" aria-pressed={verSosafe} onClick={() => setVerSosafe((v) => !v)}>
               <span className="anillo" aria-hidden="true" /> Reportes SoSafe
+            </button>
+          ) : casoActual?.puntos_calientes ? (
+            <button
+              type="button"
+              className="interruptor-capa"
+              aria-pressed={verCalor}
+              title={casoActual.puntos_calientes.limites}
+              onClick={() => setVerCalor((v) => !v)}
+            >
+              <span className="mancha-calor" aria-hidden="true" /> Hechos recientes
             </button>
           ) : null}
         </section>
@@ -120,7 +141,14 @@ export function Argos() {
   );
 }
 
-function Leyenda(p: { enCaso: boolean; patrullas: number; vivos: number; verSosafe: boolean; sosafe: number }) {
+function Leyenda(p: {
+  enCaso: boolean;
+  patrullas: number;
+  vivos: number;
+  verSosafe: boolean;
+  sosafe: number;
+  calor: CapaPuntosCalientes | null;
+}) {
   if (p.enCaso) {
     return (
       <ul className="leyenda">
@@ -129,6 +157,11 @@ function Leyenda(p: { enCaso: boolean; patrullas: number; vivos: number; verSosa
         <li><span className="cuadro zona" /> Zona 2 · 5 · 10 min</li>
         <li><span className="rombo" /> Intercepción</li>
         <li><span className="trazo tramo" /> Sin unidad</li>
+        {p.calor ? (
+          <li className="calor" title={`${p.calor.fuente}. ${p.calor.limites}`}>
+            <span className="mancha-calor" /> {leyendaCalor(p.calor)}
+          </li>
+        ) : null}
       </ul>
     );
   }
