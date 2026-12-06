@@ -16,6 +16,7 @@ Cada decisión tiene un dueño y una fecha límite. Cuando se cierre, se mueve a
 | D12 | ¿Qué optimiza el plan de despliegue? | Cobertura del daño esperado · Tiempo de respuesta máximo por sector · Ambos con pesos | [03](03-propuesta-de-valor.md), [04](04-alcance-mvp.md) | | |
 | D13 | ¿Qué entrada recibe el agente en la demo? | Audio de llamada transcrito · Texto de denuncia · Radio | [04](04-alcance-mvp.md), [05](05-flujo-demo.md) | | |
 | D14 | ¿Qué comunas usamos? | Las Condes + Vitacura · Otro par con más datos abiertos | [05](05-flujo-demo.md) | | |
+| D15 | ¿Cada cuánto se refresca la prevención? | Al inicio del turno · Cada N horas · En vivo | [11](11-motor.md) | | |
 
 ## Decisiones tomadas
 

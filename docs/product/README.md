@@ -16,6 +16,7 @@ Esta carpeta reúne las definiciones de producto de hack-infra-future-26. Cada a
 | 8 | [08-decisiones-abiertas.md](08-decisiones-abiertas.md) | Lo que falta decidir, con dueño y fecha |
 | 9 | [09-caso-guardias-universidad.md](09-caso-guardias-universidad.md) | Caso simple con los guardias del campus y teléfonos como cámaras |
 | 10 | [10-entrevista-lavin.md](10-entrevista-lavin.md) | Lo que nos contó Joaquín Lavín y lo que concluimos |
+| 11 | [11-motor.md](11-motor.md) | Cómo se organiza el motor: núcleo común, prevención y durante |
 
 ## Cómo mantener estos documentos
 
