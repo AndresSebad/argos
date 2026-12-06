@@ -1,65 +1,218 @@
-// Rondas de patrullaje del mundo vivo (D27): una por unidad, en bucle por calles reales.
-// Datos simulados en data/rondas/ (reemplazables por el plan de despliegue, #30).
+// Mundo vivo (D22, D27, D28; issue #37): patrullas simuladas en ronda continua por su sector.
+//
+// Puro y determinista. La posición de un móvil es una función del tiempo: una ronda cerrada
+// sobre la red de calles, una hora de inicio, una velocidad y un desfase. No hay reloj ni
+// proceso que mueva las unidades: se calcula la posición cuando alguien la pide.
+// Solo se guardan los eventos que cambian esa función: una misión confirmada (sale de la
+// ronda, va por calles al destino, atiende y vuelve) o una liberación anticipada.
+// Las alarmas del DO (this.schedule) solo sirven para avisar los cambios de estado.
 
-import type { CentralId, CodigoComuna, TipoFuerza } from "../contrato";
-import { trazado, type Punto, type Trazado } from "./geo";
-import rondasJson from "../../data/rondas/rondas.json";
-import trazadosJson from "../../data/rondas/trazados.json";
+import type { Coordenada, Polilinea, Punto } from "../contrato";
+import { distanciaM, largoM, puntoALo, sinRepetidos } from "../../../shared/tactico/geo";
+import { camino, dijkstra, fuentesDesde, type Grafo, type Peso } from "../../../shared/tactico/red";
 
-export type TipoVehiculo = "auto" | "moto";
+export const PARAMETROS_MUNDO = {
+  /** Velocidad de patrullaje, km/h. Simulado. */
+  velocidad_ronda_kmh: 25,
+  /** Minutos que la unidad queda atendiendo en el destino antes de volver. Simulado. */
+  atencion_min: 10,
+} as const;
 
-/** Velocidad de ronda por tipo de vehículo, en km/h. */
-export const VELOCIDAD_KMH: Record<TipoVehiculo, number> = { auto: 25, moto: 30 };
+/** Tiempo de una unidad en emergencia por cada tramo (el mismo que usa el plan táctico). */
+const PESO_UNIDAD: Peso = (a) => a.t_unidad_s;
 
-export interface Esquina {
-  nombre: string;
-  lat: number;
-  lon: number;
-}
-
+/** Circuito cerrado de una unidad por los puntos de su sector. */
 export interface Ronda {
-  unidad: string;
-  fuerza: TipoFuerza;
-  central: CentralId;
-  comuna: CodigoComuna | null;
-  tipo: TipoVehiculo;
+  /** Nodos de la red que recorre, en orden. */
+  puntos: string[];
+  geometria: Polilinea;
+  largo_m: number;
+}
+
+/** Un tramo recorrido a velocidad constante entre dos horas. */
+export interface Trayecto {
+  geometria: Polilinea;
+  largo_m: number;
+  desde_ms: number;
+  hasta_ms: number;
+}
+
+/** Despacho confirmado por el operador: ida, atención y vuelta al inicio de la ronda. */
+export interface Mision {
+  propuesta_id: string | null;
+  incidente_id: string | null;
+  destino: Punto;
+  ida: Trayecto;
+  /** Hasta cuándo atiende en el destino. */
+  atiende_hasta_ms: number;
+  vuelta: Trayecto;
+}
+
+export interface Movil {
+  unidad_id: string;
+  ronda: Ronda;
+  /** Desde cuándo recorre la ronda partiendo en `desfase_m`. */
+  ronda_desde_ms: number;
+  /** Metros de la ronda donde estaba en `ronda_desde_ms` (separa unidades del mismo sector). */
+  desfase_m: number;
   velocidad_kmh: number;
-  sector: string;
-  esquinas: Esquina[];
-  fuente: string;
-  simulada: boolean;
+  mision: Mision | null;
 }
 
-/** Ronda lista para calcular posiciones: con su bucle por calles. */
-export interface RondaConTrazado extends Ronda {
-  trazado: Trazado;
+export type FaseMovil = "ronda" | "ida" | "atencion" | "vuelta";
+
+export interface PosicionMovil {
+  fase: FaseMovil;
+  lon: number;
+  lat: number;
+  incidente_id: string | null;
 }
 
-export interface ArchivoRondas {
-  fuente: string;
-  descripcion?: string;
-  rondas: Ronda[];
+const ms = (kmh: number) => kmh / 3.6 / 1000;
+
+// ─── Caminos ─────────────────────────────────────────────────────────────────
+
+/**
+ * Camino más rápido por la red entre dos puntos cualesquiera: entra a la red por el tramo más
+ * cercano, sigue Dijkstra y sale por el tramo más cercano al destino.
+ */
+export function caminoEntre(grafo: Grafo, desde: Coordenada, hasta: Coordenada): { geometria: Polilinea; tiempo_s: number } {
+  if (distanciaM(desde, hasta) < 1) return { geometria: [desde, hasta], tiempo_s: 0 };
+  const arbol = dijkstra(grafo, fuentesDesde(grafo, desde, PESO_UNIDAD), PESO_UNIDAD);
+  // Salidas hacia el destino: desde el destino hacia la red y se invierte (aprox. simétrica).
+  const salidas = fuentesDesde(grafo, hasta, PESO_UNIDAD);
+  let mejor: { geometria: Polilinea; tiempo_s: number } | null = null;
+  for (const s of salidas) {
+    const c = camino(arbol, s.nodo);
+    if (!c) continue;
+    const t = c.tiempo_s + s.costo_s;
+    if (!mejor || t < mejor.tiempo_s) {
+      mejor = { geometria: sinRepetidos([...c.geometria, ...[...s.geometria].reverse()]), tiempo_s: t };
+    }
+  }
+  return mejor ?? { geometria: [desde, hasta], tiempo_s: distanciaM(desde, hasta) / (30 / 3.6) };
 }
 
-export interface ArchivoTrazados {
-  fuente: string;
-  tolerancia_m: number;
-  trazados: Record<string, Trazado>;
+/** Ronda cerrada que pasa por los nodos en orden y vuelve al primero. */
+export function armarRonda(grafo: Grafo, puntos: string[]): Ronda {
+  const coords = puntos.map((id) => {
+    const n = grafo.nodos.get(id);
+    if (!n) throw new Error(`Nodo de ronda desconocido: ${id}`);
+    return n.coord;
+  });
+  if (coords.length < 2) throw new Error("Una ronda necesita al menos dos puntos");
+  const partes: Polilinea[] = [];
+  for (let i = 0; i < coords.length; i++) {
+    partes.push(caminoEntre(grafo, coords[i], coords[(i + 1) % coords.length]).geometria);
+  }
+  const geometria = sinRepetidos(partes.flat());
+  return { puntos, geometria, largo_m: largoM(geometria) };
+}
+
+// ─── Posición en función del tiempo ──────────────────────────────────────────
+
+function enRonda(m: Movil, desde_ms: number, desfase_m: number, t: number): Coordenada {
+  const { largo_m, geometria } = m.ronda;
+  if (largo_m <= 0) return geometria[0];
+  const recorrido = desfase_m + Math.max(0, t - desde_ms) * ms(m.velocidad_kmh);
+  return puntoALo(geometria, ((recorrido % largo_m) + largo_m) % largo_m);
+}
+
+function enTrayecto(tr: Trayecto, t: number): Coordenada {
+  const dur = tr.hasta_ms - tr.desde_ms;
+  const f = dur <= 0 ? 1 : Math.min(1, Math.max(0, (t - tr.desde_ms) / dur));
+  return puntoALo(tr.geometria, f * tr.largo_m);
+}
+
+/** Dónde está el móvil y qué hace a la hora `t` (ms). Misma hora, misma posición. */
+export function posicionMovil(m: Movil, t: number): PosicionMovil {
+  const mi = m.mision;
+  let fase: FaseMovil = "ronda";
+  let p: Coordenada;
+  if (!mi || t < mi.ida.desde_ms) {
+    p = enRonda(m, m.ronda_desde_ms, m.desfase_m, t);
+  } else if (t < mi.ida.hasta_ms) {
+    fase = "ida";
+    p = enTrayecto(mi.ida, t);
+  } else if (t < mi.atiende_hasta_ms) {
+    fase = "atencion";
+    p = mi.ida.geometria[mi.ida.geometria.length - 1];
+  } else if (t < mi.vuelta.hasta_ms) {
+    fase = "vuelta";
+    p = enTrayecto(mi.vuelta, t);
+  } else {
+    // De vuelta en el inicio de la ronda: la retoma desde el metro 0.
+    p = enRonda(m, mi.vuelta.hasta_ms, 0, t);
+  }
+  return { fase, lon: p[0], lat: p[1], incidente_id: fase === "ronda" ? null : mi?.incidente_id ?? null };
+}
+
+// ─── Eventos ─────────────────────────────────────────────────────────────────
+
+function trayecto(grafo: Grafo, desde: Coordenada, hasta: Coordenada, desde_ms: number): Trayecto {
+  const c = caminoEntre(grafo, desde, hasta);
+  return { geometria: c.geometria, largo_m: largoM(c.geometria), desde_ms, hasta_ms: desde_ms + Math.round(c.tiempo_s * 1000) };
+}
+
+/** Deja la misión terminada fuera: la ronda sigue desde donde la retomó. */
+export function asentar(m: Movil, t: number): Movil {
+  if (!m.mision || t < m.mision.vuelta.hasta_ms) return m;
+  return { ...m, ronda_desde_ms: m.mision.vuelta.hasta_ms, desfase_m: 0, mision: null };
+}
+
+export interface DatosMision {
+  destino: Punto;
+  propuesta_id?: string | null;
+  incidente_id?: string | null;
+  atencion_min?: number;
 }
 
 /**
- * Une rondas y trazados. Si falta el trazado de una ronda, usa el bucle recto por sus esquinas
- * (así funciona aunque no se haya grabado Mapbox).
+ * Despacho confirmado a la hora `t`: sale de donde esté (en ronda o en otra misión), va por
+ * calles al destino, atiende y vuelve al inicio de su ronda. Solo se llama tras la
+ * confirmación del operador (el agente propone, la persona decide).
  */
-export function unirRondas(rondas: ArchivoRondas, trazados: ArchivoTrazados | null): RondaConTrazado[] {
-  return rondas.rondas.map((r) => ({ ...r, trazado: trazados?.trazados[r.unidad] ?? bucleRecto(r.esquinas) }));
+export function asignarMision(grafo: Grafo, m: Movil, t: number, datos: DatosMision): Movil {
+  const base = asentar(m, t);
+  const aqui = posicionMovil(base, t);
+  const destino: Coordenada = [datos.destino.lon, datos.destino.lat];
+  const ida = trayecto(grafo, [aqui.lon, aqui.lat], destino, t);
+  const atiende_hasta_ms = ida.hasta_ms + Math.round((datos.atencion_min ?? PARAMETROS_MUNDO.atencion_min) * 60_000);
+  const vuelta = trayecto(grafo, destino, base.ronda.geometria[0], atiende_hasta_ms);
+  // Solo importa de `t` en adelante: si ya iba a otra misión, esta la reemplaza.
+  return {
+    ...base,
+    mision: {
+      propuesta_id: datos.propuesta_id ?? null,
+      incidente_id: datos.incidente_id ?? null,
+      destino: datos.destino,
+      ida,
+      atiende_hasta_ms,
+      vuelta,
+    },
+  };
 }
 
-export function bucleRecto(esquinas: Esquina[]): Trazado {
-  return trazado([...esquinas, esquinas[0]].map((e) => [e.lon, e.lat] as Punto));
+/** El operador libera la unidad antes de tiempo: vuelve desde donde está. */
+export function liberar(grafo: Grafo, m: Movil, t: number): Movil {
+  const base = asentar(m, t);
+  const mi = base.mision;
+  if (!mi || t < mi.ida.desde_ms) return base;
+  const aqui = posicionMovil(base, t);
+  if (aqui.fase === "vuelta") return base;
+  const vuelta = trayecto(grafo, [aqui.lon, aqui.lat], base.ronda.geometria[0], t);
+  return {
+    ...base,
+    mision: { ...mi, ida: { ...mi.ida, hasta_ms: Math.min(mi.ida.hasta_ms, t) }, atiende_hasta_ms: t, vuelta },
+  };
 }
 
-/** Rondas de la demo (Las Condes y Vitacura) con los trazados grabados por scripts/rondas.ts. */
-export function rondasDemo(): RondaConTrazado[] {
-  return unirRondas(rondasJson as unknown as ArchivoRondas, trazadosJson as unknown as ArchivoTrazados);
+/** Próxima hora (ms) en que cambia la fase del móvil después de `t`. Null si sigue en ronda. */
+export function proximoCambio(m: Movil, t: number): number | null {
+  const mi = m.mision;
+  if (!mi) return null;
+  for (const h of [mi.ida.desde_ms, mi.ida.hasta_ms, mi.atiende_hasta_ms, mi.vuelta.hasta_ms]) {
+    if (h > t) return h;
+  }
+  return null;
 }

@@ -1,118 +1,146 @@
+// Pruebas del mundo vivo (src/mundo, issue #37): rondas deterministas, misiones por calles y
+// vuelta a la ronda. Sin red: usa la red y la matriz empaquetadas.
+
 import { describe, expect, it } from "vitest";
-import { distancia, simplificarHasta, trazado, type Punto } from "../src/mundo/geo";
-import { iniciarRondas, proximaAlarma, type EventoMundo } from "../src/mundo/eventos";
-import { posicion, posiciones } from "../src/mundo/posiciones";
-import { rondasDemo, VELOCIDAD_KMH } from "../src/mundo/rondas";
+import { armarMoviles, EPOCA_MUNDO, FLOTA, unidadDeMovil } from "../src/mundo/flota";
+import { armarRonda, asentar, asignarMision, liberar, posicionMovil, proximoCambio, type Movil } from "../src/mundo/rondas";
+import { centralActiva } from "../src/config";
+import { grafoEmpaquetado } from "../src/tactico";
+import { distanciaALinea, distanciaM } from "../../shared/tactico/geo";
 
-const rondas = rondasDemo();
-const lc = rondas.find((r) => r.unidad === "lc-m12")!;
-const T0 = "2026-12-06T21:00:00-03:00";
-const masSegundos = (iso: string, s: number) => new Date(Date.parse(iso) + s * 1000).toISOString();
+const grafo = grafoEmpaquetado();
+const T = Date.parse("2026-12-06T21:04:00-03:00");
+const MIN = 60_000;
+const KENNEDY_MANQUEHUE = { lat: -33.39793, lon: -70.57118 };
 
-describe("rondas de la demo", () => {
-  it("tiene 4 o 5 municipales y 2 de Carabineros por comuna, con bucle cerrado y simulado", () => {
-    for (const comuna of ["13114", "13132"]) {
-      const de = rondas.filter((r) => r.comuna === comuna);
-      const muni = de.filter((r) => r.fuerza === "seguridad_municipal").length;
-      expect(muni).toBeGreaterThanOrEqual(4);
-      expect(muni).toBeLessThanOrEqual(5);
-      expect(de.filter((r) => r.fuerza === "carabineros")).toHaveLength(2);
+const movil = (id: string): Movil => {
+  const s = FLOTA.find((x) => x.unidad_id === id)!;
+  return armarMoviles(grafo, s.central).find((m) => m.unidad_id === id)!;
+};
+const coord = (p: { lon: number; lat: number }) => [p.lon, p.lat];
+
+describe("flota", () => {
+  it("tiene al menos dos móviles por central de la etapa y dos de Carabineros", () => {
+    for (const c of ["municipal-13114", "municipal-13132", "municipal-13115", "municipal-13123", "carabineros"]) {
+      expect(armarMoviles(grafo, c).length).toBeGreaterThanOrEqual(2);
     }
-    for (const r of rondas) {
-      expect(r.esquinas.length).toBeGreaterThanOrEqual(4);
-      expect(r.esquinas.length).toBeLessThanOrEqual(6);
-      expect(r.velocidad_kmh).toBe(VELOCIDAD_KMH[r.tipo]);
-      expect(r.fuente).toMatch(/Simulado/);
-      expect(r.trazado.puntos.length).toBeLessThanOrEqual(201);
-      const p = r.trazado.puntos;
-      expect(p[0]).toEqual(p[p.length - 1]);
-      expect(r.trazado.largo_m).toBeGreaterThan(1000);
+  });
+
+  it("todos los sectores usan nodos de la red y arman una ronda con largo", () => {
+    for (const s of FLOTA) {
+      const r = armarRonda(grafo, s.puntos);
+      expect(r.largo_m).toBeGreaterThan(500);
+      expect(r.geometria.length).toBeGreaterThan(2);
     }
+  });
+
+  it("las unidades son simuladas, de su central y con comuna", () => {
+    for (const s of FLOTA) {
+      const u = unidadDeMovil(movil(s.unidad_id), T)!;
+      expect(u.simulada).toBe(true);
+      expect(u.central).toBe(s.central);
+      expect(u.estado).toBe("disponible");
+      expect(u.comuna).not.toBeNull();
+      if (s.central.startsWith("municipal-")) expect(centralActiva(s.central)).toBe(true);
+    }
+  });
+
+  it("dos unidades del mismo sector no parten juntas", () => {
+    const [a, b] = armarMoviles(grafo, "municipal-13114");
+    expect(a.desfase_m).not.toBe(b.desfase_m);
   });
 });
 
-describe("posicion", () => {
-  it("a t0 está en el primer punto", () => {
-    const p = posicion(lc.trazado, T0, 25, T0);
-    expect([p.lon, p.lat]).toEqual(lc.trazado.puntos[0]);
-    expect(p.avance_m).toBe(0);
-  });
-
-  it("al completar el bucle (largo / velocidad) vuelve al inicio", () => {
-    const vuelta_s = lc.trazado.largo_m / ((25 * 1000) / 3600);
-    const p = posicion(lc.trazado, T0, 25, masSegundos(T0, vuelta_s));
-    expect(distancia([p.lon, p.lat], lc.trazado.puntos[0])).toBeLessThan(1);
-  });
-
-  it("avanza lo esperado y es determinística", () => {
-    const hora = masSegundos(T0, 60);
-    const a = posicion(lc.trazado, T0, 25, hora);
-    const b = posicion(lc.trazado, T0, 25, hora);
+describe("ronda", () => {
+  it("misma hora, misma posición; aunque se vuelva a armar", () => {
+    const a = posicionMovil(movil("lc-r1"), T);
+    const b = posicionMovil(movil("lc-r1"), T);
     expect(a).toEqual(b);
-    expect(a.avance_m).toBeCloseTo(416.7, 0);
-    expect(a.rumbo).toBeGreaterThanOrEqual(0);
-    expect(a.rumbo).toBeLessThan(360);
+  });
+
+  it("se mueve por la calle a la velocidad de ronda", () => {
+    const m = movil("vi-r1");
+    const p0 = posicionMovil(m, T);
+    const p1 = posicionMovil(m, T + MIN);
+    const d = distanciaM(coord(p0), coord(p1));
+    // 25 km/h son ~417 m por minuto; en línea recta puede ser menos por las curvas.
+    expect(d).toBeGreaterThan(50);
+    expect(d).toBeLessThanOrEqual(420);
+    expect(distanciaALinea(m.ronda.geometria, coord(p1))).toBeLessThan(5);
+  });
+
+  it("es cíclica: una vuelta entera la deja en el mismo punto", () => {
+    const m = movil("pr-r1");
+    const vuelta = (m.ronda.largo_m / (m.velocidad_kmh / 3.6)) * 1000;
+    const a = posicionMovil(m, EPOCA_MUNDO + 5 * MIN);
+    const b = posicionMovil(m, EPOCA_MUNDO + 5 * MIN + vuelta);
+    expect(distanciaM(coord(a), coord(b))).toBeLessThan(2);
   });
 });
 
-describe("posiciones con eventos", () => {
-  const destino: Punto = [-70.5727, -33.3988];
-  const desde = posiciones([lc], iniciarRondas(["lc-m12"], T0), masSegundos(T0, 120))[0];
-  const ruta = trazado([[desde.lon, desde.lat], destino]);
-  const hDespacho = masSegundos(T0, 120);
-  const hLlegada = masSegundos(T0, 300);
-  const eventos: EventoMundo[] = [
-    ...iniciarRondas(["lc-m12"], T0),
-    { tipo: "crimen", id: "cr-1", hora: masSegundos(T0, 100), lat: destino[1], lon: destino[0] },
-    { tipo: "decision", unidad: "lc-m12", crimen_id: "cr-1", resultado: "confirmada", hora: masSegundos(T0, 110) },
-    { tipo: "despacho", id: "de-1", unidad: "lc-m12", crimen_id: "cr-1", hora: hDespacho, destino: { lat: destino[1], lon: destino[0] }, trazado: ruta, llegada: hLlegada },
-  ];
+describe("misión", () => {
+  const m = movil("lc-r1");
+  const conMision = asignarMision(grafo, m, T, { destino: KENNEDY_MANQUEHUE, incidente_id: "INC-1", propuesta_id: "P-1" });
+  const mi = conMision.mision!;
 
-  it("sin inicio de ronda queda fuera de servicio", () => {
-    expect(posiciones([lc], [], T0)[0].estado).toBe("fuera_de_servicio");
+  it("antes de la confirmación no cambia nada", () => {
+    expect(posicionMovil(conMision, T - MIN)).toEqual(posicionMovil(m, T - MIN));
   });
 
-  it("decisión confirmada marca asignada", () => {
-    expect(posiciones([lc], eventos, masSegundos(T0, 115))[0].estado).toBe("asignada");
+  it("sale desde donde estaba y va por calles al destino", () => {
+    const aqui = posicionMovil(m, T);
+    expect(distanciaM(mi.ida.geometria[0], coord(aqui))).toBeLessThan(150);
+    expect(distanciaM(mi.ida.geometria[mi.ida.geometria.length - 1], coord(KENNEDY_MANQUEHUE))).toBeLessThan(5);
+    expect(mi.ida.hasta_ms).toBeGreaterThan(T);
+    const medio = posicionMovil(conMision, (T + mi.ida.hasta_ms) / 2);
+    expect(medio.fase).toBe("ida");
+    expect(medio.incidente_id).toBe("INC-1");
+    expect(distanciaALinea(mi.ida.geometria, coord(medio))).toBeLessThan(5);
+    expect(unidadDeMovil(conMision, (T + mi.ida.hasta_ms) / 2)!.estado).toBe("en_ruta");
   });
 
-  it("despachada va por el trazado y llega a la hora de llegada", () => {
-    const medio = posiciones([lc], eventos, masSegundos(T0, 210))[0];
-    expect(medio.estado).toBe("en_ruta");
-    const mitad = distancia(ruta.puntos[0], [medio.lon, medio.lat]);
-    expect(mitad).toBeCloseTo(ruta.largo_m / 2, -1);
-
-    const llego = posiciones([lc], eventos, hLlegada)[0];
-    expect(llego.estado).toBe("ocupada");
-    expect(distancia([llego.lon, llego.lat], destino)).toBeLessThan(1);
-    const despues = posiciones([lc], eventos, masSegundos(T0, 900))[0];
-    expect([despues.lon, despues.lat]).toEqual([llego.lon, llego.lat]);
+  it("atiende en el destino y queda ocupada", () => {
+    const t = mi.ida.hasta_ms + MIN;
+    const p = posicionMovil(conMision, t);
+    expect(p.fase).toBe("atencion");
+    expect(distanciaM(coord(p), coord(KENNEDY_MANQUEHUE))).toBeLessThan(5);
+    expect(unidadDeMovil(conMision, t)!.estado).toBe("ocupada");
   });
 
-  it("volver a ronda la reincorpora desde el punto más cercano del bucle", () => {
-    const hVolver = masSegundos(T0, 600);
-    const con = [...eventos, { tipo: "volver", unidad: "lc-m12", hora: hVolver } as const];
-    const u = posiciones([lc], con, hVolver)[0];
-    expect(u.estado).toBe("disponible");
-    expect(distancia([u.lon, u.lat], destino)).toBeLessThan(150);
-    const luego = posiciones([lc], con, masSegundos(hVolver, 60))[0];
-    expect(distancia([u.lon, u.lat], [luego.lon, luego.lat])).toBeGreaterThan(50);
+  it("vuelve al inicio de su ronda y la retoma", () => {
+    const p = posicionMovil(conMision, mi.vuelta.hasta_ms);
+    expect(p.fase).toBe("ronda");
+    expect(distanciaM(coord(p), m.ronda.geometria[0])).toBeLessThan(5);
+    const despues = asentar(conMision, mi.vuelta.hasta_ms + MIN);
+    expect(despues.mision).toBeNull();
+    expect(posicionMovil(despues, mi.vuelta.hasta_ms + 2 * MIN)).toEqual(posicionMovil(conMision, mi.vuelta.hasta_ms + 2 * MIN));
   });
 
-  it("proximaAlarma da la llegada pendiente y null cuando ya llegó", () => {
-    expect(proximaAlarma(eventos.slice(0, 3), hDespacho)).toBeNull();
-    expect(proximaAlarma(eventos, hDespacho)).toBe(hLlegada);
-    expect(proximaAlarma(eventos, masSegundos(T0, 400))).toBe(hLlegada);
-    const conLlegada: EventoMundo[] = [...eventos, { tipo: "llegada", unidad: "lc-m12", despacho_id: "de-1", hora: hLlegada }];
-    expect(proximaAlarma(conLlegada, hLlegada)).toBeNull();
-    // Un despacho registrado después de `ahora` no cuenta todavía.
-    expect(proximaAlarma(eventos, masSegundos(T0, 115))).toBeNull();
+  it("avisa cada cambio de fase en orden", () => {
+    const horas: number[] = [];
+    let t = T;
+    for (let h = proximoCambio(conMision, t); h !== null; h = proximoCambio(conMision, t)) {
+      horas.push(h);
+      t = h;
+    }
+    expect(horas).toEqual([mi.ida.hasta_ms, mi.atiende_hasta_ms, mi.vuelta.hasta_ms]);
+    expect(proximoCambio(m, T)).toBeNull();
   });
-});
 
-describe("simplificar", () => {
-  it("respeta el máximo de puntos", () => {
-    const linea: Punto[] = Array.from({ length: 1000 }, (_, i) => [-70.57 + i * 1e-4, -33.4 + Math.sin(i / 5) * 1e-3]);
-    expect(simplificarHasta(linea, 15, 200).length).toBeLessThanOrEqual(200);
+  it("el operador puede liberarla antes: vuelve desde donde está", () => {
+    const t = (T + mi.ida.hasta_ms) / 2;
+    const aqui = posicionMovil(conMision, t);
+    const libre = liberar(grafo, conMision, t);
+    const p = posicionMovil(libre, t + 1000);
+    expect(p.fase).toBe("vuelta");
+    expect(distanciaM(coord(p), coord(aqui))).toBeLessThan(50);
+    expect(distanciaM(libre.mision!.vuelta.geometria.at(-1)!, m.ronda.geometria[0])).toBeLessThan(5);
+  });
+
+  it("una nueva misión reemplaza a la anterior desde la posición actual", () => {
+    const t = mi.ida.hasta_ms + MIN;
+    const otra = asignarMision(grafo, conMision, t, { destino: { lat: -33.4182, lon: -70.6015 }, incidente_id: "INC-2" });
+    expect(distanciaM(otra.mision!.ida.geometria[0], coord(KENNEDY_MANQUEHUE))).toBeLessThan(150);
+    expect(posicionMovil(otra, t + 1000).incidente_id).toBe("INC-2");
   });
 });

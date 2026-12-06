@@ -163,7 +163,9 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `GET /api/incidentes/:id?central=X&t=ISO` | Expediente para esa audiencia. Con `t`, rebobinado a esa hora |
 | `GET /api/incidentes/:id/eventos?desde=N&central=X` | Eventos con `seq > N` visibles para esa central |
 | `GET /api/centrales/:id/bandeja` | Propuestas pendientes de la central |
-| `GET /api/centrales/:id/unidades` | Unidades de la central con su GPS |
+| `GET /api/centrales/:id/unidades` | Unidades de la central con su GPS, más sus móviles en ronda a la hora actual |
+| `POST /api/centrales/:id/moviles/:uid/despacho` | `{ lat, lon, operador, incidente_id? }`: orden del operador. El móvil sale de su ronda por calles, atiende y vuelve. 404 si no es un móvil de esa central |
+| `POST /api/centrales/:id/moviles/:uid/liberar` | `{ operador }`: vuelve a su ronda desde donde está |
 | `GET /api/centrales/:id/llamada` | Llamada en curso o la última (copiloto) |
 | `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado, operador, cambio?, t? }` → `Decision`. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
 | `GET /api/replay` | Estado del replay: último evento inyectado y el siguiente |
@@ -189,6 +191,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/agentes/especialista.ts`, `src/especialistas/**` | Especialistas (LLM con salida JSON y reglas de respaldo) |
 | `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con hack-mcp (rutas, zona, intercepción, D19, D20, D26) |
 | `src/agentes/central.ts`, `src/copiloto/**` | Central y copiloto de voz |
+| `src/mundo/**` | Mundo vivo: flota simulada en ronda por su sector y misiones (#37) |
 | `src/agentes/replay.ts`, `src/replay/**`, `data/escenarios/**`, `data/cache/**`, `scripts/grabar-cache.ts` | Replay y caché empaquetada |
 | `migrations/**` | Tablas propias en D1 |
 | `scripts/e2e.ts` | Prueba de punta a punta |
@@ -203,6 +206,23 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 - Aprobaciones: cada propuesta espera su propio evento de Workflow,
   `eventoAprobacion(propuesta.id)`, que manda `IncidenteAgent.decidir()`. Un plan nuevo
   reemplaza al anterior: sus propuestas pendientes vencen (`aprobacion.vencida`).
+
+## Mundo vivo (#37)
+
+Cada central tiene móviles simulados siempre en ronda por su sector (D27): dos por central
+municipal de la etapa y dos de Carabineros (`src/mundo/flota.ts`). Ningún proceso los mueve:
+la posición es una función de la hora (ronda cerrada sobre la red troncal, 25 km/h, todas
+parten en `EPOCA_MUNDO` con un desfase estable por unidad). Misma hora, misma posición.
+
+En el storage del CentralAgent quedan solo los eventos: la misión confirmada (ida por calles,
+10 min atendiendo, vuelta al inicio de la ronda) y la liberación anticipada. Una alarma
+(`this.schedule`) en cada cambio de fase avisa la unidad al orquestador y a sus incidentes.
+Un móvil sale de la ronda solo con la confirmación del operador: al confirmar una propuesta
+`unidad.despachar` o `ruta.cortar` sobre él, o con la ruta de despacho, que exige `operador`.
+
+Los sectores están fijos en `FLOTA` hasta que exista el plan de despliegue por turno (#30).
+Los móviles corren también en modo replay: sus IDs (`lc-r1`, `cb-r2`…) no chocan con los de
+los escenarios, pero su posición sigue la hora real, no la simulada.
 
 ## Límites conocidos
 
