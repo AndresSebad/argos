@@ -13,8 +13,9 @@ const LUGAR = params.get("lugar") ?? undefined;
 const PANEL = params.get("panel");
 const REPLAY = PANEL === "caso" || PANEL === "replay";
 const CIUDAD = PANEL === "ciudad" || (PANEL === "incidentes" && LUGAR == null);
+const PATRULLAS = PANEL === "patrullas" || PANEL === "mundo";
 const EN_VIVO = LUGAR != null;
-const TOOL = REPLAY ? "replay_incidente" : CIUDAD ? "ver_ciudad" : EN_VIVO ? "mostrar_incidentes" : "mostrar_mapa";
+const TOOL = REPLAY ? "replay_incidente" : CIUDAD ? "ver_ciudad" : EN_VIVO ? "mostrar_incidentes" : PATRULLAS ? "patrullas" : "mostrar_mapa";
 const HASTA = params.get("hasta") ?? undefined;
 let id = 0;
 
@@ -41,14 +42,17 @@ async function rpc(method: string, p?: unknown): Promise<any> {
   return json.result;
 }
 
-const argumentos = REPLAY ? (HASTA ? { hasta: HASTA } : {}) : CIUDAD ? {} : EN_VIVO ? { lugar: LUGAR } : DELITO ? { delito: DELITO } : {};
+const CENTRAL = params.get("central") ?? undefined;
+const argumentos = REPLAY ? (HASTA ? { hasta: HASTA } : {}) : CIUDAD ? {} : EN_VIVO ? { lugar: LUGAR } : PATRULLAS ? (CENTRAL ? { central: CENTRAL } : {}) : DELITO ? { delito: DELITO } : {};
 const pedido = REPLAY
   ? "¿cómo va el caso?"
   : CIUDAD
     ? "¿cómo está la ciudad ahora?"
-    : LUGAR
-      ? `¿qué delitos hay en ${LUGAR}?`
-      : "¿cómo están las comunas? muéstramelo";
+    : PATRULLAS
+      ? "¿dónde están las patrullas?"
+      : LUGAR
+        ? `¿qué delitos hay en ${LUGAR}?`
+        : "¿cómo están las comunas? muéstramelo";
 document.getElementById("pedido")!.textContent =
   `Usuario: ${pedido} → tools/call ${TOOL} ${JSON.stringify(argumentos)}`;
 

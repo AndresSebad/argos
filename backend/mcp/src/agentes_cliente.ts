@@ -365,6 +365,33 @@ export class ClienteAgentes {
     );
   }
 
+  /** GET /api/centrales/:id/unidades → Unidad[] (GPS a la hora actual). */
+  unidadesDe(central: CentralId): Promise<Unidad[]> {
+    return this.pedir("GET", `/api/centrales/${encodeURIComponent(central)}/unidades`);
+  }
+
+  /** POST /api/centrales/:id/moviles/:uid/despacho → Unidad (mundo vivo). */
+  despacharMovil(
+    central: CentralId,
+    unidad: string,
+    datos: { lat: number; lon: number; operador: string; incidente_id?: string | null },
+  ): Promise<Unidad> {
+    return this.pedir(
+      "POST",
+      `/api/centrales/${encodeURIComponent(central)}/moviles/${encodeURIComponent(unidad)}/despacho`,
+      datos,
+    );
+  }
+
+  /** POST /api/centrales/:id/moviles/:uid/liberar → Unidad: vuelve a su ronda. */
+  liberarMovil(central: CentralId, unidad: string, operador: string): Promise<Unidad> {
+    return this.pedir(
+      "POST",
+      `/api/centrales/${encodeURIComponent(central)}/moviles/${encodeURIComponent(unidad)}/liberar`,
+      { operador },
+    );
+  }
+
   /** POST /api/replay/iniciar → EstadoReplay. Deja el caso en su hora de inicio. */
   iniciarReplay(escenario: string): Promise<EstadoReplay> {
     return this.pedir("POST", "/api/replay/iniciar", { escenario });
