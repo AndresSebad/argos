@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Host de prueba MCP Apps</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f0efe9; color: #191919; }
+      body.oscuro { background: #0f0f0f; color: #eee; }
+      .chat { max-width: 760px; margin: 0 auto; display: grid; gap: 10px; }
+      .burbuja { background: #fff; border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+      body.oscuro .burbuja { background: #1d1d1d; }
+      iframe { width: 100%; border: 1px solid #d6d3cd; border-radius: 12px; background: transparent; height: 600px; }
+      .registro { font: 12px ui-monospace, monospace; white-space: pre-wrap; opacity: .8; max-height: 160px; overflow: auto; }
+      .barra { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="chat">
+      <div class="barra">
+        <strong>Host de prueba (no es Claude ni ChatGPT)</strong>
+        <button id="tema" type="button">Tema oscuro</button>
+      </div>
+      <div class="burbuja" id="pedido">…</div>
+      <iframe id="vista" sandbox="allow-scripts" title="Panel Ley STOP"></iframe>
+      <div class="burbuja registro" id="registro"></div>
+    </div>
+    <script type="module" src="./host.ts"></script>
+  </body>
+</html>

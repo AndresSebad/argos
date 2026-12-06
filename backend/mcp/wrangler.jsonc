@@ -1,0 +1,49 @@
+// Servidor MCP de datos Ley STOP. Lo sirve hack-web en /mcp (service binding).
+// hack-mcp y hack-mcp-preview viven en la cuenta de Cloudflare del equipo (la de hack-web).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hack-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-04",
+  "compatibility_flags": ["nodejs_compat"],
+  // URL pública propia (hack-mcp.<subdominio>.workers.dev) para conectarlo en Claude y
+  // ChatGPT: hack-web está detrás de Cloudflare Access y esos clientes no pasan el login.
+  "workers_dev": true,
+  "preview_urls": false,
+  // El panel (MCP App) se compila a un solo HTML y se importa como texto.
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "leystop",
+      "database_id": "8a9d0fbf-aa79-4281-8a3d-84f76e8dd86f"
+    }
+  ],
+  "observability": { "enabled": true },
+  "env": {
+    // Copia de prueba con URL pública en workers.dev, separada del despliegue del equipo.
+    // Se despliega con CLOUDFLARE_ACCOUNT_ID de la cuenta donde está su D1 (ver README).
+    "demo": {
+      "name": "hack-mcp-demo",
+      "workers_dev": true,
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "leystop-demo",
+          "database_id": "e4b2014f-6805-46cf-bc90-20d0c59499aa"
+        }
+      ]
+    },
+    "preview": {
+      "name": "hack-mcp-preview",
+      "workers_dev": false,
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "leystop-preview",
+          "database_id": "5fb01644-2d04-4e21-8a40-938650e596bd"
+        }
+      ]
+    }
+  }
+}

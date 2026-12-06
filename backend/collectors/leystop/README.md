@@ -19,7 +19,11 @@ uv run leystop backfill --niveles COMUNA   # histórico de todas las comunas (~7
 uv run leystop backfill            # todo el histórico, todos los niveles (~87 mil)
 uv run leystop update              # semanas nuevas; para el cron semanal
 uv run leystop build-db            # arma data/leystop.sqlite desde los JSON crudos
+uv run leystop export-d1           # escribe data/leystop_d1.sql para la D1 del MCP
 ```
+
+El `.sql` de `export-d1` lo carga el servidor MCP (`backend/mcp`, ver su README). Lleva solo
+comunas y conteos semanales, en tablas simples para un agente.
 
 Opciones útiles:
 

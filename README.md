@@ -40,6 +40,7 @@ Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagram
 │   ├── worker.ts               # entrada en Cloudflare: reparte /api/* y Next
 │   └── wrangler.jsonc
 ├── backend/collectors/leystop/ # recolector de datos Ley STOP (ver su README)
+├── backend/mcp/                # servidor MCP + panel (MCP App) sobre D1 (ver su README)
 ├── backend/orchestrator/       # API (FastAPI)
 │   ├── src/app/                # código de la API
 │   ├── src/worker.py           # entrada del Python Worker
