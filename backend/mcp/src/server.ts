@@ -16,15 +16,18 @@ import {
   type Semana,
   variacion,
 } from "./datos";
-import { dañoEsperado, planDespliegue } from "./prevencion";
 import {
-  asignarRecursos,
-  asignarSector,
-  unidadesPorTurno,
-  TIPOS_RECURSO,
-  type TipoRecurso,
-  type Fuerza,
-} from "./recursos";
+  dañoEsperado,
+  planDe,
+  zonasDeComunas,
+  zonasDeSectores,
+  type Plan,
+  type SectorEntrada,
+  type Zona,
+} from "./prevencion";
+import { TIPOS_RECURSO, unidadesPorTurno, type Fuerza, type TipoRecurso } from "./recursos";
+import { armarAlertas, proponer, resolverLugar, SUPUESTOS_NOTA } from "./durante";
+import { CENTRALES, CORREDORES, ESCENARIO, EVENTOS, LUGARES, UNIDADES } from "./escenario";
 import { FUENTE_SIMULADA, incidentesSimulados } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
 
@@ -81,7 +84,16 @@ const INSTRUCCIONES = `Datos semanales de seguridad por comuna de Chile, de Ley 
   mostrar_incidentes con \`lugar\`: centra el mapa en vivo ahí. Hoy esos incidentes son una DEMO
   simulada (no reales): dilo explícitamente. Para cifras reales del lugar, ubicar_lugar da su
   comuna con datos de Ley STOP (comuna completa, no la calle).
-- hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Ley STOP.`;
+- hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Ley STOP.
+- Prevención (dano_esperado, plan_despliegue, plan_recursos): la gravedad es una escala
+  provisional de 4 niveles (10/6/3/1) y la cobertura es un modelo con rendimientos decrecientes.
+  Presenta los resultados como propuesta para que la persona decida, nunca como orden.
+- Si la persona tiene datos de sus sectores (casos por delito), pásalos en "sectores": Ley STOP
+  no tiene datos bajo el nivel de comuna.
+- Durante un incidente (replay_incidente, proponer_respuesta, enviar_alerta): tú extraes los
+  datos del texto de la llamada o del mensaje; proponer_respuesta calcula ruta, cruce de comuna y
+  quién hace qué. Muestra la propuesta y espera que el operador la confirme. Nunca llames a
+  enviar_alerta sin que el operador lo haya aprobado en este chat. El escenario es simulado.`;
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -141,6 +153,89 @@ const lugarSchema = z
     'Lugar en la Región Metropolitana: esquina ("Dublé Almeyda con Pedro de Valdivia"), calle, ' +
       'dirección ("Irarrázaval 3000"), barrio ("Plaza Ñuñoa") o coordenadas "lng,lat". Tildes opcionales.',
   );
+
+
+const GRAVEDAD_NOTA =
+  "Escala provisional del equipo (D11 abierta): crítico 10 (homicidios, delitos sexuales), " +
+  "alto 6 (violencia, armas, sorpresa, VIF, lesiones graves), medio 3 (hurtos, robos con " +
+  "fuerza, drogas, etc.), bajo 1 (daños, incivilidades, desórdenes).";
+const MODELO_NOTA =
+  "Cobertura = daño × (1 − e^(−personas/escala)): rendimientos decrecientes. El reparto actual " +
+  "es proporcional a los casos; nuestro plan maximiza el daño cubierto. Qué optimizar sigue " +
+  "abierto (D6, D12); el modelo es un supuesto, no una medición.";
+
+function redondear(x: number, decimales: number): number {
+  const f = 10 ** decimales;
+  return Math.round(x * f) / f;
+}
+
+interface ArgsPlan {
+  comunas?: string[];
+  sectores?: { nombre: string; delitos: { delito: string; casos: number }[] }[];
+  personas?: number;
+  escala?: number;
+  ultimas?: number;
+}
+
+const planSchema = {
+  comunas: comunasSchema.optional(),
+  sectores: z
+    .array(
+      z.object({
+        nombre: z.string().min(1).describe('Nombre del sector, por ejemplo "Cuadrante 3".'),
+        delitos: z
+          .array(
+            z.object({
+              delito: z.string().min(1).describe('Categoría Ley STOP, completa o una parte ("sorpresa").'),
+              casos: z.number().int().min(0),
+            }),
+          )
+          .min(1),
+      }),
+    )
+    .min(2)
+    .max(30)
+    .optional()
+    .describe(
+      "Sectores de una comuna con sus casos por delito (los entrega la persona). " +
+        'Si vienen, se usan en vez de "comunas".',
+    ),
+  personas: z
+    .number()
+    .int()
+    .min(1)
+    .max(2000)
+    .optional()
+    .describe("Personas disponibles en el turno (default 120)."),
+  escala: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "Personas con las que una zona queda cubierta al 63 % (default: personas / zonas). " +
+        "Menor = cada persona rinde más.",
+    ),
+  ultimas: ultimasSchema,
+};
+
+function resumenPlan(plan: Plan) {
+  return {
+    personas: plan.personas,
+    escala: redondear(plan.escala, 2),
+    cobertura_actual: redondear(plan.cobertura_actual, 3),
+    cobertura_nuestro: redondear(plan.cobertura_nuestro, 3),
+    zonas: plan.zonas.map((z) => ({
+      zona: z.zona.nombre,
+      id: z.zona.id,
+      casos: z.zona.casos,
+      daño: redondear(z.zona.daño, 1),
+      reparto_actual: z.reparto_actual,
+      nuestro_plan: z.nuestro_plan,
+      cobertura_actual: redondear(z.cobertura_actual, 3),
+      cobertura_nuestro: redondear(z.cobertura_nuestro, 3),
+    })),
+  };
+}
 
 /** Series de varias comunas (las usa serie_semanal). */
 async function series(
@@ -402,12 +497,13 @@ export function crearServidor(env: Env): McpServer {
   );
 
   server.registerTool(
-    "daño_esperado",
+    "dano_esperado",
     {
       title: "Daño esperado por comuna",
       description:
-        "Calcula el daño esperado de una comuna: casos ponderados por gravedad (4 niveles) y recencia " +
-        "(media vida 2 semanas). Devuelve el total y el desglose por delito.",
+        "Calcula el daño esperado de una comuna con Ley STOP: casos ponderados por gravedad " +
+        "(escala provisional de 4 niveles: 10/6/3/1) y por recencia (media vida de 2 semanas). " +
+        "Devuelve el total y el desglose por delito. No incluye lo que no se denuncia.",
       inputSchema: {
         comuna: z.string().min(1).describe("Nombre o id de la comuna."),
         ultimas: ultimasSchema,
@@ -423,17 +519,45 @@ export function crearServidor(env: Env): McpServer {
         region: daño.region,
         semanas: daño.semanas,
         casos: daño.casos,
-        daño: Math.round(daño.daño * 10) / 10,
+        daño: redondear(daño.daño, 1),
         por_delito: daño.por_delito.map((f) => ({
           delito: f.delito,
           casos: f.casos,
           gravedad: f.gravedad,
-          puntos: Math.round(f.puntos * 10) / 10,
+          puntos: redondear(f.puntos, 1),
         })),
+        gravedad: GRAVEDAD_NOTA,
         fuente: FUENTE,
       };
     }),
   );
+
+  /** Zonas a cubrir: sectores del usuario si los entrega; si no, comunas con Ley STOP. */
+  async function zonasDe(args: ArgsPlan): Promise<{ zonas: Zona[]; fuente: unknown; nivel: string }> {
+    if (args.sectores?.length) {
+      const sectores: SectorEntrada[] = [];
+      for (const s of args.sectores) {
+        const delitos = [];
+        for (const d of s.delitos) delitos.push({ delito: await datos.resolverDelito(d.delito), casos: d.casos });
+        sectores.push({ nombre: s.nombre, delitos });
+      }
+      return {
+        zonas: zonasDeSectores(sectores),
+        nivel: "sector",
+        fuente: {
+          nombre: "Datos de sectores entregados por el usuario",
+          nota: "Casos por delito que entregó la persona; el período es el que ella indicó. No se guardan.",
+        },
+      };
+    }
+    if (!args.comunas?.length) {
+      throw new DatoNoEncontrado(
+        'Indica "comunas" (datos Ley STOP por comuna) o "sectores" (casos por delito de cada sector).',
+      );
+    }
+    const comunas = await Promise.all(args.comunas.map((c) => datos.resolverComuna(c)));
+    return { zonas: await zonasDeComunas(datos, comunas, args.ultimas ?? 12), nivel: "comuna", fuente: FUENTE };
+  }
 
   server.registerTool(
     "ubicar_lugar",
@@ -472,44 +596,20 @@ export function crearServidor(env: Env): McpServer {
     {
       title: "Plan de despliegue",
       description:
-        "Asigna N personas a comunas según el daño esperado (gravedad × frecuencia × recencia), " +
-        "comparado con el reparto actual (por cantidad de casos). Devuelve el plan, el reparto actual " +
-        "y la cobertura de ambos.",
-      inputSchema: {
-        comunas: comunasSchema,
-        personas: z
-          .number()
-          .int()
-          .min(1)
-          .max(500)
-          .optional()
-          .describe("Personas disponibles en el turno (default 120)."),
-        ultimas: ultimasSchema,
-      },
+        "Propone cómo repartir las personas de un turno entre zonas para cubrir el mayor daño " +
+        "esperado, y lo compara con el reparto actual (proporcional a la cantidad de casos). " +
+        'Zonas: los sectores de una comuna si la persona entrega sus casos por delito ("sectores"), ' +
+        'o comunas con datos de Ley STOP ("comunas"), útil para una vista entre comunas o para ' +
+        "Carabineros. Devuelve personas por zona y la cobertura del daño esperado de cada reparto. " +
+        "Es una propuesta: no despacha a nadie.",
+      inputSchema: planSchema,
       annotations: SOLO_LECTURA,
     },
-    seguro(async (args: { comunas: string[]; personas?: number; ultimas?: number }) => {
+    seguro(async (args: ArgsPlan) => {
       const personas = args.personas ?? 120;
-      const comunas = await Promise.all(args.comunas.map((c) => datos.resolverComuna(c)));
-      const plan = await planDespliegue(datos, comunas, personas, args.ultimas ?? 12);
-      return {
-        personas,
-        ultimas: args.ultimas ?? 12,
-        comunas: plan.map((c) => ({
-          comuna: c.comuna,
-          comuna_id: c.comuna_id,
-          region: c.region,
-          casos: c.casos,
-          daño: Math.round(c.daño * 10) / 10,
-          reparto_actual: c.reparto_actual,
-          nuestro_plan: c.nuestro_plan,
-          cobertura_actual: Math.round(c.cobertura_actual * 1000) / 1000,
-          cobertura_nuestro: Math.round(c.cobertura_nuestro * 1000) / 1000,
-        })),
-        total_casos: plan.reduce((s, c) => s + c.casos, 0),
-        total_daño: Math.round(plan.reduce((s, c) => s + c.daño, 0) * 10) / 10,
-        fuente: FUENTE,
-      };
+      const { zonas, fuente, nivel } = await zonasDe(args);
+      const plan = planDe(zonas, personas, args.escala);
+      return { nivel, ...resumenPlan(plan), gravedad: GRAVEDAD_NOTA, modelo: MODELO_NOTA, fuente };
     }),
   );
 
@@ -518,11 +618,12 @@ export function crearServidor(env: Env): McpServer {
     {
       title: "Plan de recursos",
       description:
-        "Asigna N personas a comunas según el daño esperado, en unidades concretas " +
-        "(camioneta, motocicleta, bicicleta, trimoto o patrulla). Devuelve las unidades por " +
-        "comuna y la distribución dentro de la comuna (sectores simulados).",
+        "Igual que plan_despliegue, pero en unidades completas de un tipo (camioneta, " +
+        "motocicleta, bicicleta, trimoto o patrulla): arma las unidades con las personas del " +
+        "turno y propone cuántas van a cada zona. Las personas que no completan una unidad se " +
+        "informan aparte. Es una propuesta: no despacha a nadie.",
       inputSchema: {
-        comunas: comunasSchema,
+        ...planSchema,
         tipo: z
           .enum(["camioneta", "motocicleta", "bicicleta", "trimoto", "patrulla"])
           .optional()
@@ -531,53 +632,186 @@ export function crearServidor(env: Env): McpServer {
           .enum(["seguridad-ciudadana", "carabineros"])
           .optional()
           .describe("Fuerza (default: seguridad-ciudadana)."),
-        personas: z
-          .number()
-          .int()
-          .min(1)
-          .max(500)
+      },
+      annotations: SOLO_LECTURA,
+    },
+    seguro(async (args: ArgsPlan & { tipo?: TipoRecurso; fuerza?: Fuerza }) => {
+      const personas = args.personas ?? 120;
+      const tipo = args.tipo ?? "camioneta";
+      const fuerza = args.fuerza ?? "seguridad-ciudadana";
+      const { crew, label, cobertura } = TIPOS_RECURSO[tipo];
+      const { unidades, sobran } = unidadesPorTurno(personas, tipo);
+      const { zonas, fuente, nivel } = await zonasDe(args);
+      // Se optimiza en unidades: la escala (si viene en personas) se pasa a unidades.
+      const plan = planDe(zonas, unidades, args.escala != null ? args.escala / crew : undefined);
+      const resumen = resumenPlan(plan);
+      return {
+        nivel,
+        tipo,
+        unidad: label,
+        fuerza,
+        crew,
+        alcance: cobertura,
+        personas,
+        unidades,
+        personas_sin_unidad: sobran,
+        cobertura_actual: resumen.cobertura_actual,
+        cobertura_nuestro: resumen.cobertura_nuestro,
+        zonas: resumen.zonas.map(({ reparto_actual, nuestro_plan, ...z }) => ({
+          ...z,
+          unidades_actual: reparto_actual,
+          unidades_nuestro: nuestro_plan,
+          personas_nuestro: nuestro_plan * crew,
+        })),
+        gravedad: GRAVEDAD_NOTA,
+        modelo: MODELO_NOTA,
+        fuente,
+      };
+    }),
+  );
+
+  // ---- Durante: incidente en vivo (escenario simulado, modo replay) ----
+
+  server.registerTool(
+    "replay_incidente",
+    {
+      title: "Replay del incidente",
+      description:
+        "Reproduce el escenario de demo (portonazo en Las Condes con huida hacia Vitacura) hasta " +
+        "una hora dada: eventos que llegaron (llamada transcrita, redes, cámaras), unidades de las " +
+        "tres fuerzas con su posición y las centrales. Úsala para avanzar la demo paso a paso. " +
+        "Todo es simulado; no son datos en vivo.",
+      inputSchema: {
+        hasta: z
+          .string()
+          .regex(/^\d{1,2}:\d{2}$/)
           .optional()
-          .describe("Personas disponibles en el turno (default 120)."),
-        ultimas: ultimasSchema,
+          .describe('Hora del replay, "HH:MM" (default: todo el escenario). Eventos: 21:04, 21:07, 21:09.'),
+      },
+      annotations: SOLO_LECTURA,
+    },
+    seguro(async (args: { hasta?: string }) => {
+      const minutosDe = (h: string) => {
+        const [hh, mm] = h.split(":").map(Number);
+        return hh * 60 + mm;
+      };
+      const eventos = EVENTOS.filter((e) => !args.hasta || minutosDe(e.hora) <= minutosDe(args.hasta));
+      const ultimo = [...eventos].reverse().find((e) => e.lugar);
+      const lugar = ultimo?.lugar ? LUGARES.find((l) => l.id === ultimo.lugar) : undefined;
+      return {
+        escenario: ESCENARIO.nombre,
+        hasta: args.hasta ?? EVENTOS[EVENTOS.length - 1].hora,
+        eventos: eventos.map((e) => ({
+          ...e,
+          lugar: e.lugar ? LUGARES.find((l) => l.id === e.lugar)?.nombre : undefined,
+        })),
+        ultima_posicion_conocida: lugar
+          ? { lugar: lugar.nombre, comuna: lugar.comuna, lat: lugar.lat, lon: lugar.lon, hora: ultimo!.hora }
+          : null,
+        pendientes: EVENTOS.length - eventos.length,
+        unidades: UNIDADES,
+        centrales: CENTRALES,
+        corredores: CORREDORES.map((c) => ({ id: c.id, nombre: c.nombre })),
+        fuente: ESCENARIO.fuente,
+      };
+    }),
+  );
+
+  server.registerTool(
+    "proponer_respuesta",
+    {
+      title: "Proponer respuesta a un incidente",
+      description:
+        "Recibe un incidente que TÚ extrajiste del texto (tipo, lugar, huida, vehículo, arma) y " +
+        "propone qué hacer: qué unidad sigue, si se avisa a Carabineros y quién corta la ruta, y " +
+        "si el vehículo va a cruzar a otra comuna, a qué central se traspasa y qué unidad lo " +
+        "espera. Calcula ruta probable y tiempos. Solo propone: no despacha ni avisa a nadie; " +
+        "para eso el operador debe confirmar y se usa enviar_alerta. No incluyas nombres, RUT ni " +
+        "patentes.",
+      inputSchema: {
+        tipo: z.string().min(1).describe('Qué pasó, en palabras simples ("portonazo", "robo a transeúnte").'),
+        categoria: z
+          .string()
+          .optional()
+          .describe('Categoría Ley STOP si la sabes, completa o una parte ("violencia e intimidación" para un portonazo).'),
+        lugar: z
+          .string()
+          .min(1)
+          .describe('Dónde ocurrió ("Kennedy con Manquehue"). Si no se reconoce, la tool devuelve los lugares conocidos.'),
+        huida: z
+          .string()
+          .optional()
+          .describe('Hacia dónde huye ("por Kennedy hacia el poniente"). Sin esto no hay ruta ni cruce.'),
+        vehiculo: z.string().optional().describe('Descripción del vehículo sin patente ("sedán gris").'),
+        personas: z.number().int().min(1).max(20).optional().describe("Cuántas personas participaron."),
+        arma: z.enum(["si", "no", "no_se_sabe"]).describe("¿Se vio un arma?"),
+        hora: z.string().regex(/^\d{1,2}:\d{2}$/).optional().describe('Hora del hecho, "HH:MM".'),
       },
       annotations: SOLO_LECTURA,
     },
     seguro(
       async (args: {
-        comunas: string[];
-        tipo?: TipoRecurso;
-        fuerza?: Fuerza;
+        tipo: string;
+        categoria?: string;
+        lugar: string;
+        huida?: string;
+        vehiculo?: string;
         personas?: number;
-        ultimas?: number;
+        arma: "si" | "no" | "no_se_sabe";
+        hora?: string;
       }) => {
-        const personas = args.personas ?? 120;
-        const tipo = args.tipo ?? "camioneta";
-        const fuerza = args.fuerza ?? "seguridad-ciudadana";
-        const comunas = await Promise.all(args.comunas.map((c) => datos.resolverComuna(c)));
-        const plan = await planDespliegue(datos, comunas, personas, args.ultimas ?? 12);
-        const asignaciones = asignarRecursos(plan, tipo, fuerza);
+        const categoria = args.categoria ? await datos.resolverDelito(args.categoria) : undefined;
+        resolverLugar(args.lugar); // falla temprano con las opciones si no lo ubica
+        const propuesta = proponer({ ...args, categoria });
         return {
-          personas,
-          tipo,
-          fuerza,
-          crew: TIPOS_RECURSO[tipo].crew,
-          unidades_total: asignaciones.reduce((s, a) => s + a.unidades, 0),
-          cobertura: TIPOS_RECURSO[tipo].cobertura,
-          comunas: asignaciones.map((a) => ({
-            comuna: a.comuna,
-            comuna_id: a.comuna_id,
-            personas: a.personas,
-            unidades: a.unidades,
-            sectores: asignarSector(a.personas, tipo),
-          })),
-          total_personas: asignaciones.reduce((s, a) => s + a.personas, 0),
-          nota:
-            "Los sectores son simulados (no hay datos de sector en Ley STOP). " +
-            "Las unidades son redondeadas hacia arriba.",
-          fuente: FUENTE,
+          ...propuesta,
+          requiere_confirmacion: true,
+          siguiente_paso:
+            "Muestra la propuesta al operador. Si la aprueba, llama a enviar_alerta con " +
+            "confirmado_por_operador = true y las centrales indicadas.",
+          supuestos: SUPUESTOS_NOTA,
+          gravedad_nota: GRAVEDAD_NOTA,
+          rutas_conocidas: propuesta.ruta_conocida ? undefined : CORREDORES.map((c) => c.nombre),
+          fuente: ESCENARIO.fuente,
         };
       },
     ),
+  );
+
+  server.registerTool(
+    "enviar_alerta",
+    {
+      title: "Enviar alerta compartida",
+      description:
+        "Envía la MISMA alerta a las centrales de cada fuerza involucrada (por ejemplo, Seguridad " +
+        "Ciudadana de Las Condes y de Vitacura y Carabineros). Úsala SOLO después de que el " +
+        "operador aprobó la propuesta en este chat, con confirmado_por_operador = true; sin eso " +
+        "no envía nada. En esta versión el envío es simulado: no llega a sistemas reales.",
+      inputSchema: {
+        confirmado_por_operador: z
+          .boolean()
+          .describe("true solo si el operador aprobó explícitamente el envío en este chat."),
+        centrales: z
+          .array(z.string().min(1))
+          .min(1)
+          .max(5)
+          .describe('Ids o nombres de las centrales ("sc-vitacura", "carabineros"), como los da proponer_respuesta.'),
+        resumen: z.string().min(1).max(500).describe("Resumen en una o dos frases para todas las centrales."),
+        tipo: z.string().min(1),
+        lugar: z.string().min(1),
+        arma: z.enum(["si", "no", "no_se_sabe"]),
+        vehiculo: z.string().optional().describe("Sin patente."),
+        huida: z.string().optional(),
+        hora: z.string().optional(),
+        acciones: z.array(z.string()).max(10).optional().describe("Acciones aprobadas, una por línea."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    seguro(async (args: Parameters<typeof armarAlertas>[0]) => ({
+      ...armarAlertas(args),
+      nota: "Envío simulado: en la demo no se conecta con sistemas de Carabineros ni de las municipalidades.",
+      fuente: ESCENARIO.fuente,
+    })),
   );
 
   // MCP App: el host muestra el mapa (ui://leystop/mapa.html) con el resultado de esta tool.

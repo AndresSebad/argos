@@ -17,7 +17,7 @@ muestra dentro del chat.
 
 ## Tools
 
-Todas son de solo lectura (`readOnlyHint: true`) y devuelven `structuredContent` con la fuente.
+Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`.
 Cada panel es un recurso `ui://leystop/<panel>.html`; `bun run build:ui` compila uno por uno.
 
 | Tool | Para qué |
@@ -30,9 +30,28 @@ Cada panel es un recurso `ui://leystop/<panel>.html`; `bun run build:ui` compila
 | `mostrar_mapa` | Mapa semáforo de las comunas de la RM (MCP App). Primera opción para visualizar |
 | `ubicar_lugar` | Ubica una esquina, calle o dirección (Mapbox) y da su comuna con el semáforo de Ley STOP |
 | `mostrar_incidentes` | **Demo, datos simulados.** Mapa 3D con incidentes en vivo (MCP App); con `lugar` se centra en esa esquina |
+| `dano_esperado` | Daño esperado de una comuna: casos × gravedad (10/6/3/1) × recencia (media vida 2 semanas) |
+| `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos |
+| `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
+| `replay_incidente` | Durante (simulado): eventos del caso Las Condes → Vitacura hasta una hora, unidades de las tres fuerzas y centrales |
+| `proponer_respuesta` | Durante: con el incidente que extrae el modelo, ruta probable, cruce de comuna y quién sigue, quién corta la ruta y a quién se traspasa. Solo propone |
+| `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; el envío es simulado |
+
+Los nombres de tools son solo ASCII (`dano_esperado`, sin ñ): Claude y ChatGPT exigen
+`^[a-zA-Z0-9_-]{1,64}$`. El modelo de cobertura y la escala de gravedad son provisionales
+(D6, D11, D12) y cada respuesta lo declara; ver [11-motor.md](../../docs/product/11-motor.md).
 
 Las comunas y los delitos se pueden pasar por nombre o por parte del nombre
 ("las condes", "sorpresa"). Si el nombre es ambiguo, la tool responde con las opciones.
+
+### Fase durante
+
+La extracción la hace el modelo del host (Claude o ChatGPT): lee la llamada transcrita y llena
+los campos de `proponer_respuesta`. El escenario (lugares, corredor de huida, unidades,
+centrales y eventos) está en `src/escenario.ts` y es **simulado**; la lógica está en
+`src/durante.ts`. El servidor no guarda estado: `enviar_alerta` arma y devuelve la alerta, pero
+no la entrega a otras centrales. Para que otra central la reciba hace falta persistencia
+(Durable Object o D1) y OAuth antes de exponerlo.
 
 ## Local
 

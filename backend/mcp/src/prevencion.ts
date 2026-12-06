@@ -108,41 +108,130 @@ export async function dañoEsperado(
   };
 }
 
-export interface PlanComuna extends DañoComuna {
+// ---- Plan de despliegue ----
+// Modelo de cobertura (MVP, supuesto declarado): una zona con daño esperado D y p personas
+// cubre D × (1 − e^(−p / escala)). Rendimientos decrecientes: la primera persona en una zona
+// rinde más que la décima. `escala` = personas con las que una zona queda cubierta al 63 %.
+// Default: personas / zonas (si todas recibieran lo mismo, cada una quedaría al 63 %).
+// Qué optimiza el plan sigue abierto (D6, D12): este es un modelo, no la decisión final.
+
+/** Una zona a cubrir: una comuna (Ley STOP) o un sector que entrega el usuario. */
+export interface Zona {
+  id: string;
+  nombre: string;
+  casos: number;
+  daño: number;
+}
+
+export interface ZonaPlan<Z extends Zona = Zona> {
+  zona: Z;
   reparto_actual: number;
   nuestro_plan: number;
+  /** Fracción del daño esperado de la zona que queda cubierta (0 a 1). */
   cobertura_actual: number;
   cobertura_nuestro: number;
 }
 
-/** Reparto actual (por cantidad) vs. nuestro plan (por daño esperado). */
-export function planDe(
-  daños: DañoComuna[],
-  personas: number,
-): PlanComuna[] {
-  const casosTotal = daños.reduce((s, d) => s + d.casos, 0);
-  const dañoTotal = daños.reduce((s, d) => s + d.daño, 0);
-  return daños.map((d) => {
-    const ideal = dañoTotal > 0 ? (personas * d.daño) / dañoTotal : 0;
-    const reparto = casosTotal > 0 ? Math.round((personas * d.casos) / casosTotal) : 0;
-    const nuestro = dañoTotal > 0 ? Math.round((personas * d.daño) / dañoTotal) : 0;
-    return {
-      ...d,
-      reparto_actual: reparto,
-      nuestro_plan: nuestro,
-      cobertura_actual: ideal > 0 ? Math.min(1, reparto / ideal) : 0,
-      cobertura_nuestro: ideal > 0 ? Math.min(1, nuestro / ideal) : 0,
-    };
-  });
+export interface Plan<Z extends Zona = Zona> {
+  personas: number;
+  escala: number;
+  zonas: ZonaPlan<Z>[];
+  /** Fracción del daño esperado total cubierta por cada reparto (0 a 1). */
+  cobertura_actual: number;
+  cobertura_nuestro: number;
 }
 
-/** Plan de despliegue: N personas entre las comunas, comparado con el reparto actual. */
-export async function planDespliegue(
+/** Fracción cubierta de una zona con p personas. */
+export function cobertura(p: number, escala: number): number {
+  return escala > 0 ? 1 - Math.exp(-p / escala) : 0;
+}
+
+/** Reparte `total` en enteros proporcionales a `pesos` (resto mayor): la suma es exacta. */
+export function repartoProporcional(pesos: number[], total: number): number[] {
+  const suma = pesos.reduce((s, w) => s + w, 0);
+  if (suma <= 0) return pesos.map(() => 0);
+  const exactos = pesos.map((w) => (total * w) / suma);
+  const enteros = exactos.map(Math.floor);
+  let faltan = total - enteros.reduce((s, n) => s + n, 0);
+  const porResto = exactos.map((x, i) => ({ i, resto: x - Math.floor(x) })).sort((a, b) => b.resto - a.resto);
+  for (const { i } of porResto) {
+    if (faltan-- <= 0) break;
+    enteros[i] += 1;
+  }
+  return enteros;
+}
+
+/** Asignación que maximiza el daño cubierto: cada persona va donde más cobertura agrega. */
+export function optimizar(daños: number[], total: number, escala: number): number[] {
+  const p = daños.map(() => 0);
+  if (escala <= 0 || daños.every((d) => d <= 0)) return p;
+  // Con cobertura cóncava y separable, el reparto voraz de a uno es óptimo.
+  for (let k = 0; k < total; k++) {
+    let mejor = 0;
+    let ganancia = -1;
+    for (let i = 0; i < daños.length; i++) {
+      const g = daños[i] * (cobertura(p[i] + 1, escala) - cobertura(p[i], escala));
+      if (g > ganancia) {
+        ganancia = g;
+        mejor = i;
+      }
+    }
+    p[mejor] += 1;
+  }
+  return p;
+}
+
+/** Reparto actual (proporcional a los casos) vs. nuestro plan (maximiza el daño cubierto). */
+export function planDe<Z extends Zona>(zonas: Z[], personas: number, escala?: number): Plan<Z> {
+  const e = escala ?? (zonas.length > 0 ? personas / zonas.length : 0);
+  const actual = repartoProporcional(zonas.map((z) => z.casos), personas);
+  const nuestro = optimizar(zonas.map((z) => z.daño), personas, e);
+  const dañoTotal = zonas.reduce((s, z) => s + z.daño, 0);
+  const cubierto = (reparto: number[]) =>
+    dañoTotal > 0 ? zonas.reduce((s, z, i) => s + z.daño * cobertura(reparto[i], e), 0) / dañoTotal : 0;
+  return {
+    personas,
+    escala: e,
+    zonas: zonas.map((zona, i) => ({
+      zona,
+      reparto_actual: actual[i],
+      nuestro_plan: nuestro[i],
+      cobertura_actual: cobertura(actual[i], e),
+      cobertura_nuestro: cobertura(nuestro[i], e),
+    })),
+    cobertura_actual: cubierto(actual),
+    cobertura_nuestro: cubierto(nuestro),
+  };
+}
+
+/** Comunas con su daño esperado (Ley STOP), listas para planDe. */
+export async function zonasDeComunas(
   datos: Datos,
   comunas: Comuna[],
-  personas: number,
   ultimas: number,
-): Promise<PlanComuna[]> {
+): Promise<(Zona & DañoComuna)[]> {
   const daños = await Promise.all(comunas.map((c) => dañoEsperado(datos, c, ultimas)));
-  return planDe(daños, personas);
+  return daños.map((d) => ({ ...d, id: String(d.comuna_id), nombre: d.comuna }));
+}
+
+export interface SectorEntrada {
+  nombre: string;
+  delitos: { delito: string; casos: number }[];
+}
+
+/** Sectores que entrega el usuario (casos por delito): daño = casos × gravedad, sin recencia. */
+export function zonasDeSectores(sectores: SectorEntrada[]): (Zona & { por_delito: FilaDaño[] })[] {
+  return sectores.map((s, i) => {
+    const por_delito = s.delitos.map((d) => {
+      const gravedad = GRAVEDAD[d.delito] ?? 1;
+      return { delito: d.delito, casos: d.casos, gravedad, puntos: d.casos * gravedad };
+    });
+    return {
+      id: `sector-${i + 1}`,
+      nombre: s.nombre,
+      casos: por_delito.reduce((t, f) => t + f.casos, 0),
+      daño: por_delito.reduce((t, f) => t + f.puntos, 0),
+      por_delito: por_delito.sort((a, b) => b.puntos - a.puntos),
+    };
+  });
 }

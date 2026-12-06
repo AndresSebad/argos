@@ -1,6 +1,15 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { GRAVEDAD, calcularDaño, planDe, recencia } from "../src/prevencion";
+import {
+  GRAVEDAD,
+  calcularDaño,
+  cobertura,
+  optimizar,
+  planDe,
+  recencia,
+  repartoProporcional,
+  zonasDeSectores,
+} from "../src/prevencion";
 
 const DELITOS_21 = [
   "VIOLACIONES Y DELITOS SEXUALES",
@@ -69,32 +78,88 @@ describe("calcularDaño", () => {
   });
 });
 
+describe("repartoProporcional", () => {
+  test("la suma es exacta aunque el redondeo no calce", () => {
+    const r = repartoProporcional([1, 1, 1], 100);
+    assert.equal(r.reduce((a, b) => a + b, 0), 100);
+    assert.deepEqual([...r].sort(), [33, 33, 34]);
+  });
+
+  test("sin pesos no reparte", () => {
+    assert.deepEqual(repartoProporcional([0, 0], 10), [0, 0]);
+  });
+});
+
+describe("optimizar", () => {
+  test("usa a todas las personas", () => {
+    const p = optimizar([300, 100, 10], 120, 40);
+    assert.equal(p.reduce((a, b) => a + b, 0), 120);
+  });
+
+  test("más daño recibe más gente; en el óptimo la diferencia es escala × ln(daño_a / daño_b)", () => {
+    const [a, b] = optimizar([300, 100], 120, 60);
+    assert.ok(a > b);
+    assert.ok(Math.abs(a - b - 60 * Math.log(3)) <= 1); // ≈ 66 → 93 / 27
+  });
+
+  test("una zona sin daño no recibe a nadie", () => {
+    assert.deepEqual(optimizar([100, 0], 10, 5), [10, 0]);
+  });
+
+  test("no es peor que el reparto por casos", () => {
+    const daños = [520, 200, 150, 90];
+    const casos = [42, 120, 160, 210];
+    const e = 30;
+    const cubierto = (p: number[]) => daños.reduce((s, d, i) => s + d * cobertura(p[i], e), 0);
+    assert.ok(cubierto(optimizar(daños, 120, e)) >= cubierto(repartoProporcional(casos, 120)));
+  });
+});
+
 describe("planDe", () => {
-  test("reparte proporcionalmente al daño esperado", () => {
-    const daños = [
-      { comuna_id: 1, comuna: "A", region: "R", semanas: 2, casos: 100, daño: 300, por_delito: [] },
-      { comuna_id: 2, comuna: "B", region: "R", semanas: 2, casos: 200, daño: 100, por_delito: [] },
-    ];
-    const plan = planDe(daños, 120);
-    assert.equal(plan[0].reparto_actual, 40); // 120 × 100/300
-    assert.equal(plan[1].reparto_actual, 80); // 120 × 200/300
-    assert.equal(plan[0].nuestro_plan, 90); // 120 × 300/400
-    assert.equal(plan[1].nuestro_plan, 30); // 120 × 100/400
-    // reparto actual cubre poco de la asignación ideal de A; el nuestro cubre todo
-    assert.ok(Math.abs(plan[0].cobertura_actual - 40 / 90) < 1e-9);
-    assert.equal(plan[0].cobertura_nuestro, 1);
-    // suma de personas = 120
-    assert.equal(plan[0].reparto_actual + plan[1].reparto_actual, 120);
-    assert.equal(plan[0].nuestro_plan + plan[1].nuestro_plan, 120);
+  const zonas = [
+    { id: "a", nombre: "A", casos: 40, daño: 520 },
+    { id: "b", nombre: "B", casos: 200, daño: 260 },
+  ];
+
+  test("el reparto actual sigue a los casos y nuestro plan al daño", () => {
+    const plan = planDe(zonas, 120);
+    assert.equal(plan.zonas[0].reparto_actual, 20); // 120 × 40/240
+    assert.equal(plan.zonas[1].reparto_actual, 100);
+    assert.ok(plan.zonas[0].nuestro_plan > plan.zonas[1].nuestro_plan);
+    assert.equal(plan.zonas[0].nuestro_plan + plan.zonas[1].nuestro_plan, 120);
+  });
+
+  test("la cobertura no es 100 % por definición y nuestro plan cubre más", () => {
+    const plan = planDe(zonas, 120);
+    assert.ok(plan.cobertura_nuestro < 1);
+    assert.ok(plan.cobertura_nuestro > plan.cobertura_actual);
+  });
+
+  test("escala default = personas / zonas", () => {
+    assert.equal(planDe(zonas, 120).escala, 60);
   });
 
   test("sin daño ni casos no divide por cero", () => {
-    const plan = planDe(
-      [{ comuna_id: 1, comuna: "A", region: "R", semanas: 0, casos: 0, daño: 0, por_delito: [] }],
-      120,
-    );
-    assert.equal(plan[0].reparto_actual, 0);
-    assert.equal(plan[0].nuestro_plan, 0);
-    assert.equal(plan[0].cobertura_actual, 0);
+    const plan = planDe([{ id: "a", nombre: "A", casos: 0, daño: 0 }], 120);
+    assert.equal(plan.zonas[0].reparto_actual, 0);
+    assert.equal(plan.cobertura_actual, 0);
+    assert.equal(plan.cobertura_nuestro, 0);
+  });
+});
+
+describe("zonasDeSectores", () => {
+  test("daño = casos × gravedad, sin recencia", () => {
+    const [s] = zonasDeSectores([
+      {
+        nombre: "Cuadrante 3",
+        delitos: [
+          { delito: "HURTOS", casos: 10 },
+          { delito: "ROBOS CON VIOLENCIA E INTIMIDACIÓN", casos: 2 },
+        ],
+      },
+    ]);
+    assert.equal(s.casos, 12);
+    assert.equal(s.daño, 10 * 3 + 2 * 6);
+    assert.equal(s.por_delito[0].delito, "HURTOS");
   });
 });

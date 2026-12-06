@@ -91,14 +91,51 @@ check(otraVez.incidentes[0]?.id === vivo.incidentes[0]?.id, "los incidentes simu
 const recursoVivo = await rpc("resources/read", { uri: "ui://leystop/incidentes.html" });
 check(/content="pk\./.test(recursoVivo.contents[0].text), `recurso incidentes: ${recursoVivo.contents[0].text.length} bytes`);
 
-const daño = await llamar("daño_esperado", { comuna: "Las Condes" });
-check(daño.structuredContent?.daño > 0, `daño_esperado: ${daño.structuredContent?.daño} puntos en ${daño.structuredContent?.semanas} semanas`);
+const daño = await llamar("dano_esperado", { comuna: "Las Condes" });
+check(daño.structuredContent?.daño > 0, `dano_esperado: ${daño.structuredContent?.daño} puntos en ${daño.structuredContent?.semanas} semanas`);
 
 const plan = await llamar("plan_despliegue", { comunas: ["Las Condes", "Vitacura"] });
-check(plan.structuredContent?.comunas?.length === 2, `plan: ${plan.structuredContent?.comunas?.map((c: any) => `${c.comuna}=${c.nuestro_plan}`).join(", ")}`);
+const pc = plan.structuredContent;
+check(
+  pc?.zonas?.length === 2 && pc.cobertura_nuestro >= pc.cobertura_actual,
+  `plan: ${pc?.zonas?.map((z: any) => `${z.zona}=${z.nuestro_plan}`).join(", ")} · cobertura ${pc?.cobertura_actual} → ${pc?.cobertura_nuestro}`,
+);
+
+const sectores = await llamar("plan_despliegue", {
+  personas: 40,
+  sectores: [
+    { nombre: "Norte", delitos: [{ delito: "hurtos", casos: 60 }] },
+    { nombre: "Sur", delitos: [{ delito: "con violencia", casos: 8 }, { delito: "control de armas", casos: 3 }] },
+  ],
+});
+check(sectores.structuredContent?.nivel === "sector", `plan por sectores: ${sectores.structuredContent?.zonas?.map((z: any) => `${z.zona}=${z.nuestro_plan}`).join(", ")}`);
 
 const recursos = await llamar("plan_recursos", { comunas: ["Las Condes", "Vitacura"], tipo: "camioneta" });
-check(recursos.structuredContent?.unidades_total > 0, `plan_recursos: ${recursos.structuredContent?.unidades_total} unidades (${recursos.structuredContent?.tipo})`);
+check(recursos.structuredContent?.unidades > 0, `plan_recursos: ${recursos.structuredContent?.unidades} unidades (${recursos.structuredContent?.tipo})`);
+
+const replay = await llamar("replay_incidente", { hasta: "21:07" });
+check(replay.structuredContent?.eventos?.length === 2, `replay_incidente: ${replay.structuredContent?.eventos?.length} eventos hasta 21:07`);
+
+const propuesta = await llamar("proponer_respuesta", {
+  tipo: "portonazo",
+  categoria: "violencia e intimidacion",
+  lugar: "kennedy con manquehue",
+  huida: "por Kennedy hacia el poniente",
+  vehiculo: "sedán gris",
+  arma: "si",
+  hora: "21:04",
+});
+const pr = propuesta.structuredContent;
+check(
+  pr?.cruce?.comuna === "VITACURA" && pr?.centrales?.length === 3,
+  `proponer_respuesta: cruce a ${pr?.cruce?.comuna} ~${pr?.cruce?.hora_estimada}; ${pr?.acciones?.map((a: any) => `${a.accion}:${a.unidad ?? "-"}`).join(", ")}`,
+);
+
+const alerta = { centrales: ["sc-vitacura", "carabineros"], resumen: "Portonazo con arma", tipo: "portonazo", lugar: "Kennedy con Manquehue", arma: "si" };
+const sinConfirmar = await llamar("enviar_alerta", { ...alerta, confirmado_por_operador: false });
+check(sinConfirmar.isError === true, "enviar_alerta sin confirmación no envía");
+const enviada = await llamar("enviar_alerta", { ...alerta, confirmado_por_operador: true });
+check(enviada.structuredContent?.destinatarios?.length === 2, `enviar_alerta: ${enviada.structuredContent?.id} a ${enviada.structuredContent?.destinatarios?.length} centrales`);
 
 const error = await llamar("serie_semanal", { comunas: ["San"] });
 check(error.isError && /varias comunas/.test(error.content[0].text), `nombre ambiguo: "${error.content[0].text.slice(0, 70)}…"`);
