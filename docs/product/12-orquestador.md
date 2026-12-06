@@ -200,7 +200,7 @@ Son reglas en código, no agentes. Solo el auditor de afirmaciones usa el LLM.
 
 Cada agente deja su hilo (consultas, resultados y propuestas) visible en la ficha del caso, como Agent Manager.
 
-## Visión: Palantir Santiago
+## Visión: Argos
 
 El orquestador alimenta dos vistas. Las dos son **paneles MCP App que abre el mismo MCP dentro del chat** (ChatGPT o Claude), no una web aparte (D25). El orquestador entrega los datos y el panel los dibuja.
 

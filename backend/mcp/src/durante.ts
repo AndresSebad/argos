@@ -264,7 +264,7 @@ export function sumarMinutos(hora: string | undefined, min: number): string | un
 
 export interface IncidenteEntrada {
   tipo: string;
-  categoria?: string; // categoría Ley STOP ya resuelta
+  categoria?: string; // categoría de Carabineros ya resuelta
   lugar: string | Punto;
   huida?: string;
   vehiculo?: string;

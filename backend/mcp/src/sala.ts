@@ -18,7 +18,7 @@ import type {
 // ─── Fuente, límites y escenario ─────────────────────────────────────────────
 
 export const FUENTE_AGENTES = {
-  nombre: "Palantir Santiago (hack-agents): incidentes compartidos entre centrales",
+  nombre: "Orquestador de Argos (hack-agents): incidentes compartidos entre centrales",
   nota:
     "Señales de X, llamadas y monitoreo, clasificadas con Jev. Fiscalía RSS y Transporte " +
     "Informa todavía no están conectadas (hack-api no las expone): ninguna señal viene de ellas. " +
@@ -30,7 +30,7 @@ export const LIMITES_AGENTES =
   "Solo incidentes en curso (antes y durante), no la investigación posterior. Un incidente es " +
   "uno solo y compartido: todas las centrales sumadas ven el mismo expediente, no hay traspaso. " +
   "La patente, los RUT y los teléfonos no se muestran en el chat. No sumes estos incidentes con " +
-  "las cifras de Ley STOP: son otra fuente y otra ventana.";
+  "las cifras de Carabineros: son otra fuente y otra ventana.";
 
 /**
  * Escenario de demo que arranca iniciar_replay. D22: el formato y los nombres de los escenarios

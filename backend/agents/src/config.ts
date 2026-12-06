@@ -352,11 +352,11 @@ export const CONFIG = {
     linea_base: {
       /** Días con conteos propios necesarios para usar la historia del vigía. */
       dias_min: 3,
-      /** Señales por hora y tipo si no hay historia ni Ley STOP. */
+      /** Señales por hora y tipo si no hay historia ni datos de Carabineros. */
       defecto_por_hora: 1,
-      /** Señales esperadas por cada caso de Ley STOP (casos por semana, no posts). */
+      /** Señales esperadas por cada caso de Carabineros (casos por semana, no posts). */
       senales_por_caso: 0.1,
-      /** Semanas de Ley STOP que se promedian. */
+      /** Semanas de Carabineros que se promedian. */
       semanas_ley_stop: 4,
     },
     /** Minutos que una alerta queda activa. */

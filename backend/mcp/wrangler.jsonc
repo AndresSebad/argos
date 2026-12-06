@@ -1,4 +1,4 @@
-// Servidor MCP de datos Ley STOP. Lo sirve hack-web en /mcp (service binding).
+// Servidor MCP de Argos (datos de Carabineros y hechos recientes). Lo sirve hack-web en /mcp (service binding).
 // hack-mcp y hack-mcp-preview viven en la cuenta de Cloudflare del equipo (la de hack-web).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -22,7 +22,7 @@
   // Token público de Mapbox (pk.*) para el mapa. Es público por diseño (va al navegador);
   // restringirlo por URL en la cuenta de Mapbox. Las vars no se heredan: repetir en cada env.
   "vars": { "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw" },
-  // hack-agents (orquestador de Palantir Santiago) por service binding: lo usan estado_ciudad,
+  // hack-agents (orquestador de Argos) por service binding: lo usan estado_ciudad,
   // ver_incidente, bandeja_central, decidir_propuesta e iniciar_replay. hack-agents debe estar
   // desplegado en la misma cuenta antes que este Worker. Sin él, esas tools responden un error claro.
   "services": [{ "binding": "AGENTS", "service": "hack-agents" }],

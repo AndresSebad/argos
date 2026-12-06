@@ -1,4 +1,4 @@
-// Cliente HTTP de hack-agents (el orquestador de Palantir Santiago) por service binding AGENTS.
+// Cliente HTTP de hack-agents (el orquestador de Argos) por service binding AGENTS.
 //
 // hack-agents no tiene URL pública: este MCP lo llama por el binding con rutas /api/...
 // Los tipos de abajo son una copia mínima de backend/agents/src/contrato.ts. No se importan

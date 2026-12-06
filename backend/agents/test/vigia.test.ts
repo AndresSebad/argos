@@ -100,7 +100,7 @@ describe("fuera de lo normal", () => {
     expect(reglaFueraDeLoNormal(registros.slice(0, 2), T0 + 30 * M, "13114", baseFija(0))).toHaveLength(0);
   });
 
-  it("la línea base usa la historia, luego Ley STOP, luego el defecto", () => {
+  it("la línea base usa la historia, luego Carabineros, luego el defecto", () => {
     const { dia, hora } = diaHoraLocal(T0);
     expect(hora).toBe(21);
     const historia: ConteoHora[] = [
@@ -110,7 +110,7 @@ describe("fuera de lo normal", () => {
       { dia, hora: 21, tipo: "robo_vehiculo", n: 50 },
     ];
     expect(lineaBase(historia, 21, "robo_vehiculo", dia, null)).toMatchObject({ fuente: "historia", esperado: 2 });
-    expect(lineaBase(historia.slice(0, 1), 21, "robo_vehiculo", dia, 0.5)).toMatchObject({ fuente: "ley_stop", esperado: 0.5 });
+    expect(lineaBase(historia.slice(0, 1), 21, "robo_vehiculo", dia, 0.5)).toMatchObject({ fuente: "carabineros", esperado: 0.5 });
     expect(lineaBase([], 21, "robo_vehiculo", dia, null).fuente).toBe("defecto");
     expect(priorLeyStop(168, 0.1)).toBeCloseTo(0.1);
     expect(priorLeyStop(null)).toBeNull();

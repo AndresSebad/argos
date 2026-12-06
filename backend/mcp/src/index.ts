@@ -11,7 +11,7 @@ export default {
   fetch(request: Request, env: Env & TwilioEnv, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/mcp/health") {
-      return Promise.resolve(Response.json({ ok: true, servidor: "leystop" }));
+      return Promise.resolve(Response.json({ ok: true, servidor: "argos" }));
     }
     // Modo dios (#39): la ruta real del criminal, solo para el equipo durante el ensayo. Página
     // aparte, fuera del MCP: no es tool ni recurso, así que nunca llega al chat ni al operador.

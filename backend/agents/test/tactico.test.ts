@@ -466,14 +466,14 @@ describe("reglas de asignación", async () => {
         { sector: "El Golf", unidades: ["LC-M12"], dano_esperado: 8 },
         { sector: "San Carlos", unidades: ["LC-M07"], dano_esperado: 0 },
       ],
-      fuente: "Ley STOP, semana 48/2026",
+      fuente: "Carabineros, semana 48/2026",
       generado_en: T0,
       simulada: true,
     };
     const r = await planTactico(expediente([S_LLAMADA]), UNIDADES, plan, DESPUES_LLAMADA);
     const lc = r.cobertura_minima.filter((c) => c.comuna === LAS_CONDES);
     expect(lc.map((c) => c.unidad)).toEqual(["LC-M12"]);
-    expect(lc[0].motivo).toContain("Ley STOP, semana 48/2026");
+    expect(lc[0].motivo).toContain("Carabineros, semana 48/2026");
     expect(r.propuestas_base.some((p) => p.unidad === "LC-M12")).toBe(false);
   });
 

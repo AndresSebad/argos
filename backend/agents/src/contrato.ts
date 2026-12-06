@@ -612,7 +612,7 @@ export interface PlanTurno {
   fin: string;
   /** Por sector: unidades asignadas y daño esperado. */
   sectores: { sector: string; unidades: string[]; dano_esperado: number | null }[];
-  /** Fuente y período del cálculo (ej. "Ley STOP, semana 48/2026"). */
+  /** Fuente y período del cálculo (ej. "Carabineros, semana 48/2026"). */
   fuente: string;
   generado_en: string;
   simulada: boolean;

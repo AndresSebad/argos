@@ -90,7 +90,7 @@ export interface UnidadMotor {
 export interface PlanTurnoMotor {
   comuna: CodigoComuna;
   sectores: { sector: string; unidades: string[]; dano_esperado: number | null }[];
-  /** Fuente y período ("Ley STOP, semana 48/2026"). */
+  /** Fuente y período ("Carabineros, semana 48/2026"). */
   fuente: string;
 }
 

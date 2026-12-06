@@ -4,7 +4,7 @@ Guía para agentes (y personas) que trabajan en este repo. Léela antes de tocar
 
 ## Qué estamos construyendo
 
-Un producto para que **todas las fuerzas de seguridad de una ciudad trabajen como una sola**
+**Argos** es un producto para que **todas las fuerzas de seguridad de una ciudad trabajen como una sola**
 (Carabineros, PDI, Seguridad Ciudadana de cada comuna), **antes y durante** el delito. El
 después (investigación, causas judiciales) queda fuera.
 
@@ -34,7 +34,7 @@ Implicaciones al diseñar cualquier funcionalidad:
    - Entradas tolerantes: nombres parciales y sin tildes ("las condes"); si hay ambigüedad,
      devolver las opciones en vez de fallar.
    - Salidas con `structuredContent`, siempre con **fuente y período** para que el modelo pueda
-     citarlas ("Ley STOP, semana 48/2026").
+     citarlas ("Carabineros, semana 48/2026").
    - Declarar los límites de los datos (granularidad, qué no incluyen) para que el agente no
      invente ni sume ventanas que se solapan.
    - Marcar `readOnlyHint: true` en las que solo leen.
@@ -52,7 +52,7 @@ Implicaciones al diseñar cualquier funcionalidad:
 | [backend/mcp/](backend/mcp/README.md) | Servidor MCP + panel (Worker TS, D1). **La puerta de entrada del producto** |
 | [backend/agents/](backend/agents/README.md) | Orquestador `hack-agents`: agentes (DOs), playbooks (Workflows), Queue y replay. El MCP lo llama por service binding |
 | [backend/shared/](backend/shared/README.md) | Motor táctico único (rutas, zona, intercepción) y cliente de rutas (Mapbox con fixtures). Lo importan el MCP y hack-agents |
-| [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de Ley STOP (Python) que exporta a D1 |
+| [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP, Python) que exporta a D1 |
 | `backend/orchestrator/` | API FastAPI y fuentes de datos (`app/sources/`) |
 | [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común (mock con datos simulados). Tiene su propio `AGENTS.md` |
 | [docs/product/](docs/product/README.md) | Definición de producto y decisiones abiertas |

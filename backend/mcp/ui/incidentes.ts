@@ -2,7 +2,7 @@
 // - ciudad (`ver_ciudad`): ¿cómo está la ciudad ahora? Gran Santiago, comunas en alerta y los 3
 //   incidentes abiertos más graves.
 // - lugar (`mostrar_incidentes` con `lugar`): ¿qué pasa cerca de X? Radio de 500 m, lo más grave
-//   cerca y las cifras reales de Ley STOP de la comuna.
+//   cerca y las cifras reales de Carabineros de la comuna.
 // Se actualiza sola cada pocos segundos llamando a la misma tool. Un clic en una línea le
 // pregunta al agente (sendMessage); no hay listas ni cajones sobre el mapa.
 import type { App } from "@modelcontextprotocol/ext-apps";
@@ -66,7 +66,7 @@ interface Resultado {
 }
 
 const CADA_MS = 10_000;
-const app: App = crearApp("leystop-incidentes");
+const app: App = crearApp("argos-incidentes");
 
 let mapa: mapboxgl.Map | undefined;
 let marcadores: Marcadores | undefined;

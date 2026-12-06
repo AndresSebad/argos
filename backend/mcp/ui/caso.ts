@@ -59,7 +59,7 @@ const COMUNA_DE: Record<Fuerza, string> = { "sc-las-condes": "Las Condes", "sc-v
 const TIPO_EVENTO: Record<Evento["tipo"], string> = { llamada: "Llamada", red_social: "Aviso vecinal", posicion: "Cámara" };
 const ROJO = "#e76a6e";
 
-const app: App = crearApp("leystop-caso");
+const app: App = crearApp("argos-caso");
 let mapa: mapboxgl.Map | undefined;
 let estiloListo = false;
 let caso: Escenario | undefined;

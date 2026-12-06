@@ -78,11 +78,11 @@ diagrams: ## Regenerar los diagramas de arquitectura (requiere d2)
 mcp-dev: ## MCP en local (:8788) con la base D1 local
 	cd $(MCP) && bun run dev
 
-mcp-db-local: ## Carga los datos de Ley STOP en la D1 local
+mcp-db-local: ## Carga los datos de Carabineros en la D1 local
 	cd $(LEYSTOP) && uv run leystop build-db && uv run leystop export-d1
 	cd $(MCP) && bunx wrangler d1 execute leystop --local --file ../collectors/leystop/data/leystop_d1.sql
 
-mcp-db-remote: ## Carga los datos de Ley STOP en la D1 de Cloudflare (ENV=preview para preview)
+mcp-db-remote: ## Carga los datos de Carabineros en la D1 de Cloudflare (ENV=preview para preview)
 	cd $(LEYSTOP) && uv run leystop build-db && uv run leystop export-d1
 	cd $(MCP) && bunx wrangler d1 execute $(if $(filter preview,$(ENV)),leystop-preview --env=preview,leystop) --remote --file ../collectors/leystop/data/leystop_d1.sql
 
@@ -137,7 +137,7 @@ ingest-seed: ## Subir la config inicial al bucket R2 (BUCKET=hack-ingest|hack-in
 ingest-stream-reset: ## Rehace el stream de incidents con el esquema actual (ENV=preview|production)
 	$(INGEST)/infra/reset-stream.sh $(or $(ENV),preview)
 
-# --- Ley STOP desde este computador (Carabineros no responde a Cloudflare) ---
+# --- Datos de Carabineros desde este computador (Carabineros no responde a Cloudflare) ---
 
 leystop-sync: ## Baja las últimas semanas de la RM y las carga en la D1 del MCP (ENV=preview|production, ULTIMAS=4)
 	cd $(LEYSTOP) && uv run leystop --perfil propio update --region 13 --niveles COMUNA \
@@ -147,9 +147,9 @@ leystop-sync: ## Baja las últimas semanas de la RM y las carga en la D1 del MCP
 		$(if $(filter production,$(ENV)),leystop,leystop-preview --env=preview) \
 		--remote --yes --file ../collectors/leystop/data/leystop_d1.sql
 
-# --- Recolector Ley STOP en Cloudflare (leystop-infra solo crea preview) ---
+# --- Recolector de Carabineros en Cloudflare (leystop-infra solo crea preview) ---
 
-leystop-infra: ## Crear stream, sink y pipeline de Ley STOP (interactivo)
+leystop-infra: ## Crear stream, sink y pipeline de Carabineros (interactivo)
 	@echo "Bucket hack-ingest-preview, tabla default.leystop, esquema infra/leystop.schema.json"
 	cd $(LEYSTOP) && bunx wrangler@4.171.0 basin pipelines setup --name leystop_preview
 
