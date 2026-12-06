@@ -9,6 +9,14 @@ import { z } from "zod";
 import panelHtml from "../dist-ui/panel.html";
 import { DatoNoEncontrado, Datos, FUENTE, type Semana, variacion } from "./datos";
 import { dañoEsperado, planDespliegue } from "./prevencion";
+import {
+  asignarRecursos,
+  asignarSector,
+  unidadesPorTurno,
+  TIPOS_RECURSO,
+  type TipoRecurso,
+  type Fuerza,
+} from "./recursos";
 
 export interface Env {
   DB: D1Database;
@@ -336,6 +344,73 @@ export function crearServidor(env: Env): McpServer {
         fuente: FUENTE,
       };
     }),
+  );
+
+  server.registerTool(
+    "plan_recursos",
+    {
+      title: "Plan de recursos",
+      description:
+        "Asigna N personas a comunas según el daño esperado, en unidades concretas " +
+        "(camioneta, motocicleta, bicicleta, trimoto o patrulla). Devuelve las unidades por " +
+        "comuna y la distribución dentro de la comuna (sectores simulados).",
+      inputSchema: {
+        comunas: comunasSchema,
+        tipo: z
+          .enum(["camioneta", "motocicleta", "bicicleta", "trimoto", "patrulla"])
+          .optional()
+          .describe("Tipo de unidad (default: camioneta)."),
+        fuerza: z
+          .enum(["seguridad-ciudadana", "carabineros"])
+          .optional()
+          .describe("Fuerza (default: seguridad-ciudadana)."),
+        personas: z
+          .number()
+          .int()
+          .min(1)
+          .max(500)
+          .optional()
+          .describe("Personas disponibles en el turno (default 120)."),
+        ultimas: ultimasSchema,
+      },
+      annotations: SOLO_LECTURA,
+    },
+    seguro(
+      async (args: {
+        comunas: string[];
+        tipo?: TipoRecurso;
+        fuerza?: Fuerza;
+        personas?: number;
+        ultimas?: number;
+      }) => {
+        const personas = args.personas ?? 120;
+        const tipo = args.tipo ?? "camioneta";
+        const fuerza = args.fuerza ?? "seguridad-ciudadana";
+        const comunas = await Promise.all(args.comunas.map((c) => datos.resolverComuna(c)));
+        const plan = await planDespliegue(datos, comunas, personas, args.ultimas ?? 12);
+        const asignaciones = asignarRecursos(plan, tipo, fuerza);
+        return {
+          personas,
+          tipo,
+          fuerza,
+          crew: TIPOS_RECURSO[tipo].crew,
+          unidades_total: asignaciones.reduce((s, a) => s + a.unidades, 0),
+          cobertura: TIPOS_RECURSO[tipo].cobertura,
+          comunas: asignaciones.map((a) => ({
+            comuna: a.comuna,
+            comuna_id: a.comuna_id,
+            personas: a.personas,
+            unidades: a.unidades,
+            sectores: asignarSector(a.personas, tipo),
+          })),
+          total_personas: asignaciones.reduce((s, a) => s + a.personas, 0),
+          nota:
+            "Los sectores son simulados (no hay datos de sector en Ley STOP). " +
+            "Las unidades son redondeadas hacia arriba.",
+          fuente: FUENTE,
+        };
+      },
+    ),
   );
 
   // MCP App: el host muestra el panel (ui://leystop/panel.html) con el resultado de esta tool.
