@@ -112,6 +112,8 @@ hack-agents y hack-mcp. Los tiempos y trazados salen de Mapbox (Directions y Mat
 cliente de rutas, con cada respuesta grabada como fixture. En replay siempre se leen las
 fixtures. Para grabar lo que pide el escenario (con red): `bun run rutas:grabar`.
 
+Para dejar la demo como al principio, `bun run casos:borrar-simulados` borra los casos cerrados simulados de `hechos_cerrados` (local: D1 de hack-agents y de hack-mcp; `--remote` o `--preview` para las desplegadas). Los reales no se tocan.
+
 **Sin reloj (D22).** El replay no tiene velocidad ni schedule: el caso avanza solo cuando
 alguien llama a `avanzar(hasta?)` (la tool `avanzar_replay` del MCP o un botón del panel). Sin
 hora, inyecta el siguiente evento (todas las acciones de ese segundo); con hora, todo lo
@@ -126,6 +128,13 @@ hora del escenario: `IncidenteAgent` vence la propuesta cuando un evento llega d
 calzar). La llamada trae su transcripción por trozos, cada uno con hora opcional. `verdad`
 (opcional) es la ruta que toma el auto de verdad (polilínea y un segundo por punto): solo para
 tests y para mover el auto en el panel; el motor nunca la lee.
+
+El escenario principal (`las-condes-vitacura`) es el mismo del MCP (#50): vive en
+`backend/mcp/src/escenarios/las-condes-vitacura.json` y `src/replay/mcp.ts` lo traduce a este
+contrato. La llamada sale de su campo `llamada` (central `sc-las-condes` → `municipal-13114`),
+las unidades iniciales de `unidades` (ids en minúsculas) y los pasos `gps`/`senal`/`decision`
+y `verdad` de su sección `replay`. Para cambiar la demo se edita ese JSON; no hay copia aquí.
+Los demás escenarios (`providencia-encerrona`) siguen como JSON propio en `data/escenarios/`.
 
 Al iniciar un replay, `ReplayRunner` borra lo simulado de la corrida anterior: archiva los
 incidentes simulados (termina su playbook), y limpia el índice del orquestador, las bandejas,
@@ -199,6 +208,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `POST /api/centrales/:id/moviles/:uid/despacho` | `{ lat, lon, operador, incidente_id? }`: orden del operador. El móvil sale de su ronda por calles, atiende y vuelve. 404 si no es un móvil de esa central |
 | `POST /api/centrales/:id/moviles/:uid/liberar` | `{ operador }`: vuelve a su ronda desde donde está |
 | `GET /api/centrales/:id/llamada` | Llamada en curso o la última (copiloto) |
+| `POST /api/incidentes/:id/cerrar` | `{ central, operador, motivo, corroborado, confirmado_por_operador: true, t? }` → `Incidente`. Sin la confirmación, 400; central no sumada o vista general, 409. Lo corroborado queda en `hechos_cerrados` con el lugar a ~100 m (#31) |
 | `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado, operador, cambio?, t? }` → `Decision`. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
 | `GET /api/replay` | Estado del replay: último evento inyectado y el siguiente |
 | `POST /api/replay/iniciar` | `{ escenario }`. Carga el escenario en su hora de inicio, sin inyectar nada. 400 si no existe |

@@ -17,7 +17,7 @@ muestra dentro del chat.
 
 ## Tools
 
-Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`, `decidir_propuesta`, `iniciar_replay`, `avanzar_replay`, `llamar_denunciante`, `mover_patrulla` y `reiniciar_mundo`.
+Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`, `decidir_propuesta`, `iniciar_replay`, `avanzar_replay`, `llamar_denunciante`, `mover_patrulla`, `reiniciar_mundo` y `cerrar_caso`.
 Cada panel es un recurso `ui://argos/<panel>-<huella>.html`; `bun run build:ui` compila uno por uno.
 La huella cambia con el HTML: así Claude y ChatGPT, que guardan el panel por URI, piden la versión
 nueva después de cada deploy sin reconectar el conector.
@@ -32,7 +32,7 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | Tarjeta | Pregunta | Tool |
 |---|---|---|
 | `ui/incidentes.*` | ¿Cómo está la ciudad ahora? / ¿Qué pasa cerca de X? | `ver_ciudad` / `mostrar_incidentes` con `lugar` |
-| `ui/caso.*` | ¿Cómo va el caso? | `replay_incidente` |
+| `ui/caso.*` | ¿Cómo va el caso? | `estado_caso` (alias `replay_incidente`) |
 | `ui/mapa.*` | ¿Dónde subieron los casos? | `mostrar_mapa` |
 
 | Tool | Para qué |
@@ -46,10 +46,10 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `ver_ciudad` | Durante (simulado): la ciudad ahora. Incidentes abiertos por gravedad (4 niveles), los 3 más graves y las comunas con 3 o más abiertos (MCP App) |
 | `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **incidentes simulados**). Con `lugar` se centra en esa esquina y trae `cifras_reales` de Carabineros de su comuna. Es la tool para cualquier pregunta por un lugar |
 | `dano_esperado` | Daño esperado de una comuna: casos × gravedad (10/6/3/1) × recencia (media vida 2 semanas) |
-| `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos |
+| `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos. Los casos cerrados y corroborados (`hechos_cerrados`) entran como término aparte, con peso configurable (`peso_casos_cerrados`, default 1), y `casos_cerrados.cambios` dice qué zona subió o bajó y por qué. Las cifras de Carabineros no cambian |
 | `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
-| `replay_incidente` | Durante (simulado): tarjeta del caso Las Condes → Vitacura a una hora (`hasta`): avistamientos, ruta recorrida y prevista, comunas y unidades por fuerza. Las otras horas se piden al agente desde la tarjeta (MCP App) |
-| `proponer_respuesta` | Durante: con el incidente que extrae el modelo, ruta probable, cruce de comuna y quién sigue, quién corta la ruta y qué central se suma al incidente. Solo propone |
+| `estado_caso` | Durante (simulado): el caso Las Condes → Vitacura a una hora (`hora`), calculado con el motor táctico compartido: rutas probables con trazado y probabilidad, zona (isócronas), patrullas, propuestas pendientes por central, intercepciones, tramos sin cobertura y bitácora. Abre la tarjeta del caso. Sin estado; no despacha ni avisa. `replay_incidente` es su alias (nombre anterior, con `hasta`) |
+| `proponer_respuesta` | Durante: con el incidente que extrae el modelo (y `senales` opcionales: avistamientos con hora, lugar o coordenadas, tipo, confianza y fuente), rutas probables, zona, cruce de comuna y quién sigue, quién corta la ruta y qué central se suma al incidente. Lugar ambiguo → devuelve `opciones`. Solo propone |
 | `llamadas_recientes` | Durante: los crímenes que entraron por teléfono (Twilio o agente de voz), ubicados y con gravedad. Cada uno trae `propuesta_args` para `proponer_respuesta`: así la llamada se vuelve un accionable |
 | `llamar_denunciante` | Durante: Twilio llama a un número de la lista blanca (`VOZ_NUMEROS`) y al contestar sigue el flujo de la puerta de voz. Solo cuando la persona pide «llámame» |
 | `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; el envío es simulado |
@@ -57,6 +57,7 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `ver_incidente` | Expediente de un incidente compartido para una central: datos con procedencia, señales, centrales sumadas, propuestas, decisiones y bitácora. Con `hasta` rebobina |
 | `bandeja_central` | Propuestas pendientes de una central (Carabineros, PDI o la seguridad municipal de una comuna) |
 | `decidir_propuesta` | Aprobar o cambiar UNA propuesta. Exige `confirmado_por_operador: true` y la central dueña; la vista general no decide |
+| `cerrar_caso` | Cierra un incidente (#31). Exige `confirmado_por_operador: true` y una central sumada; si está `corroborado`, queda en `hechos_cerrados` (lugar a ~100 m) y entra al próximo `plan_despliegue`. Los simulados se borran con `bun run casos:borrar-simulados` en `backend/agents` |
 | `iniciar_replay` | Carga el replay de demo Las Condes → Vitacura en hack-agents y deja el caso en su hora de inicio. Todo lo que genera es simulado |
 | `avanzar_replay` | Avanza el caso de demo al siguiente evento o, con `hasta` ("HH:MM:SS"), hasta esa hora. Sin reloj ni velocidad (D22). No retrocede y no despacha nada |
 | `patrullas` | Mundo vivo (simulado): posición, estado y central de cada patrulla en ronda (municipalidades de D23 y Carabineros), moviéndose (MCP App) |
@@ -80,7 +81,7 @@ esquinas están geocodificadas y un test verifica que cada punto cae en su comun
 `ui/geo/comunas.json`.
 La lógica está en `src/durante.ts` y el estado del replay en `src/replay.ts`, con el mismo
 contrato de `Incidente` que `src/simulado.ts`; la tarjeta es `ui/caso.ts`. En el host de prueba:
-`?panel=caso&hasta=21:07`. El servidor no guarda estado: `enviar_alerta` arma y devuelve la alerta, pero
+`?panel=caso&hora=21:07`; `?panel=propuesta` hace el flujo del prompt del portonazo (proponer_respuesta con lo que extrae el modelo y luego estado_caso). El servidor no guarda estado: `enviar_alerta` arma y devuelve la alerta, pero
 no la entrega a otras centrales. Para que otra central la reciba hace falta persistencia
 (Durable Object o D1) y OAuth antes de exponerlo.
 

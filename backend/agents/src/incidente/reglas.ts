@@ -297,6 +297,11 @@ export interface HechoCerrado extends Hecho {
   senales: string[];
 }
 
+/** Coordenada redondeada a 3 decimales: ~110 m de latitud y ~90 m de longitud en Santiago. */
+export function redondear100m(x: number | null): number | null {
+  return x === null ? null : Math.round(x * 1000) / 1000;
+}
+
 /** El hecho que pasa a D1 al cerrar. Null si no está corroborado o no se sabe la comuna. */
 export function hechoDeCierre(exp: Expediente, datos: DatosCierre, t: string): HechoCerrado | null {
   const inc = exp.incidente;
@@ -312,8 +317,9 @@ export function hechoDeCierre(exp: Expediente, datos: DatosCierre, t: string): H
     tipo: inc.tipo ?? "otro",
     gravedad: inc.gravedad,
     comuna,
-    lat: punto?.lat ?? null,
-    lon: punto?.lon ?? null,
+    // Privacidad (Ley 21.719): el hecho guarda el lugar redondeado a ~100 m, no el punto exacto.
+    lat: redondear100m(punto?.lat ?? null),
+    lon: redondear100m(punto?.lon ?? null),
     ocurrio_en: horas[0] ?? inc.abierto_en,
     fuentes: [...new Set(propias.map((s) => s.fuente))],
     simulada: inc.simulada,

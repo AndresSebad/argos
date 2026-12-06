@@ -28,12 +28,23 @@ import {
   type Zona,
 } from "./prevencion";
 import { comunasConUnidades, FUENTE_UV, REPARTO_NOTA, zonasDeUnidadesVecinales } from "./sectores";
+import {
+  aplicarCasosCerrados,
+  cambiosDelPlan,
+  FUENTE_CASOS_CERRADOS,
+  leerCasosCerrados,
+  PESO_CASOS_CERRADOS,
+  PUNTOS_POR_GRAVEDAD,
+  type UbicacionZona,
+  type ZonaConCerrados,
+} from "./cerrados";
 import { TIPOS_RECURSO, unidadesPorTurno, type Fuerza, type TipoRecurso } from "./recursos";
-import { armarAlertas, proponer, resolverLugar } from "./durante";
+import { armarAlertas, FaltaConfirmacion, LugarAmbiguo, proponer, resolverLugar, TIPOS_SENAL, type SenalEntrada } from "./durante";
+import { estadoCaso, ESCENARIOS, resumenCaso } from "./caso";
 import { clienteRutasMcp } from "./motor_tactico";
 import { CORREDORES, ESCENARIO } from "./escenario";
-import { estadoReplay, HORAS_REPLAY } from "./replay";
-import { alertasPorComuna, contarPorGravedad, FUENTE_SIMULADA, incidentesSimulados, masGraves } from "./simulado";
+import { HORAS_REPLAY } from "./replay";
+import { alertasPorComuna, contarPorGravedad, FUENTE_SIMULADA, type Incidente, incidentesSimulados, masGraves } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
 import { ClienteAgentes, type CentralId } from "./agentes_cliente";
 import {
@@ -53,6 +64,7 @@ import {
   exigirConfirmacion,
   horaAIso,
   nombreCentral,
+  nombreComuna,
   OPERADOR_CHAT,
   declararSimulado,
   resolverCentral,
@@ -138,7 +150,7 @@ Detalle de los datos de Carabineros:
 - Las tools con mapa muestran una tarjeta que responde UNA pregunta. Elige la que corresponde:
   · "¿cómo está la ciudad / qué pasa ahora / dónde miro primero?" → ver_ciudad.
   · "¿qué pasa en / cerca de <lugar>?" → mostrar_incidentes con \`lugar\`.
-  · "¿cómo va el caso?" o una hora del caso → replay_incidente (con \`hasta\`).
+  · "¿cómo va el caso?" o una hora del caso → estado_caso (con \`hora\`).
   · "¿cómo están / dónde subieron las comunas?" → mostrar_mapa.
   La tarjeta ya muestra el mapa y lo principal: responde con 2 o 3 frases que agreguen algo
   (no repitas la tarjeta) y cita la fuente. Los clics en la tarjeta llegan como mensajes de la
@@ -160,11 +172,15 @@ Detalle de los datos de Carabineros:
   Presenta los resultados como propuesta para que la persona decida, nunca como orden.
 - Si la persona tiene datos de sus sectores (casos por delito), pásalos en "sectores": Carabineros
   no tiene datos bajo el nivel de comuna.
-- Durante un incidente (replay_incidente, proponer_respuesta, enviar_alerta): replay_incidente
-  abre la tarjeta del caso de demo; tú extraes los
-  datos del texto de la llamada o del mensaje; proponer_respuesta calcula ruta, cruce de comuna y
-  quién hace qué. Muestra la propuesta y espera que el operador la confirme. Nunca llames a
-  enviar_alerta sin que el operador lo haya aprobado en este chat. El escenario es simulado.
+- Durante un incidente (estado_caso, proponer_respuesta, enviar_alerta): estado_caso abre la
+  tarjeta del caso de demo a una hora (rutas probables, zona, patrullas, propuestas y bitácora);
+  replay_incidente es su nombre anterior. Si te cuentan un incidente ("portonazo en Kennedy con
+  Manquehue, huyeron al poniente en un sedán gris, uno con pistola"), tú extraes los datos y
+  llamas a proponer_respuesta (lugar, huida, vehículo, arma; y \`senales\` si llegaron
+  avistamientos después): calcula rutas probables, cruce de comuna y quién hace qué. Si el lugar
+  es ambiguo, la tool devuelve opciones: pregunta cuál. Muestra la propuesta y espera que el
+  operador la confirme. Ninguna de las dos despacha ni avisa: nunca llames a enviar_alerta sin
+  que el operador lo haya aprobado en este chat. El escenario es simulado.
 - Las tools de coordinación de Argos (estado_ciudad, ver_incidente, bandeja_central, decidir_propuesta,
   iniciar_replay, avanzar_replay) hablan con el orquestador: incidentes COMPARTIDOS entre
   centrales (todas ven el mismo expediente; no hay traspaso). Di siempre qué es simulado (campo
@@ -184,9 +200,23 @@ Detalle de los datos de Carabineros:
   la vista general no mueve nada. Nada de eso mete crímenes: eso solo lo hace la llamada.`;
 
 const NOTA_LLAMADAS =
-  'Los incidentes con reportado_por "Llamada a la central" vienen de llamadas recibidas por la ' +
-  'central (Twilio); el resto es simulado. Si precision es "comuna", el punto es el centro de la ' +
-  "comuna (aproximado). Dilo así al presentarlos.";
+  'Los incidentes de `llamadas` (reportado_por "Llamada a la central") son DENUNCIAS REALES recibidas ' +
+  "por teléfono en la central (Twilio): preséntalos primero, como reales, con su hora, tipo, lugar y " +
+  'gravedad. El resto es simulado (demo). Si precision es "comuna", el punto es el centro de la comuna ' +
+  "(aproximado): dilo. Las llamadas siguen en el mapa 24 horas aunque la ventana sea más corta.";
+
+/** Las denuncias reales por teléfono quedan en el mapa al menos este tiempo, aunque la ventana sea más corta. */
+const VENTANA_LLAMADAS_MS = 24 * 60 * 60_000;
+
+/** Los más graves con las llamadas reales siempre primero: si no, un portonazo simulado las tapa. */
+function masGravesConLlamadas(llamadas: Incidente[], simulados: Incidente[], n = 3): Incidente[] {
+  return [...masGraves(llamadas, n), ...masGraves(simulados, n)].slice(0, n);
+}
+
+const soloLlamadasSchema = z
+  .boolean()
+  .optional()
+  .describe("true: muestra solo las denuncias reales recibidas por teléfono, sin los incidentes simulados.");
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -269,6 +299,7 @@ interface ArgsPlan {
   personas?: number;
   escala?: number;
   ultimas?: number;
+  peso_casos_cerrados?: number;
 }
 
 const planSchema = {
@@ -319,7 +350,20 @@ const planSchema = {
         "Menor = cada persona rinde más.",
     ),
   ultimas: ultimasSchema,
+  peso_casos_cerrados: z
+    .number()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe(
+      `Cuánto pesa cada caso cerrado en la sala común frente a un caso de Carabineros de la misma gravedad (default ${PESO_CASOS_CERRADOS}; 0 los deja fuera). ` +
+        "Es un término aparte: no cambia las cifras de Carabineros.",
+    ),
 };
+
+function conCerrados(z: Zona): z is ZonaConCerrados<Zona> {
+  return "daño_carabineros" in z;
+}
 
 function resumenPlan(plan: Plan) {
   return {
@@ -331,7 +375,14 @@ function resumenPlan(plan: Plan) {
       zona: z.zona.nombre,
       id: z.zona.id,
       casos: redondear(z.zona.casos, 1),
-      daño: redondear(z.zona.daño, 1),
+      // Con casos cerrados, `daño` sigue siendo el de Carabineros; el término aparte va al lado.
+      ...(conCerrados(z.zona)
+        ? {
+            daño: redondear(z.zona.daño_carabineros, 1),
+            daño_casos_cerrados: redondear(z.zona.daño_casos_cerrados, 1),
+            daño_total: redondear(z.zona.daño, 1),
+          }
+        : { daño: redondear(z.zona.daño, 1) }),
       ...("centro" in z.zona ? { centro: z.zona.centro } : {}),
       reparto_actual: z.reparto_actual,
       nuestro_plan: z.nuestro_plan,
@@ -444,7 +495,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
   /** Llamadas recibidas (D1 crimenes_llamada) con punto, como incidentes del mapa. Nunca rompe el mapa. */
   const llamadasEnMapa = async (desde: number, cerca?: { lng: number; lat: number }) => {
     try {
-      return incidentesDeLlamadas(await almacenD1(env.DB).recientes(50), desde, cerca);
+      return incidentesDeLlamadas(await almacenD1(env.DB).recientes(50), Math.min(desde, Date.now() - VENTANA_LLAMADAS_MS), cerca);
     } catch (error) {
       console.error("mapa: no se pudieron leer las llamadas", error);
       return [];
@@ -686,7 +737,9 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
   );
 
   /** Zonas a cubrir: sectores del usuario si los entrega; si no, comunas con datos de Carabineros. */
-  async function zonasDe(args: ArgsPlan): Promise<{ zonas: Zona[]; fuente: unknown; nivel: string }> {
+  async function zonasDe(
+    args: ArgsPlan,
+  ): Promise<{ zonas: Zona[]; fuente: unknown; nivel: string; ubicaciones?: UbicacionZona[] }> {
     if (args.sectores?.length) {
       const sectores: SectorEntrada[] = [];
       for (const s of args.sectores) {
@@ -714,6 +767,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       }
       return {
         zonas,
+        ubicaciones: zonas.map((z) => ({ comuna: String(comuna.id), centro: z.centro })),
         nivel: "unidad_vecinal",
         fuente: {
           casos: { ...FUENTE, comuna: comuna.nombre, semanas, casos_comuna },
@@ -729,7 +783,60 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       );
     }
     const comunas = await Promise.all(args.comunas.map((c) => datos.resolverComuna(c)));
-    return { zonas: await zonasDeComunas(datos, comunas, args.ultimas ?? 12), nivel: "comuna", fuente: FUENTE };
+    return {
+      zonas: await zonasDeComunas(datos, comunas, args.ultimas ?? 12),
+      ubicaciones: comunas.map((c) => ({ comuna: String(c.id) })),
+      nivel: "comuna",
+      fuente: FUENTE,
+    };
+  }
+
+  /**
+   * Plan con los casos cerrados como término aparte (#31). Calcula el plan solo con Carabineros
+   * (`antes`) y, si hay casos cerrados en esas zonas, el plan con ellos y qué cambió por zona.
+   * Con sectores del usuario no aplica: no hay cómo ubicar un caso en ellos.
+   */
+  async function planConCasosCerrados(
+    args: ArgsPlan,
+    zonas: Zona[],
+    ubicaciones: UbicacionZona[] | undefined,
+    total: number,
+    escala: number | undefined,
+    medida = "personas",
+  ) {
+    const antes = planDe(zonas, total, escala);
+    const peso = args.peso_casos_cerrados ?? PESO_CASOS_CERRADOS;
+    const termino = {
+      fuente: FUENTE_CASOS_CERRADOS,
+      peso,
+      puntos_por_gravedad: PUNTOS_POR_GRAVEDAD,
+      calculo:
+        "Cada caso suma gravedad (1-5 a la escala D11) × recencia (media vida de 2 semanas) × peso al daño de " +
+        "su zona: la de su comuna o, en unidades vecinales, la de centro más cercano al punto del caso.",
+    };
+    if (!ubicaciones) {
+      return { plan: antes, casos_cerrados: { ...termino, aplicado: false, motivo: "Con sectores entregados por la persona no se pueden ubicar los casos cerrados." } };
+    }
+    if (peso === 0) return { plan: antes, casos_cerrados: { ...termino, aplicado: false, motivo: "peso_casos_cerrados = 0." } };
+    const casos = await leerCasosCerrados(env.DB, [...new Set(ubicaciones.map((u) => u.comuna))]);
+    if (!casos.length) {
+      return { plan: antes, casos_cerrados: { ...termino, aplicado: false, casos: 0, motivo: "No hay casos cerrados en estas comunas." } };
+    }
+    const { zonas: conCasos, sin_zona } = aplicarCasosCerrados(zonas, ubicaciones, casos, { peso, ahora: new Date() });
+    const plan = planDe(conCasos, total, escala);
+    const fechas = casos.map((c) => c.ocurrio_en).sort();
+    return {
+      plan,
+      casos_cerrados: {
+        ...termino,
+        aplicado: true,
+        casos: casos.length,
+        simulados: casos.filter((c) => c.simulada).length,
+        periodo: { desde: fechas[0], hasta: fechas[fechas.length - 1] },
+        ...(sin_zona.length ? { sin_zona } : {}),
+        cambios: cambiosDelPlan(antes, plan, medida),
+      },
+    };
   }
 
   server.registerTool(
@@ -743,15 +850,17 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         'las unidades vecinales oficiales de una comuna con casos estimados ("unidades_vecinales"), ' +
         'o comunas con datos de Carabineros ("comunas"), útil para una vista entre comunas o para ' +
         "Carabineros. Devuelve personas por zona y la cobertura del daño esperado de cada reparto. " +
-        "Es una propuesta: no despacha a nadie.",
+        "Si hay casos cerrados y corroborados en la sala común (cerrar_caso), entran como un término " +
+        "aparte del daño (nunca se suman a las cifras de Carabineros) y `casos_cerrados.cambios` dice " +
+        "qué zona subió o bajó y por qué: cítalo así. Es una propuesta: no despacha a nadie.",
       inputSchema: planSchema,
       annotations: SOLO_LECTURA,
     },
     seguro(async (args: ArgsPlan) => {
       const personas = args.personas ?? 120;
-      const { zonas, fuente, nivel } = await zonasDe(args);
-      const plan = planDe(zonas, personas, args.escala);
-      return { nivel, ...resumenPlan(plan), gravedad: GRAVEDAD_NOTA, modelo: MODELO_NOTA, fuente };
+      const { zonas, fuente, nivel, ubicaciones } = await zonasDe(args);
+      const { plan, casos_cerrados } = await planConCasosCerrados(args, zonas, ubicaciones, personas, args.escala);
+      return { nivel, ...resumenPlan(plan), casos_cerrados, gravedad: GRAVEDAD_NOTA, modelo: MODELO_NOTA, fuente };
     }),
   );
 
@@ -783,9 +892,10 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       const fuerza = args.fuerza ?? "seguridad-ciudadana";
       const { crew, label, cobertura } = TIPOS_RECURSO[tipo];
       const { unidades, sobran } = unidadesPorTurno(personas, tipo);
-      const { zonas, fuente, nivel } = await zonasDe(args);
+      const { zonas, fuente, nivel, ubicaciones } = await zonasDe(args);
       // Se optimiza en unidades: la escala (si viene en personas) se pasa a unidades.
-      const plan = planDe(zonas, unidades, args.escala != null ? args.escala / crew : undefined);
+      const escala = args.escala != null ? args.escala / crew : undefined;
+      const { plan, casos_cerrados } = await planConCasosCerrados(args, zonas, ubicaciones, unidades, escala, "unidades");
       const resumen = resumenPlan(plan);
       return {
         nivel,
@@ -805,6 +915,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           unidades_nuestro: nuestro_plan,
           personas_nuestro: nuestro_plan * crew,
         })),
+        casos_cerrados,
         gravedad: GRAVEDAD_NOTA,
         modelo: MODELO_NOTA,
         fuente,
@@ -814,30 +925,100 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
 
   // ---- Durante: incidente en vivo (escenario simulado, modo replay) ----
 
-  // MCP App: tarjeta del caso (ruta, avistamientos, unidades por fuerza).
+  // MCP App: el caso a una hora (#23). estado_caso es la tool; replay_incidente, su alias (el
+  // nombre anterior), con la misma salida y el mismo panel.
+  const DESCRIPCION_CASO =
+    "Abre el panel del caso de demo (portonazo en Las Condes con huida hacia Vitacura) a una hora " +
+    "y devuelve todo lo que el panel dibuja: rutas probables con su trazado por calle y " +
+    "probabilidad, zona de búsqueda (isócronas), patrullas de Seguridad Ciudadana de ambas comunas " +
+    "y de Carabineros, propuestas por central (pendientes de aprobación), intercepciones, tramos " +
+    "sin cobertura y la bitácora (qué señal llegó y cómo movió las rutas). Úsala cuando pregunten " +
+    "cómo va el caso o qué pasaba a una hora; para otro momento vuelve a llamarla con otra hora. " +
+    "Se calcula cada vez desde el escenario: no guarda estado ni ve el mundo vivo (para el " +
+    "expediente vivo, ver_incidente; para las patrullas en ronda, patrullas). Todo es SIMULADO " +
+    "(unidades, eventos y textos; las calles y límites comunales son reales): dilo al mostrarlo. " +
+    "Solo lee: no despacha ni avisa a nadie.";
+  const horaCaso = z
+    .string()
+    .regex(/^\d{1,2}:\d{2}$/)
+    .optional();
+  const casoSeguro = (cliente = clienteRutasMcp(env)) =>
+    async (args: { escenario?: string; hora?: string; hasta?: string }) => {
+      try {
+        const estado = await estadoCaso({ escenario: args.escenario, hora: args.hora ?? args.hasta, cliente });
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify(resumenCaso(estado)) }],
+          structuredContent: estado as unknown as Record<string, unknown>,
+        };
+      } catch (error) {
+        return fallar(error);
+      }
+    };
+
   registerAppTool(
     server,
-    "replay_incidente",
+    "estado_caso",
     {
-      title: "Replay del incidente (simulado)",
-      description:
-        "Abre el mapa 3D con el escenario de demo (portonazo en Las Condes con huida hacia " +
-        "Vitacura) hasta una hora dada: los eventos que llegaron (llamada transcrita, aviso de " +
-        "vecinos, cámara), la ruta recorrida y la prevista, el límite comunal, y las unidades de " +
-        "Seguridad Ciudadana de ambas comunas y de Carabineros. Para ver otro momento, vuelve a " +
-        "llamarla con `hasta`. Todo es SIMULADO: dilo al mostrarlo. No despacha a nadie.",
+      title: "Estado del caso (simulado)",
+      description: DESCRIPCION_CASO,
       inputSchema: {
-        hasta: z
+        escenario: z
           .string()
-          .regex(/^\d{1,2}:\d{2}$/)
           .optional()
-          .describe(`Hora del replay, "HH:MM" (default: el primer evento). Eventos: ${HORAS_REPLAY.join(", ")}.`),
+          .describe(
+            `Escenario por id o parte del nombre ("las condes", "portonazo"). Default: el único, ${ESCENARIOS.map((e) => e.id).join(", ")}.`,
+          ),
+        hora: horaCaso.describe(
+          `Hora del caso, "HH:MM" (default: el primer evento). Cada evento es una señal: ${HORAS_REPLAY.join(", ")}.`,
+        ),
       },
       annotations: SOLO_LECTURA,
       _meta: { ui: { resourceUri: CASO_URI } },
     },
-    seguro(async (args: { hasta?: string }) => estadoReplay(args.hasta ?? HORAS_REPLAY[0])),
+    casoSeguro(),
   );
+
+  registerAppTool(
+    server,
+    "replay_incidente",
+    {
+      title: "Replay del incidente (alias de estado_caso)",
+      description:
+        "Nombre anterior de estado_caso: misma salida y mismo panel, con la hora en `hasta`. " +
+        "Prefiere estado_caso. Todo es SIMULADO. Solo lee: no despacha ni avisa a nadie.",
+      inputSchema: {
+        hasta: horaCaso.describe(`Hora del replay, "HH:MM" (default: el primer evento). Eventos: ${HORAS_REPLAY.join(", ")}.`),
+      },
+      annotations: SOLO_LECTURA,
+      _meta: { ui: { resourceUri: CASO_URI } },
+    },
+    casoSeguro(),
+  );
+
+  const senalSchema = z.object({
+    tipo: z
+      .enum(TIPOS_SENAL)
+      .describe("De dónde viene: llamada, camara, patrulla (una unidad lo vio), vecino, red_social u otro."),
+    hora: z
+      .string()
+      .regex(/^\d{1,2}:\d{2}(:\d{2})?$/)
+      .optional()
+      .describe('Hora en que se vio, "HH:MM", del mismo día del incidente.'),
+    lugar: z
+      .string()
+      .optional()
+      .describe('Dónde se vio ("Kennedy con Alonso de Córdova", "parque arauco") o "lng,lat". Tildes opcionales.'),
+    lng: z.number().min(-76).max(-66).optional().describe("Longitud, si la señal trae coordenadas."),
+    lat: z.number().min(-56).max(-17).optional().describe("Latitud, si la señal trae coordenadas."),
+    huida: z.string().optional().describe('Hacia dónde iba ("hacia el norte", "al poniente").'),
+    confianza: z
+      .number()
+      .min(0)
+      .max(1)
+      .optional()
+      .describe("0 a 1. Sin esto: llamada 0,9, cámara 0,85, patrulla 0,9, vecino 0,6, red social 0,4, otro 0,5."),
+    fuente: z.string().max(200).optional().describe('Para citarla ("Cámara municipal de Las Condes"). Sin nombres de personas.'),
+  });
 
   server.registerTool(
     "proponer_respuesta",
@@ -845,11 +1026,15 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       title: "Proponer respuesta a un incidente",
       description:
         "Recibe un incidente que TÚ extrajiste del texto (tipo, lugar, huida, vehículo, arma) y " +
-        "propone qué hacer: qué unidad sigue, si se avisa a Carabineros y quién corta la ruta, y " +
-        "si el vehículo va a cruzar a otra comuna, qué central se suma al incidente y qué unidad lo " +
-        "espera. Calcula ruta probable y tiempos. Solo propone: no despacha ni avisa a nadie; " +
-        "para eso el operador debe confirmar y se usa enviar_alerta. No incluyas nombres, RUT ni " +
-        "patentes.",
+        "propone qué hacer: rutas probables de huida con su probabilidad y explicación, zona de " +
+        "búsqueda, qué unidad sigue, quién corta la ruta (con arma, solo Carabineros), tramos sin " +
+        "cobertura y, si el vehículo va a cruzar a otra comuna, qué central se suma al incidente. " +
+        "Si después llegaron avistamientos (cámara, patrulla, vecinos), pásalos en `senales`: " +
+        "mueven las probabilidades y la zona. Úsala apenas tengas lugar y algo de la huida. Si el " +
+        "lugar es ambiguo devuelve `opciones` (pregunta cuál); si no lo ubica, los lugares conocidos. " +
+        "Solo propone: no despacha ni avisa a nadie; para eso el operador debe confirmar y se usa " +
+        "enviar_alerta. Unidades y escenario SIMULADOS; calles y límites comunales reales. No " +
+        "incluyas nombres, RUT ni patentes.",
       inputSchema: {
         tipo: z.string().min(1).describe('Qué pasó, en palabras simples ("portonazo", "robo a transeúnte").'),
         categoria: z
@@ -859,45 +1044,75 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         lugar: z
           .string()
           .min(1)
-          .describe('Dónde ocurrió ("Kennedy con Manquehue"). Si no se reconoce, la tool devuelve los lugares conocidos.'),
+          .describe(
+            'Dónde ocurrió: esquina ("kennedy con manquehue", "Av. Kennedy y Manquehue"), lugar ("parque arauco") ' +
+              'o "lng,lat". Tildes opcionales. Si es ambiguo, la tool devuelve las opciones.',
+          ),
         huida: z
           .string()
           .optional()
-          .describe('Hacia dónde huye ("por Kennedy hacia el poniente"). Sin esto no hay ruta ni cruce.'),
+          .describe('Hacia dónde huye ("por Kennedy hacia el poniente", "al norte", "hacia el oeste"). Sin esto, las rutas reparten la probabilidad y no hay cruce.'),
         vehiculo: z.string().optional().describe('Descripción del vehículo sin patente ("sedán gris").'),
         personas: z.number().int().min(1).max(20).optional().describe("Cuántas personas participaron."),
         arma: z.enum(["si", "no", "no_se_sabe"]).describe("¿Se vio un arma?"),
-        hora: z.string().regex(/^\d{1,2}:\d{2}$/).optional().describe('Hora del hecho, "HH:MM".'),
+        hora: z.string().regex(/^\d{1,2}:\d{2}$/).optional().describe('Hora del hecho, "HH:MM" (Chile). Sin esto, ahora.'),
+        senales: z
+          .array(senalSchema)
+          .max(20)
+          .optional()
+          .describe("Opcional: avistamientos posteriores a la llamada, en cualquier orden. Cada uno con hora y lugar o coordenadas."),
       },
       annotations: SOLO_LECTURA,
     },
-    seguro(
-      async (args: {
-        tipo: string;
-        categoria?: string;
-        lugar: string;
-        huida?: string;
-        vehiculo?: string;
-        personas?: number;
-        arma: "si" | "no" | "no_se_sabe";
-        hora?: string;
-      }) => {
+    async (args: {
+      tipo: string;
+      categoria?: string;
+      lugar: string;
+      huida?: string;
+      vehiculo?: string;
+      personas?: number;
+      arma: "si" | "no" | "no_se_sabe";
+      hora?: string;
+      senales?: SenalEntrada[];
+    }) => {
+      try {
         const categoria = args.categoria ? await datos.resolverDelito(args.categoria) : undefined;
         resolverLugar(args.lugar); // falla temprano con las opciones si no lo ubica
         const propuesta = await proponer({ ...args, categoria }, { cliente: clienteRutasMcp(env) });
-        return {
+        return responder({
           ...propuesta,
+          simulado: true,
           requiere_confirmacion: true,
+          periodo: {
+            hora: args.hora ?? null,
+            texto: `Incidente de ${args.hora ? `las ${args.hora}` : "ahora"} (hora de Chile)${args.senales?.length ? ` con ${args.senales.length} señales posteriores` : ""}.`,
+          },
           siguiente_paso:
-            "Muestra la propuesta al operador. Si la aprueba, llama a enviar_alerta con " +
-            "confirmado_por_operador = true y las centrales indicadas.",
+            "Muestra la propuesta al operador: la ruta más probable y su probabilidad, quién sigue y quién corta. " +
+            "Si la aprueba, llama a enviar_alerta con confirmado_por_operador = true y las centrales indicadas. " +
+            "Para ver el caso de demo en el mapa, estado_caso.",
           supuestos: propuesta.supuestos,
           gravedad_nota: GRAVEDAD_NOTA,
           rutas_conocidas: propuesta.ruta_conocida ? undefined : CORREDORES.map((c) => c.nombre),
           fuente: ESCENARIO.fuente,
-        };
-      },
-    ),
+        });
+      } catch (error) {
+        if (error instanceof LugarAmbiguo) {
+          // No es un error: falta precisar. Se devuelven las opciones para preguntar.
+          return responder({
+            requiere_aclaracion: true,
+            campo: error.campo,
+            entrada: error.entrada,
+            opciones: error.opciones,
+            mensaje: error.message,
+            siguiente_paso: "Pregunta al operador cuál de las opciones es y vuelve a llamar con ese lugar.",
+            simulado: true,
+            fuente: ESCENARIO.fuente,
+          });
+        }
+        return fallar(error);
+      }
+    },
   );
 
   server.registerTool(
@@ -1077,14 +1292,16 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     server,
     "ver_ciudad",
     {
-      title: "Cómo está la ciudad ahora (simulado)",
+      title: "Cómo está la ciudad ahora (llamadas reales y simulación)",
       description:
         "Vista de la ciudad completa en este momento: incidentes abiertos por gravedad (crítica, " +
         "alta, media, baja), los 3 más graves y las comunas con 3 o más incidentes abiertos " +
         "(alertas). Úsala cuando pregunten cómo está la ciudad, qué está pasando ahora o dónde " +
         "mirar primero. Para un lugar concreto usa mostrar_incidentes con `lugar`; para el caso " +
-        "en curso, replay_incidente. Los incidentes son SIMULADOS (demo), salvo los reportados por " +
-        "\"Llamada a la central\" (llamadas recibidas): dilo. No despacha a nadie.",
+        "en curso, estado_caso. Las denuncias recibidas por teléfono (`llamadas`, reportado_por " +
+        "\"Llamada a la central\") son REALES: menciónalas primero y como reales. El resto de los " +
+        "incidentes es SIMULADO (demo): dilo. Si piden ver las denuncias o llamadas, usa " +
+        "`solo_llamadas: true`. No despacha a nadie.",
       inputSchema: {
         minutos: z
           .number()
@@ -1093,27 +1310,31 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           .max(180)
           .optional()
           .describe("Ventana hacia atrás desde ahora, en minutos (default 60)."),
+        solo_llamadas: soloLlamadasSchema,
       },
       annotations: SOLO_LECTURA,
       _meta: { ui: { resourceUri: INCIDENTES_URI } },
     },
-    seguro(async (args: { minutos?: number }) => {
+    seguro(async (args: { minutos?: number; solo_llamadas?: boolean }) => {
       const minutos = args.minutos ?? 60;
       const ahora = Date.now();
       const llamadas = await llamadasEnMapa(ahora - minutos * 60_000);
-      const incidentes = [...llamadas, ...incidentesSimulados({ ahora, desde: ahora - minutos * 60_000 })];
+      const simulados = args.solo_llamadas ? [] : incidentesSimulados({ ahora, desde: ahora - minutos * 60_000 });
+      const incidentes = [...llamadas, ...simulados];
       const abiertos = incidentes.filter((i) => i.estado !== "cerrado");
       return {
         modo: "ciudad",
-        simulado: true,
+        simulado: simulados.length > 0,
+        solo_llamadas: args.solo_llamadas === true,
         generado_en: new Date(ahora).toISOString(),
         ventana_minutos: minutos,
         abiertos: abiertos.length,
         por_gravedad: contarPorGravedad(abiertos),
-        mas_graves: masGraves(incidentes),
+        mas_graves: masGravesConLlamadas(llamadas, simulados),
         alertas: alertasPorComuna(incidentes),
         criterio_alerta: "Comuna con 3 o más incidentes abiertos en la ventana.",
         llamadas_reales: llamadas.length,
+        llamadas,
         incidentes,
         fuente: FUENTE_SIMULADA,
         nota_llamadas: NOTA_LLAMADAS,
@@ -1126,15 +1347,16 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     server,
     "mostrar_incidentes",
     {
-      title: "Incidentes en vivo (simulados)",
+      title: "Incidentes en vivo (llamadas reales y simulación)",
       description:
         "Monitoreo en vivo: mapa 3D con marcadores de incidentes reportados en los últimos " +
         "minutos, coloreados por gravedad, que se actualiza solo. Úsala SIEMPRE que pregunten por " +
         "el delito o la seguridad en un lugar concreto (esquina, calle, dirección, barrio), aunque " +
         "pidan cifras: con `lugar` centra el mapa ahí, lista primero lo reportado cerca y además " +
         "devuelve `cifras_reales` (cifras de Carabineros de la comuna donde cae el lugar). Los incidentes del " +
-        "mapa son SIMULADOS (demo), salvo los reportados por \"Llamada a la central\": no presentes " +
-        "los simulados como hechos reales. No despacha unidades ni " +
+        "mapa son SIMULADOS (demo), salvo las denuncias recibidas por teléfono (`llamadas`, reportado_por " +
+        "\"Llamada a la central\"), que son REALES: menciónalas primero y como reales, y no presentes " +
+        "los simulados como hechos reales. `solo_llamadas: true` deja solo las denuncias reales. No despacha unidades ni " +
         "avisa a nadie.",
       inputSchema: {
         minutos: z
@@ -1145,12 +1367,13 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           .optional()
           .describe("Ventana hacia atrás desde ahora, en minutos (default 60)."),
         lugar: lugarSchema.optional(),
+        solo_llamadas: soloLlamadasSchema,
       },
       // openWorldHint: con `lugar` consulta Mapbox.
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: { ui: { resourceUri: INCIDENTES_URI } },
     },
-    seguro(async (args: { minutos?: number; lugar?: string }) => {
+    seguro(async (args: { minutos?: number; lugar?: string; solo_llamadas?: boolean }) => {
       const minutos = args.minutos ?? 60;
       const ahora = Date.now();
       let foco: (Lugar & { radio_m: number; cercanos: number }) | undefined;
@@ -1164,8 +1387,10 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         foco = { ...opciones[0], radio_m: RADIO_CERCA_M, cercanos: 0 };
       }
       const llamadas = await llamadasEnMapa(ahora - minutos * 60_000, foco);
-      const incidentes = [...llamadas, ...incidentesSimulados({ ahora, desde: ahora - minutos * 60_000, cerca: foco })];
-      if (foco) foco.cercanos = incidentes.filter((i) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M).length;
+      const simulados = args.solo_llamadas ? [] : incidentesSimulados({ ahora, desde: ahora - minutos * 60_000, cerca: foco });
+      const incidentes = [...llamadas, ...simulados];
+      const cerca = (i: Incidente) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M;
+      if (foco) foco.cercanos = incidentes.filter(cerca).length;
       const porGravedad = contarPorGravedad(incidentes);
       // Las actualizaciones del panel piden por coordenadas: no hace falta repetir las cifras de Carabineros.
       const cifrasReales =
@@ -1173,14 +1398,18 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       return {
         modo: foco ? "lugar" : "ciudad",
         ...(cifrasReales ? { cifras_reales: cifrasReales } : {}),
-        simulado: true,
+        simulado: simulados.length > 0,
+        solo_llamadas: args.solo_llamadas === true,
         generado_en: new Date(ahora).toISOString(),
         ventana_minutos: minutos,
         total: incidentes.length,
         por_gravedad: porGravedad,
-        mas_graves: masGraves(foco ? incidentes.filter((i) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M) : incidentes),
+        mas_graves: foco
+          ? masGravesConLlamadas(llamadas.filter(cerca), simulados.filter(cerca))
+          : masGravesConLlamadas(llamadas, simulados),
         ...(foco ? { foco: { ...foco, fuente: FUENTE_LUGAR } } : {}),
         llamadas_reales: llamadas.length,
+        llamadas,
         incidentes,
         fuente: FUENTE_SIMULADA,
         nota_llamadas: NOTA_LLAMADAS,
@@ -1435,6 +1664,94 @@ function registrarOrquestador(server: McpServer, datos: Datos, agentes: ClienteA
             (propuesta.simulada ? " La unidad y la propuesta son SIMULADAS: no se mueve nada real." : ""),
           simulado: { simulado: propuesta.simulada, simulados: propuesta.simulada ? 1 : 0, total: 1, texto: propuesta.simulada ? "Propuesta simulada (replay de demo)." : "Propuesta en vivo." },
           periodo: { texto: `decidida al ${registrada.hora}`, hora: registrada.hora },
+          limites: LIMITES_AGENTES,
+          fuente: FUENTE_AGENTES,
+        };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "cerrar_caso",
+    {
+      title: "Cerrar un caso",
+      description:
+        "Cierra un incidente abierto de la sala común. Lo decide una PERSONA: úsala SOLO después de " +
+        "que el operador dijo explícitamente en este chat que lo cierra, con confirmado_por_operador = " +
+        "true, su central (sumada al incidente) y el motivo. Si el operador dice que lo ocurrido está " +
+        "corroborado (corroborado = true), el caso queda como hecho (lugar redondeado a ~100 m, " +
+        "marcado como simulado en la demo) y entra al próximo plan_despliegue como un término aparte, " +
+        "sin tocar las cifras de Carabineros. Sin corroborar, se cierra pero no cuenta para el plan. " +
+        "La vista general no cierra. Nunca la llames por tu cuenta. Después, llama a plan_despliegue " +
+        "para mostrar qué cambió.",
+      inputSchema: {
+        confirmado_por_operador: z
+          .boolean()
+          .describe("true solo si el operador pidió cerrar este caso explícitamente en este chat."),
+        incidente: z
+          .string()
+          .optional()
+          .describe('Id ("inc_...") o parte del tipo o la comuna ("portonazo", "las condes"). Si hay uno solo abierto, se puede omitir.'),
+        central: centralSchema.describe("Central del operador que cierra; debe estar sumada al incidente."),
+        motivo: z.string().trim().min(3).max(500).describe('Por qué se cierra ("detenidos en Vitacura", "falsa alarma").'),
+        corroborado: z
+          .boolean()
+          .describe("true si el operador confirma que el hecho ocurrió (pasa al plan de despliegue); false si no."),
+        operador: z
+          .string()
+          .min(1)
+          .max(80)
+          .optional()
+          .describe("Id de la cuenta del operador (no su nombre). Si no se sabe, se omite."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    seguro(
+      async (args: {
+        confirmado_por_operador: boolean;
+        incidente?: string;
+        central: string;
+        motivo: string;
+        corroborado: boolean;
+        operador?: string;
+      }) => {
+        // La confirmación se revisa antes de tocar hack-agents.
+        if (args.confirmado_por_operador !== true) {
+          throw new FaltaConfirmacion(
+            "No se cerró nada: cerrar un caso lo decide una persona. Pregúntale al operador si lo cierra, " +
+              "por qué y si está corroborado, y vuelve a llamar con confirmado_por_operador = true solo si lo confirma en este chat.",
+          );
+        }
+        const central = await resolverCentral(args.central, resolverComuna);
+        if (central.id === "general") {
+          throw new DatoNoEncontrado("La vista general ve todo pero no cierra casos. Lo cierra una central sumada al incidente.");
+        }
+        const [indice, nombres] = await Promise.all([agentes.incidentes(), nombresComunas(datos)]);
+        const id = elegirIncidente(args.incidente, indice, nombres);
+        const cerrado = await agentes.cerrarIncidente(id, {
+          central: central.id,
+          operador: args.operador ?? OPERADOR_CHAT,
+          motivo: args.motivo,
+          corroborado: args.corroborado,
+        });
+        return {
+          incidente: {
+            id: cerrado.id,
+            estado: cerrado.estado,
+            tipo: cerrado.tipo,
+            gravedad: cerrado.gravedad,
+            comuna: nombreComuna(cerrado.comuna_actual, nombres) ?? cerrado.comuna_actual,
+            cerrado_en: cerrado.cerrado_en,
+          },
+          central,
+          corroborado: args.corroborado,
+          plan:
+            args.corroborado
+              ? "Quedó como hecho (lugar redondeado a ~100 m). Entra a plan_despliegue como término aparte: llama a plan_despliegue de su comuna para ver qué cambió."
+              : "No corroborado: se cerró, pero no cuenta para el plan de despliegue.",
+          nota: "El cierre lo decidió el operador. El sistema solo lo registra en el incidente compartido.",
+          simulado: declararSimulado([cerrado]),
+          periodo: { texto: `cerrado al ${cerrado.cerrado_en ?? "momento"}`, hora: cerrado.cerrado_en },
           limites: LIMITES_AGENTES,
           fuente: FUENTE_AGENTES,
         };

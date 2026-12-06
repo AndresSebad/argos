@@ -1,7 +1,8 @@
 // Graba como fixtures las respuestas de Mapbox que el motor táctico pedirá en los escenarios
 // (D20, issue #16). Con las fixtures, la demo corre sin red (RUTAS_PROVEEDOR=fixtures).
 //
-//   bun run rutas:grabar                         # escenarios de backend/agents/data/escenarios
+//   bun run rutas:grabar                         # escenarios del replay (backend/agents/data/escenarios;
+//                                                # el principal es el del MCP, #50)
 //   bun run rutas:grabar -- ruta/a/escenario.json
 //   bun run rutas:grabar -- --todo               # vuelve a pedir también las que ya están
 //
@@ -16,10 +17,10 @@ import { claveDe, clienteSobre, transporteMapbox, type FixtureRuta, type Transpo
 import { GRABACIONES, type EscenarioGrabable } from "../tactico/rutas/grabaciones";
 import type { Peticion } from "../tactico/rutas/clave";
 import { canonica } from "../tactico/rutas/clave";
+import { ESCENARIOS_EMPAQUETADOS } from "../../agents/data/escenarios/index";
 
 const AQUI = fileURLToPath(new URL(".", import.meta.url));
 const FIXTURES = resolve(AQUI, "../tactico/fixtures/rutas");
-const ESCENARIOS = resolve(AQUI, "../../agents/data/escenarios");
 const WRANGLER_MCP = resolve(AQUI, "../../mcp/wrangler.jsonc");
 
 function token(): string {
@@ -33,12 +34,11 @@ function token(): string {
 const args = process.argv.slice(2);
 const todo = args.includes("--todo");
 const rutas = args.filter((a) => !a.startsWith("--"));
-const archivos = rutas.length
-  ? rutas.map((r) => resolve(process.cwd(), r))
-  : readdirSync(ESCENARIOS)
-      .filter((f) => f.endsWith(".json"))
+const escenarios: EscenarioGrabable[] = rutas.length
+  ? rutas.map((r) => JSON.parse(readFileSync(resolve(process.cwd(), r), "utf8")) as EscenarioGrabable)
+  : Object.keys(ESCENARIOS_EMPAQUETADOS)
       .sort()
-      .map((f) => join(ESCENARIOS, f));
+      .map((id) => ESCENARIOS_EMPAQUETADOS[id] as EscenarioGrabable);
 
 const cuenta = { grabadas: 0, ya_estaban: 0, fallidas: 0 };
 
@@ -123,9 +123,8 @@ function regenerarIndice(): number {
 
 const cliente = clienteSobre(grabador(limitado(transporteMapbox({ token: token(), proveedor: "grabar" }))));
 const errores = new Set<string>();
-for (const archivo of archivos) {
-  const escenario = JSON.parse(readFileSync(archivo, "utf8")) as EscenarioGrabable;
-  console.log(`Escenario ${escenario.id ?? basename(archivo)}`);
+for (const escenario of escenarios) {
+  console.log(`Escenario ${escenario.id ?? "(sin id)"}`);
   for (const g of GRABACIONES) {
     const antes = { ...cuenta };
     const e = await g.correr(cliente, escenario);

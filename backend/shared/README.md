@@ -61,7 +61,7 @@ asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comun
 Grabar (con red), desde `backend/agents` o desde aquí:
 
 ```sh
-bun run rutas:grabar                      # escenarios de backend/agents/data/escenarios
+bun run rutas:grabar                      # escenarios del replay (el principal, el del MCP)
 bun run rutas:grabar -- otro.json --todo  # otro escenario; --todo vuelve a pedir todo
 ```
 

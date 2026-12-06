@@ -1,7 +1,8 @@
 // Validación del escenario de demo con zod. Dueño: escenario.
 // El escenario es la configuración inicial del mundo (centrales, unidades, rondas) más el
 // dato de la demo (lugares, corredores, eventos) y, opcionalmente, la transcripción de la
-// llamada en trozos con hora para el ReplayRunner del orquestador (#15, D22, D27–D30).
+// llamada en trozos con hora y la sección `replay` (GPS, señales, decisiones y la ruta real)
+// para el ReplayRunner del orquestador (#15, #50, D22, D27–D30).
 // Falla al cargar si el JSON no cumple el contrato.
 
 import { z } from "zod";
@@ -79,6 +80,23 @@ const llamadaSchema = z.object({
   segmentos: z.array(z.object({ segundo: z.number().int().min(0), texto: z.string().min(1) })).min(1),
 });
 
+// Pasos del ReplayRunner del orquestador (#50): un solo escenario para el MCP y hack-agents.
+// Aquí solo se valida la forma gruesa; el contrato fino (señal, unidad, decisión, verdad) lo
+// valida el orquestador con zod en backend/agents/src/replay/esquema.ts, que es su dueño. La
+// llamada y las unidades iniciales no se repiten: salen de `llamada` y `unidades`.
+const pasoReplaySchema = z.looseObject({
+  tipo: z.enum(["senal", "gps", "decision"]),
+  segundo: z.number().min(0),
+  hora: z.string().regex(/^\d{2}:\d{2}:\d{2}$/, "Hora HH:MM:SS").optional(),
+});
+
+const replaySchema = z.object({
+  nota: z.string().min(1).optional(),
+  pasos: z.array(pasoReplaySchema).min(1),
+  /** Ruta real del auto: solo para tests y para mover el auto. El motor nunca la lee. */
+  verdad: z.record(z.string(), z.unknown()).optional(),
+});
+
 export const escenarioSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/, "ID en minúsculas con guiones"),
@@ -96,6 +114,7 @@ export const escenarioSchema = z
     corredores: z.array(corredorSchema).min(1),
     eventos: z.array(eventoSchema).min(1),
     llamada: llamadaSchema.optional(),
+    replay: replaySchema.optional(),
   })
   .superRefine((e, ctx) => {
     const idsLugares = new Set(e.lugares.map((l) => l.id));
