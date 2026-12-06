@@ -147,7 +147,12 @@ export function razonMismaFuente(senal: Senal, previo: RegistroSenal): RazonUnio
     distancia_m: null,
     decidio: "regla",
     jev_p: null,
-    texto: `Unida por la regla: actualización de ${origen} (señal ${previo.senal.id}).`,
+    // Un avistamiento de patrulla (fuente "terreno") comparte raíz con la llamada: no es «la misma
+    // fuente», es otra patrulla que ve el auto de esa llamada.
+    texto:
+      senal.fuente === "terreno"
+        ? `Unida por la regla: ${/El móvil (\S+) ve/.exec(senal.extracto)?.[1] ?? "una patrulla"} ve el auto de la misma llamada.`
+        : `Unida por la regla: actualización de ${origen} (señal ${previo.senal.id}).`,
   };
 }
 
