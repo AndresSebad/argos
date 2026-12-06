@@ -132,31 +132,26 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
 body:has(.modo-lugar), .tarjeta.modo-lugar { background: #000; }
 .tarjeta.modo-lugar { padding-bottom: 0; gap: 0; } /* sin la franja negra bajo el mapa */
 .modo-lugar .mapa { height: 400px; }
-/* Caja de la hora y pie: cuadrados, borde blanco muy fino (0.5 px, 60 %) y cuadritos blancos en las cuatro esquinas. */
+/* Caja de la hora y pie: cuadrados, negros, con un borde blanco muy fino (0.5 px, 60 %). */
 .modo-lugar .sello {
   left: 10px; right: auto; top: 10px; gap: 8px; padding: 6px 10px;
   background: #000; border: 0.5px solid rgb(255 255 255 / 0.6); border-radius: 0;
-}
-.modo-lugar .sello::before, .modo-lugar .pie::before, .modo-lugar .mapboxgl-popup-content::before, .norte::before {
-  content: ""; position: absolute; inset: -1px; pointer-events: none;
-  background:
-    linear-gradient(#fff, #fff) top left / 2px 2px no-repeat,
-    linear-gradient(#fff, #fff) top right / 2px 2px no-repeat,
-    linear-gradient(#fff, #fff) bottom left / 2px 2px no-repeat,
-    linear-gradient(#fff, #fff) bottom right / 2px 2px no-repeat;
 }
 .modo-lugar .hora { font-size: 12.5px; color: var(--tx); }
 /* Pie: caja negra cuadrada con borde blanco fino; título medium. */
 .modo-lugar .pie {
   position: absolute; left: 10px; right: 10px; bottom: 10px;
-  display: grid; gap: 8px; padding: 14px 16px; background: #000; border: 0.5px solid rgb(255 255 255 / 0.6); border-radius: 0;
+  display: grid; padding: 0; background: #000; border: 0.5px solid rgb(255 255 255 / 0.6); border-radius: 0;
 }
 .pie h2 { margin: 0; flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; font-weight: 500; color: #fff; }
-/* Cabeza del pie: ícono (Ionicons sharp, negro sobre un cuadro blanco), título y chevrón. Toda la
-   fila abre y cierra la lista. */
-.pie-cabeza { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; width: 100%; }
-.pie-icono { flex: none; display: grid; place-items: center; width: 22px; height: 22px; background: #fff; }
-.pie-icono svg { width: 14px; height: 14px; fill: #000; }
+/* Cabeza del pie: un bloque blanco cuadrado de todo el alto, pegado a la izquierda, con el ícono
+   (Ionicons sharp) en negro; después el título y el chevrón. Toda la fila abre y cierra la lista. */
+.pie-cabeza {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 16px;
+  width: 100%; height: 46px; padding-right: 16px;
+}
+.pie-icono { flex: none; align-self: stretch; display: grid; place-items: center; width: 46px; background: #fff; }
+.pie-icono svg { width: 20px; height: 20px; fill: #000; }
 .pie-chevron { flex: none; width: 12px; height: 12px; color: var(--tx2); transition: transform 0.15s ease; }
 .pie-cabeza:hover .pie-chevron, .pie-cabeza:focus-visible .pie-chevron { color: #fff; }
 .lista-abierta .pie-chevron { transform: rotate(180deg); }
@@ -167,9 +162,8 @@ body:has(.modo-lugar), .tarjeta.modo-lugar { background: #000; }
 .modo-lugar .pie { max-height: 220px; }
 /* La fila de la lista solo existe abierta: cerrada, el ícono y el título quedan centrados en el pie. */
 .lista-abierta .pie { grid-template-rows: auto minmax(0, 1fr); }
-.lista-abierta .pie { padding-bottom: 6px; }
 .pie-lista {
-  list-style: none; margin: 4px -6px 0; padding: 0; overflow-y: auto; overscroll-behavior: contain;
+  list-style: none; margin: 0; padding: 0 10px 6px; overflow-y: auto; overscroll-behavior: contain;
   border-top: 0.5px solid rgb(255 255 255 / 0.25);
   scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.3) transparent;
 }
@@ -185,13 +179,13 @@ body:has(.modo-lugar), .tarjeta.modo-lugar { background: #000; }
 .fila-incidente.cerrado { opacity: 0.5; }
 @media (max-width: 480px) {
   .modo-lugar .mapa { height: 420px; }
-  .modo-lugar .pie { padding: 12px; max-height: 240px; }
-  .lista-abierta .pie { padding-bottom: 6px; }
+  .modo-lugar .pie { max-height: 240px; }
+  .pie-cabeza { height: 42px; gap: 12px; padding-right: 12px; }
+  .pie-icono { width: 42px; }
   .fila-incidente .detalle { display: none; } /* en móvil: tipo y hora */
 }
 
-/* Popup de un incidente en el lugar: la misma caja (negra, cuadrada, borde fino y cuadritos en las
-   esquinas), sin flecha. Título blanco medium con su punto de gravedad; el detalle en gris regular. */
+/* Popup de un incidente en el lugar: la misma caja (negra, cuadrada, borde fino), sin flecha. Título blanco medium con su punto de gravedad; el detalle en gris regular. */
 .modo-lugar .mapboxgl-popup .mapboxgl-popup-content {
   background: #000; border: 0.5px solid rgb(255 255 255 / 0.6); border-radius: 0; box-shadow: none;
   padding: 10px 12px; font-size: 11.5px; line-height: 1.5; color: var(--tx2);
@@ -207,17 +201,23 @@ body:has(.modo-lugar), .tarjeta.modo-lugar { background: #000; }
 .modo-lugar .popup-alta strong::before { background: var(--alta) !important; }
 .modo-lugar .popup-media strong::before { background: var(--media) !important; }
 
-/* Volver al norte: caja como la de la hora, justo sobre la esquina superior izquierda del pie. */
+/* Volver al norte: bloque blanco con el ícono negro, como el del pie, justo sobre su esquina
+   superior izquierda. */
 .norte {
-  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; left: -0.5px; top: -38px;
-  display: grid; place-items: center; width: 30px; height: 30px;
-  background: #000; border: 0.5px solid rgb(255 255 255 / 0.6);
+  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; left: -0.5px; top: -42px;
+  display: grid; place-items: center; width: 34px; height: 34px; background: #fff;
 }
-.norte svg { width: 13px; height: 13px; fill: #fff; transition: transform 0.1s linear; }
-.norte:hover, .norte:focus-visible { background: #111; }
+.norte svg { width: 20px; height: 20px; fill: #000; transition: transform 0.1s linear; }
+.norte:hover, .norte:focus-visible { background: #dfe2e6; }
 
-/* Pin del lugar: punto blanco con borde negro. */
-.pin-lugar {
-  width: 16px; height: 16px; border-radius: 50%; background: #fff;
-  border: 3px solid #000; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35), 0 2px 8px rgb(0 0 0 / 0.6);
-}
+/* Logo del producto arriba a la derecha, solo en el lugar, en vez del de Mapbox. OJO: las
+   condiciones de Mapbox piden mostrar su logo; hay que devolverlo antes de un uso público. */
+.logo { display: none; }
+.modo-lugar .logo { display: block; position: absolute; top: 10px; right: 10px; width: 30px; height: 20px; pointer-events: none; }
+.modo-lugar .mapboxgl-ctrl-logo { display: none; }
+
+/* Pin del lugar: una cruz blanca, recta, con un filo negro para leerse sobre cualquier fondo. */
+.pin-lugar { position: relative; width: 18px; height: 18px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 4px rgb(0 0 0 / 0.6)); }
+.pin-lugar::before, .pin-lugar::after { content: ""; position: absolute; background: #fff; }
+.pin-lugar::before { left: 8px; top: 0; width: 2px; height: 18px; }
+.pin-lugar::after { left: 0; top: 8px; width: 18px; height: 2px; }
