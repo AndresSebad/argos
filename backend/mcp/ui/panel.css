@@ -1,0 +1,116 @@
+/* Colores por rol (paleta validada del skill dataviz). Las variables del host, si
+   llegan, se aplican con applyHostStyleVariables y pisan superficie y textos. */
+.viz-root {
+  color-scheme: light;
+  --surface-1: var(--color-background-primary, #ffffff);
+  --surface-2: var(--color-background-secondary, #f5f5f4);
+  --text-primary: var(--color-text-primary, #191919);
+  --text-secondary: var(--color-text-secondary, #666666);
+  --grid: var(--color-border-tertiary, #e7e5e4);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: var(--color-background-primary, #191919);
+    --surface-2: var(--color-background-secondary, #242424);
+    --text-primary: var(--color-text-primary, #efefef);
+    --text-secondary: var(--color-text-secondary, #9c9c9c);
+    --grid: var(--color-border-tertiary, #333333);
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-1: var(--color-background-primary, #191919);
+  --surface-2: var(--color-background-secondary, #242424);
+  --text-primary: var(--color-text-primary, #efefef);
+  --text-secondary: var(--color-text-secondary, #9c9c9c);
+  --grid: var(--color-border-tertiary, #333333);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: transparent; }
+.viz-root {
+  font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--surface-1);
+  padding: 16px;
+  display: grid;
+  gap: 20px;
+  position: relative;
+}
+h1 { font-size: 16px; margin: 0 0 2px; font-weight: 600; }
+h2 { font-size: 13px; margin: 0 0 6px; font-weight: 600; }
+.secundario { color: var(--text-secondary); margin: 0; }
+.cabecera { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.filtros { display: flex; gap: 8px; align-items: flex-end; }
+.filtros label { display: grid; gap: 2px; font-size: 11px; }
+select, button {
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface-2);
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+button { cursor: pointer; }
+button:disabled, select:disabled { opacity: 0.5; cursor: default; }
+button[aria-pressed="true"] { border-color: var(--text-secondary); }
+
+.leyenda { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0; margin: 0 0 8px; font-size: 12px; }
+.leyenda li { display: flex; align-items: center; gap: 6px; }
+.leyenda svg { flex: none; }
+
+.grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico .eje text, .grafico .etiqueta { fill: var(--text-secondary); font-size: 11px; }
+.grafico .etiqueta-fin { fill: var(--text-primary); font-size: 11px; }
+.grafico .grilla line { stroke: var(--grid); stroke-width: 1; }
+.grafico .cursor { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 2 3; }
+.grafico .punto { stroke: var(--surface-1); stroke-width: 2; }
+
+.barras { display: grid; gap: 4px; }
+.barra { display: grid; grid-template-columns: minmax(110px, 38%) 1fr 64px; gap: 8px; align-items: center; cursor: pointer; padding: 2px 0; border-radius: 4px; }
+.barra:hover, .barra:focus-visible { background: var(--surface-2); outline: none; }
+.barra .nombre { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barra .pista { position: relative; height: 10px; }
+.barra .relleno { position: absolute; inset: 0 auto 0 0; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.barra .marca { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text-primary); }
+.barra .valor { font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+.barra[aria-current="true"] .nombre { font-weight: 600; }
+
+.tabla { overflow-x: auto; }
+.tabla table { border-collapse: collapse; width: 100%; font-size: 11px; font-variant-numeric: tabular-nums; }
+.tabla th, .tabla td { padding: 4px 6px; border-bottom: 1px solid var(--grid); text-align: right; }
+.tabla th:first-child, .tabla td:first-child { text-align: left; }
+
+.pie { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 11px; }
+.tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--surface-1);
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  min-width: 150px;
+  z-index: 2;
+}
+.tooltip .fila { display: flex; justify-content: space-between; gap: 12px; }
+.tooltip .muestra { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.vacio { color: var(--text-secondary); padding: 24px 0; text-align: center; }

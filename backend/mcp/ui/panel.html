@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ley STOP por comuna</title>
+    <link rel="stylesheet" href="./panel.css" />
+  </head>
+  <body>
+    <main class="viz-root" aria-live="polite">
+      <header class="cabecera">
+        <div>
+          <h1 id="titulo">Ley STOP por comuna</h1>
+          <p id="subtitulo" class="secundario">Esperando datos…</p>
+        </div>
+        <div class="filtros">
+          <label>
+            <span class="secundario">Delito</span>
+            <select id="delito" disabled>
+              <option value="">Total de casos</option>
+            </select>
+          </label>
+          <button id="ver-tabla" type="button" aria-pressed="false">Ver tabla</button>
+        </div>
+      </header>
+
+      <section aria-labelledby="titulo-serie">
+        <h2 id="titulo-serie">Casos por semana</h2>
+        <ul id="leyenda" class="leyenda"></ul>
+        <div id="grafico" class="grafico" role="img" aria-label="Casos por semana"></div>
+        <div id="tabla-serie" class="tabla" hidden></div>
+      </section>
+
+      <section aria-labelledby="titulo-desglose">
+        <h2 id="titulo-desglose">Por delito</h2>
+        <p id="subtitulo-desglose" class="secundario"></p>
+        <div id="barras" class="barras"></div>
+      </section>
+
+      <footer class="pie">
+        <span id="fuente" class="secundario"></span>
+        <button id="explicar" type="button" disabled>Explicar este gráfico</button>
+      </footer>
+      <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+    </main>
+    <script type="module" src="./panel.ts"></script>
+  </body>
+</html>

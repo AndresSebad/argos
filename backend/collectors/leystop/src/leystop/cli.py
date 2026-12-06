@@ -1,4 +1,4 @@
-"""CLI: `leystop catalogo | backfill | update | build-db`."""
+"""CLI: `leystop catalogo | backfill | update | build-db | export-d1`."""
 
 import argparse
 import asyncio
@@ -11,6 +11,7 @@ from leystop.catalog import NIVELES, Catalogo, obtener_catalogo, obtener_semanas
 from leystop.client import PERFILES, LeyStopClient, create_http_client
 from leystop.collect import collect
 from leystop.errors import LeyStopError, TooManyNotFoundError, WafBlockedError
+from leystop.export_d1 import export_d1
 from leystop.normalize import build_db
 from leystop.store import RawStore
 
@@ -99,6 +100,11 @@ def _parser() -> argparse.ArgumentParser:
     d.add_argument(
         "--salida", type=Path, help="Ruta del .sqlite (default: <data-dir>/leystop.sqlite)"
     )
+    x = sub.add_parser("export-d1", help="Escribe el .sql para cargar en Cloudflare D1")
+    x.add_argument(
+        "--origen", type=Path, help="Base de build-db (default: <data-dir>/leystop.sqlite)"
+    )
+    x.add_argument("--salida", type=Path, help="Archivo .sql (default: <data-dir>/leystop_d1.sql)")
     return p
 
 
@@ -127,6 +133,16 @@ async def _run(args: argparse.Namespace) -> int:
         salida = args.salida or data_dir / "leystop.sqlite"
         conteo = build_db(Catalogo.cargar(path), store, salida)
         logger.info("Base escrita en %s: %s", salida, conteo)
+        return 0
+
+    if args.comando == "export-d1":
+        origen = args.origen or data_dir / "leystop.sqlite"
+        if not origen.exists():
+            logger.error("Falta %s: corre `leystop build-db` primero", origen)
+            return 1
+        salida = args.salida or data_dir / "leystop_d1.sql"
+        conteo = export_d1(origen, salida)
+        logger.info("SQL para D1 escrito en %s: %s", salida, conteo)
         return 0
 
     async with create_http_client(args.perfil, args.user_agent) as http:

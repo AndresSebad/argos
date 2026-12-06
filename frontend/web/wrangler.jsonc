@@ -5,11 +5,17 @@
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "services": [{ "binding": "API", "service": "hack-api" }],
+  "services": [
+    { "binding": "API", "service": "hack-api" },
+    { "binding": "MCP", "service": "hack-mcp" }
+  ],
   "env": {
     "preview": {
       "name": "hack-web-preview",
-      "services": [{ "binding": "API", "service": "hack-api-preview" }]
+      "services": [
+        { "binding": "API", "service": "hack-api-preview" },
+        { "binding": "MCP", "service": "hack-mcp-preview" }
+      ]
     }
   }
 }
