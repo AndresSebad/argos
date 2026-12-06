@@ -49,6 +49,8 @@ bun run db:local       # migraciones D1 en local (.wrangler/state)
 bun run dev            # wrangler dev --local en :8790: replay sin red, sin login
 bun run e2e            # con dev corriendo: prueba de punta a punta (ver abajo)
 bun run e2e:mundo      # con dev corriendo: crimen por llamada y criminal (ver "Crimen por llamada")
+bun run ensayo         # con dev corriendo: ensayo de la demo (ver "Ensayo de la demo")
+bun run ensayo:prod    # MCP de producción, solo lectura
 bun run dev:remoto     # wrangler dev con Workers AI remoto (Jev en vivo, pide login)
 bun run deploy         # producción; deploy:preview para preview
 ```
@@ -98,6 +100,26 @@ En replay no hacen falta para la demo: `cerrar()` crea `hechos_cerrados` si no e
 
 La prueba avanza el escenario evento a evento (`POST /api/replay/avanzar`), y una vez con
 `hasta`, como lo haría el chat. Variables: `AGENTS_URL`, `E2E_REPORTE`.
+
+### Ensayo de la demo
+
+`bun run ensayo` recorre la demo contra `bun run dev`: llamada simulada (`POST /voz/crimen`) →
+incidente → propuesta de la patrulla más cercana → confirmación del operador → final del criminal
+→ cierre, y al final el plan B (`scripts/e2e.ts`). Mide el tiempo (meta: menos de 3 min) y deja
+un reporte en `.wrangler/ensayo/reporte.md`. Pregunta en la terminal antes de confirmar y de
+cerrar; `--confirmar` da esa respuesta por adelantado (ensayo desatendido). Revisa también que
+cada señal cite su fuente, que lo simulado venga marcado y que otra central no vea patentes,
+RUT, teléfonos, correos ni el operador de la central dueña.
+
+| Opción | Qué hace |
+|---|---|
+| `--web <url>` | Lee el tablero y el caso y confirma por la web Argos (`next dev` con `ARGOS_LOCAL=1`) |
+| `--sin-plan-b` | No corre el replay al final |
+| `--espera-final <s>` | Cuánto espera la captura o el escape (default 90 s) |
+| `--mcp [url]` | Contra el MCP (default: producción) con sus tools. Solo lectura |
+| `--mcp <url> --escribir` | Además `iniciar_replay`, `avanzar_replay`, `decidir_propuesta` y `cerrar_caso`, con aviso y confirmación. `iniciar_replay` reinicia la demo para todas las centrales |
+
+La guía del ensayo con los prompts está en [05-flujo-demo.md](../../docs/product/05-flujo-demo.md#ensayo-27).
 
 ## Modo replay y modo vivo
 
@@ -258,7 +280,8 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/agentes/replay.ts`, `src/replay/**`, `data/escenarios/**`, `data/cache/**`, `scripts/grabar-cache.ts` | Replay y caché empaquetada |
 | `migrations/**` | Tablas propias en D1 |
 | `src/voz/**`, `src/agentes/mundo.ts`, `src/criminal/**` | Crimen por llamada (D29) y criminal simulado (D30) |
-| `scripts/e2e.ts`, `scripts/e2e-mundo.ts` | Pruebas de punta a punta (replay y mundo vivo) |
+| `scripts/e2e.ts`, `scripts/e2e-mundo.ts`, `scripts/comun.ts` | Pruebas de punta a punta (replay y mundo vivo) y sus utilidades |
+| `scripts/ensayo.ts` | Ensayo de la demo (#27), local o contra el MCP |
 
 ## Convenciones del contrato
 
@@ -270,6 +293,10 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 - Aprobaciones: cada propuesta espera su propio evento de Workflow,
   `eventoAprobacion(propuesta.id)`, que manda `IncidenteAgent.decidir()`. Un plan nuevo
   reemplaza al anterior: sus propuestas pendientes vencen (`aprobacion.vencida`).
+- El operador de una decisión o de un cierre (en la web, el correo de Cloudflare Access) solo lo
+  ve su central, en el expediente, la vista del caso y los eventos. Las demás centrales y la vista
+  general ven «operador de la central dueña» (`src/incidente/vistas.ts`). El state del SDK que
+  recibe una conexión WebSocket general todavía lo trae completo.
 
 ## Mundo vivo (#37)
 
