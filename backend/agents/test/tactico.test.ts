@@ -4,7 +4,8 @@
 // rutas de Mapbox grabadas como fixtures (D20).
 
 import { describe, expect, it } from "vitest";
-import type { Coordenada, DireccionHuida, Expediente, Incidente, PlanTurno, Senal, Unidad } from "../src/contrato";
+import escenarioDemo from "../data/escenarios/las-condes-vitacura.json";
+import type { Coordenada, DireccionHuida, Escenario, Expediente, Incidente, PlanTurno, Senal, Unidad } from "../src/contrato";
 import {
   cargarGrafo,
   clienteRutas,
@@ -13,6 +14,7 @@ import {
   distanciaM,
   duracionMs,
   crearClienteRutas,
+  fraccionSobre,
   FUENTE_RUTAS,
   grafoEmpaquetado,
   hashCorto,
@@ -66,7 +68,8 @@ function senal(id: string, c: Coordenada, hora: string, direccion: DireccionHuid
 
 const S_LLAMADA = senal("sen_llamada", KENNEDY_MANQUEHUE, T0, "poniente");
 const S_PARQUE = senal("sen_parque", PARQUE_ARAUCO, "2026-12-05T21:07:00-03:00", null);
-// La cámara es un avistamiento firme: re-ancla las rutas. Los posts (x) solo las mueven.
+// La cámara es un avistamiento firme: si no calza con ninguna ruta (a más de 3σ), re-ancla las
+// rutas; si calza, solo las mueve, como los posts (x).
 const S_CAMARA = { ...senal("sen_camara", KENNEDY_ALONSO, "2026-12-05T21:09:00-03:00", "norte"), fuente: "camara" };
 const S_VITACURA = senal("sen_vitacura", ALONSO_VITACURA, "2026-12-05T21:10:00-03:00", null);
 
@@ -144,6 +147,9 @@ const UNIDADES: Unidad[] = [
 
 const DESPUES_LLAMADA = "2026-12-05T21:05:00-03:00";
 const DESPUES_CAMARA = "2026-12-05T21:09:30-03:00";
+
+/** Salida de la ruta que el auto toma de verdad en el escenario las-condes-vitacura. */
+const SALIDA_VERDAD = "acceso-kennedy-costanera-sur";
 
 /** Área aproximada de un anillo en grados² (fórmula del cordón). */
 function area(anillo: Coordenada[]): number {
@@ -376,16 +382,30 @@ describe("plan táctico, después de la cámara (dobla al norte en Alonso de Có
     expect(r.zona!.ultimo_avistamiento.senal_id).toBe("sen_camara");
   });
 
-  it("el post mueve las probabilidades y la cámara re-ancla las rutas en su punto", async () => {
-    expect(r.cambios.map((c) => c.senal_id)).toEqual(["sen_parque"]);
-    expect(r.cambios[0].estado).toBe("aplicada");
-    expect(r.notas.join(" ")).toContain("re-ancladas en la señal sen_camara");
+  it("el post y la cámara mueven las probabilidades: la cámara calza con una ruta y no re-ancla", async () => {
+    expect(r.cambios.map((c) => c.senal_id)).toEqual(["sen_parque", "sen_camara"]);
+    expect(r.cambios.map((c) => c.estado)).toEqual(["aplicada", "aplicada"]);
+    expect(r.notas.join(" ")).not.toContain("re-ancladas");
+    // Las rutas siguen partiendo del origen (la llamada).
     for (const ruta of r.prediccion.rutas) {
-      expect(distanciaM(ruta.polilinea[0], KENNEDY_ALONSO)).toBeLessThan(400);
-      expect(ruta.senales).toContain("sen_camara");
+      expect(distanciaM(ruta.polilinea[0], KENNEDY_MANQUEHUE)).toBeLessThan(400);
       expect(ruta.duracion_s).toBeGreaterThan(0);
     }
     expect(r.prediccion.rutas.some((x) => tramosPorComuna(x.polilinea).some((t) => t.comuna === VITACURA))).toBe(true);
+  });
+
+  it("un avistamiento firme que no calza con ninguna ruta (a más de 3σ) re-ancla las rutas en su punto", async () => {
+    // Cámara en Providencia a las 21:06: a esa hora ninguna ruta llega tan lejos.
+    const lejos: Coordenada = [-70.6112, -33.4198];
+    const s = { ...senal("sen_camara_lejos", lejos, "2026-12-05T21:06:00-03:00", null), fuente: "camara" };
+    const x = await planTactico(expediente([S_LLAMADA, s]), UNIDADES, null, "2026-12-05T21:06:30-03:00");
+    expect(x.cambios).toEqual([]);
+    expect(x.notas.join(" ")).toContain("re-ancladas en la señal sen_camara_lejos");
+    expect(x.prediccion.rutas.length).toBeGreaterThan(0);
+    for (const ruta of x.prediccion.rutas) {
+      expect(distanciaM(ruta.polilinea[0], lejos)).toBeLessThan(400);
+      expect(ruta.senales).toContain("sen_camara_lejos");
+    }
   });
 
   it("la zona se cierra sobre el último avistamiento y vuelve a crecer", async () => {
@@ -504,5 +524,69 @@ describe("casos límite", async () => {
     expect(duracionMs("30 seconds")).toBe(30_000);
     expect(hashCorto("a")).toBe(hashCorto("a"));
     expect(hashCorto("a")).not.toBe(hashCorto("b"));
+  });
+});
+
+// ─── Escenario de la demo (#19) ──────────────────────────────────────────────
+
+describe("escenario las-condes-vitacura: los posts y el avistamiento en terreno (#19)", async () => {
+  const e = escenarioDemo as unknown as Escenario;
+  const senales = e.pasos.flatMap((p) => (p.tipo === "senal" ? [p.senal] : []));
+  const posts = senales.filter((s) => s.fuente === "x");
+  const terreno = senales.find((s) => s.fuente === "terreno")!;
+  /** Plan con la llamada de las 21:04 (en la demo, la señal que arma la voz) y las señales dadas. */
+  const plan = (lista: Senal[], ahora: string) => planTactico(expediente([S_LLAMADA, ...lista]), e.unidades, null, ahora);
+  type ConRutas = { rutas: { salida: { id: string }; probabilidad: number }[] };
+  const primera = (r: ConRutas) => r.rutas[0].salida.id;
+  const probDe = (r: ConRutas, salida: string) => r.rutas.find((x) => x.salida.id === salida)?.probabilidad ?? 0;
+
+  /** Calce con `verdad` (F1 de las dos fracciones a ≤ 60 m). */
+  const calce = (linea: Coordenada[]) => {
+    const v = e.verdad!.polilinea as Coordenada[];
+    const a = fraccionSobre(v, linea, 60);
+    const b = fraccionSobre(linea, v, 60);
+    return a + b > 0 ? (2 * a * b) / (a + b) : 0;
+  };
+
+  it("trae un avistamiento en terreno simulado, después de los posts y al final de la ruta de verdad", () => {
+    expect(terreno).toMatchObject({ puerta: "monitoreo", fuente: "terreno", simulada: true, fuente_raiz: terreno.id });
+    expect(terreno.confianza).toBeGreaterThanOrEqual(0.6);
+    const ultimoPost = Math.max(...posts.map((s) => Date.parse(s.ocurrio_en!)));
+    expect(Date.parse(terreno.ocurrio_en!)).toBeGreaterThan(ultimoPost);
+    const v = e.verdad!;
+    expect(distanciaM(v.polilinea[v.polilinea.length - 1] as Coordenada, [terreno.lon!, terreno.lat!])).toBeLessThan(30);
+  });
+
+  it(`la ruta de verdad es ${SALIDA_VERDAD}: la que mejor calza con el trazado`, async () => {
+    const r = await plan([], DESPUES_LLAMADA);
+    const mejor = [...r.rutas].sort((a, b) => calce(b.linea) - calce(a.linea))[0];
+    expect(mejor.salida.id).toBe(SALIDA_VERDAD);
+  });
+
+  it("con la llamada y los primeros posts no es la primera; con el post de Alonso de Córdova con Vitacura, sí", async () => {
+    // Lo que da el motor con las fixtures: el post de Parque Arauco (x1), su RT (x2, eco) y el de
+    // Kennedy con Alonso de Córdova (x3) dejan primera la salida por El Salto. Recién el post de
+    // Alonso de Córdova con Vitacura (x4, 21:09:20) pone primera la ruta de verdad, por poco.
+    expect(primera(await plan([], DESPUES_LLAMADA))).not.toBe(SALIDA_VERDAD);
+    for (let i = 0; i < posts.length - 1; i++) {
+      expect(primera(await plan(posts.slice(0, i + 1), posts[i].recibida_en)), posts[i].id).not.toBe(SALIDA_VERDAD);
+    }
+    const trasPosts = await plan(posts, posts[posts.length - 1].recibida_en);
+    expect(primera(trasPosts)).toBe(SALIDA_VERDAD);
+    expect(trasPosts.cambios.map((c) => c.estado)).toEqual(["aplicada", "eco", "aplicada", "aplicada"]);
+  });
+
+  it("tras el avistamiento en terreno la ruta de verdad supera el 85 %, sin re-anclar", async () => {
+    const r = await plan([...posts, terreno], terreno.recibida_en);
+    expect(primera(r)).toBe(SALIDA_VERDAD);
+    expect(probDe(r, SALIDA_VERDAD)).toBeGreaterThan(0.85);
+    expect(r.notas.join(" ")).not.toContain("re-ancladas");
+    const cambio = r.cambios[r.cambios.length - 1];
+    expect(cambio).toMatchObject({ senal_id: terreno.id, estado: "aplicada" });
+    expect(cambio.explicacion).toMatch(/^El avistamiento en terreno de las 21:10 queda a /);
+    expect(r.supuestos.proveedor_rutas).toBe("fixtures");
+    // Las isócronas desde ese punto no están grabadas: la zona sale en círculos y lo avisa.
+    expect(r.zona).not.toBeNull();
+    expect(r.supuestos.avisos.join(" ")).toContain("Zona en círculos");
   });
 });

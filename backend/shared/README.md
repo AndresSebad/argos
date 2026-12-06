@@ -51,8 +51,10 @@ asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comun
 - Las rutas calzan con `RutaPredicha` (límites) y con `RutaIntercepcion`. `aRutaProbable`
   llena `duracion_s` (D18 la usa para ubicar al auto).
 - En `planTactico`, cada señal unida después de la llamada mueve las probabilidades en orden de
-  hora. Un avistamiento firme (otra llamada, terreno, cámara; confianza ≥ 0,6) re-ancla las
-  rutas en su punto y hora; las señales posteriores las siguen moviendo.
+  hora. Un avistamiento firme (otra llamada, terreno, cámara; confianza ≥ 0,6) compatible con
+  alguna ruta (a ≤ 3σ) también solo las mueve: con confianza alta, concentra la probabilidad en
+  la ruta que pasa por ahí. Si no calza con ninguna, re-ancla las rutas en su punto y hora; las
+  señales posteriores las siguen moviendo.
 - Con fixtures, si no hay rutas grabadas desde el origen exacto, se usa el punto clave más
   cercano a ≤ 300 m y se avisa en `supuestos`.
 

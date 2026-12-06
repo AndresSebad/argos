@@ -1,7 +1,7 @@
 {
   "id": "las-condes-vitacura",
   "nombre": "Portonazo en Las Condes con huida hacia Vitacura",
-  "descripcion": "Simulado. 21:04: llamada a la central de Las Condes por un portonazo en Av. Kennedy con Manquehue: auto gris, dos personas, arma a la vista, huyen por Kennedy al poniente. Posts en X siguen al auto, que dobla por Alonso de Córdova y cruza a Vitacura. Se suman la central de Vitacura y Carabineros al incidente compartido. Basado en el caso de la frontera Las Condes y Vitacura (docs/product/05-flujo-demo.md). Esquinas reales; unidades, textos y posts inventados.",
+  "descripcion": "Simulado. 21:04: llamada a la central de Las Condes por un portonazo en Av. Kennedy con Manquehue: auto gris, dos personas, arma a la vista, huyen por Kennedy al poniente. Posts en X siguen al auto, que dobla por Alonso de Córdova y cruza a Vitacura. A las 21:10:45 un móvil en terreno lo ve entrar a Kennedy por Costanera Sur. Se suman la central de Vitacura y Carabineros al incidente compartido. Basado en el caso de la frontera Las Condes y Vitacura (docs/product/05-flujo-demo.md). Esquinas reales; unidades, textos y posts inventados.",
   "inicio": "2026-12-05T21:04:00-03:00",
   "unidades": [
     { "id": "lc-m12", "fuerza": "seguridad_municipal", "central": "municipal-13114", "comuna": "13114", "lat": -33.401, "lon": -70.5685, "estado": "disponible", "actualizada_en": "2026-12-05T21:04:00-03:00", "simulada": true },
@@ -212,6 +212,37 @@
       "unidad": { "id": "cb-p2", "fuerza": "carabineros", "central": "carabineros", "comuna": null, "lat": -33.4002, "lon": -70.5935, "estado": "en_ruta", "actualizada_en": "2026-12-05T21:10:30-03:00", "simulada": true }
     },
     {
+      "tipo": "senal",
+      "segundo": 405,
+      "hora": "21:10:45",
+      "senal": {
+        "id": "sen_demo_lcv_t1",
+        "puerta": "monitoreo",
+        "fuente": "terreno",
+        "url": null,
+        "extracto": "Simulado: un móvil en terreno ve un auto gris que calza con el aviso entrar a Kennedy por el acceso de Costanera Sur.",
+        "comuna": "13114",
+        "comunas_posibles": [],
+        "lat": -33.40791,
+        "lon": -70.59825,
+        "ocurrio_en": "2026-12-05T21:10:45-03:00",
+        "recibida_en": "2026-12-05T21:10:45-03:00",
+        "confianza": 0.95,
+        "fuente_raiz": "sen_demo_lcv_t1",
+        "clasificacion": null,
+        "datos": {
+          "tipo": "robo_vehiculo",
+          "arma": null,
+          "vehiculo": { "marca_modelo": null, "color": "gris", "patente": null, "descripcion": "auto gris" },
+          "ocupantes": null,
+          "huida": null,
+          "lugar": "Acceso a Kennedy por Costanera Sur",
+          "incertidumbre": ["arma", "ocupantes", "huida"]
+        },
+        "simulada": true
+      }
+    },
+    {
       "tipo": "gps",
       "segundo": 420,
       "hora": "21:11:00",
@@ -225,8 +256,8 @@
     }
   ],
   "verdad": {
-    "descripcion": "Simulada. El auto huye por la lateral de Av. Kennedy al poniente, sigue por El Clonqui y Alonso de Córdova hasta Av. Vitacura, en Vitacura, y dobla al surponiente por Av. Vitacura. Los segundos calzan con los avistamientos del escenario. Solo para tests y para mover el auto: el motor nunca la lee.",
-    "fuente": "Trazado: Mapbox Directions (© Mapbox, © OpenStreetMap), grabado una vez. Horas: simuladas.",
+    "descripcion": "Simulada. El auto huye por la lateral de Av. Kennedy al poniente, sigue por El Clonqui y Alonso de Córdova hasta Av. Vitacura, en Vitacura, dobla al surponiente por Av. Vitacura y entra a Kennedy por el acceso de Costanera Sur (21:10:45, avistamiento en terreno). Los segundos calzan con los avistamientos del escenario. Solo para tests y para mover el auto: el motor nunca la lee.",
+    "fuente": "Trazado: Mapbox Directions (© Mapbox, © OpenStreetMap), grabado una vez, hasta Av. Vitacura. El último tramo, hasta el acceso a Kennedy por Costanera Sur (salida de salidas.json), es una línea recta simulada. Horas: simuladas.",
     "polilinea": [
       [-70.571122, -33.397916],
       [-70.571254, -33.397544],
@@ -354,8 +385,9 @@
       [-70.596266, -33.403989],
       [-70.596347, -33.404066],
       [-70.596368, -33.404085],
-      [-70.59661, -33.404306]
+      [-70.59661, -33.404306],
+      [-70.59825, -33.40791]
     ],
-    "segundos": [0.0, 6.0, 8.0, 9.1, 9.9, 10.6, 11.5, 12.4, 13.1, 14.1, 15.6, 17.2, 18.1, 18.6, 19.1, 19.6, 20.1, 20.6, 21.1, 21.7, 22.2, 22.7, 23.2, 23.8, 24.3, 25.1, 27.2, 33.7, 38.9, 39.1, 42.4, 45.4, 48.0, 50.5, 54.4, 56.5, 61.7, 62.6, 65.8, 66.8, 69.1, 71.0, 76.6, 83.5, 85.3, 91.2, 95.8, 101.8, 104.0, 107.7, 120.3, 127.3, 128.3, 129.8, 130.8, 134.7, 138.0, 144.7, 146.6, 150.0, 156.1, 184.3, 212.2, 240.6, 246.4, 296.1, 296.8, 300.0, 300.3, 301.1, 301.3, 301.5, 301.8, 302.2, 302.3, 302.6, 302.8, 303.4, 303.8, 303.8, 304.9, 305.9, 306.6, 307.1, 307.7, 308.0, 308.4, 308.5, 308.6, 308.8, 308.9, 309.0, 309.3, 309.5, 311.0, 311.2, 311.4, 312.4, 312.4, 312.6, 312.8, 312.8, 313.9, 315.1, 316.2, 316.3, 316.4, 316.4, 317.5, 318.7, 319.6, 319.7, 319.8, 320.0, 321.0, 328.3, 330.9, 334.8, 335.0, 335.7, 341.9, 342.2, 343.0, 344.4, 345.3, 345.6, 348.2]
+    "segundos": [0.0, 6.0, 8.0, 9.1, 9.9, 10.6, 11.5, 12.4, 13.1, 14.1, 15.6, 17.2, 18.1, 18.6, 19.1, 19.6, 20.1, 20.6, 21.1, 21.7, 22.2, 22.7, 23.2, 23.8, 24.3, 25.1, 27.2, 33.7, 38.9, 39.1, 42.4, 45.4, 48.0, 50.5, 54.4, 56.5, 61.7, 62.6, 65.8, 66.8, 69.1, 71.0, 76.6, 83.5, 85.3, 91.2, 95.8, 101.8, 104.0, 107.7, 120.3, 127.3, 128.3, 129.8, 130.8, 134.7, 138.0, 144.7, 146.6, 150.0, 156.1, 184.3, 212.2, 240.6, 246.4, 296.1, 296.8, 300.0, 300.3, 301.1, 301.3, 301.5, 301.8, 302.2, 302.3, 302.6, 302.8, 303.4, 303.8, 303.8, 304.9, 305.9, 306.6, 307.1, 307.7, 308.0, 308.4, 308.5, 308.6, 308.8, 308.9, 309.0, 309.3, 309.5, 311.0, 311.2, 311.4, 312.4, 312.4, 312.6, 312.8, 312.8, 313.9, 315.1, 316.2, 316.3, 316.4, 316.4, 317.5, 318.7, 319.6, 319.7, 319.8, 320.0, 321.0, 328.3, 330.9, 334.8, 335.0, 335.7, 341.9, 342.2, 343.0, 344.4, 345.3, 345.6, 348.2, 405.0]
   }
 }
