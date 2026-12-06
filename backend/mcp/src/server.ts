@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/server";
+import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import {
   RESOURCE_MIME_TYPE,
   registerAppResource,
@@ -1085,8 +1085,9 @@ export function crearServidor(env: Env): McpServer {
     }),
   );
 
-  // Cada panel se publica en su URI con huella y, además, en la URI anterior sin huella: un host
-  // que guardó la lista de tools vieja sigue pidiendo esa y no debe recibir "Resource not found".
+  // Cada panel se publica en su URI con huella y, además, en la URI sin huella y en cualquier otra
+  // huella: un host que guardó la lista de tools vieja sigue pidiendo esa y no debe recibir
+  // "Resource not found".
   const panel = (nombre: string, uri: string, descripcion: string, html: string) => {
     const leer = async (u: URL) => ({
       contents: [
@@ -1102,6 +1103,11 @@ export function crearServidor(env: Env): McpServer {
     registerAppResource(server, nombre, uri, { description: descripcion, mimeType: RESOURCE_MIME_TYPE }, leer);
     const anterior = uri.replace(/-[0-9a-f]{8}\.html$/, ".html");
     registerAppResource(server, `${nombre} (URI anterior)`, anterior, { description: `${descripcion}. Alias de ${uri}.`, mimeType: RESOURCE_MIME_TYPE }, leer);
+    // Y en cualquier huella anterior: un chat abierto antes de un deploy (o un host que guardó la
+    // lista de tools) pide la huella vieja; sin esto Claude muestra "Unable to reach". Se responde
+    // con el panel actual.
+    const conHuella = new ResourceTemplate(uri.replace(/-[0-9a-f]{8}\.html$/, "-{huella}.html"), { list: undefined });
+    server.registerResource(`${nombre} (huellas anteriores)`, conHuella, { description: `${descripcion}. Alias de ${uri}.`, mimeType: RESOURCE_MIME_TYPE }, leer);
   };
   panel("Incidentes en vivo (simulados)", INCIDENTES_URI, "Mapa 3D con incidentes simulados en vivo", incidentesHtml);
   panel("Caso en curso (simulado)", CASO_URI, "Tarjeta del caso: ruta, avistamientos y unidades por fuerza", casoHtml);
