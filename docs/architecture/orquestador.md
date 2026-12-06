@@ -271,4 +271,4 @@ Estas ideas vienen de los subagentes de exploración. No entran al MVP, pero la 
 
 ## Lo que falta definir
 
-- El replay avanza evento a evento, sin reloj; el escenario es un JSON con eventos con hora (D22).
+- La demo es un mundo vivo continuo: patrullas en ronda, sin crímenes por defecto; un crimen entra solo por la llamada (D22, D27 a D29).
