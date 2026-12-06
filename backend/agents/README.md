@@ -254,8 +254,15 @@ hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (con
    incidente vuelven solas a su ronda, con el aviso «`<unidad>` volvió a su ronda» en la
    bitácora. Al escapar, todas vuelven solas con aviso. `/api/mundo/estado` marca el móvil en
    escena (`en_escena`) y el resultado del incidente (`resultado`). Nada mueve una unidad a un
-   punto nuevo sin el operador: el re-objetivo por cambio de ruta queda para #43
-   (`src/mundo/final.ts`).
+   punto nuevo sin el operador (`src/mundo/final.ts`).
+6. Re-objetivo (#43): en cada revisión, `MundoAgent` mira el plan del expediente (no la ruta
+   sorteada, D30). Si la ruta más probable termina en otro lado (más de 300 m), propone a cada
+   unidad con misión el punto de intercepción nuevo que le dio el motor (`PlanTactico.puntos`),
+   a la central dueña (`src/mundo/reobjetivo.ts`). La unidad sigue al punto viejo hasta que el
+   operador confirma; al confirmar sale al punto nuevo (`src/mundo/despacho.ts`). Un plan nuevo
+   del playbook no vence esta propuesta; un re-objetivo más nuevo para la misma unidad sí.
+   La tabla de qué hace solo el mundo vivo y qué espera al operador está en `src/autonomia.ts`
+   (`AUTONOMIA_MUNDO`) y en el doc 12.
 
 | Variable | Para qué |
 |---|---|
