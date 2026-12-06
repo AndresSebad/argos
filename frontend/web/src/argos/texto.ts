@@ -3,6 +3,7 @@
 // ni las claves (`simulada`, `entrega`). Misma regla que limpiarSalida del MCP
 // (backend/mcp/src/salida.ts). Los avisos igual no se envían a nadie real.
 
+import { nombreComuna, textoTipo } from "./adaptadores.ts";
 import type { AlternativasPropuesta, CentralId, PropuestaCaso, VistaCaso } from "./tipos.ts";
 
 const PALABRA = /simulad[oa]s?/i;
@@ -197,4 +198,50 @@ export function resumenCierre(
     rol: p?.rol ?? null,
     centrales: caso.incidente.centrales.length,
   };
+}
+
+// ─── Etiquetas del caso (barra y panel) ──────────────────────────────────────
+
+/** «Las Condes → Vitacura» si el caso cruzó de comuna; si no, una sola. Vacío sin comuna. */
+export function comunasCaso(inc: { comuna_actual: string | null; comuna_origen?: string | null }): string {
+  const origen = inc.comuna_origen ?? null;
+  const actual = inc.comuna_actual ?? null;
+  if (origen && actual && origen !== actual) return `${nombreComuna(origen)} → ${nombreComuna(actual)}`;
+  const una = actual ?? origen;
+  return una ? nombreComuna(una) : "";
+}
+
+/** Etiqueta del caso sin id: «Robo de vehículo · Las Condes → Vitacura». */
+export function etiquetaCaso(inc: { tipo: string | null; comuna_actual: string | null; comuna_origen?: string | null }): string {
+  return [textoTipo(inc.tipo), comunasCaso(inc)].filter(Boolean).join(" · ");
+}
+
+/** «2», «2 y 5», «2, 5 y 10». */
+export function listaY(partes: readonly string[]): string {
+  if (partes.length <= 1) return partes.join("");
+  return `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}`;
+}
+
+/** Cantidad con su sustantivo en singular o plural: (1, "punto", "puntos") → «1 punto». */
+export function cuantos(n: number, uno: string, varios: string): string {
+  return `${n} ${n === 1 ? uno : varios}`;
+}
+
+/**
+ * Nota bajo las rutas: «Zona alcanzable a 36 km/h: 2, 5 y 10 min · 1 punto con unidad · 2 salidas
+ * sin unidad». Las partes en 0 no se escriben.
+ */
+export function notaZona(caso: Pick<VistaCaso, "zona" | "puntos" | "sin_cobertura">): string {
+  const con = caso.puntos.filter((x) => x.unidad).length;
+  const sin = caso.puntos.length - con;
+  return [
+    caso.zona && caso.zona.isocronas.length
+      ? `Zona alcanzable a ${caso.zona.velocidad_kmh} km/h: ${listaY(caso.zona.isocronas.map((i) => String(i.minutos)))} min`
+      : "",
+    con ? `${cuantos(con, "punto", "puntos")} con unidad` : "",
+    sin ? `${cuantos(sin, "salida", "salidas")} sin unidad` : "",
+    caso.sin_cobertura.length ? `${cuantos(caso.sin_cobertura.length, "tramo", "tramos")} sin cobertura` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
