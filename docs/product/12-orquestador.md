@@ -33,7 +33,7 @@ Las dos puertas producen lo mismo: una **señal**.
 | Puerta | Ejemplo | Confianza inicial |
 |---|---|---|
 | **Alguien avisa** | Llamada a la central de una comuna, con el copiloto | Alta: testigo directo, lugar y hora concretos, se le puede preguntar más |
-| **El sistema mira** | Post en un grupo público de Facebook de la comuna | Baja: puede ser viejo, una broma o de otra comuna; el lugar es vago |
+| **El sistema mira** | Post en X que nombra una calle de la comuna | Baja: puede ser viejo, una broma o de otra comuna; el lugar es vago |
 
 ### Confianza
 
@@ -110,7 +110,7 @@ Un aviso automático solo ocurre si el incidente viene de una llamada o tiene al
 
 ## Incidente compartido
 
-No hay traspaso ni aceptación. El incidente es uno solo y **todas las centrales involucradas lo ven en vivo**, con la misma información.
+El incidente es uno solo y **todas las centrales involucradas lo ven en vivo**, con la misma información.
 
 - **Quién se suma:** el sistema suma una central cuando la ruta probable entra en su comuna o cuando llega una señal desde su comuna. Carabineros se suma si hay un arma, porque no tiene límites comunales.
 - **Qué ve cada central:** todo el expediente (vehículo, arma, ruta probable, evidencia) y lo que hace cada central.
@@ -217,7 +217,7 @@ El producto cubre todas las comunas del Gran Santiago. Hay una sola ingesta para
 
 **Primera etapa:** partimos con Las Condes, Vitacura, Lo Barnechea y Providencia. El diseño no cambia al sumar comunas: se agrega su perfil de zona, su vigía y su central.
 
-- **Monitoreo:** la ingesta busca una vez cada 5 min lo que es igual para toda la ciudad (feeds y búsqueda por delito), Facebook cada 15 min, y cada 60 min las cuentas locales de cada comuna. Cuesta unos USD 177 al mes para todo Santiago. Ver [costos](../architecture/orquestador.md#costos).
+- **Monitoreo:** la ingesta busca una vez cada 5 min lo que es igual para toda la ciudad (feeds y búsqueda por delito en X), y cada 60 min las cuentas de X de cada comuna. De treg se usa solo X. Cuesta unos USD 30 al mes para todo Santiago. Ver [costos](../architecture/orquestador.md#costos).
 - **Demo:** todos los vigías aparecen en el mapa. El replay usa señales guardadas, de modo que la demo funciona sin conexión.
 
 ## Ontología

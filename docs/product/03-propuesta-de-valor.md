@@ -19,7 +19,7 @@ Una sola base con todos los hechos de la zona, sin importar de dónde vengan.
 | Fuente | Denuncia formal, Carabineros, Seguridad Ciudadana, red social, prensa, Google Maps |
 | ¿Denunciado? | Sí / no. Lo no denunciado es la cifra negra |
 
-Las fuentes de redes sociales que ya existen (TikTok, Instagram, Facebook, X, Google Maps) alimentan la parte no denunciada.
+Las fuentes de redes sociales que ya existen alimentan la parte no denunciada. En vivo, de treg solo se usa X (D24), más Google Maps.
 
 ### 2. Plan de despliegue optimizado (antes del delito)
 
@@ -36,7 +36,7 @@ Cuando ocurre un incidente:
 
 1. **Escucha:** recibe la denuncia, la llamada o el mensaje de radio (transcrito en vivo) y las publicaciones en redes de la zona.
 2. **Entiende:** extrae qué pasó, dónde, hacia dónde va, el vehículo y si hay armas.
-3. **Propone:** qué unidad de qué fuerza está más cerca, quién corta la ruta de escape y a quién traspasar el caso si cruza a otra comuna.
+3. **Propone:** qué unidad de qué fuerza está más cerca, quién corta la ruta de escape y qué central vecina sumar al incidente si cruza a otra comuna.
 4. **Avisa:** manda la alerta a cada fuerza involucrada, al mismo tiempo y con la misma información.
 5. **La persona decide:** el operador confirma o cambia la propuesta. El agente nunca despacha solo.
 

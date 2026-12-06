@@ -63,7 +63,7 @@ X, Y, A y B salen de la corrida real con los datos de sectores de la demo (ver p
 1. **Entra el incidente:** «21:04, portonazo en Av. Kennedy, auto gris, dos personas, arma a
    la vista, huyen hacia el poniente.»
 2. **El agente extrae y propone:** qué unidad sigue, que se avise a Carabineros por el arma, y
-   a quién traspasar si cruza a Vitacura.
+   que se sume la central de Vitacura si cruza el límite.
 3. **El operador confirma.** El agente nunca despacha solo.
 4. **El auto cruza a Vitacura:** la central de Vitacura y la comisaría reciben la misma alerta,
    con la ruta, el auto y el arma.

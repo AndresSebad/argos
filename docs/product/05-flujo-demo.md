@@ -14,7 +14,7 @@ La demo recorre dos fases de un delito: **antes** (prevención) y **durante** (r
 | Fase | Usuario | Pregunta | Efecto wow | Tiempo |
 |---|---|---|---|---|
 | Antes | Director de seguridad municipal | ¿Dónde pongo a mi gente este turno? | El sector con delitos graves que hoy queda sin cobertura | 75 s |
-| Durante | Central de monitoreo + Carabineros + comuna vecina | ¿Quién va y quién lo sigue si cruza a otra comuna? | El traspaso a Vitacura que hoy no ocurre | 90 s |
+| Durante | Central de monitoreo + Carabineros + comuna vecina | ¿Quién va y quién lo sigue si cruza a otra comuna? | Vitacura ve el incidente en vivo, algo que hoy no ocurre | 90 s |
 
 ---
 
@@ -41,8 +41,8 @@ La demo recorre dos fases de un delito: **antes** (prevención) y **durante** (r
 
 1. `21:04` Entra la llamada a la central de Las Condes. El agente la transcribe en vivo y extrae: portonazo, auto gris, dos personas, **arma a la vista**, huyen por Av. Kennedy hacia el poniente.
 2. `21:05` El agente propone: el móvil municipal más cercano sigue a distancia; por el arma, se avisa de inmediato a Carabineros. El operador confirma con un toque.
-3. `21:07` Un vecino publica en un grupo de Facebook que el auto pasó por una calle cercana. El agente lo suma y actualiza la ruta probable.
-4. `21:09` **Momento wow:** el auto cruza a Vitacura. **Hoy**, el móvil de Las Condes se detiene y el caso se pierde. **Con nosotros**, el agente ya traspasó el incidente a la central de Vitacura y a la comisaría del sector, con la ruta, el auto y la alerta de arma. Una unidad de Vitacura y una patrulla de Carabineros cortan la ruta.
+3. `21:07` Un vecino publica en X que el auto pasó por una calle cercana. El agente lo suma y actualiza la ruta probable.
+4. `21:09` **Momento wow:** el auto cruza a Vitacura. **Hoy**, el móvil de Las Condes se detiene y el caso se pierde. **Con nosotros**, la central de Vitacura y la comisaría del sector ya están en el incidente compartido y ven la ruta, el auto y la alerta de arma. Una unidad de Vitacura y una patrulla de Carabineros cortan la ruta.
 5. Cierre de la fase: *"Tres fuerzas, una sola alerta, cero llamadas telefónicas."*
 
 **Caso real de base:** el ejemplo de la frontera Las Condes–Vitacura que contó Lavín. **[POR VALIDAR]** buscar un caso público parecido para darle respaldo.
