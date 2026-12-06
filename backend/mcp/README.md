@@ -22,6 +22,19 @@ Cada panel es un recurso `ui://leystop/<panel>-<huella>.html`; `bun run build:ui
 La huella cambia con el HTML: así Claude y ChatGPT, que guardan el panel por URI, piden la versión
 nueva después de cada deploy sin reconectar el conector.
 
+**Paneles como tarjetas.** Cada panel responde una pregunta, para que varios se lean bien uno
+debajo de otro en el chat: título que repite la pregunta, mapa y hasta ~3 líneas debajo. Sobre
+el mapa solo va una leyenda chica. Solo oscuro, con la paleta de la sala común
+(`ui/lib/tema.css`, copiada de `frontend/web/src/components/sala/sala.css`). Un clic en una
+línea no abre nada: le pregunta al agente (`app.sendMessage`), que responde con otra tarjeta.
+Lo común está en `ui/lib/tarjeta.ts`.
+
+| Tarjeta | Pregunta | Tool |
+|---|---|---|
+| `ui/incidentes.*` | ¿Cómo está la ciudad ahora? / ¿Qué pasa cerca de X? | `ver_ciudad` / `mostrar_incidentes` con `lugar` |
+| `ui/caso.*` | ¿Cómo va el caso? | `replay_incidente` |
+| `ui/mapa.*` | ¿Dónde subieron los casos? | `mostrar_mapa` |
+
 | Tool | Para qué |
 |---|---|
 | `catalogo_datos` | Semanas cargadas, regiones con datos y las 21 categorías de delito |
@@ -30,11 +43,12 @@ nueva después de cada deploy sin reconectar el conector.
 | `ranking_comunas` | Comunas de una semana ordenadas por casos o por variación |
 | `delitos_comuna` | Desglose de una comuna por delito en una semana |
 | `mostrar_mapa` | Mapa semáforo de las comunas de la RM (MCP App). Primera opción para visualizar |
+| `ver_ciudad` | Durante (simulado): la ciudad ahora. Incidentes abiertos por gravedad (4 niveles), los 3 más graves y las comunas con 3 o más abiertos (MCP App) |
 | `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **incidentes simulados**). Con `lugar` se centra en esa esquina y trae `cifras_reales` de Ley STOP de su comuna. Es la tool para cualquier pregunta por un lugar |
 | `dano_esperado` | Daño esperado de una comuna: casos × gravedad (10/6/3/1) × recencia (media vida 2 semanas) |
 | `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos |
 | `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
-| `replay_incidente` | Durante (simulado): abre el mapa 3D de incidentes con el caso Las Condes → Vitacura: eventos, ruta recorrida y prevista, límite comunal y unidades de las tres fuerzas. Botón para avanzar (MCP App) |
+| `replay_incidente` | Durante (simulado): tarjeta del caso Las Condes → Vitacura a una hora (`hasta`): avistamientos, ruta recorrida y prevista, comunas y unidades por fuerza. Las otras horas se piden al agente desde la tarjeta (MCP App) |
 | `proponer_respuesta` | Durante: con el incidente que extrae el modelo, ruta probable, cruce de comuna y quién sigue, quién corta la ruta y a quién se traspasa. Solo propone |
 | `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; el envío es simulado |
 
@@ -52,8 +66,8 @@ los campos de `proponer_respuesta`. El escenario (lugares, corredor de huida, un
 centrales y eventos) está en `src/escenario.ts` y es **simulado**: las esquinas están
 geocodificadas y un test verifica que cada punto cae en su comuna según `ui/geo/comunas.json`.
 La lógica está en `src/durante.ts` y el estado del replay en `src/replay.ts`, con el mismo
-contrato de `Incidente` que `src/simulado.ts`: un solo panel (`ui/incidentes.ts`) sirve para el
-monitoreo en vivo y para el replay. En el host de prueba: `?panel=replay`. El servidor no guarda estado: `enviar_alerta` arma y devuelve la alerta, pero
+contrato de `Incidente` que `src/simulado.ts`; la tarjeta es `ui/caso.ts`. En el host de prueba:
+`?panel=caso&hasta=21:07`. El servidor no guarda estado: `enviar_alerta` arma y devuelve la alerta, pero
 no la entrega a otras centrales. Para que otra central la reciba hace falta persistencia
 (Durable Object o D1) y OAuth antes de exponerlo.
 
@@ -70,12 +84,13 @@ Con el servidor corriendo:
 cd backend/mcp
 bun run smoke       # prueba de humo: initialize, tools, recurso UI y cada tool
 bun run host        # host de prueba en http://localhost:5174 que muestra el mapa
-                    # (?delito=sorpresa&tema=oscuro, ?panel=incidentes para el mapa en vivo,
-                    #  ?lugar=Dublé Almeyda con Pedro de Valdivia para el mapa en vivo en esa esquina)
+                    # (?delito=sorpresa para el semáforo, ?panel=ciudad, ?panel=caso&hasta=21:07,
+                    #  ?lugar=Dublé Almeyda con Pedro de Valdivia para la tarjeta de un lugar)
 ```
 
 El host de prueba hace lo mismo que Claude o ChatGPT: llama `mostrar_mapa`, lee el recurso
-`ui://`, monta el iframe con sandbox y conecta el puente (`AppBridge`).
+`ui://`, monta el iframe con sandbox y conecta el puente (`AppBridge`). Los mensajes que la
+tarjeta le manda al agente (clics) aparecen en el registro.
 
 También se puede probar con el inspector oficial:
 `bunx @modelcontextprotocol/inspector` → Streamable HTTP → `http://localhost:8788/mcp`.
@@ -126,8 +141,8 @@ Piezas:
   o si Mapbox lo rechaza, el mapa se dibuja igual sobre un fondo liso.
 - **CSP:** el recurso declara `api.mapbox.com`, `events.mapbox.com` y `*.tiles.mapbox.com` en
   `_meta.ui.csp`, para que el host deje cargar el mapa base.
-- **Mapa base siempre monocromo:** todos los paneles usan Mapbox Standard con `theme: "monochrome"`
-  (`ui/lib/estilo.ts`); el color es solo de nuestros datos. Las capas propias van en un slot de
+- **Mapa base siempre monocromo y de noche:** todos los paneles usan Mapbox Standard con
+  `theme: "monochrome"` y `lightPreset: "night"` (`ui/lib/estilo.ts`); el color es solo de nuestros datos. Las capas propias van en un slot de
   Standard y llevan `*-emissive-strength: 1` para que de noche no se oscurezcan.
 - **Mapbox GL desde su CDN:** los paneles cargan `mapbox-gl.js` desde `api.mapbox.com` (versión en
   `ui/*.html`); el paquete npm queda solo para los tipos. Así cada panel pesa ~500 KB y no 2 MB.
@@ -140,21 +155,22 @@ Piezas:
 
 ## Incidentes en vivo (demo simulada)
 
-`mostrar_incidentes` prueba el modo "durante": un mapa **Mapbox Standard** (edificios 3D,
-cámara inclinada; preset de noche con tema oscuro) con un marcador por incidente reportado en
-los últimos `minutos` (default 60), coloreado por gravedad. Los nuevos laten, los cerrados se
-atenúan, y la lista de últimos reportes vuela al incidente al hacer clic.
+`ver_ciudad` y `mostrar_incidentes` prueban el modo "durante": un mapa **Mapbox Standard** con
+un marcador por incidente reportado en los últimos `minutos` (default 60), coloreado por
+gravedad (crítica, alta, media, baja). Los nuevos laten y los cerrados se atenúan. En la ciudad,
+las comunas con 3 o más abiertos se marcan en rojo y debajo van los 3 más graves; con un lugar,
+el mapa se inclina para ver los edificios y debajo va lo más grave cerca y Ley STOP de la comuna.
 
 - **Los datos son inventados** (`src/simulado.ts`): tipo, gravedad, zona aproximada, quién
   reportó y estado según la edad. La salida trae `simulado: true` y la fuente lo dice; el panel
   muestra la etiqueta "Simulado". Sin nombres ni datos de personas.
 - Son deterministas en el tiempo (una ventana de 40 s tiene o no un incidente fijo), así que el
-  servidor sigue sin estado: el panel vuelve a llamar `mostrar_incidentes` cada 10 s y compara
+  servidor sigue sin estado: el panel vuelve a llamar la misma tool cada 10 s y compara
   por `id` para animar los nuevos.
 - Para pasar a datos reales basta con reemplazar el generador manteniendo el formato de
   `Incidente`. Antes de exponer datos de otra fuerza hay que agregar OAuth (ver AGENTS.md).
 - Con `lugar` ("Dublé Almeyda con Pedro de Valdivia") el mapa se centra en ese punto, dibuja un
-  radio de 500 m y lista primero lo reportado ahí, con la distancia. El simulador agrega una
+  radio de 500 m y resume lo reportado ahí. El simulador agrega una
   serie propia alrededor del punto (fija por lugar y hora) para que siempre haya algo que ver.
   Las actualizaciones piden por coordenadas (`lugar: "lng,lat"`) para no geocodificar cada 10 s.
 - Con `lugar` el resultado trae además `cifras_reales`: los casos de Ley STOP de la comuna donde

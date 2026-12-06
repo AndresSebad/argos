@@ -7,6 +7,7 @@
 export type FuerzaId = "sc-las-condes" | "sc-vitacura" | "carabineros";
 
 import type { Punto } from "./geo";
+import type { Gravedad } from "./simulado";
 export type { Punto } from "./geo";
 
 export interface Lugar extends Punto {
@@ -46,7 +47,7 @@ export interface EventoReplay {
   tipo: "llamada" | "red_social" | "posicion";
   /** Cómo se ve en el mapa (mismo contrato que los incidentes simulados). */
   titulo: string;
-  gravedad: "alta" | "media" | "baja";
+  gravedad: Gravedad;
   fuente: string;
   texto: string;
   lugar?: string; // id de lugar
@@ -93,7 +94,7 @@ export const EVENTOS: EventoReplay[] = [
     hora: "21:04",
     tipo: "llamada",
     titulo: "Portonazo con arma a la vista",
-    gravedad: "alta",
+    gravedad: "critica",
     fuente: "Llamada a la central de Las Condes (transcripción simulada)",
     texto:
       "Acaban de hacer un portonazo acá en Kennedy con Manquehue. Eran dos tipos, uno tenía una " +

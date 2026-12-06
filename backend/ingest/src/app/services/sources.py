@@ -16,7 +16,7 @@ EXCLUDED = {
     "autoseguro",  # solo genera un enlace para verificar una patente a mano
     "csirt",  # responde 403 a Cloudflare y publica ciberseguridad, no delitos por comuna
 }
-SOCIAL = ("x", "tiktok", "instagram", "facebook")
+SOCIAL = ("x", "x_recientes", "tiktok", "instagram", "facebook")
 
 
 def _social_sources(client: httpx.AsyncClient) -> dict[str, DataSource]:
@@ -31,9 +31,12 @@ def _social_sources(client: httpx.AsyncClient) -> dict[str, DataSource]:
     except ImportError as exc:  # copia de fuentes sin redes sociales
         logger.warning("Fuentes sociales no disponibles: %s", exc)
         return {}
+    from app.services.x_recientes import XRecientesSource
+
     treg = TregClient(client, settings)
     return {
         "x": XSource(treg),
+        "x_recientes": XRecientesSource(treg),
         # Sin comentarios: 3 llamadas pagadas más por búsqueda y son de particulares
         "tiktok": TikTokSource(treg, comments_for_top=0),
         "instagram": InstagramSource(treg),

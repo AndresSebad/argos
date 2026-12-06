@@ -34,7 +34,7 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 
 1. Le pide el plan a Claude. Claude llama a `plan_despliegue` con los casos por delito de los sectores de la comuna.
 2. El panel del mapa muestra el reparto por cantidad de denuncias al lado del reparto por daño esperado.
-3. Una unidad queda en un sector con pocos casos, pero graves. Es la que va a cortar la ruta en el momento 3.
+3. Una unidad queda en un sector con pocos casos, pero graves. Es la que va a cortar la ruta en el momento 3. Las posiciones iniciales del caso salen de este plan, no se ajustan a mano ([#30](https://github.com/AndresSebad/hack-infra-future-26/issues/30)).
 
 **No usar cifras inventadas:** entre comunas, con Ley STOP, la diferencia es casi nula (ver [11-motor.md](11-motor.md)); el efecto se ve a nivel de sector.
 
@@ -54,7 +54,7 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 4. **Vitacura ya está dentro.** Antes de que el auto cruce, la central de Vitacura aparece en el mismo caso, con la ruta, el auto y el arma. **Hoy**, el móvil de Las Condes se detiene en el límite y el caso se pierde.
 5. *Opcional:* tras la confirmación, una voz le habla a la patrulla por radio: «Patrulla 3, corta en Kennedy con Alonso de Córdova» (D24).
 
-**Caso real de base:** el ejemplo de la frontera Las Condes–Vitacura que contó Lavín. **[POR VALIDAR]** buscar un caso público parecido para darle respaldo.
+**Caso real de base:** el ejemplo de la frontera Las Condes–Vitacura que contó Lavín, más casos de prensa de huidas que cruzan comunas en el sector oriente ([02-caso-frontera.md](../research/02-caso-frontera.md)). Ojo: la prensa muestra móviles municipales que cruzan sin coordinación, no que se detengan en el límite.
 
 **Qué se necesita:** número de teléfono con el agente de ElevenLabs, orquestador mínimo (un incidente, sin vigías), panel de la vista del caso que se actualiza solo, incidente compartido entre centrales y unidades simuladas de las tres fuerzas. El detalle del orquestador está en [12-orquestador.md](12-orquestador.md).
 
@@ -62,7 +62,7 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 
 ## 3. El círculo se cierra
 
-En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. El caso cerrado pasa a ser un hecho que alimenta el plan del próximo turno.
+En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. Al cerrarlo (lo cierra una persona), el caso se guarda como hecho simulado y el plan del próximo turno se recalcula y muestra qué cambió ([#31](https://github.com/AndresSebad/hack-infra-future-26/issues/31)).
 
 > *"Los delincuentes no respetan los límites comunales. La seguridad tampoco debería."*
 

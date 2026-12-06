@@ -1,0 +1,103 @@
+/* Paleta de la sala común (frontend/web/src/components/sala/sala.css), solo oscuro.
+   Cada panel es una tarjeta: título que repite la pregunta, mapa y hasta ~3 líneas debajo. */
+:root {
+  color-scheme: dark;
+  --b0: #0f1216; --b1: #161a1f; --b2: #1c2127; --b3: #252a31; --b4: #2f343c;
+  --bd: #2c323a; --bd2: #3a414b;
+  --tx: #f6f7f9; --tx2: #abb3bf; --tx3: #738091;
+  --blue: #4c90f0; --green: #32a467; --orange: #ec9a3c; --red: #e76a6e; --gold: #f0b726;
+  /* Centrales: Las Condes, Vitacura, Carabineros */
+  --nu: #3fc7bc; --pr: #a08cf6; --ca: #32a467;
+  /* Gravedad (escala de 4 niveles) */
+  --critica: #e76a6e; --alta: #ec9a3c; --media: #d1b44a; --baja: #738091;
+  --sans: var(--font-sans, Inter, system-ui, -apple-system, sans-serif);
+  --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { background: var(--b1); }
+body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
+[hidden] { display: none !important; }
+
+.tarjeta { display: grid; gap: 8px; padding: 12px; }
+.titulo { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.titulo h1 {
+  margin: 0; font-size: 14px; font-weight: 600; flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hora { font: 11px var(--mono); color: var(--tx3); }
+.simulado {
+  font: 600 9.5px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 3px 6px; border-radius: 4px; color: var(--tx3); border: 1px dashed var(--bd2);
+  cursor: help;
+}
+.en-vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--red); flex: none; animation: latido 1.6s ease-in-out infinite; }
+@keyframes latido { 50% { opacity: 0.3; } }
+
+.lienzo { position: relative; }
+.mapa { height: 300px; border-radius: 8px; overflow: hidden; border: 1px solid var(--bd); background: var(--b0); }
+
+/* Única cosa sobre el mapa: una leyenda chica. */
+.leyenda {
+  position: absolute; left: 8px; top: 8px; margin: 0; padding: 5px 8px;
+  list-style: none; display: flex; flex-wrap: wrap; gap: 4px 10px; max-width: calc(100% - 16px);
+  font-size: 11px; color: var(--tx2);
+  background: rgb(15 18 22 / 0.85); border: 1px solid var(--bd); border-radius: 6px;
+}
+.leyenda li { display: flex; align-items: center; gap: 5px; }
+.leyenda b { font: 600 11px var(--mono); color: var(--tx); }
+.punto { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.punto.critica { background: var(--critica); }
+.punto.alta { background: var(--alta); }
+.punto.media { background: var(--media); }
+.punto.baja { background: var(--baja); }
+
+/* Líneas bajo el mapa: cada una es una pregunta para el agente. */
+.lineas { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.lineas li { min-width: 0; }
+.linea {
+  all: unset; box-sizing: border-box; width: 100%; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px;
+  color: var(--tx2); white-space: nowrap; overflow: hidden;
+}
+.linea:hover, .linea:focus-visible { background: var(--b3); color: var(--tx); }
+.linea .principal { color: var(--tx); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.linea .resto { overflow: hidden; text-overflow: ellipsis; }
+.linea .cuando { margin-left: auto; font: 11px var(--mono); color: var(--tx3); flex: none; }
+.linea.alerta .principal { color: var(--red); }
+.fuente { font-size: 11px; color: var(--tx3); padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 6px; }
+.chip {
+  all: unset; cursor: pointer; font: 500 11.5px var(--sans); color: var(--tx2);
+  padding: 3px 9px; border-radius: 999px; border: 1px solid var(--bd2);
+}
+.chip:hover, .chip:focus-visible { color: var(--tx); border-color: var(--tx3); background: var(--b3); }
+.chip.actual { color: var(--b0); background: var(--tx2); border-color: var(--tx2); cursor: default; }
+.chip.accion { color: var(--blue); border-color: rgb(76 144 240 / 0.5); }
+
+/* Marcadores de incidentes */
+.marcador {
+  width: 13px; height: 13px; border-radius: 50%; position: relative; cursor: pointer;
+  border: 2px solid var(--b0); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.15);
+}
+.marcador.critica { background: var(--critica); width: 16px; height: 16px; color: var(--critica); }
+.marcador.alta { background: var(--alta); color: var(--alta); }
+.marcador.media { background: var(--media); color: var(--media); }
+.marcador.baja { background: var(--baja); width: 10px; height: 10px; color: var(--baja); }
+.marcador.cerrado { opacity: 0.35; }
+.marcador.nuevo::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%;
+  border: 2px solid currentColor; animation: pulso 1.8s ease-out infinite;
+}
+@keyframes pulso { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3); opacity: 0; } }
+.marcador.llegando { animation: caer 0.5s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes caer { from { transform: translateY(-20px) scale(0.4); opacity: 0; } }
+
+.mapboxgl-popup-content {
+  font: 12px/1.4 var(--sans); color: var(--tx2); background: var(--b2);
+  border: 1px solid var(--bd2); border-radius: 6px; padding: 7px 9px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+}
+.mapboxgl-popup-content strong { display: block; color: var(--tx); font-size: 12.5px; }
+.mapboxgl-popup-tip { border-top-color: var(--b2) !important; border-bottom-color: var(--b2) !important; }
+.mapboxgl-ctrl-attrib { background: rgb(15 18 22 / 0.6) !important; }
+.mapboxgl-ctrl-attrib a { color: var(--tx3) !important; }

@@ -1,0 +1,168 @@
+// Piezas comunes de las tarjetas (paneles MCP App): conexión con el host, preguntas al agente,
+// marcadores de incidentes y textos. Cada tarjeta responde una pregunta; un clic dentro de ella
+// no abre cajones: le pregunta al agente (app.sendMessage), que responde con otra tarjeta.
+import { App, applyHostFonts, type McpUiHostContext } from "@modelcontextprotocol/ext-apps";
+import mapboxgl from "./mapbox";
+
+export type Gravedad = "critica" | "alta" | "media" | "baja";
+export const GRAVEDADES: Gravedad[] = ["critica", "alta", "media", "baja"];
+export const NOMBRE_GRAVEDAD: Record<Gravedad, string> = {
+  critica: "Crítica",
+  alta: "Alta",
+  media: "Media",
+  baja: "Baja",
+};
+
+export interface Incidente {
+  id: string;
+  tipo: string;
+  gravedad: Gravedad;
+  comuna: string;
+  lng: number;
+  lat: number;
+  reportado_en: string;
+  reportado_por: string;
+  estado: "nuevo" | "en_atencion" | "cerrado";
+  distancia_m?: number;
+}
+
+export const ESTADOS = { nuevo: "Nuevo", en_atencion: "En atención", cerrado: "Cerrado" } as const;
+
+export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+export const capital = (t: string) => t.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (l) => l.toUpperCase());
+export const horaCorta = new Intl.DateTimeFormat("es-CL", { hour: "2-digit", minute: "2-digit" });
+export const token = document.querySelector<HTMLMetaElement>('meta[name="mapbox-token"]')?.content ?? "";
+
+export function hace(iso: string, ahora: number = Date.now()): string {
+  const min = Math.max(0, Math.round((ahora - Date.parse(iso)) / 60_000));
+  return min < 1 ? "recién" : `hace ${min} min`;
+}
+
+/** Conecta con el host. Solo toma sus fuentes: los colores son siempre los de la sala (oscuro). */
+export function crearApp(nombre: string): App {
+  return new App({ name: nombre, version: "0.2.0" }, {}, { autoResize: true });
+}
+export function aplicarFuentes(ctx: McpUiHostContext | undefined) {
+  if (ctx?.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
+}
+
+/** Le pregunta al agente como si lo escribiera la persona. */
+export async function preguntar(app: App, texto: string) {
+  try {
+    await app.sendMessage({ role: "user", content: [{ type: "text", text: texto }] });
+  } catch (error) {
+    console.error("sendMessage:", error);
+  }
+}
+
+/** Botón de una línea bajo el mapa que, al tocarlo, le pregunta `pregunta` al agente. */
+export function linea(app: App, partes: { punto?: string; principal: string; resto?: string; cuando?: string; clase?: string }, pregunta: string): HTMLLIElement {
+  const li = document.createElement("li");
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = `linea ${partes.clase ?? ""}`;
+  b.title = `Preguntar: ${pregunta}`;
+  if (partes.punto) {
+    const p = document.createElement("span");
+    p.className = `punto ${partes.punto}`;
+    b.append(p);
+  }
+  const principal = document.createElement("span");
+  principal.className = "principal";
+  principal.textContent = partes.principal;
+  b.append(principal);
+  if (partes.resto) {
+    const r = document.createElement("span");
+    r.className = "resto";
+    r.textContent = partes.resto;
+    b.append(r);
+  }
+  if (partes.cuando) {
+    const c = document.createElement("span");
+    c.className = "cuando";
+    c.textContent = partes.cuando;
+    b.append(c);
+  }
+  b.addEventListener("click", () => void preguntar(app, pregunta));
+  li.append(b);
+  return li;
+}
+
+export function chip(app: App, texto: string, pregunta: string, clase = ""): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = `chip ${clase}`;
+  b.textContent = texto;
+  b.title = `Preguntar: ${pregunta}`;
+  b.addEventListener("click", () => void preguntar(app, pregunta));
+  return b;
+}
+
+/** Leyenda de gravedad con conteos (lo único que va sobre el mapa). */
+export function leyendaGravedad(ul: HTMLElement, conteo: Record<Gravedad, number>) {
+  ul.replaceChildren();
+  for (const g of GRAVEDADES) {
+    const li = document.createElement("li");
+    const p = document.createElement("span");
+    p.className = `punto ${g}`;
+    const n = document.createElement("b");
+    n.textContent = String(conteo[g] ?? 0);
+    li.append(p, NOMBRE_GRAVEDAD[g], n);
+    ul.append(li);
+  }
+}
+
+function popup(i: Incidente): mapboxgl.Popup {
+  const cont = document.createElement("div");
+  const t = document.createElement("strong");
+  t.textContent = i.tipo;
+  const l1 = document.createElement("div");
+  l1.textContent = `${i.comuna} · ${horaCorta.format(new Date(i.reportado_en))} · ${ESTADOS[i.estado]}`;
+  const l2 = document.createElement("div");
+  l2.textContent = `Gravedad ${NOMBRE_GRAVEDAD[i.gravedad].toLowerCase()} · ${i.reportado_por}`;
+  cont.append(t, l1, l2);
+  return new mapboxgl.Popup({ offset: 12, closeButton: false }).setDOMContent(cont);
+}
+
+const claseMarcador = (i: Incidente) =>
+  `marcador ${i.gravedad}${i.estado === "nuevo" ? " nuevo" : ""}${i.estado === "cerrado" ? " cerrado" : ""}`;
+
+/** Marcadores HTML de incidentes: agrega los nuevos, actualiza los que siguen y quita los que salieron. */
+// Mapbox pone sus propias clases en el elemento del marcador: nuestras clases van en un hijo.
+export class Marcadores {
+  private porId = new Map<string, { marker: mapboxgl.Marker; el: HTMLElement }>();
+  private primera = true;
+  constructor(private mapa: mapboxgl.Map) {}
+
+  sincronizar(lista: Incidente[]) {
+    const vigentes = new Set(lista.map((i) => i.id));
+    for (const [id, m] of this.porId) {
+      if (!vigentes.has(id)) {
+        m.marker.remove();
+        this.porId.delete(id);
+      }
+    }
+    // Del más antiguo al más nuevo, para que los recientes queden encima.
+    for (const i of [...lista].reverse()) {
+      const existente = this.porId.get(i.id);
+      if (existente) {
+        existente.el.className = claseMarcador(i);
+        continue;
+      }
+      const caja = document.createElement("div");
+      const el = document.createElement("div");
+      el.className = claseMarcador(i) + (this.primera ? "" : " llegando");
+      el.setAttribute("aria-label", `${i.tipo}, ${i.comuna}`);
+      caja.append(el);
+      const marker = new mapboxgl.Marker({ element: caja }).setLngLat([i.lng, i.lat]).setPopup(popup(i)).addTo(this.mapa);
+      this.porId.set(i.id, { marker, el });
+    }
+    this.primera = false;
+  }
+}
+
+/** Muestra un error del host o del servidor en la tarjeta, sin romperla. */
+export function textoDeError(resultado: { content?: { type: string; text?: string }[] }): string {
+  const t = resultado.content?.find((c) => c.type === "text");
+  return t?.text ? String(t.text) : "No hay datos para mostrar.";
+}

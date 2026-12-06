@@ -8,6 +8,7 @@ import { z } from "zod";
 // Lo genera `bun run build:ui` (vite + singlefile).
 import mapaHtml from "../dist-ui/mapa.html";
 import incidentesHtml from "../dist-ui/incidentes.html";
+import casoHtml from "../dist-ui/caso.html";
 import {
   DatoNoEncontrado,
   Datos,
@@ -30,7 +31,7 @@ import { TIPOS_RECURSO, unidadesPorTurno, type Fuerza, type TipoRecurso } from "
 import { armarAlertas, proponer, resolverLugar, SUPUESTOS_NOTA } from "./durante";
 import { CORREDORES, ESCENARIO } from "./escenario";
 import { estadoReplay, HORAS_REPLAY } from "./replay";
-import { FUENTE_SIMULADA, incidentesSimulados } from "./simulado";
+import { alertasPorComuna, contarPorGravedad, FUENTE_SIMULADA, incidentesSimulados, masGraves } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
 
 export interface Env {
@@ -48,6 +49,7 @@ function huella(texto: string): string {
 }
 export const MAPA_URI = `ui://leystop/mapa-${huella(mapaHtml)}.html`;
 export const INCIDENTES_URI = `ui://leystop/incidentes-${huella(incidentesHtml)}.html`;
+export const CASO_URI = `ui://leystop/caso-${huella(casoHtml)}.html`;
 
 /** "Cerca" de un lugar pedido, para la lista y el círculo del mapa en vivo. */
 const RADIO_CERCA_M = 500;
@@ -87,6 +89,14 @@ const INSTRUCCIONES = `Datos semanales de seguridad por comuna de Chile, de Ley 
   Carabineros: no incluyen lo que no se denuncia.
 - No hay datos por sector, calle ni hora: el nivel más fino es comuna × semana.
 - Usa catalogo_datos para saber qué semanas y regiones están cargadas antes de concluir que algo falta.
+- Las tools con mapa muestran una tarjeta que responde UNA pregunta. Elige la que corresponde:
+  · "¿cómo está la ciudad / qué pasa ahora / dónde miro primero?" → ver_ciudad.
+  · "¿qué pasa en / cerca de <lugar>?" → mostrar_incidentes con \`lugar\`.
+  · "¿cómo va el caso?" o una hora del caso → replay_incidente (con \`hasta\`).
+  · "¿cómo están / dónde subieron las comunas?" → mostrar_mapa.
+  La tarjeta ya muestra el mapa y lo principal: responde con 2 o 3 frases que agreguen algo
+  (no repitas la tarjeta) y cita la fuente. Los clics en la tarjeta llegan como mensajes de la
+  persona: respóndelos con la tool que toque.
 - Cuando pidan ver, visualizar o mapear cómo están las comunas, usa primero mostrar_mapa
   (semáforo por comuna). Después explica el criterio y cita el período.
 - Si preguntan por el delito o la seguridad en un lugar concreto (esquina, calle, dirección,
@@ -103,7 +113,7 @@ const INSTRUCCIONES = `Datos semanales de seguridad por comuna de Chile, de Ley 
 - Si la persona tiene datos de sus sectores (casos por delito), pásalos en "sectores": Ley STOP
   no tiene datos bajo el nivel de comuna.
 - Durante un incidente (replay_incidente, proponer_respuesta, enviar_alerta): replay_incidente
-  abre el mapa del caso de demo; tú extraes los
+  abre la tarjeta del caso de demo; tú extraes los
   datos del texto de la llamada o del mensaje; proponer_respuesta calcula ruta, cruce de comuna y
   quién hace qué. Muestra la propuesta y espera que el operador la confirme. Nunca llames a
   enviar_alerta sin que el operador lo haya aprobado en este chat. El escenario es simulado.`;
@@ -399,8 +409,10 @@ export function crearServidor(env: Env): McpServer {
     {
       title: "Publicaciones recientes sobre delitos",
       description:
-        "Cuántas publicaciones recientes (fuentes web y redes sociales) mencionan cada tipo de " +
-        "hecho por comuna. No son delitos confirmados ni cifras oficiales: no sumarlas con Ley " +
+        "Hechos recientes publicados en prensa, fuentes web y redes sociales, por comuna y tipo. " +
+        "Cada hecho junta las publicaciones que hablan de lo mismo: `hechos_distintos` cuenta " +
+        "sucesos y `menciones` cuántas publicaciones los citan (un mismo robo sale en varios " +
+        "medios; cuenta sucesos, no menciones). No son delitos confirmados ni cifras oficiales: no sumarlas con Ley " +
         "STOP. Devuelve un resumen acotado: los grupos (comuna × tipo × fuente) más relevantes, " +
         "`por_comuna` con las 15 comunas con más publicaciones y `grupos_totales` para saber si " +
         "hay más (pide una comuna o sube `limite`). Cada grupo trae ejemplos (título sin datos personales; enlace " +
@@ -721,7 +733,7 @@ export function crearServidor(env: Env): McpServer {
 
   // ---- Durante: incidente en vivo (escenario simulado, modo replay) ----
 
-  // MCP App: el mismo mapa 3D de mostrar_incidentes, en modo replay (unidades, ruta y límite).
+  // MCP App: tarjeta del caso (ruta, avistamientos, unidades por fuerza).
   registerAppTool(
     server,
     "replay_incidente",
@@ -731,8 +743,8 @@ export function crearServidor(env: Env): McpServer {
         "Abre el mapa 3D con el escenario de demo (portonazo en Las Condes con huida hacia " +
         "Vitacura) hasta una hora dada: los eventos que llegaron (llamada transcrita, aviso de " +
         "vecinos, cámara), la ruta recorrida y la prevista, el límite comunal, y las unidades de " +
-        "Seguridad Ciudadana de ambas comunas y de Carabineros. El panel tiene un botón para " +
-        "avanzar al siguiente evento. Todo es SIMULADO: dilo al mostrarlo. No despacha a nadie.",
+        "Seguridad Ciudadana de ambas comunas y de Carabineros. Para ver otro momento, vuelve a " +
+        "llamarla con `hasta`. Todo es SIMULADO: dilo al mostrarlo. No despacha a nadie.",
       inputSchema: {
         hasta: z
           .string()
@@ -741,7 +753,7 @@ export function crearServidor(env: Env): McpServer {
           .describe(`Hora del replay, "HH:MM" (default: el primer evento). Eventos: ${HORAS_REPLAY.join(", ")}.`),
       },
       annotations: SOLO_LECTURA,
-      _meta: { ui: { resourceUri: INCIDENTES_URI } },
+      _meta: { ui: { resourceUri: CASO_URI } },
     },
     seguro(async (args: { hasta?: string }) => estadoReplay(args.hasta ?? HORAS_REPLAY[0])),
   );
@@ -878,6 +890,51 @@ export function crearServidor(env: Env): McpServer {
     seguro((args: { delito?: string; semanas?: number; umbral_pct?: number }) => semaforo(datos, args)),
   );
 
+  // MCP App "durante": tarjeta de la ciudad. Responde "¿cómo está la ciudad ahora?".
+  registerAppTool(
+    server,
+    "ver_ciudad",
+    {
+      title: "Cómo está la ciudad ahora (simulado)",
+      description:
+        "Vista de la ciudad completa en este momento: incidentes abiertos por gravedad (crítica, " +
+        "alta, media, baja), los 3 más graves y las comunas con 3 o más incidentes abiertos " +
+        "(alertas). Úsala cuando pregunten cómo está la ciudad, qué está pasando ahora o dónde " +
+        "mirar primero. Para un lugar concreto usa mostrar_incidentes con `lugar`; para el caso " +
+        "en curso, replay_incidente. Los incidentes son SIMULADOS (demo): dilo. No despacha a nadie.",
+      inputSchema: {
+        minutos: z
+          .number()
+          .int()
+          .min(5)
+          .max(180)
+          .optional()
+          .describe("Ventana hacia atrás desde ahora, en minutos (default 60)."),
+      },
+      annotations: SOLO_LECTURA,
+      _meta: { ui: { resourceUri: INCIDENTES_URI } },
+    },
+    seguro(async (args: { minutos?: number }) => {
+      const minutos = args.minutos ?? 60;
+      const ahora = Date.now();
+      const incidentes = incidentesSimulados({ ahora, desde: ahora - minutos * 60_000 });
+      const abiertos = incidentes.filter((i) => i.estado !== "cerrado");
+      return {
+        modo: "ciudad",
+        simulado: true,
+        generado_en: new Date(ahora).toISOString(),
+        ventana_minutos: minutos,
+        abiertos: abiertos.length,
+        por_gravedad: contarPorGravedad(abiertos),
+        mas_graves: masGraves(incidentes),
+        alertas: alertasPorComuna(incidentes),
+        criterio_alerta: "Comuna con 3 o más incidentes abiertos en la ventana.",
+        incidentes,
+        fuente: FUENTE_SIMULADA,
+      };
+    }),
+  );
+
   // MCP App "durante": mapa 3D con incidentes en vivo. Hoy SIMULADOS (src/simulado.ts).
   registerAppTool(
     server,
@@ -921,18 +978,19 @@ export function crearServidor(env: Env): McpServer {
       }
       const incidentes = incidentesSimulados({ ahora, desde: ahora - minutos * 60_000, cerca: foco });
       if (foco) foco.cercanos = incidentes.filter((i) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M).length;
-      const porGravedad = { alta: 0, media: 0, baja: 0 };
-      for (const i of incidentes) porGravedad[i.gravedad]++;
+      const porGravedad = contarPorGravedad(incidentes);
       // Las actualizaciones del panel piden por coordenadas: no hace falta repetir Ley STOP.
       const cifrasReales =
         foco && foco.precision !== "coordenadas" ? await cifrasDeComuna(datos, foco.comuna_id) : undefined;
       return {
+        modo: foco ? "lugar" : "ciudad",
         ...(cifrasReales ? { cifras_reales: cifrasReales } : {}),
         simulado: true,
         generado_en: new Date(ahora).toISOString(),
         ventana_minutos: minutos,
         total: incidentes.length,
         por_gravedad: porGravedad,
+        mas_graves: masGraves(foco ? incidentes.filter((i) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M) : incidentes),
         ...(foco ? { foco: { ...foco, fuente: FUENTE_LUGAR } } : {}),
         incidentes,
         fuente: FUENTE_SIMULADA,
@@ -959,6 +1017,7 @@ export function crearServidor(env: Env): McpServer {
     registerAppResource(server, `${nombre} (URI anterior)`, anterior, { description: `${descripcion}. Alias de ${uri}.`, mimeType: RESOURCE_MIME_TYPE }, leer);
   };
   panel("Incidentes en vivo (simulados)", INCIDENTES_URI, "Mapa 3D con incidentes simulados en vivo", incidentesHtml);
+  panel("Caso en curso (simulado)", CASO_URI, "Tarjeta del caso: ruta, avistamientos y unidades por fuerza", casoHtml);
   panel("Mapa semáforo Ley STOP", MAPA_URI, "Mapa de comunas coloreado por variación de casos", mapaHtml);
 
   return server;
