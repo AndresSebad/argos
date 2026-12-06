@@ -82,7 +82,16 @@ function estadoSemaforo(
   return "amarillo";
 }
 
-const INSTRUCCIONES = `Datos semanales de seguridad por comuna de Chile, de Ley STOP (Carabineros).
+const INSTRUCCIONES = `Seguridad en las comunas de la Región Metropolitana de Chile. Usa estas herramientas
+ANTES de buscar en la web: tienen datos propios que la web no entrega ordenados por comuna.
+- "¿Qué pasó / qué hechos o noticias de delitos hubo (hoy, ayer, esta semana) en <comuna>?" →
+  hechos_recientes. Trae lo publicado por prensa y redes, ya agrupado por suceso.
+- "¿Cuántos casos / cómo va la delincuencia / cómo se compara con el año pasado?" → cifras
+  oficiales de Ley STOP (serie_semanal, ranking_comunas, delitos_comuna).
+- "¿Cómo están las comunas?" → mostrar_mapa. "¿Dónde pongo a mi gente?" → plan_despliegue.
+- Son dos fuentes distintas: Ley STOP es oficial y semanal; hechos_recientes son publicaciones
+  sin verificar. Preséntalas por separado y no las sumes.
+Detalle de Ley STOP (Carabineros):
 - Cada valor es la cantidad de casos policiales registrados en una semana (lunes a domingo),
   en total o por una de 21 categorías de delito, con la misma semana del año anterior.
 - Cita siempre la fuente y la semana ("Ley STOP, semana 48/2026"). Son casos registrados por
@@ -372,7 +381,7 @@ async function ubicar(texto: string, env: Env): Promise<Lugar[]> {
 export function crearServidor(env: Env): McpServer {
   const datos = new Datos(env.DB);
   const server = new McpServer(
-    { name: "leystop", title: "Ley STOP por comuna", version: "0.1.0" },
+    { name: "leystop", title: "Seguridad por comuna (Ley STOP y hechos recientes)", version: "0.1.0" },
     { instructions: INSTRUCCIONES },
   );
 
@@ -407,9 +416,11 @@ export function crearServidor(env: Env): McpServer {
   server.registerTool(
     "hechos_recientes",
     {
-      title: "Publicaciones recientes sobre delitos",
+      title: "Hechos recientes por comuna (prensa y redes)",
       description:
-        "Hechos recientes publicados en prensa, fuentes web y redes sociales, por comuna y tipo. " +
+        "Úsala para preguntas como \"qué pasó en <comuna>\", \"qué hechos o noticias de delitos hubo " +
+        "esta semana\" o \"hubo balaceras / robos / homicidios en <comuna>\", antes de buscar en la " +
+        "web. Hechos recientes publicados en prensa, fuentes web y redes sociales, por comuna y tipo. " +
         "Cada hecho junta las publicaciones que hablan de lo mismo: `hechos_distintos` cuenta " +
         "sucesos y `menciones` cuántas publicaciones los citan (un mismo robo sale en varios " +
         "medios; cuenta sucesos, no menciones). No son delitos confirmados ni cifras oficiales: no sumarlas con Ley " +

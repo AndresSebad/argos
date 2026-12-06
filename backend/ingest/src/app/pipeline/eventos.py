@@ -31,22 +31,33 @@ def _sin_medio(titulo: str) -> str:
     return partes[0] if len(partes) > 1 and len(partes[-1]) < 40 else titulo
 
 
-def tokens(titulo: str | None) -> set[str]:
-    texto = unicodedata.normalize("NFD", _sin_medio(titulo or "")).encode("ascii", "ignore")
-    palabras = re.findall(r"[a-z0-9]+", texto.decode().lower())
-    return {p for p in palabras if (len(p) >= 4 or p.isdigit()) and p not in STOP}
+def _palabras(texto: str) -> list[str]:
+    limpio = unicodedata.normalize("NFD", texto).encode("ascii", "ignore")
+    return re.findall(r"[a-z0-9]+", limpio.decode().lower())
+
+
+def tokens(titulo: str | None, texto: str | None = None, comuna_id: str = "") -> set[str]:
+    """Palabras que identifican el hecho: título y comienzo del texto, sin el nombre de la
+    comuna (todas las notas de una comuna lo repiten) ni palabras genéricas."""
+    propias = set(_palabras(comuna_id.replace("-", " ")))
+    palabras = _palabras(_sin_medio(titulo or "")) + _palabras((texto or "")[:300])
+    return {
+        p
+        for p in palabras
+        if (len(p) >= 4 or p.isdigit()) and p not in STOP and p not in propias
+    }
 
 
 def parecidos(a: set[str], b: set[str]) -> bool:
     if not a or not b:
         return False
     comunes = a & b
-    if len(comunes) < 2:
+    cifra = any(t.isdigit() for t in comunes)  # misma edad o cantidad: señal fuerte
+    if len(comunes) < 3 and not (cifra and len(comunes) >= 2):
         return False
     jaccard = len(comunes) / len(a | b)
     menor = len(comunes) / min(len(a), len(b))
-    cifra = any(t.isdigit() for t in comunes)  # misma edad o cantidad: señal fuerte
-    return jaccard >= 0.4 or menor >= 0.6 or (cifra and len(comunes) >= 3)
+    return jaccard >= 0.22 or menor >= 0.45 or cifra
 
 
 def _fecha(valor: str) -> datetime | None:
@@ -66,14 +77,21 @@ def agrupar(
     """
     grupos: list[dict[str, Any]] = []
     for fila in existentes:
-        grupos.append({**fila, "_tok": tokens(fila.get("titulo")), "_nuevo": False, "_cambio": False})
+        grupos.append(
+            {
+                **fila,
+                "_tok": tokens(fila.get("titulo"), fila.get("texto"), fila["comuna_id"]),
+                "_nuevo": False,
+                "_cambio": False,
+            }
+        )
     vistos = {m for g in grupos for m in g["miembros"]}
 
     for fila in sorted(nuevos, key=lambda f: f["fecha"]):
         if fila["item_id"] in vistos:
             continue  # la misma publicación de otra corrida: no suma
-        vistos.add(fila["item_id"])
-        tok = tokens(fila.get("titulo"))
+        vistos.update(fila.get("miembros") or [fila["item_id"]])
+        tok = tokens(fila.get("titulo"), fila.get("texto"), fila["comuna_id"])
         fecha = _fecha(fila["fecha"])
         elegido = None
         for g in grupos:
@@ -89,19 +107,20 @@ def agrupar(
             grupos.append(
                 {
                     **fila,
-                    "menciones": 1,
-                    "fuentes": [fila["fuente"]],
-                    "miembros": [fila["item_id"]],
+                    "menciones": fila.get("menciones") or 1,
+                    "fuentes": list(fila.get("fuentes") or [fila["fuente"]]),
+                    "miembros": list(fila.get("miembros") or [fila["item_id"]]),
                     "_tok": tok,
                     "_nuevo": True,
                     "_cambio": False,
                 }
             )
             continue
-        elegido["menciones"] += 1
-        elegido["miembros"].append(fila["item_id"])
-        if fila["fuente"] not in elegido["fuentes"]:
-            elegido["fuentes"].append(fila["fuente"])
+        elegido["menciones"] += fila.get("menciones") or 1
+        elegido["miembros"] += [m for m in (fila.get("miembros") or [fila["item_id"]]) if m not in elegido["miembros"]]
+        for fuente in fila.get("fuentes") or [fila["fuente"]]:
+            if fuente not in elegido["fuentes"]:
+                elegido["fuentes"].append(fuente)
         # El hecho se queda con la publicación más antigua; solo toma lo que le falta
         for campo in ("url", "texto", "lugar"):
             if not elegido.get(campo) and fila.get(campo):

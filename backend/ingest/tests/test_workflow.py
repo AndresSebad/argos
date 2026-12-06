@@ -342,3 +342,28 @@ def test_same_event_is_counted_once_across_sources_and_runs():
     nuevos, cambios = agrupar(segunda, existentes)
     assert nuevos == []  # nada se agrega como fila nueva
     assert [(c["item_id"], c["menciones"]) for c in cambios] == [("a", 3)]
+
+
+def test_reworded_headlines_about_the_same_event_are_merged():
+    from app.pipeline.eventos import agrupar
+
+    def hecho(i, titulo, texto=""):
+        return {
+            "item_id": i, "comuna_id": "las-condes", "tipo": "accidente-vial", "fuente": "google_news",
+            "fecha": "2026-11-06T08:00:00+00:00", "titulo": titulo, "texto": texto,
+        }
+
+    titulares = [
+        "Dijo que tenía una cirugía: médico sin licencia atropelló a inspector municipal en Las Condes",
+        "Grabaron insólita excusa de médico para manejar sin papeles y su atropello a inspector de Las Condes",
+        "La lista de infracciones que tenía vehículo de médico que atropelló a fiscalizador en Las Condes",
+    ]
+    creados, _ = agrupar([hecho(f"m{n}", t) for n, t in enumerate(titulares)], [])
+    assert len(creados) == 1 and creados[0]["menciones"] == 3
+    # El nombre de la comuna no cuenta como coincidencia: dos hechos distintos no se juntan
+    otros, _ = agrupar(
+        [hecho("a", "Choque en avenida Apoquindo deja dos lesionados en Las Condes"),
+         hecho("b", "Atropello de ciclista en Las Condes termina con conductor detenido")],
+        [],
+    )
+    assert len(otros) == 2
