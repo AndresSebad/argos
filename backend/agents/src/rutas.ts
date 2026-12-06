@@ -36,7 +36,7 @@
 import { routeAgentRequest } from "agents";
 import { z } from "zod";
 import { tokenRealtime } from "./clientes/elevenlabs";
-import type { EventoCualquiera, Expediente, Unidad, VistaCaso, VistaIncidente } from "./contrato";
+import type { EventoCualquiera, Expediente, LineaPensamiento, Unidad, VistaCaso, VistaIncidente } from "./contrato";
 import { CENTRAL_GENERAL } from "./ids";
 import type { Env } from "./env";
 import { contextoDelCaso } from "./historial/contexto";
@@ -163,12 +163,14 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       const stub = await incidente(env, caso[1]);
       const v = t ? vistaPara((await stub.estadoEn(t)) as Expediente, audiencia) : ((await stub.vistaPara(audiencia)) as VistaIncidente);
       if (!v.incidente) throw new ErrorHttp(404, `No hay un incidente ${caso[1]}${t ? ` a las ${t}` : ""}`);
-      const [vivas, resultado, contexto] = await Promise.all([
+      const [vivas, resultado, contexto, pensamiento] = await Promise.all([
         t ? null : unidadesVivas(env, v),
         resultadoDe(env, caso[1]),
         contextoDelCaso(env.DB, v),
+        // Sin la bitácora (un error del DO) el caso se dibuja igual, sin esas líneas.
+        (stub.pensamientoPara(audiencia, t) as Promise<LineaPensamiento[]>).catch((): LineaPensamiento[] => []),
       ]);
-      return json(vistaCaso(v, vivas, resultado, new Date().toISOString(), contexto));
+      return json(vistaCaso(v, vivas, resultado, new Date().toISOString(), { ...contexto, pensamiento }));
     }
 
     const alternativas = ruta.match(/^\/api\/incidentes\/([\w-]+)\/alternativas$/);

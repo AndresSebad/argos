@@ -40,6 +40,7 @@ import type {
   Expediente,
   Hallazgo,
   Incidente,
+  LineaPensamiento,
   MensajeWs,
   PedidoEspecialista,
   Propuesta,
@@ -81,6 +82,7 @@ import {
   type ResultadoPropuesta,
   type SumaSugerida,
 } from "../incidente/reglas";
+import { pensamientoDelCaso, TIPOS_PENSAMIENTO } from "../incidente/pensamiento";
 import { audienciaDeUri, eventoPara, eventoVisible, resumenDe, vistaPara } from "../incidente/vistas";
 import { ejecucionAlDecidir } from "../mundo/despacho";
 import { central, especialista, orquestador } from "../stubs";
@@ -591,6 +593,23 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   async estadoEn(t: string): Promise<Expediente> {
     if (Number.isNaN(Date.parse(t))) throw new Error(`Hora inválida: ${t}`);
     return reducirHasta(this.leerBitacora(), t);
+  }
+
+  /**
+   * Lo que piensa y decide Argos en el caso, para una audiencia (VistaCaso.pensamiento). Lee solo
+   * los tipos de evento que cuentan la historia (sin posiciones ni consultas) y devuelve líneas
+   * cortas, no eventos: la respuesta queda acotada. Con `t`, hasta esa hora.
+   */
+  @callable({ description: "Lo que piensa y decide Argos en el caso, por audiencia" })
+  async pensamientoPara(audiencia: Audiencia, t: string | null = null): Promise<LineaPensamiento[]> {
+    this.asegurarTablas();
+    const tipos = new Set<string>(TIPOS_PENSAMIENTO);
+    const eventos = this.sql<{ tipo: string; evento: string }>`SELECT tipo, evento FROM bitacora WHERE tipo != 'unidad.actualizada' AND tipo != 'investigacion.consulta' ORDER BY seq`
+      .filter((f) => tipos.has(f.tipo))
+      .map((f) => JSON.parse(f.evento) as EventoCualquiera)
+      .filter((e) => eventoVisible(e, audiencia))
+      .map((e) => eventoPara(e, audiencia));
+    return pensamientoDelCaso(eventos, t);
   }
 
   /** El expediente como lo ve una audiencia (una central, "carabineros" o "general"). */

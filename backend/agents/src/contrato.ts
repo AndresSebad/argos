@@ -1490,8 +1490,42 @@ export interface VistaCaso {
   puntos_calientes: CapaPuntosCalientes | null;
   /** Plan del turno: período de Ley STOP y daño esperado del sector (#26, #30). Null sin plan. */
   contexto_plan: ContextoPlanCaso | null;
+  /**
+   * Lo que piensa y decide Argos en el caso, la línea más nueva primero (20 o menos). Sale de la
+   * bitácora del incidente vista por esta audiencia: hora real del evento, sin ids ni la cuenta del
+   * operador. Vacío con estados viejos o si no se pudo leer.
+   */
+  pensamiento: LineaPensamiento[];
   fuente_tiempos: string;
   fuente: string;
   limites: string;
   simulado: true;
+}
+
+/** Quién piensa o decide en una línea de VistaCaso.pensamiento. */
+export type ActorPensamiento =
+  | "senal" // la llamada o el monitoreo
+  | "argos" // orquestador y playbook: abre, suma, avisa, lanza especialistas
+  | "union" // unión de señales (regla o Jev)
+  | "especialista" // un especialista (ver `rol`)
+  | "rutas" // predicción de rutas del motor táctico
+  | "plan" // plan de intercepción del motor táctico
+  | "supervisor" // supervisor de permisos: cómo sale la propuesta (veto, aprobación)
+  | "central" // una central que se suma
+  | "operador" // el operador de una central (nunca su cuenta)
+  | "sistema"; // Argos al vencer la ventana de veto (D32) o al cerrar
+
+export interface LineaPensamiento {
+  /** ID del evento de la bitácora (clave estable para el front). */
+  id: string;
+  /** Hora del evento. */
+  hora: string;
+  actor: ActorPensamiento;
+  /** Rol del especialista ("huida", "contradictor"...), solo con actor "especialista". */
+  rol?: string;
+  /** Central de la que habla la línea (la que se suma, decide, recibe o es dueña). */
+  central: CentralId | null;
+  /** Una frase (230 caracteres o menos), sin patente, ids, coordenadas ni datos personales. */
+  texto: string;
+  fuente: string;
 }
