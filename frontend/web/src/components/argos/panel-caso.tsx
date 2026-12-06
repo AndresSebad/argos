@@ -178,9 +178,9 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         <section className="bloque">
           <h2>
             Avisos a otras centrales <span className="cuenta">{avisos.length}</span>
-            <span className="marca-aviso">Aviso preparado · no se envía</span>
+            <span className="marca-aviso" title="Aviso preparado para las otras centrales del caso: no se envía a nadie real.">Preparado · no se envía</span>
           </h2>
-          <ol className="senales">
+          <ol className="senales avisos">
             {avisos.map((a) => (
               <li key={a.id}>
                 <span className="cuando">{hora(a.armado_en)}</span>

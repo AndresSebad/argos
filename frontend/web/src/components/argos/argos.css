@@ -175,7 +175,7 @@ body { margin: 0; color: var(--tx); }
 .vencidas summary .cuenta { color: var(--tx2); }
 .marca-aviso {
   margin-left: auto; font: 500 9.5px/1 var(--sans); letter-spacing: 0.06em; padding: 3px 6px;
-  color: var(--tx3); border: 1px dashed var(--bd2);
+  color: var(--tx3); border: 1px dashed var(--bd2); white-space: nowrap;
 }
 .propuesta .destino, .propuesta .motivo { margin: 0; color: var(--tx2); }
 .propuesta .motivo { font-size: 12px; color: var(--tx3); }
@@ -197,6 +197,7 @@ body { margin: 0; color: var(--tx); }
 .senales .cuando { color: var(--tx3); font-size: 11.5px; }
 .senales .fuente-senal { color: var(--tx); }
 .senales .union { grid-column: 1 / -1; }
+.senales.avisos .texto { grid-column: 1 / -1; }
 
 /* Marcadores sobre el mapa (las clases van en un hijo del elemento de Mapbox) */
 .marcador {
