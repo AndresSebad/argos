@@ -116,7 +116,6 @@ function popupPatrulla(p: Patrulla): mapboxgl.Popup {
   const cont = contenidoPopup(
     `${p.id} · ${NOMBRE_CENTRAL[p.central] ?? p.central_nombre}`,
     `${capital(p.estado_texto)} · ${p.comuna ? `comuna ${p.comuna}` : "sin límite comunal"}`,
-    p.simulado ? "Posición simulada" : "Posición reportada",
   );
   return new mapboxgl.Popup({ offset: 14, closeButton: false, maxWidth: "240px" }).setDOMContent(cont);
 }
@@ -204,7 +203,7 @@ function listaUnidades(r: Resultado) {
   );
   marco.marcarVacio(orden.length === 0);
   const mision = r.unidades.filter(enMision).length;
-  marco.nota.textContent = `${r.en_ronda} en ronda · ${mision} con misión. ${r.fuente.nombre}. ${r.simulado.texto}`;
+  marco.nota.textContent = `${r.en_ronda} en ronda · ${mision} con misión. ${r.fuente.nombre}.`;
 }
 
 function render(r: Resultado) {

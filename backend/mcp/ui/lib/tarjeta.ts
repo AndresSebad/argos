@@ -195,14 +195,6 @@ export function leyendaGravedad(ul: HTMLElement, conteo: Record<Gravedad, number
   }
 }
 
-/** Línea con ícono sobre el título de un popup (de dónde viene el dato). */
-function etiquetaPopup(nombre: Icono, texto: string): HTMLElement {
-  const d = document.createElement("div");
-  d.className = "popup-etiqueta";
-  d.append(icono(nombre), texto);
-  return d;
-}
-
 /** Ícono que distingue el origen de un incidente en listas (llamada real, prensa) o nada. */
 export function iconoDe(i: Pick<Incidente, "reportado_por" | "origen">): HTMLSpanElement | null {
   return esLlamada(i) ? icono("llamada") : esHecho(i) ? icono("prensa") : esSosafe(i) ? icono("app") : null;
@@ -221,31 +213,45 @@ function popupConLugar(i: Incidente): { popup: mapboxgl.Popup; extra: HTMLElemen
 
 const contenidoDe = new WeakMap<mapboxgl.Popup, HTMLElement>();
 
+/** "robo con violencia" → "Robo con Violencia": mayúscula inicial salvo en las palabras cortas que unen. */
+const MENORES = new Set(["a", "al", "con", "de", "del", "el", "en", "la", "las", "los", "o", "por", "sin", "y"]);
+export function tituloTipo(t: string): string {
+  return t
+    .toLowerCase()
+    .split(/(\s+)/)
+    .map((p, n) => (n > 0 && MENORES.has(p) ? p : p.replace(/^\p{L}/u, (l) => l.toUpperCase())))
+    .join("");
+}
+
+/**
+ * Título del popup: un cuadrado del color de la gravedad con el ícono del origen en negro (llamada,
+ * prensa, SoSafe) y el tipo. El origen se lee solo por el ícono.
+ */
+function tituloPopup(i: Incidente, texto: string): HTMLElement {
+  const t = document.createElement("strong");
+  const cuadro = icono(esHecho(i) ? "prensa" : esSosafe(i) ? "app" : "llamada", "popup-tipo");
+  t.append(cuadro, texto);
+  return t;
+}
+
 function popupBase(i: Incidente): mapboxgl.Popup {
   const cont = document.createElement("div");
+  const clase = `popup-${i.gravedad} popup-con-tipo`;
   if (esHecho(i) || esSosafe(i)) {
-    const cab = esHecho(i)
-      ? etiquetaPopup("prensa", `${i.tipo} · prensa y redes, sin verificar`)
-      : etiquetaPopup("app", `${i.tipo} · SoSafe, reporte de un vecino sin verificar`);
-    const t = document.createElement("strong");
-    t.textContent = i.titulo ?? i.tipo;
     const l1 = document.createElement("div");
     l1.textContent = [i.lugar, i.comuna, fechaCorta.format(new Date(i.reportado_en))].filter(Boolean).join(" · ");
-    cont.append(cab, t, l1);
-    return conContenido(new mapboxgl.Popup({ offset: 12, closeButton: false, className: `popup-${i.gravedad}` }), cont);
+    // La fuente va en el detalle: cada dato dice de dónde viene.
+    const l2 = document.createElement("div");
+    l2.textContent = esHecho(i) ? `${tituloTipo(i.tipo)} · prensa y redes, sin verificar` : "SoSafe, reporte de un vecino sin verificar";
+    cont.append(tituloPopup(i, esHecho(i) ? (i.titulo ?? tituloTipo(i.tipo)) : tituloTipo(i.tipo)), l1, l2);
+    return conContenido(new mapboxgl.Popup({ offset: 12, closeButton: false, className: clase }), cont);
   }
-  const t = document.createElement("strong");
-  t.textContent = i.tipo;
   const l1 = document.createElement("div");
   l1.textContent = `${i.comuna} · ${horaCorta.format(new Date(i.reportado_en))} · ${ESTADOS[i.estado]}`;
   const l2 = document.createElement("div");
   l2.textContent = `Gravedad ${NOMBRE_GRAVEDAD[i.gravedad].toLowerCase()} · ${i.reportado_por}`;
-  cont.append(t, l1, l2);
-  if (esLlamada(i)) {
-    cont.prepend(etiquetaPopup("llamada", "Denuncia real por teléfono"));
-  }
-  // La clase con la gravedad deja a cada tarjeta marcar el título (punto de color en la del lugar).
-  return conContenido(new mapboxgl.Popup({ offset: 12, closeButton: false, className: `popup-${i.gravedad}` }), cont);
+  cont.append(tituloPopup(i, tituloTipo(i.tipo)), l1, l2);
+  return conContenido(new mapboxgl.Popup({ offset: 12, closeButton: false, className: clase }), cont);
 }
 
 function conContenido(p: mapboxgl.Popup, cont: HTMLElement): mapboxgl.Popup {

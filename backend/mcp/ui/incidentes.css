@@ -33,3 +33,20 @@
 .marco .popup-extra .asignar-opcion:focus-visible { color: #fff; background: rgb(255 255 255 / 0.08); }
 .marco .popup-extra .asignar-opcion:disabled { cursor: progress; opacity: 0.5; }
 .marco .popup-extra .asignacion-fallo { color: var(--red); margin-bottom: 4px; }
+
+/* Minimizar el popup de una llamada: queda el título y la patrulla asignada; la ruta sigue. */
+.marco .mapboxgl-popup-content > div:has(> .popup-minimizar) { position: relative; padding-right: 22px; }
+.marco .popup-minimizar {
+  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; top: -4px; right: -6px;
+  width: 22px; height: 22px; display: grid; place-items: center; color: var(--tx2);
+}
+.marco .popup-minimizar::before {
+  content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.2px 1.2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.marco .popup-minimizar[aria-expanded="false"]::before { transform: translateY(2px) rotate(-135deg); }
+.marco .popup-minimizar:hover, .marco .popup-minimizar:focus-visible { color: #fff; }
+.marco .minimizado > :not(strong, .popup-minimizar, .popup-extra) { display: none; }
+.marco .minimizado strong { margin-bottom: 0; }
+.marco .minimizado .popup-extra { margin-top: 4px; padding-top: 0; border-top: 0; }
+.marco .minimizado .popup-extra > :not(.asignada) { display: none; }

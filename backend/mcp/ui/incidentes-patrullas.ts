@@ -51,6 +51,32 @@ function distanciaM(a: { lat: number; lon: number }, b: { lat: number; lon: numb
   return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
 }
 
+/**
+ * Botón para minimizar el popup de una llamada a su título (la ruta sigue en el mapa). Se agrega
+ * una vez por popup; tocarlo de nuevo lo despliega.
+ */
+function agregarMinimizar(cont: HTMLElement | null, popup: mapboxgl.Popup) {
+  if (!cont || cont.querySelector(".popup-minimizar")) return;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "popup-minimizar";
+  const pintar = () => {
+    const min = cont.classList.contains("minimizado");
+    b.title = min ? "Ver el detalle" : "Minimizar (la ruta sigue en el mapa)";
+    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-expanded", String(!min));
+  };
+  b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    cont.classList.toggle("minimizado");
+    pintar();
+    // El popup cambia de alto: que Mapbox lo reubique.
+    popup.setLngLat(popup.getLngLat());
+  });
+  pintar();
+  cont.prepend(b);
+}
+
 export interface OpcionesPatrullas {
   /** Botón del rayo (asignación automática); se muestra cuando hay patrullas. */
   boton: HTMLButtonElement;
@@ -192,7 +218,6 @@ export class PatrullasEnMapa {
   private popupPatrulla(u: Patrulla): HTMLElement {
     const lineas = [`${capital(u.estado_texto)} · ${NOMBRE_CENTRAL[u.central] ?? u.central_nombre}`];
     if (u.mision) lineas.push(u.mision.fase === "ida" ? `Llega ${horaCorta.format(new Date(u.mision.llega_en))}` : "En el lugar");
-    lineas.push(u.simulado ? "Posición simulada" : "Posición reportada");
     return contenidoPopup(u.id, ...lineas);
   }
 
@@ -234,18 +259,17 @@ export class PatrullasEnMapa {
 
   // ---------- incidente tocado ----------
 
-  /** Al tocar un incidente: resalta su patrulla, dibuja la ruta y, en una llamada, muestra la asignación. */
+  /**
+   * Al tocar un incidente: resalta su patrulla, dibuja la ruta y, en una llamada, muestra la
+   * asignación. La ruta queda aunque el popup se minimice o se cierre: se cambia al tocar otro.
+   */
   tocar(i: Incidente, extra: HTMLElement | null, popup: mapboxgl.Popup) {
+    const otro = this.seleccion !== i.id;
     this.seleccion = i.id;
     this.abierto = extra ? { i, extra, clave: "" } : undefined;
+    if (extra) agregarMinimizar(extra.parentElement, popup);
     this.dibujar();
-    this.encuadrar(i);
-    popup.once("close", () => {
-      if (this.seleccion !== i.id) return;
-      this.seleccion = undefined;
-      if (this.abierto?.i.id === i.id) this.abierto = undefined;
-      this.dibujar();
-    });
+    if (otro) this.encuadrar(i);
   }
 
   /** Lo que el popup de la llamada dice de su patrulla; solo se rehace si cambió. */
@@ -338,7 +362,7 @@ export class PatrullasEnMapa {
       }
       this.fallo = undefined;
       const s = r.structuredContent as { accion?: string; nota?: string } | undefined;
-      if (s?.accion === "asignada" && s.nota) void this.contarAlAgente(`${unidad ? "El operador asignó" : "Asignación automática"}: ${s.nota} (incidente ${i.id}, patrullas simuladas)`);
+      if (s?.accion === "asignada" && s.nota) void this.contarAlAgente(`${unidad ? "El operador asignó" : "Asignación automática"}: ${s.nota} (incidente ${i.id})`);
       return s?.accion === "asignada" || s?.accion === "ya_asignada";
     } catch (error) {
       console.error("asignar_patrulla:", error);
