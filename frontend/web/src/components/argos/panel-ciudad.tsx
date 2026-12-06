@@ -191,7 +191,7 @@ export function PanelCiudad(p: Props) {
                   type="button"
                   className="fila"
                   onClick={() =>
-                    p.alEnfocar({ id: `${r.id}-${Date.now()}`, lng: r.lng, lat: r.lat, titulo: r.tipo, detalle: `${r.texto || "Sin texto"} · SoSafe, sin verificar` })
+                    p.alEnfocar({ id: `${r.id}-${Date.now()}`, lng: r.lng, lat: r.lat, titulo: r.tipo, detalle: `${r.texto || "Sin texto"} · SoSafe` })
                   }
                   title={r.texto}
                 >
@@ -208,7 +208,7 @@ export function PanelCiudad(p: Props) {
         </section>
       ) : null}
 
-      <p className="fuente">Fuentes: Argos · SoSafe, reportes de vecinos sin verificar · vigías comunales. Mapa © Mapbox © OpenStreetMap.</p>
+      <p className="fuente">Fuentes: Argos · SoSafe · vigías comunales. Mapa © Mapbox © OpenStreetMap.</p>
     </>
   );
 }
