@@ -29,6 +29,8 @@ export interface Incidente {
   origen?: "prensa" | "sosafe";
   titulo?: string | null;
   lugar?: string | null;
+  /** SoSafe: fotos que subió quien reporta (report-files.sosafeapp.com), hasta 3. */
+  fotos?: string[];
   /** Llamada resuelta: llegó la patrulla que se le asignó (mundo vivo). */
   resuelto?: { unidad: string; central: string; en: string };
 }
@@ -211,10 +213,13 @@ export function iconoDe(i: Pick<Incidente, "reportado_por" | "origen">): HTMLSpa
 function popupConLugar(i: Incidente): { popup: mapboxgl.Popup; extra: HTMLElement | null } {
   const p = popupBase(i);
   if (!esLlamada(i)) return { popup: p, extra: null };
+  const sosafe = document.createElement("div");
+  sosafe.className = "popup-sosafe";
+  sosafe.hidden = true;
   const extra = document.createElement("div");
   extra.className = "popup-extra";
   extra.hidden = true;
-  contenidoDe.get(p)?.append(extra);
+  contenidoDe.get(p)?.append(sosafe, extra);
   return { popup: p, extra };
 }
 
@@ -250,7 +255,13 @@ function popupBase(i: Incidente): mapboxgl.Popup {
     // La fuente va en el detalle: cada dato dice de dónde viene.
     const l2 = document.createElement("div");
     l2.textContent = esHecho(i) ? `${tituloTipo(i.tipo)} · prensa y redes, sin verificar` : "SoSafe, reporte de un vecino sin verificar";
-    cont.append(tituloPopup(i, esHecho(i) ? (i.titulo ?? tituloTipo(i.tipo)) : tituloTipo(i.tipo)), l1, l2);
+    cont.append(tituloPopup(i, esHecho(i) ? (i.titulo ?? tituloTipo(i.tipo)) : tituloTipo(i.tipo)), l1);
+    if (esSosafe(i)) {
+      // Lo que escribió el vecino y sus fotos, antes de la fuente.
+      if (i.titulo) cont.append(textoVecino(i.titulo));
+      if (i.fotos?.length) cont.append(tiraFotos(i.fotos));
+    }
+    cont.append(l2);
     return conContenido(new mapboxgl.Popup({ offset: 12, closeButton: false, className: clase }), cont);
   }
   const l1 = document.createElement("div");
@@ -260,6 +271,112 @@ function popupBase(i: Incidente): mapboxgl.Popup {
   l2.textContent = `Gravedad ${NOMBRE_GRAVEDAD[i.gravedad].toLowerCase()} · ${i.reportado_por}`;
   cont.append(tituloPopup(i, tituloTipo(i.tipo)), l1, l2);
   return conContenido(new mapboxgl.Popup({ offset: 12, closeButton: false, className: clase }), cont);
+}
+
+/** El texto del reporte, citado tal como lo publicó el vecino (ya limpio de datos personales). */
+function textoVecino(texto: string): HTMLElement {
+  const q = document.createElement("q");
+  q.className = "popup-texto";
+  q.textContent = texto;
+  return q;
+}
+
+/**
+ * Fotos del reporte en miniatura; tocar una la agranda dentro del popup (y otra vez la achica).
+ * Si una no carga, se quita.
+ */
+function tiraFotos(fotos: readonly string[]): HTMLElement {
+  const tira = document.createElement("div");
+  tira.className = "popup-fotos";
+  fotos.forEach((url, n) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "popup-foto";
+    b.setAttribute("aria-label", `Foto ${n + 1} del reporte en SoSafe. Tocar para agrandar`);
+    b.setAttribute("aria-pressed", "false");
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => b.remove());
+    b.append(img);
+    b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const grande = !b.classList.contains("grande");
+      for (const otra of tira.querySelectorAll(".popup-foto.grande")) {
+        otra.classList.remove("grande");
+        otra.setAttribute("aria-pressed", "false");
+      }
+      b.classList.toggle("grande", grande);
+      b.setAttribute("aria-pressed", String(grande));
+    });
+    tira.append(b);
+  });
+  return tira;
+}
+
+/** Metros entre dos puntos (haversine). */
+function metros(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = (g: number) => (g * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}
+
+/** Qué cuenta como "cerca" de una llamada: a 500 m, desde 6 h antes hasta 1 h después. */
+const SOSAFE_CERCA_M = 500;
+const SOSAFE_ANTES_MS = 6 * 3_600_000;
+const SOSAFE_DESPUES_MS = 3_600_000;
+const SOSAFE_MAXIMO = 3;
+
+/** Los reportes de SoSafe cerca de la llamada, del más cercano al más lejano. */
+export function sosafeCerca(llamada: Incidente, todos: readonly Incidente[]): { i: Incidente; m: number }[] {
+  const t = Date.parse(llamada.reportado_en);
+  return todos
+    .filter((s) => esSosafe(s))
+    .filter((s) => {
+      const ts = Date.parse(s.reportado_en);
+      return ts >= t - SOSAFE_ANTES_MS && ts <= t + SOSAFE_DESPUES_MS;
+    })
+    .map((s) => ({ i: s, m: metros(llamada, s) }))
+    .filter((x) => x.m <= SOSAFE_CERCA_M)
+    .sort((a, b) => a.m - b.m)
+    .slice(0, SOSAFE_MAXIMO);
+}
+
+/** Sección del popup de una llamada: lo que reportaron los vecinos en SoSafe cerca, con fotos. */
+function llenarSosafe(seccion: HTMLElement, cerca: readonly { i: Incidente; m: number }[]) {
+  seccion.hidden = !cerca.length;
+  if (!cerca.length) {
+    seccion.replaceChildren();
+    return;
+  }
+  const titulo = document.createElement("div");
+  titulo.className = "popup-sosafe-titulo";
+  titulo.append(icono("app"), "Vecinos en SoSafe, cerca");
+  const filas = cerca.map(({ i, m }) => {
+    const fila = document.createElement("div");
+    fila.className = `popup-sosafe-fila popup-${i.gravedad}`;
+    const cabeza = document.createElement("div");
+    cabeza.className = "popup-sosafe-cabeza";
+    const tipo = document.createElement("span");
+    tipo.className = "popup-sosafe-tipo";
+    tipo.textContent = tituloTipo(i.tipo);
+    // Distancia y hora juntas: si no cabe, baja entera a la línea siguiente.
+    const donde = document.createElement("span");
+    donde.className = "popup-hora";
+    donde.textContent = `${m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`} · ${horaCorta.format(new Date(i.reportado_en))}`;
+    cabeza.append(tipo, " · ", donde);
+    fila.append(cabeza);
+    if (i.titulo) fila.append(textoVecino(i.titulo));
+    if (i.fotos?.length) fila.append(tiraFotos(i.fotos));
+    return fila;
+  });
+  const fuente = document.createElement("div");
+  fuente.className = "popup-sosafe-fuente";
+  fuente.textContent = "SoSafe, reportes de vecinos sin verificar";
+  seccion.replaceChildren(titulo, ...filas, fuente);
 }
 
 function conContenido(p: mapboxgl.Popup, cont: HTMLElement): mapboxgl.Popup {
@@ -321,7 +438,14 @@ export class Marcadores {
       const marker = new mapboxgl.Marker({ element: caja }).setLngLat([i.lng, i.lat]).setPopup(p).addTo(this.mapa);
       const registro = { marker, el, i, extra };
       this.porId.set(i.id, registro);
-      if (this.opciones.alTocar) caja.addEventListener("click", () => this.opciones.alTocar?.(registro.i, registro.extra, p));
+      caja.addEventListener("click", () => {
+        // La llamada muestra lo que reportaron los vecinos cerca, con lo que haya en el mapa ahora.
+        if (esLlamada(registro.i)) {
+          const seccion = contenidoDe.get(p)?.querySelector<HTMLElement>(".popup-sosafe");
+          if (seccion) llenarSosafe(seccion, sosafeCerca(registro.i, [...this.porId.values()].map((r) => r.i)));
+        }
+        this.opciones.alTocar?.(registro.i, registro.extra, p);
+      });
     }
     this.primera = false;
   }

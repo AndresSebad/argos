@@ -49,6 +49,7 @@ import { alertasPorComuna, contarPorGravedad, type Incidente, masGraves } from "
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, nombresComunas as comunasDelMapa, ubicarLugar } from "./lugares";
 import {
   filtrarPorComuna,
+  DOMINIO_FOTOS_SOSAFE,
   FUENTE_SOSAFE,
   HORAS_SOSAFE,
   HORAS_SOSAFE_MAX,
@@ -157,7 +158,8 @@ const BASE_MINIMA = 10;
 /** Orígenes que necesita Mapbox GL dentro del iframe del host. */
 const MAPBOX_CSP = {
   connectDomains: ["https://api.mapbox.com", "https://events.mapbox.com", "https://*.tiles.mapbox.com"],
-  resourceDomains: ["https://api.mapbox.com", "https://*.tiles.mapbox.com"],
+  // Fotos de los vecinos en SoSafe (popups del mapa de incidentes).
+  resourceDomains: ["https://api.mapbox.com", "https://*.tiles.mapbox.com", DOMINIO_FOTOS_SOSAFE],
 };
 
 type Estado = "rojo" | "amarillo" | "verde" | "sin_datos";
