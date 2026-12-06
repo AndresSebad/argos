@@ -329,7 +329,7 @@ function listaLugar(r: Resultado, f: Foco) {
           punto: i.gravedad,
           icono: iconoDe(i),
           tipo: i.tipo,
-          detalle: `a ${Math.round(i.distancia_m ?? 0)} m · ${esHecho(i) ? "en prensa, sin verificar" : esSosafe(i) ? "SoSafe, reporte de un vecino" : ESTADOS[i.estado]}`,
+          detalle: `a ${Math.round(i.distancia_m ?? 0)} m · ${esHecho(i) ? "en prensa, sin verificar" : esSosafe(i) ? "SoSafe" : ESTADOS[i.estado]}`,
           // Lo de prensa puede ser de días atrás: fecha y no solo hora.
           cuando: (esHecho(i) || esSosafe(i) ? diaCorto : horaCorta).format(new Date(i.reportado_en)),
           fecha: i.reportado_en,

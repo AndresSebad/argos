@@ -772,7 +772,7 @@ export function MapaArgos(props: Props) {
         popup.current?.remove();
         popup.current = new mapboxgl.Popup({ closeButton: false, maxWidth: "260px" })
           .setLngLat(f.geometry.coordinates)
-          .setDOMContent(contenidoPopup(p.tipo, `${p.texto || "Sin texto"} · SoSafe, no verificado`))
+          .setDOMContent(contenidoPopup(p.tipo, `${p.texto || "Sin texto"} · SoSafe`))
           .addTo(m);
       };
       m.on("click", "sosafe", verReporte);
