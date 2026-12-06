@@ -11,6 +11,7 @@ import {
   cuerpoDecision,
   duracion,
   esAvisoPlaybook,
+  ESTADO_UNIDAD_TEXTO,
   hora,
   nivelDe,
   NIVEL_TEXTO,
@@ -33,7 +34,7 @@ import {
 import { decidir, type ErrorArgos, useAlternativas, useYo } from "@/argos/api";
 import { irA, useAhora } from "@/argos/estado";
 import { lugarDeLlamada } from "@/argos/llamada";
-import { colorLinea, FILAS_VISIBLES, lineasBitacora, motivoCaso, rotuloActor, textoCaso } from "@/argos/pensamiento";
+import { colorLinea, FILAS_VISIBLES, motivoCaso, rotuloActor, textoCaso } from "@/argos/pensamiento";
 import {
   type Cierre,
   comunasCaso,
@@ -51,12 +52,19 @@ import type { CapaPuntosCalientes, CentralId, ContextoPlanCaso, CuerpoDecision, 
 import { nombreUnidad, siglaUnidad } from "@/argos/unidades";
 
 import { Icono } from "./icono";
+import { seccionesPensamiento } from "./panel-bitacora";
 import "./panel-caso.css";
 
 /** Ventana de veto mínima que se supone para la barra si se abre el caso con la ventana ya corriendo (CONFIG.autonomia.veto_s). */
 const VETO_MIN_S = 15;
 /** Últimos segundos de la ventana en color crítico. */
 const VETO_CRITICO_S = 5;
+const FECHA = new Intl.DateTimeFormat("es-CL", { dateStyle: "short", timeZone: "America/Santiago" });
+
+function fechaHora(iso: string) {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? `${FECHA.format(ms)} · ${hora(iso)}` : hora(iso);
+}
 
 interface Props {
   id: string;
@@ -102,6 +110,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
   }
 
   const inc = caso.incidente;
+  const cerrado = inc.estado === "cerrado";
   const nivel = nivelDe(inc.prioridad, inc.gravedad);
   const propuestas = propuestasPara(caso, como);
   const vencidas = vencidasPara(caso, como);
@@ -114,6 +123,10 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
   ];
   const pendientes = propuestas.filter((p) => p.estado === "pendiente");
   const enMarcha = propuestas.filter((p) => p.estado !== "pendiente");
+  const gruposPendientes = [
+    { titulo: "Sale sola si nadie la frena", lista: pendientes.filter((p) => p.autonomia === "veto") },
+    { titulo: "Espera tu decisión", lista: pendientes.filter((p) => p.autonomia !== "veto") },
+  ];
   const veh = inc.vehiculo;
   const vehiculo = veh ? [veh.descripcion ?? (veh.color && !veh.marca_modelo ? "auto" : null), veh.marca_modelo, veh.color].filter(Boolean).join(" ") : "";
   // `final` (D2) es opcional: sin él, la banda sale de la última acción ejecutada, sin hora.
@@ -127,10 +140,8 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
   ].filter(Boolean);
   const decisionDe = (p: PropuestaCaso) => caso.decisiones.find((d) => d.propuesta_id === p.id) ?? null;
 
-  // Ya salió una unidad a cortar: la línea «Ninguna unidad llega antes que el auto» confunde.
-  const hayCorte = caso.propuestas.some((p) => p.rol === "interceptar" && (p.estado === "confirmada" || p.estado === "cambiada"));
-  const lineas = caso.pensamiento?.length ? lineasBitacora(caso.pensamiento, hayCorte) : [];
-  const rutas = caso.rutas.filter((r) => r.probabilidad >= 0.05);
+  const { hallazgos, bitacora } = seccionesPensamiento(caso);
+  const rutas = caso.rutas.filter((r) => r.probabilidad >= 0.05).sort((a, b) => b.probabilidad - a.probabilidad);
   const nota = notaZona(caso);
   const senales = caso.senales.map((s) => ({
     ...s,
@@ -140,32 +151,35 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         ? textoCaso(s.union.texto).replace(/^Unida(?: por la regla)?:\s*/i, "")
         : null,
   }));
+  const primeraSenal = senales.find((s) => s.puerta === inc.origen && s.hora === inc.abierto_en)
+    ?? senales.find((s) => s.puerta === inc.origen);
+  const periodoHasta = cierre?.hora ?? caso.t ?? caso.generado_en;
 
   return (
     <>
       <header className="cabeza-panel cabeza-caso">
         <Icono nombre="rutas" className="bloque-icono" />
         <div className="titulos">
-          <span className={`estado-caso ${cierre ? cierre.resultado : "en-curso"}`}>
+          <span className={`estado-caso ${cierre?.resultado ?? (cerrado ? "cerrado" : "en-curso")}`}>
             {cierre ? (
               cierre.resultado === "atrapado" ? (
                 "Atrapado"
               ) : (
                 "Escapó"
               )
-            ) : (
+            ) : cerrado ? "Cerrado" : (
               <>
                 <span className="en-vivo" aria-hidden="true" /> En curso
               </>
             )}
           </span>
           <h1 className="pregunta">
-            <span className={`punto ${cierre ? "apagado" : nivel}`} title={cierre ? "Cerrado" : `Gravedad ${NIVEL_TEXTO[nivel].toLowerCase()}`} />
+            <span className={`punto ${cerrado || cierre ? "apagado" : nivel}`} title={cerrado || cierre ? "Cerrado" : `Gravedad ${NIVEL_TEXTO[nivel].toLowerCase()}`} />
             ¿Cómo va el {textoTipo(inc.tipo).toLowerCase()}?
           </h1>
           {ficha.length ? <p className="ficha">{ficha.join(" · ")}</p> : null}
         </div>
-        <Reloj abierto={inc.abierto_en} ahora={ahora} cierre={cierre} />
+        {cierre || !cerrado ? <Reloj abierto={inc.abierto_en} ahora={ahora} cierre={cierre} /> : null}
       </header>
       {cierre ? <BandaCierre cierre={cierre} /> : null}
       {error ? (
@@ -174,32 +188,44 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         </p>
       ) : null}
 
+      <section className="bloque que-paso">
+        <h2>
+          <Icono nombre={inc.origen === "llamada" ? "llamada" : "escudo"} /> Qué pasó
+          <time className="derecha" dateTime={inc.abierto_en}>{hora(inc.abierto_en)}</time>
+        </h2>
+        {primeraSenal?.texto ? <p className="relato">{primeraSenal.texto}</p> : null}
+        <p className="nota">
+          {primeraSenal?.fuente === "llamada" || (inc.origen === "llamada" && !primeraSenal)
+            ? "Llamada a la central"
+            : primeraSenal?.fuente ?? "Monitoreo"}
+          {inc.fuentes_independientes > 1 ? ` · ${inc.fuentes_independientes} fuentes independientes` : null}
+        </p>
+      </section>
+
       <ChipsCentrales caso={caso} como={como} id={id} yo={yo} ahora={ahora} />
 
-      {pendientes.length ? (
-        <section className="bloque veto-ahora">
+      {gruposPendientes.filter(({ lista }) => lista.length > 0).map(({ titulo, lista }) => (
+        <section key={titulo} className="bloque veto-ahora">
           <h2>
-            {pendientes.some((p) => p.autonomia === "veto") ? "Sale sola si nadie la frena" : "Espera tu decisión"} <span className="cuenta">{pendientes.length}</span>
+            {titulo} <Cuenta n={lista.length} />
           </h2>
           <ol className="tarjetas">
-            {pendientes.map((p) => (
+            {lista.map((p) => (
               <Propuesta key={p.id} p={p} decision={decisionDe(p)} incidente={caso.incidente_id} como={como} ahora={ahora} alDecidir={alDecidir} />
             ))}
           </ol>
         </section>
-      ) : null}
-
-      {lineas.length ? <Bitacora lineas={lineas} /> : null}
+      ))}
 
       {enMarcha.length || vencidas.length ? (
         <section className="bloque">
           <h2>
-            En marcha <Cuenta n={enMarcha.length} />
+            <Icono nombre="auto" /> En marcha <Cuenta n={enMarcha.length} />
           </h2>
           {enMarcha.length ? (
             <ol className="filas">
               {enMarcha.map((p) => (
-                <FilaEnMarcha key={p.id} p={p} decision={decisionDe(p)} ahora={ahora} />
+                <FilaEnMarcha key={p.id} p={p} decision={decisionDe(p)} unidades={caso.unidades} ahora={ahora} />
               ))}
             </ol>
           ) : null}
@@ -224,6 +250,15 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
           ) : null}
         </section>
       ) : null}
+
+      {hallazgos.length ? (
+        <section className="bloque hallazgos">
+          <h2><Icono nombre="robot" /> Hallazgos de especialistas <Cuenta n={hallazgos.length} /></h2>
+          <ol className="pensamiento">{hallazgos.map(filaPensamiento)}</ol>
+        </section>
+      ) : null}
+
+      {bitacora.length ? <Bitacora lineas={bitacora} enCurso={!cierre && !cerrado} /> : null}
 
       <section className="bloque">
         <h2>
@@ -316,9 +351,11 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         <ContextoLugar plan={caso.contexto_plan ?? null} calor={caso.puntos_calientes && caso.puntos_calientes.total > 0 ? caso.puntos_calientes : null} />
       ) : null}
 
-      <p className="fuente">
-        {caso.fuente} · {hora(caso.generado_en)}
-      </p>
+      <footer className="fuente fuente-caso">
+        <span>{caso.fuente}</span>
+        <span>Desde {fechaHora(inc.abierto_en)} hasta {fechaHora(periodoHasta)}</span>
+        {caso.fuente_tiempos && propuestas.some((p) => p.eta_s != null) ? <span>{caso.fuente_tiempos}</span> : null}
+      </footer>
     </>
   );
 }
@@ -342,7 +379,12 @@ function Sigla({ unidad, central, antes }: { unidad: string; central: CentralId;
  * Una propuesta ya resuelta en una fila: quién, qué, dónde y su estado. Lo que acaba de salir
  * destella una vez (la fila se monta al dejar de estar pendiente).
  */
-function FilaEnMarcha({ p, decision, ahora }: { p: PropuestaCaso; decision: VistaCaso["decisiones"][number] | null; ahora: number }) {
+function FilaEnMarcha({ p, decision, unidades, ahora }: {
+  p: PropuestaCaso;
+  decision: VistaCaso["decisiones"][number] | null;
+  unidades: VistaCaso["unidades"];
+  ahora: number;
+}) {
   const textoEstado = textoEstadoPropuesta(p, decision);
   const estado = textoEstado === "Ejecutada sin veto" ? "Despachada por Argos" : textoEstado;
   const sale = p.estado === "confirmada" || p.estado === "cambiada";
@@ -361,13 +403,15 @@ function FilaEnMarcha({ p, decision, ahora }: { p: PropuestaCaso; decision: Vist
   }
   const cambioA = decision?.cambio_a ?? null;
   const unidad = cambioA?.unidad ?? p.unidad;
+  const movil = sale ? unidades.find((u) => u.id === unidad) : null;
+  const situacion = movil && (movil.estado === "en_ruta" || movil.estado === "ocupada") ? ESTADO_UNIDAD_TEXTO[movil.estado] : null;
   const destino = cambioA?.destino ?? p.destino;
   return (
     <li>
       <div className="fila" title={motivoCaso(p.motivo)}>
         {unidad ? <Sigla unidad={unidad} central={p.central} antes={cambioA ? p.unidad : null} /> : null}
         <span className="tipo rol">{unidad ? ROL_VERBO[p.rol] : `${ROL_TEXTO[p.rol]} · sin unidad`}</span>
-        <span className="detalle">{destino.nombre ?? nombreCentral(p.central)}</span>
+        <span className="detalle">{[destino.nombre ?? nombreCentral(p.central), situacion].filter(Boolean).join(" · ")}</span>
         <span className={`cuando estado-fila ${clase}${destello ? " destello" : ""}`}>{estado}</span>
       </div>
     </li>
@@ -375,34 +419,35 @@ function FilaEnMarcha({ p, decision, ahora }: { p: PropuestaCaso; decision: Vist
 }
 
 /**
- * «Lo que piensa Argos»: la bitácora del caso en una línea por evento, la más nueva arriba. Va
- * justo después de las tarjetas en veto. Cada fila entra con un realce breve al montarse (la key es
- * el id del evento: las que ya estaban no se repiten).
+ * Una línea por evento, con la más nueva arriba. La clave del evento conserva las filas entre lecturas.
  */
-function Bitacora({ lineas }: { lineas: LineaPensamiento[] }) {
-  const fila = (l: LineaPensamiento) => (
+function filaPensamiento(l: LineaPensamiento) {
+  return (
     <li key={l.id} className={`linea-pensamiento actor-${l.actor}`} style={{ "--fuerza": colorLinea(l) } as CSSProperties} title={`Fuente: ${l.fuente}`}>
-      <span className="cuando">{hora(l.hora)}</span>
+      <time className="cuando" dateTime={l.hora}>{hora(l.hora)}</time>
       <span className="actor">{rotuloActor(l)}</span>
       <span className="texto">{l.texto}</span>
     </li>
   );
+}
+
+function Bitacora({ lineas, enCurso }: { lineas: LineaPensamiento[]; enCurso: boolean }) {
   const resto = lineas.slice(FILAS_VISIBLES);
   return (
     <section className="bloque bitacora" aria-live="polite">
       <h2>
-        Lo que piensa Argos
-        <span className="derecha">
+        Bitácora <Cuenta n={lineas.length} />
+        {enCurso ? <span className="derecha">
           <span className="en-vivo" aria-hidden="true" /> en vivo
-        </span>
+        </span> : null}
       </h2>
-      <ol className="pensamiento">{lineas.slice(0, FILAS_VISIBLES).map(fila)}</ol>
+      <ol className="pensamiento">{lineas.slice(0, FILAS_VISIBLES).map(filaPensamiento)}</ol>
       {resto.length ? (
         <details className="plegado">
           <summary>
-            Ver todo <span className="cuenta">{lineas.length}</span>
+            Ver más <span className="cuenta">{resto.length}</span>
           </summary>
-          <ol className="pensamiento">{resto.map(fila)}</ol>
+          <ol className="pensamiento">{resto.map(filaPensamiento)}</ol>
         </details>
       ) : null}
     </section>
@@ -624,7 +669,7 @@ function Propuesta({
           : accion === "confirmar"
             ? " Se ejecuta."
             : ` No se ejecuta${extra.motivo ? `: ${extra.motivo.toLowerCase()}` : ""}.`;
-      setMensaje({ ok: true, texto: `${hecho} por ${d.operador ?? operador} a las ${hora(d.hora)}.${efecto}` });
+      setMensaje({ ok: true, texto: `${hecho} a las ${hora(d.hora)}.${efecto}` });
       setModo("botones");
       alDecidir();
     } catch (e) {
@@ -808,7 +853,7 @@ function Alternativas({
                   if (typeof cuerpo !== "string") alElegir(cuerpo);
                 }}
               >
-                <span className="sigla">{siglaUnidad(f.unidad)}</span>
+                <Sigla unidad={f.unidad} central={alt.central} />
                 <span className="donde">{f.nombrePunto}</span>
                 <span className="eta">llega en {duracion(f.eta_unidad_s)}</span>
                 <span className={`delta${f.delta_s == null ? "" : f.delta_s > 0 ? " mas" : f.delta_s < 0 ? " menos" : ""}`}>

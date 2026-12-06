@@ -17,6 +17,9 @@
 .argos .reloj-caso.fijo.atrapado { border-color: var(--green); color: var(--green); }
 .argos .reloj-caso.fijo.escapado { border-color: var(--orange); color: var(--orange); }
 
+.argos .que-paso .relato { margin: 0; color: var(--tx); font-size: 12.5px; overflow-wrap: anywhere; }
+.argos .fuente-caso { display: grid; gap: 2px; }
+
 /* ── Banda de cierre ─────────────────────────────────────────────────── */
 .banda-cierre {
   margin: 0; padding: 10px 12px; display: grid; gap: 4px;

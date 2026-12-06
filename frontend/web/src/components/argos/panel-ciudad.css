@@ -9,15 +9,28 @@
 .contador.alerta dd { color: var(--gold); }
 
 .argos .fila.alerta .tipo { color: var(--red); }
-.argos .fila .icono.gravedad-critica { color: var(--critica); }
-.argos .fila .icono.gravedad-alta { color: var(--alta); }
-.argos .fila .icono.gravedad-media { color: var(--media); }
-.argos .fila .icono.gravedad-baja { color: var(--baja); }
 .argos .fila .icono { display: inline-grid; place-items: center; }
 
-.argos .filas.en-escena { margin-top: 4px; border-top: var(--linea-media); }
-.argos .filas.en-escena .escena { color: var(--green); }
-.argos .filas.en-escena .accion { margin-left: auto; padding: 3px 10px; }
+.argos .fila-con-accion { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.argos .fila-con-accion .fila { flex: 1; }
+.argos .fila-con-accion .accion { flex: none; margin-right: 6px; padding: 3px 8px; }
+.argos .fila-con-accion .abrir-caso { font-size: var(--t-nota); }
+.argos .fila .tipo > span:not(.icono) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.argos .fila .explicacion { overflow-wrap: anywhere; }
+
+.grilla-patrullas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.grupo-patrullas { border: var(--linea-media); min-width: 0; }
+.grupo-patrullas h3 {
+  display: flex; align-items: center; gap: 5px; min-height: 29px; margin: 0; padding: 5px 6px;
+  border-bottom: var(--linea-media); color: var(--tx2); font-size: var(--t-nota); font-weight: 500; line-height: 1.2;
+}
+.grupo-patrullas h3 .cuenta { margin-left: auto; color: var(--tx); }
+.grupo-patrullas .fila { gap: 4px; }
+.grupo-patrullas .cuando { min-width: 0; flex: 0 1 auto; text-align: right; }
+.grupo-patrullas .movil-en-escena .cuando { color: var(--green); }
+.grupo-patrullas .movil-en-escena .accion { margin: 0 6px 6px; padding: 3px 8px; }
+
+.fuente-ciudad { display: grid; gap: 2px; }
 
 @media (max-width: 820px) {
   .contadores { grid-template-columns: repeat(2, 1fr); }
