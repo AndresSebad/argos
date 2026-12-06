@@ -218,14 +218,15 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `GET /api/incidentes` | Índice de incidentes abiertos |
 | `GET /api/incidentes/:id?central=X&t=ISO` | Expediente para esa audiencia. Con `t`, rebobinado a esa hora |
 | `GET /api/incidentes/:id/eventos?desde=N&central=X` | Eventos con `seq > N` visibles para esa central |
-| `GET /api/incidentes/:id/caso?central=X&t=ISO` | `VistaCaso`: recorte para dibujar el caso (~15 KB): señales, rutas, zona, puntos, propuestas y unidades. Sin patente ni ruta real |
+| `GET /api/incidentes/:id/caso?central=X&t=ISO` | `VistaCaso`: recorte para dibujar el caso (~15 KB): señales, rutas, zona, puntos, propuestas (las vencidas aparte), decisiones, avisos armados y unidades. Sin patente ni ruta real. La cuenta del operador de una decisión solo la ve su central |
+| `GET /api/incidentes/:id/alternativas?central=X&propuesta=P` | `AlternativasPropuesta`: otras unidades disponibles de esa central y los puntos del plan, con la llegada de cada unidad (matriz del motor, D20) y el margen recalculado. Solo lectura |
 | `GET /api/centrales/:id/bandeja` | Propuestas pendientes de la central |
 | `GET /api/centrales/:id/unidades` | Unidades de la central con su GPS, más sus móviles en ronda a la hora actual |
 | `POST /api/centrales/:id/moviles/:uid/despacho` | `{ lat, lon, operador, incidente_id? }`: orden del operador. El móvil sale de su ronda por calles, atiende y vuelve. 404 si no es un móvil de esa central |
 | `POST /api/centrales/:id/moviles/:uid/liberar` | `{ operador }`: vuelve a su ronda desde donde está |
 | `GET /api/centrales/:id/llamada` | Llamada en curso o la última (copiloto) |
 | `POST /api/incidentes/:id/cerrar` | `{ central, operador, motivo, corroborado, confirmado_por_operador: true, t? }` → `Incidente`. Sin la confirmación, 400; central no sumada o vista general, 409. Lo corroborado queda en `hechos_cerrados` con el lugar a ~100 m (#31) |
-| `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado, operador, cambio?, t? }` → `Decision`. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
+| `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado: "confirmada" \| "cambiada" \| "rechazada", operador, cambio?, t? }` → `Decision`. "rechazada" exige el motivo en `cambio` y se guarda como "cambiada" con `rechazada: true` (el MCP y el playbook solo conocen "confirmada" y "cambiada"). Al confirmar o cambiar se arma un `aviso.armado` para cada otra central sumada: queda en la bitácora como simulado y no se envía. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
 | `GET /api/replay` | Estado del replay: último evento inyectado y el siguiente |
 | `POST /api/replay/iniciar` | `{ escenario }`. Carga el escenario en su hora de inicio, sin inyectar nada. 400 si no existe |
 | `POST /api/replay/avanzar` | `{ hasta? }` ("HH:MM:SS"). Inyecta el siguiente evento o todos hasta esa hora. Devuelve `inyectados`, `ultimo`, `siguiente` y `notas`. 400 si la hora no es válida, 409 sin replay iniciado |

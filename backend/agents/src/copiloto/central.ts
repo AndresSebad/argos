@@ -156,7 +156,7 @@ export function buscarPendiente(
 /** Valida lo que manda el operador. `t` es opcional: la hora simulada del replay. */
 export const datosDecisionSchema = z
   .object({
-    resultado: z.enum(["confirmada", "cambiada"]),
+    resultado: z.enum(["confirmada", "cambiada", "rechazada"]),
     operador: z.string().trim().min(1, "Falta el operador"),
     cambio: z.string().nullable().optional(),
     t: z.string().optional(),
@@ -164,7 +164,20 @@ export const datosDecisionSchema = z
   .refine((d) => d.resultado !== "cambiada" || (d.cambio ?? "").trim().length > 0, {
     message: "Si cambias la propuesta, di qué cambió y por qué",
     path: ["cambio"],
+  })
+  .refine((d) => d.resultado !== "rechazada" || (d.cambio ?? "").trim().length > 0, {
+    message: "Si rechazas la propuesta, di por qué",
+    path: ["cambio"],
   });
+
+/** Prefijo del motivo de un rechazo: así quien solo lee `cambio` (hack-mcp) entiende que fue un rechazo. */
+export const PREFIJO_RECHAZO = "Rechazada por el operador: ";
+
+/** Motivo de un rechazo con el prefijo, sin repetirlo si ya viene. */
+export function motivoRechazo(motivo: string): string {
+  const limpio = motivo.trim().replace(/^rechazada por el operador:\s*/i, "");
+  return `${PREFIJO_RECHAZO}${limpio}`;
+}
 
 /** DatosDecision con la hora simulada opcional (replay). */
 export type DatosDecisionConHora = DatosDecision & { t?: string };
@@ -195,13 +208,16 @@ export function prepararDecision(
     if (u && u.central !== central) return { ok: false, error: `La unidad ${p.unidad} es de la central ${u.central}` };
   }
 
+  // Un rechazo es "cambiada" sin plan alternativo, marcado con `rechazada` (ver ResultadoOperador).
+  const rechazo = datos.data.resultado === "rechazada";
   const decision: Decision = {
     propuesta_id: p.id,
     incidente_id: p.incidente_id,
     central,
     operador: datos.data.operador,
-    resultado: datos.data.resultado,
-    cambio: datos.data.resultado === "cambiada" ? (datos.data.cambio ?? "").trim() : null,
+    resultado: rechazo ? "cambiada" : (datos.data.resultado as "confirmada" | "cambiada"),
+    ...(rechazo ? { rechazada: true } : {}),
+    cambio: rechazo ? motivoRechazo(datos.data.cambio ?? "") : datos.data.resultado === "cambiada" ? (datos.data.cambio ?? "").trim() : null,
     hora: datos.data.t ?? ahora,
     version_plan: p.version_plan,
   };

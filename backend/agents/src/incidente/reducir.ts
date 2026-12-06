@@ -152,6 +152,11 @@ function aplicarCuerpo(exp: Expediente, e: EventoCualquiera): Expediente {
     case "aviso.enviado":
       return { ...exp, avisos: [...exp.avisos, e.payload] };
 
+    case "aviso.armado": {
+      const previos = (exp.avisos_armados ?? []).filter((a) => a.id !== e.payload.id);
+      return { ...exp, avisos_armados: [...previos, e.payload] };
+    }
+
     case "mensaje.emitido":
       return { ...exp, mensajes: [...exp.mensajes, e.payload] };
 

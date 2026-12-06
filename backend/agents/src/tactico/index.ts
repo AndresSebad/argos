@@ -95,7 +95,9 @@ export function clienteRutas(env: EnvRutas): ClienteRutas {
 }
 
 let parametrosCache: ReturnType<typeof conParametros> | null = null;
-const parametros = () => (parametrosCache ??= conParametros(parametrosDeConfig()));
+/** Parámetros del motor con los de CONFIG.tactico (los mismos del plan). */
+export const parametrosMotor = () => (parametrosCache ??= conParametros(parametrosDeConfig()));
+const parametros = parametrosMotor;
 
 /** Grafo de tiempos para el entorno (rutas de Mapbox o fixtures). */
 export async function cargarGrafo(env: EnvRutas): Promise<Grafo> {

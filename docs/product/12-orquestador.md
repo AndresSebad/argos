@@ -285,7 +285,7 @@ El orquestador entrega un **flujo de eventos ordenado** y el estado actual de ca
 | `actor` | objeto | `{tipo: "agente" \| "humano", rol, central, autonomia}` |
 | `payload` | objeto | El objeto que cambió |
 
-**Tipos de evento:** `senal.recibida`, `incidente.abierto`, `incidente.actualizado`, `senal.unida`, `investigacion.consulta`, `propuesta.creada`, `decision.tomada`, `aviso.enviado`, `limite.cruzado`, `central.sumada`, `tramo.sin_cobertura`, `prediccion.actualizada`, `zona.actualizada`, `plan_tactico.propuesto`, `mensaje.emitido`, `serie.detectada`, `conflicto.recurso`, `especialista.lanzado`, `hallazgo.agregado`, `aprobacion.vencida`, `vigia.alerta`, `vigia.estado`, `unidad.actualizada`, `incidente.cerrado`.
+**Tipos de evento:** `senal.recibida`, `incidente.abierto`, `incidente.actualizado`, `senal.unida`, `investigacion.consulta`, `propuesta.creada`, `decision.tomada`, `aviso.enviado`, `aviso.armado`, `limite.cruzado`, `central.sumada`, `tramo.sin_cobertura`, `prediccion.actualizada`, `zona.actualizada`, `plan_tactico.propuesto`, `mensaje.emitido`, `serie.detectada`, `conflicto.recurso`, `especialista.lanzado`, `hallazgo.agregado`, `aprobacion.vencida`, `vigia.alerta`, `vigia.estado`, `unidad.actualizada`, `incidente.cerrado`.
 
 ### Objetos
 

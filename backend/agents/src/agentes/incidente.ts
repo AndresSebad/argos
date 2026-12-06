@@ -56,6 +56,7 @@ import type { Env } from "../env";
 import { ACTORES, actorAgente, actorHumano, crearEvento, type DatosEvento, type DatosEventoCualquiera } from "../eventos";
 import { centralActiva, CONFIG } from "../config";
 import { CENTRAL_GENERAL, eventoAprobacion, idDeterminista, nombreEspecialista, nuevoId } from "../ids";
+import { avisosAlDecidir } from "../incidente/avisos";
 import { crearIncidente } from "../incidente/fusion";
 import { SQL_CREAR_HECHOS_CERRADOS, SQL_INSERTAR_HECHO_CERRADO, valoresHechoCerrado } from "../incidente/hechos";
 import { aplicarEvento, EXPEDIENTE_VACIO, reducir, reducirHasta } from "../incidente/reducir";
@@ -101,6 +102,7 @@ const EVENTOS_RESERVADOS: Partial<Record<TipoEvento, string>> = {
   "decision.tomada": "decidir()",
   "propuesta.creada": "proponer()",
   "aviso.enviado": "ejecutarAccion()",
+  "aviso.armado": "decidir()",
 };
 
 export class IncidenteAgent extends Agent<Env, Expediente> {
@@ -396,12 +398,20 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
     const d = v.valor.decision;
     const t = d.hora || this.ahora();
     this.anotar({ tipo: "decision.tomada", payload: d, actor: actorHumano(d.central), t });
+    // Cerrar el ciclo (#25): con la decisión se arma el aviso a las otras centrales sumadas.
+    // Queda en la bitácora como simulado y no se entrega a nadie.
+    for (const aviso of avisosAlDecidir(this.state, d, v.valor.propuesta)) {
+      this.anotar({ tipo: "aviso.armado", payload: aviso, actor: actorHumano(d.central), t });
+    }
 
     const playbook = this.state.incidente?.playbook_id;
     if (playbook) {
       const payload: ApprovalEventPayload = {
         approved: d.resultado === "confirmada",
-        reason: d.resultado === "confirmada" ? `Confirmada por ${d.central}` : (d.cambio ?? `Cambiada por ${d.central}`),
+        reason:
+          d.resultado === "confirmada"
+            ? `Confirmada por ${d.central}`
+            : (d.cambio ?? (d.rechazada ? `Rechazada por ${d.central}` : `Cambiada por ${d.central}`)),
         metadata: { decision: d },
       };
       try {

@@ -190,6 +190,24 @@ describe("decisiones", () => {
     expect(a.unidad?.id).toBe("lc-01");
   });
 
+  it("rechazar es explícito: se guarda como cambiada con rechazada y el motivo con prefijo", () => {
+    expect(prepararDecision(LC, estado, "pro_1", { resultado: "rechazada", operador: "op" }, AHORA)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("por qué"),
+    });
+    const r = prepararDecision(LC, estado, "pro_1", { resultado: "rechazada", operador: "op", cambio: " unidad en otro procedimiento " }, AHORA);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.decision).toMatchObject({ resultado: "cambiada", rechazada: true, cambio: "Rechazada por el operador: unidad en otro procedimiento" });
+    const otra = prepararDecision(LC, estado, "pro_1", { resultado: "rechazada", operador: "op", cambio: "Rechazada por el operador: x y z" }, AHORA);
+    expect(otra.ok && otra.decision.cambio).toBe("Rechazada por el operador: x y z");
+    const a = aplicarDecision(estado, r.decision);
+    expect(a.bandeja[0].estado).toBe("cambiada");
+    expect(a.unidad).toBeNull();
+    // Confirmar y cambiar no llevan la marca.
+    const c = prepararDecision(LC, estado, "pro_1", { resultado: "cambiada", operador: "op", cambio: "Va lc-02" }, AHORA);
+    expect(c.ok && c.decision).not.toHaveProperty("rechazada");
+  });
+
   it("aplicar: una propuesta cambiada no mueve la unidad", () => {
     const r = prepararDecision(LC, estado, "pro_1", { resultado: "cambiada", operador: "op", cambio: "otra" }, AHORA);
     if (!r.ok) throw new Error(r.error);

@@ -260,7 +260,7 @@ export function validarDecision(
   };
   if (propuesta.estado !== "pendiente") {
     const previa = exp.decisiones.find((x) => x.propuesta_id === d.propuesta_id);
-    if (previa && previa.resultado === d.resultado && previa.central === d.central) {
+    if (previa && previa.resultado === d.resultado && previa.central === d.central && (previa.rechazada === true) === (d.rechazada === true)) {
       return { ok: true, valor: { decision: previa, propuesta, repetida: true } };
     }
     return { ok: false, motivo: `La propuesta ${d.propuesta_id} ya no está pendiente (${propuesta.estado})` };
