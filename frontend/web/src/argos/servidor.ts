@@ -2,6 +2,8 @@
 //
 //   GET  /api/argos/tablero                               → hack-agents GET /api/tablero
 //   GET  /api/argos/incidentes/:id/caso?central=&t=       → hack-agents GET /api/incidentes/:id/caso
+//   GET  /api/argos/incidentes/:id/alternativas?central=&propuesta=
+//                                                         → hack-agents GET /api/incidentes/:id/alternativas
 //   GET  /api/argos/centrales/:c/bandeja                  → hack-agents GET /api/centrales/:c/bandeja
 //   POST /api/argos/centrales/:c/propuestas/:p/decision   → hack-agents POST .../decision
 //   GET  /api/argos/ciudad                                → hack-agents GET /api/ciudad (vigías y alertas)
@@ -53,6 +55,7 @@ export const PREFIJO = "/api/argos";
 
 const ID = "[\\w-]+";
 const CASO = new RegExp(`^${PREFIJO}/incidentes/(${ID})/caso$`);
+const ALTERNATIVAS = new RegExp(`^${PREFIJO}/incidentes/(${ID})/alternativas$`);
 const BANDEJA = new RegExp(`^${PREFIJO}/centrales/(${ID})/bandeja$`);
 const DECISION = new RegExp(`^${PREFIJO}/centrales/(${ID})/propuestas/(${ID})/decision$`);
 
@@ -166,6 +169,15 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
     if (t) q.set("t", t);
     const qs = q.toString();
     return reenviar(env, `/api/incidentes/${caso[1]}/caso${qs ? `?${qs}` : ""}`);
+  }
+
+  const alternativas = ALTERNATIVAS.exec(ruta);
+  if (alternativas) {
+    const central = url.searchParams.get("central") ?? "";
+    const propuesta = url.searchParams.get("propuesta") ?? "";
+    if (!/^[\w-]+$/.test(central) || !/^[\w-]+$/.test(propuesta)) return error("Faltan central y propuesta.", 400);
+    const q = new URLSearchParams({ central, propuesta });
+    return reenviar(env, `/api/incidentes/${alternativas[1]}/alternativas?${q.toString()}`);
   }
 
   const bandeja = BANDEJA.exec(ruta);

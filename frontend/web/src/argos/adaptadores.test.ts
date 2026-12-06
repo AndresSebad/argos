@@ -4,6 +4,7 @@ import { describe, test } from "node:test";
 
 import {
   alertasDeVigias,
+  avisosDelCaso,
   cajaCaso,
   centralesVerComo,
   cuerpoDecision,
@@ -14,19 +15,25 @@ import {
   nombreCentral,
   nombreComuna,
   normalizarDecision,
+  opcionOriginal,
   ordenarIncidentes,
   propuestasPara,
   puedeDecidir,
+  quienDecidio,
   recorridoGeo,
   resumenPatrullas,
   rutasCasoGeo,
   rutasCiudadGeo,
+  textoCambio,
+  textoMargen,
   textoTipo,
   tramosGeo,
   vence,
+  vencidasPara,
+  verboDecision,
   zonaGeo,
 } from "./adaptadores.ts";
-import type { EstadoCiudad, IncidenteTablero, Tablero, VistaCaso } from "./tipos.ts";
+import type { AlternativasPropuesta, EstadoCiudad, IncidenteTablero, Tablero, VistaCaso } from "./tipos.ts";
 
 const leer = <T>(nombre: string): T =>
   JSON.parse(readFileSync(new URL(`../../fixtures/argos/${nombre}`, import.meta.url), "utf8")) as T;
@@ -165,11 +172,11 @@ describe("caso", () => {
 });
 
 describe("decisiones", () => {
-  test("el clic del operador arma el cuerpo, sin operador (lo pone hack-web)", () => {
+  test("el clic del operador arma el cuerpo, sin operador (lo pone hack-web); rechazar es explícito", () => {
     assert.deepEqual(cuerpoDecision("confirmar"), { resultado: "confirmada" });
     assert.deepEqual(cuerpoDecision("rechazar", "la unidad está en otro procedimiento"), {
-      resultado: "cambiada",
-      cambio: "Rechazada por el operador: la unidad está en otro procedimiento",
+      resultado: "rechazada",
+      cambio: "la unidad está en otro procedimiento",
     });
     assert.equal(typeof cuerpoDecision("rechazar", ""), "string", "rechazar pide motivo");
   });
@@ -181,14 +188,102 @@ describe("decisiones", () => {
     });
     assert.deepEqual(normalizarDecision({ resultado: "rechazada", motivo: "sin unidad" }, "ana@muni.cl"), {
       ok: true,
-      datos: { resultado: "cambiada", operador: "ana@muni.cl", cambio: "Rechazada por el operador: sin unidad" },
+      datos: { resultado: "rechazada", operador: "ana@muni.cl", cambio: "sin unidad" },
     });
-    // El cuerpo que ya armó la web (rechazo como "cambiada") pasa igual.
+    // Con el prefijo viejo, no se repite.
+    assert.deepEqual(normalizarDecision({ resultado: "rechazada", cambio: "Rechazada por el operador: sin unidad" }, "ana@muni.cl"), {
+      ok: true,
+      datos: { resultado: "rechazada", operador: "ana@muni.cl", cambio: "sin unidad" },
+    });
     const web = cuerpoDecision("rechazar", "sin unidad");
     assert.deepEqual(normalizarDecision(web, "ana@muni.cl"), { ok: true, datos: { ...(web as object), operador: "ana@muni.cl" } });
     assert.equal(normalizarDecision({ resultado: "confirmada" }, "   ").ok, false);
     assert.equal(normalizarDecision({ resultado: "cambiada" }, "ana@muni.cl").ok, false);
     assert.equal(normalizarDecision({ resultado: "despachar" }, "ana@muni.cl").ok, false);
     assert.equal(normalizarDecision(null, "ana@muni.cl").ok, false);
+  });
+});
+
+describe("vista del caso (#25)", () => {
+  test("verbo y quién: el rechazo se ve como rechazo y sin cuenta de otra central", () => {
+    assert.equal(verboDecision({ resultado: "rechazada", cambio: "Rechazada por el operador: x" }), "Rechazó");
+    assert.equal(verboDecision({ resultado: "cambiada", cambio: "Rechazada por el operador: x" }), "Rechazó", "rechazo viejo");
+    assert.equal(verboDecision({ resultado: "cambiada", cambio: "Va lc-r2" }), "Cambió");
+    assert.equal(verboDecision({ resultado: "confirmada", cambio: null }), "Confirmó");
+    assert.equal(quienDecidio({ central: "municipal-13114", operador: null }), "operador de Seguridad Las Condes");
+    assert.equal(quienDecidio({ central: "municipal-13114", operador: "ana@muni.cl" }), "ana@muni.cl");
+  });
+
+  test("las vencidas van aparte y no se pueden decidir", () => {
+    const p = casoLasCondes.propuestas.find((x) => x.id === "pro_c1phabnp2wpj")!;
+    const vencida = { ...p, estado: "vencida" as const, puede_confirmar: false };
+    // hack-agents nuevo: vienen en propuestas_vencidas.
+    const nuevo: VistaCaso = { ...casoLasCondes, propuestas: [], propuestas_vencidas: [vencida] };
+    assert.deepEqual(vencidasPara(nuevo, "municipal-13114").map((x) => x.id), ["pro_c1phabnp2wpj"]);
+    assert.equal(propuestasPara(nuevo, "municipal-13114").length, 0);
+    // hack-agents anterior: venían mezcladas; la web las separa igual.
+    const viejo: VistaCaso = { ...casoLasCondes, propuestas: [vencida] };
+    assert.equal(propuestasPara(viejo, "municipal-13114").length, 0);
+    assert.equal(vencidasPara(viejo, "municipal-13114").length, 1);
+    assert.equal(vencidasPara(viejo, "carabineros").length, 0);
+    assert.equal(puedeDecidir(vencida, "municipal-13114"), false);
+  });
+
+  test("avisos armados: el más nuevo primero; sin avisos, vacío", () => {
+    const aviso = (id: string, armado_en: string) => ({
+      id,
+      propuesta_id: "pro_1",
+      origen: "municipal-13114",
+      destino: "carabineros",
+      texto: "x",
+      armado_en,
+      entrega: "simulado_no_enviado" as const,
+      simulado: true as const,
+    });
+    const caso = { avisos: [aviso("a", "2026-12-06T09:00:00Z"), aviso("b", "2026-12-06T09:01:00Z")] };
+    assert.deepEqual(avisosDelCaso(caso).map((a) => a.id), ["b", "a"]);
+    assert.deepEqual(avisosDelCaso({}), []);
+  });
+
+  test("cambiar: el texto sale de la opción que calculó el motor, nunca de un tiempo inventado", () => {
+    const alt: AlternativasPropuesta = {
+      incidente_id: "inc_1",
+      propuesta_id: "pro_1",
+      central: "municipal-13114",
+      rol: "seguir",
+      calculado_en: "2026-12-06T09:00:00Z",
+      plan_calculado_en: "2026-12-06T08:59:50Z",
+      transcurrido_s: 10,
+      original: { unidad: "lc-r1", punto: "pi_a" },
+      unidades: [
+        { id: "lc-r1", estado: "disponible", actual: true },
+        { id: "lc-r2", estado: "disponible", actual: false },
+      ],
+      puntos: [
+        { id: "pi_a", nombre: "Av. Kennedy con Manquehue", ruta: "R1", lat: -33.39, lon: -70.57, eta_auto_s: 120, actual: true },
+        { id: "pi_b", nombre: "Cerca de Av. Kennedy con Américo Vespucio", ruta: "R1", lat: -33.4, lon: -70.58, eta_auto_s: 200, actual: false },
+      ],
+      opciones: [
+        { unidad: "lc-r1", punto: "pi_a", eta_unidad_s: 150, eta_auto_s: 120, margen_s: -30, eta_fuente: "matriz" },
+        { unidad: "lc-r1", punto: "pi_b", eta_unidad_s: 100, eta_auto_s: 200, margen_s: 100, eta_fuente: "matriz" },
+        { unidad: "lc-r2", punto: "pi_a", eta_unidad_s: 60, eta_auto_s: 120, margen_s: 60, eta_fuente: "linea_recta" },
+      ],
+      fuente: "prueba",
+      limites: "prueba",
+      avisos: [],
+      simulado: true,
+    };
+    assert.equal(opcionOriginal(alt)?.margen_s, -30);
+    assert.equal(textoCambio(alt, "lc-r1", "pi_a"), null, "sin cambio no hay texto");
+    assert.equal(textoCambio(alt, "lc-r2", "pi_b"), null, "combinación que el motor no calculó");
+    assert.equal(
+      textoCambio(alt, "lc-r2", "pi_a"),
+      "Cambio: lc-r2 en vez de lc-r1. Llega en 1 min, margen 1 min (la original, recalculada: llega 30 s tarde). Fuente: línea recta, sin matriz.",
+    );
+    assert.equal(
+      textoCambio(alt, "lc-r1", "pi_b"),
+      "Cambio: punto «Cerca de Av. Kennedy con Américo Vespucio» en vez de «Av. Kennedy con Manquehue». Llega en 1 min 40 s, margen 1 min 40 s (la original, recalculada: llega 30 s tarde). Fuente: matriz de rutas.",
+    );
+    assert.equal(textoMargen(null), "sin llegada del auto");
   });
 });

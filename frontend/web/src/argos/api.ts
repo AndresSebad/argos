@@ -3,7 +3,7 @@
 
 import useSWR from "swr";
 
-import type { CentralId, CuerpoDecision, EstadoCiudad, ReporteSosafe, Tablero, VistaCaso } from "./tipos";
+import type { AlternativasPropuesta, CentralId, CuerpoDecision, EstadoCiudad, ReporteSosafe, Tablero, VistaCaso } from "./tipos";
 
 /** Refresco de lo que se mueve (patrullas, caso). */
 export const CADA_MS = 5_000;
@@ -56,6 +56,16 @@ export function useCaso(id: string | null, central: CentralId) {
   return useSWR<VistaCaso, ErrorArgos>(clave, leer, { refreshInterval: CADA_MS, keepPreviousData: true });
 }
 
+/**
+ * Otras unidades y otros puntos para una propuesta pendiente, con el margen que recalcula el motor
+ * de hack-agents. Solo se pide al abrir «Cambiar» (`abierto`). Solo lectura: no decide nada.
+ */
+export function useAlternativas(incidente: string, central: CentralId, propuesta: string, abierto: boolean) {
+  const q = new URLSearchParams({ central, propuesta });
+  const clave = abierto ? `/incidentes/${encodeURIComponent(incidente)}/alternativas?${q.toString()}` : null;
+  return useSWR<AlternativasPropuesta, ErrorArgos>(clave, leer, { revalidateOnFocus: false, shouldRetryOnError: false });
+}
+
 export function useCiudad() {
   return useSWR<EstadoCiudad, ErrorArgos>("/ciudad", leer, { refreshInterval: CIUDAD_CADA_MS });
 }
@@ -70,7 +80,7 @@ export function useYo() {
   return useSWR<{ operador: string }, ErrorArgos>("/yo", leer, { revalidateOnFocus: false, shouldRetryOnError: false });
 }
 
-/** Solo se llama con el clic del operador en Confirmar o Rechazar. hack-web pone el operador. */
+/** Solo se llama con el clic del operador en Confirmar, Cambiar o Rechazar. hack-web pone el operador. */
 export function decidir(central: CentralId, propuesta: string, datos: CuerpoDecision) {
   return pedir<{ propuesta_id: string; resultado: string; hora: string; operador: string }>(
     `/centrales/${encodeURIComponent(central)}/propuestas/${encodeURIComponent(propuesta)}/decision`,

@@ -16,8 +16,9 @@ export type Prioridad = "baja" | "media" | "alta" | "critica" | "maxima" | "seri
 export type GravedadOrquestador = 1 | 2 | 3 | 4 | 5;
 export type RolUnidad = "seguir" | "observar" | "interceptar" | "cubrir";
 export type EstadoUnidad = "disponible" | "asignada" | "en_ruta" | "ocupada" | "fuera_de_servicio";
-export type EstadoPropuesta = "pendiente" | "confirmada" | "cambiada" | "vencida" | "bloqueada";
-export type ResultadoDecision = "confirmada" | "cambiada";
+export type EstadoPropuesta = "pendiente" | "confirmada" | "cambiada" | "rechazada" | "vencida" | "bloqueada";
+/** Lo que manda el operador. hack-agents guarda "rechazada" como "cambiada" con `rechazada: true`. */
+export type ResultadoDecision = "confirmada" | "cambiada" | "rechazada";
 export type Puerta = "llamada" | "monitoreo";
 export type Resultado = "atrapado" | "escapado" | null;
 
@@ -143,21 +144,58 @@ export interface VistaCaso {
     margen_s: number | null;
   }[];
   sin_cobertura: { ruta: string; comuna: CodigoComuna; central: CentralId; tramo: Polilinea }[];
+  /** Vigentes (sin las vencidas). */
   propuestas: PropuestaCaso[];
+  /** Vencidas sin decisión: aparte y sin botones. Puede faltar con un hack-agents anterior. */
+  propuestas_vencidas?: PropuestaCaso[];
   decisiones: {
     propuesta_id: string;
     central: CentralId;
     resultado: ResultadoDecision;
     cambio: string | null;
     hora: string;
-    operador: string;
+    /** La cuenta del operador: solo la ve su propia central; las otras reciben null. */
+    operador: string | null;
   }[];
+  /** Avisos armados al decidir para las otras centrales: simulados, no enviados. */
+  avisos?: AvisoArmado[];
   unidades: UnidadCaso[];
   unidades_vivas: boolean;
   resultado: Resultado;
   fuente_tiempos: string;
   fuente: string;
   limites: string;
+  simulado: true;
+}
+
+/** Aviso que se arma al confirmar o cambiar una propuesta. Nunca se envía a nadie. */
+export interface AvisoArmado {
+  id: string;
+  propuesta_id: string;
+  origen: CentralId;
+  destino: CentralId;
+  texto: string;
+  armado_en: string;
+  entrega: "simulado_no_enviado";
+  simulado: true;
+}
+
+/** GET /api/incidentes/:id/alternativas?central=&propuesta= de hack-agents (solo lectura). */
+export interface AlternativasPropuesta {
+  incidente_id: string;
+  propuesta_id: string;
+  central: CentralId;
+  rol: RolUnidad;
+  calculado_en: string;
+  plan_calculado_en: string | null;
+  transcurrido_s: number;
+  original: { unidad: string | null; punto: string };
+  unidades: { id: string; estado: EstadoUnidad; actual: boolean }[];
+  puntos: { id: string; nombre: string; ruta: string | null; lat: number; lon: number; eta_auto_s: number | null; actual: boolean }[];
+  opciones: { unidad: string; punto: string; eta_unidad_s: number; eta_auto_s: number | null; margen_s: number | null; eta_fuente: "matriz" | "linea_recta" }[];
+  fuente: string;
+  limites: string;
+  avisos: string[];
   simulado: true;
 }
 

@@ -3,6 +3,7 @@
 // Mapbox, para probarlos con node:test.
 
 import type {
+  AlternativasPropuesta,
   CentralId,
   CuerpoDecision,
   DatosDecision,
@@ -45,6 +46,7 @@ export const ESTADO_PROPUESTA_TEXTO: Readonly<Record<string, string>> = {
   pendiente: "Por decidir",
   confirmada: "Confirmada",
   cambiada: "Cambiada",
+  rechazada: "Rechazada",
   vencida: "Vencida",
   bloqueada: "Bloqueada",
 };
@@ -386,10 +388,17 @@ export function centralesVerComo(caso: VistaCaso | null | undefined): CentralId[
   return ["general", ...[...ids].sort((a, b) => nombreCentral(a).localeCompare(nombreCentral(b), "es"))];
 }
 
-/** Las propuestas que ve esa central: la general ve todas; una central, las suyas. Pendientes primero. */
+/** Las propuestas que ve esa central: la general ve todas; una central, las suyas. Pendientes primero. Sin vencidas. */
 export function propuestasPara(caso: VistaCaso, central: CentralId): PropuestaCaso[] {
-  const lista = central === "general" ? caso.propuestas : caso.propuestas.filter((p) => p.central === central);
+  const vigentes = caso.propuestas.filter((p) => p.estado !== "vencida");
+  const lista = central === "general" ? vigentes : vigentes.filter((p) => p.central === central);
   return [...lista].sort((a, b) => Number(b.estado === "pendiente") - Number(a.estado === "pendiente"));
+}
+
+/** Las vencidas de esa central (aparte y sin botones). Acepta un hack-agents que aún las mezcla. */
+export function vencidasPara(caso: VistaCaso, central: CentralId): PropuestaCaso[] {
+  const lista = [...(caso.propuestas_vencidas ?? []), ...caso.propuestas.filter((p) => p.estado === "vencida")];
+  return central === "general" ? lista : lista.filter((p) => p.central === central);
 }
 
 /** Solo la central dueña decide, y solo lo pendiente que hack-agents marca como confirmable. */
@@ -400,22 +409,27 @@ export function puedeDecidir(p: PropuestaCaso, central: CentralId): boolean {
 export type Accion = "confirmar" | "rechazar";
 
 /**
- * Cuerpo de la decisión que el operador toma con un clic. hack-agents conoce "confirmada" y
- * "cambiada": rechazar se registra como "cambiada" con el motivo ("Rechazada por el operador: …").
- * No lleva operador: hack-web lo pone con la identidad de Cloudflare Access. Devuelve un texto de
- * error si falta el motivo del rechazo.
+ * Cuerpo de la decisión que el operador toma con un clic. Rechazar es explícito
+ * (`resultado: "rechazada"` con el motivo); hack-agents lo guarda como rechazo. No lleva
+ * operador: hack-web lo pone con la identidad de Cloudflare Access. Devuelve un texto de error
+ * si falta el motivo del rechazo.
  */
 export function cuerpoDecision(accion: Accion, motivo = ""): CuerpoDecision | string {
   if (accion === "confirmar") return { resultado: "confirmada" };
   const porque = motivo.trim();
   if (porque.length < 3) return "Di en pocas palabras por qué la rechazas.";
-  return { resultado: "cambiada", cambio: `Rechazada por el operador: ${porque}`.slice(0, 500) };
+  return { resultado: "rechazada", cambio: porque.slice(0, 450) };
+}
+
+/** Quita el prefijo que pone hack-agents a un rechazo ("Rechazada por el operador: …"). */
+export function sinPrefijoRechazo(texto: string): string {
+  return texto.replace(/^rechazada por el operador:\s*/i, "");
 }
 
 /**
  * Normaliza un cuerpo de decisión que llega a /api/argos (worker.ts) y le pone el `operador` que
- * sale de Cloudflare Access: el `operador` del cuerpo se ignora. Acepta también
- * `resultado: "rechazada"` con `cambio` o `motivo`, y lo pasa a la forma de hack-agents.
+ * sale de Cloudflare Access: el `operador` del cuerpo se ignora. `resultado: "rechazada"` lleva
+ * el motivo en `cambio` o `motivo`.
  */
 export function normalizarDecision(
   cuerpo: unknown,
@@ -433,12 +447,70 @@ export function normalizarDecision(
       if (cambio.length < 3) return { ok: false, error: "Si cambias la propuesta, di qué cambió y por qué." };
       return { ok: true, datos: { resultado: "cambiada", operador: quien, cambio: cambio.slice(0, 500) } };
     case "rechazada": {
-      const r = cuerpoDecision("rechazar", cambio.replace(/^Rechazada por el operador:\s*/i, ""));
+      const r = cuerpoDecision("rechazar", sinPrefijoRechazo(cambio));
       return typeof r === "string" ? { ok: false, error: r } : { ok: true, datos: { ...r, operador: quien } };
     }
     default:
       return { ok: false, error: 'resultado debe ser "confirmada", "cambiada" o "rechazada".' };
   }
+}
+
+type DecisionCaso = VistaCaso["decisiones"][number];
+
+/** "Confirmó", "Cambió" o "Rechazó". Acepta el rechazo viejo (cambiada con el prefijo). */
+export function verboDecision(d: Pick<DecisionCaso, "resultado" | "cambio">): string {
+  if (d.resultado === "rechazada" || (d.resultado === "cambiada" && /^rechazada por el operador:/i.test(d.cambio ?? ""))) return "Rechazó";
+  return d.resultado === "confirmada" ? "Confirmó" : "Cambió";
+}
+
+/** Quién decidió: la cuenta solo si la ve esta central (hack-agents manda null a las otras). */
+export function quienDecidio(d: Pick<DecisionCaso, "central" | "operador">): string {
+  return d.operador ?? `operador de ${nombreCentral(d.central)}`;
+}
+
+/** Avisos armados del caso, el más nuevo primero. */
+export function avisosDelCaso(caso: Pick<VistaCaso, "avisos">) {
+  return [...(caso.avisos ?? [])].sort((a, b) => Date.parse(b.armado_en) - Date.parse(a.armado_en));
+}
+
+// ─── Cambiar una propuesta ───────────────────────────────────────────────────
+
+export type OpcionAlternativa = AlternativasPropuesta["opciones"][number];
+
+/** La opción calculada por el motor para esa unidad y ese punto, o null. */
+export function opcionAlternativa(alt: AlternativasPropuesta, unidad: string, punto: string): OpcionAlternativa | null {
+  return alt.opciones.find((o) => o.unidad === unidad && o.punto === punto) ?? null;
+}
+
+/** La original recalculada ahora (misma unidad y mismo punto de la propuesta). */
+export function opcionOriginal(alt: AlternativasPropuesta): OpcionAlternativa | null {
+  return alt.original.unidad ? opcionAlternativa(alt, alt.original.unidad, alt.original.punto) : null;
+}
+
+/** "margen 1 min 20 s", "llega 30 s tarde" o "sin llegada del auto". */
+export function textoMargen(margen: number | null | undefined): string {
+  if (margen == null) return "sin llegada del auto";
+  return margen >= 0 ? `margen ${duracion(margen)}` : `llega ${duracion(-margen)} tarde`;
+}
+
+/**
+ * Texto del cambio que se guarda en la decisión ("cambiada"). Null si no cambia nada o la
+ * opción no existe: así no se registra un cambio que no calculó el motor.
+ */
+export function textoCambio(alt: AlternativasPropuesta, unidad: string, punto: string): string | null {
+  const o = opcionAlternativa(alt, unidad, punto);
+  if (!o) return null;
+  const otraUnidad = unidad !== alt.original.unidad;
+  const otroPunto = punto !== alt.original.punto;
+  if (!otraUnidad && !otroPunto) return null;
+  const nombre = (id: string) => alt.puntos.find((p) => p.id === id)?.nombre ?? id;
+  const partes: string[] = [];
+  if (otraUnidad) partes.push(`${unidad} en vez de ${alt.original.unidad ?? "sin unidad"}`);
+  if (otroPunto) partes.push(`punto «${nombre(punto)}» en vez de «${nombre(alt.original.punto)}»`);
+  const original = opcionOriginal(alt);
+  const antes = original ? ` (la original, recalculada: ${textoMargen(original.margen_s)})` : "";
+  const fuente = o.eta_fuente === "matriz" ? "matriz de rutas" : "línea recta, sin matriz";
+  return `Cambio: ${partes.join("; ")}. Llega en ${duracion(o.eta_unidad_s)}, ${textoMargen(o.margen_s)}${antes}. Fuente: ${fuente}.`.slice(0, 500);
 }
 
 // ─── Tiempo ──────────────────────────────────────────────────────────────────
