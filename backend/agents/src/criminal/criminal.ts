@@ -22,6 +22,8 @@ export interface RutaSorteable {
   id: string;
   probabilidad: number;
   polilinea: Polilinea;
+  /** Segundos del auto de punta a punta según el motor (Mapbox). Sin ella, velocidad_auto_kmh. */
+  duracion_s?: number;
 }
 
 /** La huida que eligió el criminal. La verdad del mundo vivo. */
@@ -38,6 +40,11 @@ export interface HuidaCriminal {
   /** Probabilidades ajustadas con que se sorteó (por id de ruta). */
   probabilidades: Record<string, number>;
   semilla: number;
+  /**
+   * km/h del auto: el ritmo que el motor le estima a la ruta con que partió (largo / duración).
+   * Así el auto llega a cada punto cuando el plan dice. Ausente: velocidad_auto_kmh.
+   */
+  velocidad_kmh?: number;
 }
 
 // ─── Azar con semilla ───────────────────────────────────────────────────────
@@ -127,7 +134,7 @@ export function separacionM(a: Polilinea, b: Polilinea, umbral_m = 30): number {
 export function trazarHuida(
   rutas: readonly RutaSorteable[],
   semilla: number,
-  p: Pick<ParametrosCriminal, "desvio_minimo" | "prob_cambio_en_cruce"> = CONFIG.criminal,
+  p: Pick<ParametrosCriminal, "desvio_minimo" | "prob_cambio_en_cruce"> & Partial<ParametrosCriminal> = CONFIG.criminal,
 ): HuidaCriminal | null {
   const validas = rutas.filter((r) => r.polilinea.length >= 2);
   if (!validas.length) return null;
@@ -157,6 +164,7 @@ export function trazarHuida(
 
   const probabilidades: Record<string, number> = {};
   validas.forEach((r, i) => (probabilidades[r.id] = Math.round(ajustadas[i] * 1000) / 1000));
+  const velocidad_kmh = velocidadDeRuta(inicial, p);
   return {
     ruta_inicial: inicial.id,
     ruta_final: final.id,
@@ -165,7 +173,21 @@ export function trazarHuida(
     largo_m: Math.round(largoM(linea)),
     probabilidades,
     semilla,
+    ...(velocidad_kmh !== null ? { velocidad_kmh } : {}),
   };
+}
+
+/** km/h de la ruta según su duración, dentro de [velocidad_min_kmh, velocidad_max_kmh]. Null sin duración o con la opción apagada. */
+function velocidadDeRuta(r: RutaSorteable, p: Partial<ParametrosCriminal>): number | null {
+  const q = { ...CONFIG.criminal, ...p };
+  if (!q.velocidad_desde_ruta || !r.duracion_s || r.duracion_s <= 0) return null;
+  const kmh = (largoM(r.polilinea) / r.duracion_s) * 3.6;
+  return Math.round(Math.min(q.velocidad_max_kmh, Math.max(q.velocidad_min_kmh, kmh)) * 10) / 10;
+}
+
+/** Velocidad con que se mueve el auto de esta huida. */
+export function velocidadDe(huida: Pick<HuidaCriminal, "velocidad_kmh">, p: Pick<ParametrosCriminal, "velocidad_auto_kmh"> = CONFIG.criminal): number {
+  return huida.velocidad_kmh ?? p.velocidad_auto_kmh;
 }
 
 /** Parte de la línea entre dos metros (incluye los extremos). */
@@ -203,13 +225,12 @@ export function posicionCriminal(linea: Polilinea, inicio_ms: number, velocidad_
  * final no se simula ni se expone más, ni siquiera en el modo dios (#42).
  */
 export function autoEnMundo(
-  criminal: { huida: Pick<HuidaCriminal, "linea">; inicio_ms: number } | null,
+  criminal: { huida: Pick<HuidaCriminal, "linea" | "velocidad_kmh">; inicio_ms: number } | null,
   final: FinalCriminal | null,
   t_ms: number,
-  velocidad_kmh = CONFIG.criminal.velocidad_auto_kmh,
 ): PosicionCriminal | null {
   if (!criminal || final) return null;
-  return posicionCriminal(criminal.huida.linea, criminal.inicio_ms, velocidad_kmh, t_ms);
+  return posicionCriminal(criminal.huida.linea, criminal.inicio_ms, velocidadDe(criminal.huida), t_ms);
 }
 
 // ─── Revisión ───────────────────────────────────────────────────────────────
@@ -228,7 +249,7 @@ export interface RevisionCriminal {
 }
 
 export interface EntradaRevision {
-  huida: Pick<HuidaCriminal, "linea">;
+  huida: Pick<HuidaCriminal, "linea" | "velocidad_kmh">;
   inicio_ms: number;
   t_ms: number;
   unidades: readonly Unidad[];
@@ -245,13 +266,14 @@ export interface EntradaRevision {
  *   llegó a su destino (fase "atencion"), ese destino está sobre la ruta del auto
  *   (≤ radio_atrapado_m) y el móvil llegó antes que el auto. No basta con que el móvil esté
  *   sobre la ruta mientras va: tiene que estar en su punto, como se ve en el mapa;
- * - escapado: el auto terminó la ruta o salió del radio de escape.
+ * - escapado: el auto terminó la ruta, salió del radio de escape o pasaron max_persecucion_s
+ *   desde la llamada sin captura y sin una patrulla que llegue a tiempo a un punto de su ruta.
  *
  * La captura se mide en metros sobre la ruta, no por cercanía en una revisión: aunque el auto
  * pase entre dos revisiones (revision_s), la captura no se pierde.
  */
 export function revisarCriminal(e: EntradaRevision, p: ParametrosCriminal = CONFIG.criminal): RevisionCriminal {
-  const posicion = posicionCriminal(e.huida.linea, e.inicio_ms, p.velocidad_auto_kmh, e.t_ms);
+  const posicion = posicionCriminal(e.huida.linea, e.inicio_ms, velocidadDe(e.huida, p), e.t_ms);
   const antes = new Set(e.cerca_antes);
   const cerca: string[] = [];
   const nuevos: RevisionCriminal["nuevos_avistamientos"] = [];
@@ -267,12 +289,17 @@ export function revisarCriminal(e: EntradaRevision, p: ParametrosCriminal = CONF
   let final: FinalCriminal | null = captura(e, posicion, p);
   if (!final) {
     const lejos = distanciaM(e.huida.linea[0], posicion.punto) > p.radio_escape_m;
-    if (posicion.terminada || lejos) {
+    // El tope de tiempo no corta una captura que ya viene: una patrulla va o espera en un punto
+    // de la ruta y llega antes que el auto.
+    const sinRastro = e.t_ms - e.inicio_ms >= p.max_persecucion_s * 1000 && !capturaEnCamino(e, posicion, p);
+    if (posicion.terminada || lejos || sinRastro) {
       final = {
         resultado: "escapado",
         texto: posicion.terminada
           ? "El auto llegó al final de su ruta sin que un móvil lo alcanzara. Escapó."
-          : "El auto salió del radio de búsqueda. Escapó.",
+          : lejos
+            ? "El auto salió del radio de búsqueda. Escapó."
+            : `Pasaron ${Math.round(p.max_persecucion_s / 60)} min sin que un móvil lo alcanzara: se perdió el rastro. Escapó.`,
       };
     }
   }
@@ -291,7 +318,7 @@ function captura(e: EntradaRevision, posicion: PosicionCriminal, p: ParametrosCr
     if (enRuta.distancia > p.radio_atrapado_m) continue;
     // Llegó antes que el auto: a la hora de su llegada, el auto no había pasado su punto.
     const llega_ms = Date.parse(u.mision.llega_en);
-    const autoAlLlegar = Number.isFinite(llega_ms) ? posicionCriminal(e.huida.linea, e.inicio_ms, p.velocidad_auto_kmh, llega_ms).recorrido_m : Infinity;
+    const autoAlLlegar = Number.isFinite(llega_ms) ? posicionCriminal(e.huida.linea, e.inicio_ms, velocidadDe(e.huida, p), llega_ms).recorrido_m : Infinity;
     if (autoAlLlegar > enRuta.metros) continue;
     // El auto ya llegó a su punto.
     if (posicion.recorrido_m < enRuta.metros - p.radio_atrapado_m) continue;
@@ -305,4 +332,21 @@ function captura(e: EntradaRevision, posicion: PosicionCriminal, p: ParametrosCr
     central: u.central,
     texto: `El auto llegó al punto donde esperaba el móvil ${u.id} y quedó atrapado.`,
   };
+}
+
+/**
+ * true si una patrulla con misión va (o ya espera) a un punto de la ruta del auto que el auto
+ * todavía no pasa, y llega antes que él. Es la captura que viene: el tope de tiempo la espera.
+ */
+function capturaEnCamino(e: EntradaRevision, posicion: PosicionCriminal, p: ParametrosCriminal): boolean {
+  const v = velocidadDe(e.huida, p) / 3.6;
+  return e.unidades.some((u) => {
+    if (!e.con_mision.has(u.id) || !u.mision) return false;
+    const destino: Coordenada = [u.mision.destino.lon, u.mision.destino.lat];
+    const enRuta = proyectar(e.huida.linea, destino);
+    if (enRuta.distancia > p.radio_atrapado_m || enRuta.metros < posicion.recorrido_m) return false;
+    const llega_ms = Date.parse(u.mision.llega_en);
+    const autoLlega_ms = e.inicio_ms + (enRuta.metros / v) * 1000;
+    return Number.isFinite(llega_ms) && llega_ms <= autoLlega_ms;
+  });
 }

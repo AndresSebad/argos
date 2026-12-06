@@ -458,8 +458,22 @@ export const CONFIG = {
     radio_atrapado_m: 80,
     /** Más lejos que esto del origen, el auto escapó. */
     radio_escape_m: 8000,
-    /** Velocidad del auto que huye, km/h. Simulado. */
+    /**
+     * Segundos desde la llamada sin que un móvil lo alcance: se pierde el rastro y escapó. Acota
+     * la persecución al tiempo de la demo (2 a 4 min). La captura no tiene mínimo: llega cuando el
+     * auto alcanza a la patrulla que ya espera en su punto.
+     */
+    max_persecucion_s: 240,
+    /** Velocidad del auto que huye, km/h, cuando su ruta no trae duración. */
     velocidad_auto_kmh: 40,
+    /**
+     * true: el auto va al ritmo que el motor le estima a su ruta (largo / duración, Mapbox), dentro
+     * de [velocidad_min_kmh, velocidad_max_kmh]. Así llega a cada punto de corte cuando el plan dice
+     * («llega 1:59 antes» se cumple) y la captura calza con lo que se ve.
+     */
+    velocidad_desde_ruta: true,
+    velocidad_min_kmh: 25,
+    velocidad_max_kmh: 60,
     /** Segundos entre revisiones mientras haya un criminal activo (sin crimen, el DO duerme). */
     revision_s: 10,
     /** Semilla fija para todos los sorteos. Null: hash del ID del crimen. */
