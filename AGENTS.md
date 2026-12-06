@@ -67,8 +67,12 @@ Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
 - **Fuentes de datos:** una por archivo en `backend/orchestrator/src/app/sources/`, con el
   contrato `SourceInput` / `SourceOutput` de `base.py`. No cambies `base.py` sin acordarlo con
   el equipo. `occurred_at` es la fecha del hecho, no la de publicación.
-- **Tests con fixtures** de respuestas reales (como `tests/fixtures/treg/`); la demo debe
-  funcionar en **modo replay**, sin conexión.
+- **Tests con fixtures** de respuestas reales (como `tests/fixtures/treg/`), para que corran
+  sin conexión.
+- **La demo es en vivo** (D22, D29): el mundo vivo corre siempre y el crimen entra por una
+  llamada real. No se arma un guion maqueteado. El replay (`iniciar_replay`) es solo el
+  respaldo para casos extremos (se cae la llamada o la red), ver
+  [05-flujo-demo.md](docs/product/05-flujo-demo.md#plan-b).
 - **Privacidad (Ley 21.719)** ([07](docs/product/07-legal-y-privacidad.md)): el foco es
   territorial. Nada de reconocimiento facial ni perfiles de personas. No mostrar RUT,
   teléfonos ni nombres de privados. Cada dato muestra su fuente.
