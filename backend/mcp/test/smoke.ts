@@ -40,7 +40,7 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 16, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 17, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 check(
   tools.every((t: any) => t.title && t.annotations?.readOnlyHint === (t.name !== "enviar_alerta")),
