@@ -10,7 +10,7 @@
 // Las alarmas del DO (this.schedule) solo sirven para avisar los cambios de estado.
 
 import type { Coordenada, Polilinea, Punto } from "../contrato";
-import { distanciaM, largoM, puntoALo, sinRepetidos } from "../../../shared/tactico/geo";
+import { distanciaM, largoM, puntoALo, recortar, sinRepetidos } from "../../../shared/tactico/geo";
 import { camino, dijkstra, fuentesDesde, type Grafo, type Peso } from "../../../shared/tactico/red";
 
 export const PARAMETROS_MUNDO = {
@@ -155,6 +155,19 @@ export function posicionMovil(m: Movil, t: number): PosicionMovil {
     p = enRonda(m, mi.vuelta.hasta_ms, 0, t);
   }
   return { fase, lon: p[0], lat: p[1], incidente_id: fase === "ronda" ? null : mi?.incidente_id ?? null };
+}
+
+/** Lo que le falta de la ida a la hora `t`: por calles, desde la posición actual. Null si no va ni atiende. */
+export function idaRestante(m: Movil, t: number): { fase: "ida" | "atencion"; ruta: Polilinea; llega_ms: number } | null {
+  const mi = m.mision;
+  if (!mi) return null;
+  const fase = posicionMovil(m, t).fase;
+  if (fase === "atencion") return { fase, ruta: [], llega_ms: mi.ida.hasta_ms };
+  if (fase !== "ida") return null;
+  const { ida } = mi;
+  const dur = ida.hasta_ms - ida.desde_ms;
+  const f = dur <= 0 ? 1 : Math.min(1, Math.max(0, (t - ida.desde_ms) / dur));
+  return { fase, ruta: recortar(ida.geometria, f * ida.largo_m, ida.largo_m), llega_ms: ida.hasta_ms };
 }
 
 // ─── Eventos ─────────────────────────────────────────────────────────────────
