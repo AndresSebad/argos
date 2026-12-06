@@ -19,10 +19,11 @@
       "name": "ingest-workflow",
       "binding": "INGEST_WORKFLOW",
       "class_name": "IngestWorkflow"
-      // Por ahora solo manual. Para correrlo solo cada 15 min, agrega:
-      // "schedules": ["*/15 * * * *"]
     }
   ],
+  // Cada 15 min el Worker crea una instancia del Workflow (scheduled en src/worker.py); cada
+  // búsqueda corre según su `every_minutes`. X reciente (`x_recientes`, en `rm-violentos`) va cada 15.
+  "triggers": { "crons": ["*/15 * * * *"] },
   "r2_buckets": [{ "binding": "INGEST_BUCKET", "bucket_name": "hack-ingest" }],
   // "stream" es el id que devuelve `wrangler basin pipelines setup` (ver infra/setup.sh)
   "pipelines": [{ "binding": "INCIDENTS_STREAM", "stream": "c40664dbd30741f5b3a2f0bb9b23221e" }],
@@ -34,6 +35,8 @@
   "env": {
     "preview": {
       "name": "hack-ingest-preview",
+      // Preview sin cron: se corre a mano.
+      "triggers": { "crons": [] },
       "vars": {
         "APP_ENV": "preview",
         "HTTP_TIMEOUT": "40",

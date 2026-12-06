@@ -1,6 +1,6 @@
 # ingest (hack-ingest)
 
-Job en Cloudflare (por ahora se lanza a mano; el cron está comentado en `wrangler.jsonc`) que lee las fuentes, etiqueta cada ítem con comuna y
+Job en Cloudflare (Cron Trigger cada 15 min en producción; en preview se lanza a mano) que lee las fuentes, etiqueta cada ítem con comuna y
 tipo de delito, le asigna gravedad (1 a 5) y guarda todo en R2. Los incidentes quedan en
 Parquet (tabla Iceberg `ingest.incidents`) para que la pieza de priorización los consulte con
 Basin SQL o DuckDB. No usa D1.
@@ -130,8 +130,10 @@ El servicio reusa `backend/orchestrator/src/app/{sources,clients,utils}` sin mov
   `d23-prensa` (las 4 comunas de D23, cada 15 min) y `rm-prensa` (las 52, cada hora).
 - Query: `x`, `tiktok`, `instagram` y `facebook` vía treg, solo si hay `TREG_TOKEN`. Una
   llamada por combinación comuna × delito, con las palabras clave unidas con OR. Cada llamada
-  cuesta hasta USD 0,05 y **no se reintenta**. La búsqueda `rm-redes-violentos` del seed usa X y
-  TikTok en 8 comunas × 2 delitos = 16 consultas por red: hasta USD 1,60 por corrida.
+  cuesta hasta USD 0,05 y **no se reintenta**. La búsqueda `rm-redes-violentos` del seed usa X en
+  las 4 comunas de D23 y Ñuñoa × 2 delitos (disparos, robo de vehículo) = 10 consultas: hasta
+  USD 0,50 por corrida, una vez por hora. `x_recientes` (cada 15 min) cubre las 52 comunas: busca
+  por palabra de delito en todo X y la comuna sale del texto.
 
 ## Local
 
@@ -158,6 +160,6 @@ bunx wrangler workflows instances list ingest-workflow-preview
 
 ### Por validar en el primer deploy
 
-- Cuando se active el cron: `schedules` en un Workflow de Python (la doc solo muestra JS). Plan B: Cron Trigger que llame a `INGEST_WORKFLOW.create()`.
+- El cron: Cron Trigger cada 15 min con `scheduled` en `src/worker.py`, que llama a `INGEST_WORKFLOW.create()`.
 - El binding del stream (`INCIDENTS_STREAM.send`) desde Python y los tipos `int32` del esquema.
 - El formato exacto de la respuesta de Jev (`answers.severity.score`) y de Basin SQL; ambos se leen de forma tolerante.
