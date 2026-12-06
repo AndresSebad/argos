@@ -15,16 +15,17 @@ describe("derivar", () => {
 });
 
 describe("descifrar", () => {
-  it("abre una respuesta real de phone-login y trae el access_token", () => {
+  it("abre una respuesta con la forma de phone-login y trae el access_token", () => {
+    // Fixture sintética (cifrada con `cifrar`), para no dejar los datos de la cuenta en el repo.
     const sesion = sesionDesde(login.data, DEVICE);
     expect(sesion.access_token).toMatch(/^[0-9a-f]{32}$/);
-    expect(sesion.user?.uuid).toBeTruthy();
+    expect(sesion.user?.email).toBe("vecina@example.com");
   });
 
-  it("el JSON descifrado conserva el correo de la cuenta, no basura de relleno", () => {
-    const claro = JSON.parse(descifrar(login.data, DEVICE)) as { success: boolean; user: { email: string } };
+  it("el JSON descifrado sale entero, sin basura de relleno", () => {
+    const claro = JSON.parse(descifrar(login.data, DEVICE)) as { success: boolean; user: { phone: string } };
     expect(claro.success).toBe(true);
-    expect(claro.user.email).toContain("@");
+    expect(claro.user.phone).toContain("+56");
   });
 
   it("con otro device cambia la clave y falla el JSON", () => {

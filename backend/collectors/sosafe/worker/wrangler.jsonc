@@ -46,6 +46,7 @@
     "JITTER_MIN": "120",
     "JITTER_MAX": "350",
     "TOPE_DIARIO": "60000",
+    "FRESCURA_MAX_MIN": "30",
     "MUESTREO_CRUDOS": "10",
     "CORTE_CRUDOS": "7",
     "SOSAFE_DEVICE_ID": "853fa103-b443-498c-a75a-354618632438"
@@ -69,6 +70,7 @@
         "JITTER_MIN": "150",
         "JITTER_MAX": "450",
         "TOPE_DIARIO": "40000",
+        "FRESCURA_MAX_MIN": "30",
         "MUESTREO_CRUDOS": "10",
         "CORTE_CRUDOS": "7",
         "SOSAFE_DEVICE_ID": "853fa103-b443-498c-a75a-354618632438"

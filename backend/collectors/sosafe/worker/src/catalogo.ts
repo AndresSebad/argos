@@ -2,7 +2,7 @@
 // activity"), pero `hack-mcp` filtra por los nombres en español ("Actividad sospechosa"), así que
 // se baja el catálogo, que sí viene traducido (`nameLocalized.es`), y se usa ese nombre.
 //
-// Se refresca una vez al día y queda en el storage del DO, no en memoria: sobrevive al reinicio.
+// Se refresca una vez al día y queda en D1, no en memoria: sobrevive al reinicio.
 
 import { TokenCaido } from "./api";
 
@@ -34,7 +34,9 @@ export async function traerCatalogo(
   token: string,
   deviceId: string,
   f: typeof fetch = fetch,
+  onIntento?: () => void,
 ): Promise<Map<number, string>> {
+  onIntento?.();
   const respuesta = await f(URL_CATALOGO, {
     headers: {
       "x-sosafe-accesstoken": token,

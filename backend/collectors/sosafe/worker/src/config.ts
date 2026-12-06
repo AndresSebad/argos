@@ -20,6 +20,8 @@ export interface Cfg {
   /** Celdas que se piden por invocación del cron. */
   celdasPorCorrida: number;
   topeDiario: number;
+  /** Pasado esto sin cron ni datos, `/api/health` responde 503. */
+  frescuraMaxMin: number;
   muestreoCrudos: number;
   corteCrudosDias: number;
   deviceId: string;
@@ -65,6 +67,7 @@ export function leerCfg(env: Record<string, unknown>): Cfg {
     intervaloMinMs: entero(s("INTERVALO_PISO"), 5, 1, 1440, "INTERVALO_PISO") * 60_000,
     celdasPorCorrida: entero(s("CELDAS_POR_CORRIDA"), 30, 1, 500, "CELDAS_POR_CORRIDA"),
     topeDiario: entero(s("TOPE_DIARIO"), 60_000, 200, 2_000_000, "TOPE_DIARIO"),
+    frescuraMaxMin: entero(s("FRESCURA_MAX_MIN"), 30, 2, 1440, "FRESCURA_MAX_MIN"),
     muestreoCrudos: entero(s("MUESTREO_CRUDOS"), 10, 1, 1000, "MUESTREO_CRUDOS"),
     corteCrudosDias: entero(s("CORTE_CRUDOS"), 7, 1, 90, "CORTE_CRUDOS"),
     deviceId: s("SOSAFE_DEVICE_ID") || DEVICE_ID,

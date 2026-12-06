@@ -81,14 +81,20 @@ describe("masViejo", () => {
 describe("debeSubdividir", () => {
   const celda = { ...semillar(bbox, 2000, AHORA)[0], ultimaOk: Date.parse("2026-12-06T10:00:00Z") };
 
+  const ahora = Date.parse("2026-12-06T10:10:00Z");
+
   it("solo cuando hay tope y el más viejo es posterior a la última pasada", () => {
-    expect(debeSubdividir(celda, TOPE_API, Date.parse("2026-12-06T10:05:00Z"))).toBe(true);
-    expect(debeSubdividir(celda, TOPE_API, Date.parse("2026-12-06T09:55:00Z"))).toBe(false);
-    expect(debeSubdividir(celda, TOPE_API - 1, Date.parse("2026-12-06T10:05:00Z"))).toBe(false);
+    expect(debeSubdividir(celda, TOPE_API, Date.parse("2026-12-06T10:05:00Z"), ahora, 600_000)).toBe(true);
+    expect(debeSubdividir(celda, TOPE_API, Date.parse("2026-12-06T09:55:00Z"), ahora, 600_000)).toBe(false);
+    expect(debeSubdividir(celda, TOPE_API - 1, Date.parse("2026-12-06T10:05:00Z"), ahora, 600_000)).toBe(false);
   });
 
-  it("la primera vez que se ve saturada se parte igual", () => {
-    expect(debeSubdividir({ ...celda, ultimaOk: 0 }, TOPE_API, 0)).toBe(true);
+  it("en la primera vista compara contra el intervalo, no parte a ciegas", () => {
+    const nueva = { ...celda, ultimaOk: 0 };
+    // Los 300 no llegan ni al intervalo: hay 9 minutos tapados, se parte.
+    expect(debeSubdividir(nueva, TOPE_API, ahora - 60_000, ahora, 600_000)).toBe(true);
+    // Los 300 llegan más atrás que el intervalo: no hay hueco, no se parte.
+    expect(debeSubdividir(nueva, TOPE_API, ahora - 900_000, ahora, 600_000)).toBe(false);
   });
 });
 

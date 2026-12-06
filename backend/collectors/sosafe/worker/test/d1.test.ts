@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import respuesta from "./fixtures/respuesta.json";
-import { COLUMNAS, FILAS_POR_SENTENCIA, fechaUtc, filaDe, frescura, idsConocidos, insertar } from "../src/d1";
+import { COLUMNAS, FILAS_POR_SENTENCIA, fechaUtc, filaDe, frescura, guardarTipos, idsConocidos, insertar } from "../src/d1";
 
 /** D1 mínima: registra lo ejecutado y responde lo justo para estas funciones. */
 function dbFalsa(enBase: number[] = []) {
@@ -130,6 +130,17 @@ describe("insertar", () => {
     expect(sentencias).toHaveLength(FILAS_POR_SENTENCIA + 1);
     expect(sentencias[0].valores).toHaveLength(COLUMNAS.length);
     expect(sentencias[0].valores).toHaveLength(sentencias[0].sql.match(/\?/g)!.length);
+  });
+});
+
+describe("guardarTipos", () => {
+  it("siembra el catálogo y completa los reportes que estaban sin nombre", async () => {
+    const db = dbFalsa();
+    await guardarTipos(base(db), new Map([[6, "Actividad sospechosa"]]));
+    const sentencias = db.ejecutadas.map((e) => e.sql);
+    expect(sentencias[0]).toContain("INSERT OR IGNORE INTO report_types");
+    expect(sentencias[1]).toContain("UPDATE reports SET type_name = ?");
+    expect(db.ejecutadas[1].valores).toEqual(["Actividad sospechosa", 6]);
   });
 });
 

@@ -36,6 +36,8 @@ export interface OpcionesApi {
   /** Reintentos ante 429/5xx/red. */
   reintentos?: number;
   dormir?: (ms: number) => Promise<void>;
+  /** Se llama antes de cada intento: sirve para contar llamadas de verdad. */
+  onIntento?: () => void;
 }
 
 export const URL_API = "https://api-v3.sosafeapp.com/app-content/map/reports";
@@ -62,6 +64,7 @@ export async function pedir(
   let ultimo: unknown;
 
   for (let intento = 0; intento <= reintentos; intento++) {
+    opciones.onIntento?.();
     const t0 = Date.now();
     try {
       const respuesta = await f(URL_API, {

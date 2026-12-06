@@ -14,7 +14,9 @@ No hay API pública documentada. El contrato salió de ingeniería inversa del A
 - **El esquema de `reports` es compartido** con el MCP y la web: no se agregan ni renombran
   columnas, solo filas.
 - **El token es un secret** y no va al repo ni a la D1. Se renueva a mano con `bun scripts/login.ts`.
-- **Solo la celda que administra:** el token es de una cuenta real y la app usa el mismo token.
+- **Una sola cuenta y un solo entorno a la vez.** El token es de una cuenta real y está atado a
+  un `deviceId`: dos Workers con el mismo token pueden hacer que SoSafe cierre la sesión. Hoy
+  corre preview; antes de producción, decidir cuál manda o separar la grilla por entorno.
 
 ## Contrato
 
@@ -57,14 +59,15 @@ despliegues. Se pide primero lo más atrasado, así nadie se queda sin turno.
 
 - Los ids se comparan contra la D1 antes de insertar (`SELECT id ... IN`), así solo se escriben
   los reportes nuevos.
-- R2 guarda el crudo de las celdas saturadas y 1 de cada `MUESTREO_CRUDOS` del resto, 7 días de
-  retención: sirve para reprocesar sin volver a pegarle a la API. No agrega exposición, porque
-  `uuid` y `share_url` ya están en columnas de la D1.
+- R2 guarda el crudo comprimido de las celdas saturadas (1 de cada 2) y 1 de cada
+  `MUESTREO_CRUDOS` del resto, 7 días: sirve para reprocesar sin volver a pegarle a la API. No
+  agrega exposición, porque `uuid` y `share_url` ya están en columnas de la D1.
 - El `createdAt` se normaliza a `YYYY-MM-DD HH:MM:SS` UTC, que es como lo compara `hack-mcp`; si
   se escribe ISO crudo, la ventana de horas del MCP se rompe.
-- Un 401/403 deja el Worker en `degradado` y corta las llamadas hasta que cambie el secret. Un
-  token muerto con 200 vacío se vería igual que "no hay delitos", por eso también hay
-  `ultima_saturada` y `ultimo_error` en el tablero.
+- Un 401/403 deja el Worker en `degradado` y corta las llamadas hasta que el token cambie o
+  vuelva a responder. Un token muerto con 200 vacío se vería igual que "no hay delitos": por eso
+  `/api/health` también responde 503 si el cron o los datos llevan más de `FRESCURA_MAX_MIN`
+  minutos parados.
 
 ## Rutas HTTP
 
@@ -72,11 +75,11 @@ Todas con `Authorization: Bearer $SOSAFE_ADMIN_TOKEN`.
 
 | Ruta | |
 |---|---|
-| `GET /api/health` | `ok`, degradado, consumo del día, celdas saturadas y en el piso |
-| `GET /api/estado` | Lo mismo, sin recortes: es el tablero de operación |
+| `GET /api/health` | `200` sano, `503` si está degradado o sin datos frescos. Para el chequeo de uptime |
+| `GET /api/estado` | Tablero: consumo, celdas por profundidad, último cron y último error |
 | `GET /api/frescura` | Último scrapeo, volumen de 24 h y 2 h, desglose por tipo |
-| `POST /api/run` | Corre una pasada ahora, saltándose tope y degradado |
-| `POST /api/parar` | `{"parar":true}` detiene la recolección sin borrar nada |
+| `POST /api/run` | Corre una pasada ahora, sin mirar tope ni degradado |
+| `POST /api/parar` | Detiene la recolección. `{"parar":false}` o `/api/reanudar` la retoman |
 
 ## Secretos
 
@@ -87,11 +90,21 @@ bunx wrangler secret put SOSAFE_TOKEN --env preview         # ver abajo
 
 `SOSAFE_DEVICE_ID` va como var: es el id del emulador al que está atado el token.
 
+### Operación
+
+| Qué | Cómo |
+|---|---|
+| Frenar | `POST /api/parar` o `make sosafe-parar SOSAFE_URL=…` |
+| Reanudar | `POST /api/reanudar` |
+| Ver si está sano | `GET /api/health`, que es lo que se apunta en un uptime check |
+| Cambiar el bbox | `make sosafe-reset-grilla ENV=preview` y la próxima corrida siembra de nuevo |
+| Tormenta de 429 | Bajar `CONCURRENCIA`/`CELDAS_POR_CORRIDA` en `wrangler.jsonc` y desplegar |
+
 ### Cuando el token muere
 
 El Worker no se loguea solo: el token no tiene refresh y la verificación es una **llamada
-entrante** al teléfono de la cuenta, cuyos 4 dígitos hay que leer. Al recibir 401/403 el DO queda
-en `degradado` y deja de pedir.
+entrante** al teléfono de la cuenta, cuyos 4 dígitos hay que leer. Al recibir 401/403 el Worker queda en
+`degradado` y deja de pedir.
 
 ```bash
 cd backend/collectors/sosafe/worker
@@ -140,9 +153,10 @@ Control propio en `d1_migrations_sosafe`: la base es compartida con el MCP, la w
 ## Costo
 
 Diseñado para el plan de USD 5: sin Durable Objects ni Workflows, un cron por minuto que pide
-pocas celdas y suelta (el trabajo real son ~25k llamadas al día), dentro de las 10M requests y
-los 30M ms de CPU incluidos. R2 queda en ~80k operaciones y ~80 MB al mes gracias al muestreo (el
-plan regala 1M y 10 GB). `TOPE_DIARIO` frena solo y `parar` lo corta en seco.
+pocas celdas y suelta (~24k llamadas al día con la grilla actual), dentro de las 10M requests y
+los 30M ms de CPU incluidos. R2 guarda uno de cada dos crudos de celda saturada y uno de cada
+diez del resto, comprimidos: ~250k operaciones al mes contra 1M incluidas. `TOPE_DIARIO` frena
+solo y `parar` lo corta en seco. Si se sube `CELDAS_POR_CORRIDA` hay que mirar el costo de R2.
 
 ## Límites conocidos
 

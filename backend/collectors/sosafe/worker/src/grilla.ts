@@ -115,10 +115,14 @@ export function masViejo(fechas: (string | undefined)[]): number {
   return Number.isFinite(min) ? min : 0;
 }
 
-export function debeSubdividir(c: Celda, n: number, viejo: number): boolean {
+/**
+ * Solo si los 300 tapan historia. La primera vez no se parte a ciegas: se compara contra
+ * "ahora menos el intervalo", así una celda llena de un barrio tranquilo no se abre en 4.
+ */
+export function debeSubdividir(c: Celda, n: number, viejo: number, ahora: number, intervaloMs: number): boolean {
   if (n < TOPE_API) return false;
-  // Primera vez que se ve saturada: no hay con qué comparar, se parte igual.
-  return c.ultimaOk === 0 || viejo > c.ultimaOk;
+  const desde = c.ultimaOk || ahora - intervaloMs;
+  return viejo > desde;
 }
 
 export function intervalo(c: Celda, cfg: Cfg): number {

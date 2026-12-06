@@ -15,7 +15,7 @@ SOSAFE_CUENTA ?= 659eb51bdead676dfe2b57714dcec01b
 	agents-dev agents-db-local agents-test agents-e2e agents-deploy agents-deploy-preview \
 	ingest-sync-sources ingest-dev ingest-test ingest-cf-dev ingest-deploy ingest-deploy-preview \
 	ingest-infra ingest-seed ingest-stream-reset leystop-sync leystop-infra leystop-deploy leystop-deploy-preview leystop-run \
-	sosafe-dev sosafe-test sosafe-token sosafe-infra sosafe-migrate sosafe-deploy sosafe-deploy-preview sosafe-run sosafe-estado
+	sosafe-dev sosafe-test sosafe-db-local sosafe-token sosafe-infra sosafe-migrate sosafe-deploy sosafe-deploy-preview sosafe-run sosafe-estado sosafe-parar sosafe-reanudar sosafe-reset-grilla
 
 help: ## Mostrar comandos disponibles
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -145,12 +145,26 @@ sosafe-deploy: ## Desplegar hack-sosafe a producción
 sosafe-deploy-preview: ## Desplegar hack-sosafe a preview
 	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bun run deploy:preview
 
-sosafe-run: ## Adelantar una pasada (SOSAFE_URL=... ZONA=densa|completa)
-	curl -sS -X POST -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" \
-		"$${SOSAFE_URL:?falta SOSAFE_URL}/api/run" -d '{"zona":"$(or $(ZONA),densa)"}'
+# `SOSAFE_URL` es el del entorno: https://hack-sosafe-preview.<subdominio>.workers.dev
+# (preview) o https://hack-sosafe.<subdominio>.workers.dev (producción).
 
-sosafe-estado: ## Ver el estado del recolector (SOSAFE_URL=...)
-	curl -sS -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" "$${SOSAFE_URL:?falta SOSAFE_URL}/api/estado"
+sosafe-run: ## Adelantar una pasada (SOSAFE_URL=...)
+	curl -sS -X POST -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" "$${SOSAFE_URL:?falta SOSAFE_URL}/api/run" -d '{}'
+
+sosafe-parar: ## Frenar la recolección sin borrar nada (SOSAFE_URL=...)
+	curl -sS -X POST -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" "$${SOSAFE_URL:?falta SOSAFE_URL}/api/parar" -d '{}'
+
+sosafe-reanudar: ## Volver a recolectar (SOSAFE_URL=...)
+	curl -sS -X POST -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" "$${SOSAFE_URL:?falta SOSAFE_URL}/api/reanudar" -d '{}'
+
+sosafe-estado: ## Estado del recolector y salud (SOSAFE_URL=...)
+	@curl -sS -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" "$${SOSAFE_URL:?falta SOSAFE_URL}/api/estado"
+	@echo
+	@curl -sS -o /dev/null -w "health: %{http_code}\n" -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" "$${SOSAFE_URL:?falta SOSAFE_URL}/api/health"
+
+sosafe-reset-grilla: ## Borrar la grilla para que se siembre con el BBOX actual (ENV=preview|production)
+	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 d1 execute sosafe --remote \
+		$(if $(filter production,$(ENV)),,--env preview) --command "DELETE FROM ingest_celdas"
 
 # --- Servicio de ingesta (backend/ingest) ---
 

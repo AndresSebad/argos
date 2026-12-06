@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { debidas, guardarCelda, leerEstado, ponerEstado, tomarLease, consumoHoy, sumarConsumo } from "../src/d1";
+import { debidas, guardarCelda, leerEstado, liberarLease, ponerEstado, tomarLease, consumoHoy, sumarConsumo } from "../src/d1";
 import { leerCfg } from "../src/config";
 import { semillar } from "../src/grilla";
 
@@ -35,13 +35,22 @@ function dbFalsa() {
       },
       async run() {
         if (/INSERT OR IGNORE INTO ingest_estado \(clave, valor\) VALUES \('lease'/.test(sql)) {
-          if (!kv.has("lease")) kv.set("lease", "0");
+          if (!kv.has("lease")) kv.set("lease", "|0");
           return { meta: { changes: 1 } };
         }
-        if (/UPDATE ingest_estado SET valor = \? WHERE clave = 'lease'/.test(sql)) {
+        if (/UPDATE ingest_estado SET valor = \? WHERE clave = 'lease'\s+AND CAST/.test(sql)) {
           const [nuevo, antes] = sentencia.valores.map(String);
-          const viejo = Number(kv.get("lease") ?? "0");
+          const viejo = Number((kv.get("lease") ?? "|0").split("|")[1] ?? 0);
           if (viejo < Number(antes)) {
+            kv.set("lease", nuevo);
+            return { meta: { changes: 1 } };
+          }
+          return { meta: { changes: 0 } };
+        }
+        if (/UPDATE ingest_estado SET valor = \? WHERE clave = 'lease' AND valor LIKE/.test(sql)) {
+          const [nuevo, patron] = sentencia.valores.map(String);
+          const actual = kv.get("lease") ?? "";
+          if (actual.startsWith(patron.replace("%", ""))) {
             kv.set("lease", nuevo);
             return { meta: { changes: 1 } };
           }
@@ -85,14 +94,25 @@ describe("estado clave/valor", () => {
 describe("tomarLease", () => {
   it("la primera toma pasa y la segunda no", async () => {
     const d = db();
-    expect(await tomarLease(d, AHORA, 60_000)).toBe(true);
-    expect(await tomarLease(d, AHORA + 1000, 60_000)).toBe(false);
+    expect(await tomarLease(d, AHORA, 60_000, "a")).toBe(true);
+    expect(await tomarLease(d, AHORA + 1000, 60_000, "b")).toBe(false);
   });
 
   it("se puede tomar cuando venció", async () => {
     const d = db();
-    await tomarLease(d, AHORA, 60_000);
-    expect(await tomarLease(d, AHORA + 61_000, 60_000)).toBe(true);
+    await tomarLease(d, AHORA, 60_000, "a");
+    expect(await tomarLease(d, AHORA + 61_000, 60_000, "b")).toBe(true);
+  });
+
+  it("solo suelta el dueño: una corrida lenta no le borra el lease a la siguiente", async () => {
+    const d = db();
+    await tomarLease(d, AHORA, 60_000, "a");
+    await tomarLease(d, AHORA + 61_000, 60_000, "b");
+    await liberarLease(d, "a", AHORA + 61_500);
+    expect(await leerEstado(d, "lease")).toBe(`b|${AHORA + 121_000}`);
+    await liberarLease(d, "b", AHORA + 61_900);
+    expect(await leerEstado(d, "lease")).toBe(`b|${AHORA + 61_900}`);
+    expect(await tomarLease(d, AHORA + 62_000, 60_000, "c")).toBe(true);
   });
 });
 

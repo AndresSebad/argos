@@ -116,25 +116,24 @@ jobs:
           make sosafe-infra
           make sosafe-migrate ENV=${{ inputs.environment }}
 
+      # El token de SoSafe NO se sube acá: `make sosafe-token` lo renueva y, si CI lo pisara
+      # con una copia vieja del secret de GitHub, el Worker quedaría en degradado en cada deploy.
       - name: Deploy sosafe
         env:
-          SOSAFE_TOKEN: ${{ secrets.SOSAFE_TOKEN }}
           SOSAFE_ADMIN_TOKEN: ${{ secrets.SOSAFE_ADMIN_TOKEN }}
         run: |
-          ENTORNO="${{ inputs.environment }}"
-          if [[ "$ENTORNO" == "production" ]]; then
+          if [[ "${{ inputs.environment }}" == "production" ]]; then
             make sosafe-deploy
           else
             make sosafe-deploy-preview
           fi
-          cd backend/collectors/sosafe/worker
-          if [[ -n "$SOSAFE_TOKEN" ]]; then
-            printf '%s' "$SOSAFE_TOKEN" | bunx wrangler@4.171.0 secret put SOSAFE_TOKEN --env="$([[ "$ENTORNO" == "production" ]] && echo "" || echo preview)"
-          else
-            echo "::warning::sin el secret SOSAFE_TOKEN, hack-sosafe arranca en degradado"
-          fi
           if [[ -n "$SOSAFE_ADMIN_TOKEN" ]]; then
-            printf '%s' "$SOSAFE_ADMIN_TOKEN" | bunx wrangler@4.171.0 secret put SOSAFE_ADMIN_TOKEN --env="$([[ "$ENTORNO" == "production" ]] && echo "" || echo preview)"
+            cd backend/collectors/sosafe/worker
+            ENV_FLAG="--env=preview"
+            [[ "${{ inputs.environment }}" == "production" ]] && ENV_FLAG=""
+            printf '%s' "$SOSAFE_ADMIN_TOKEN" | bunx wrangler@4.171.0 secret put SOSAFE_ADMIN_TOKEN $ENV_FLAG
+          else
+            echo "::warning::sin SOSAFE_ADMIN_TOKEN no hay tablero: /api/* responde 401"
           fi
 
       # hack-leystop no se despliega: Carabineros no responde a Cloudflare (HTTP 522).

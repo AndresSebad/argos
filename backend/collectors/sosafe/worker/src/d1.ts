@@ -1,7 +1,8 @@
 // Escritura en la D1 `sosafe`: reportes (esquema compartido con el MCP y la web, sin cambiar
 // columnas) y las tablas propias del Worker (`ingest_*`, que nadie más lee).
 //
-// D1 corta las sentencias largas con SQLITE_TOOBIG: los INSERT van de 40 filas y en `batch`.
+// D1 limita los binds por sentencia (y corta con SQLITE_TOOBIG si se pasa): una fila por
+// sentencia y lotes de cinco.
 
 import type { Reporte } from "./api";
 import type { Celda } from "./grilla";
@@ -113,9 +114,13 @@ export async function insertar(db: D1Database, filas: readonly Fila[]): Promise<
 /** Nombre de tipo tal como lo espera `hack-mcp` (en español, del catálogo). */
 export async function guardarTipos(db: D1Database, tipos: Map<number, string>): Promise<void> {
   if (!tipos.size) return;
-  const sentencias = [...tipos].map(([id, nombre]) =>
-    db.prepare("INSERT OR REPLACE INTO report_types (id, name, raw) VALUES (?, ?, ?)").bind(id, nombre, "{}"),
-  );
+  const sentencias: D1PreparedStatement[] = [];
+  for (const [id, nombre] of tipos) {
+    sentencias.push(db.prepare("INSERT OR IGNORE INTO report_types (id, name) VALUES (?, ?)").bind(id, nombre));
+    // Los reportes ya escritos sin nombre (el catálogo no llegó a tiempo) se completan acá:
+    // son insert-only y el dedup no los vuelve a tocar.
+    sentencias.push(db.prepare("UPDATE reports SET type_name = ? WHERE type_id = ? AND type_name IS NULL").bind(nombre, id));
+  }
   for (const lote of trozos(sentencias, SENTENCIAS_POR_BATCH)) await db.batch(lote);
 }
 
@@ -130,17 +135,29 @@ export async function ponerEstado(db: D1Database, clave: string, valor: string):
   await db.prepare("INSERT OR REPLACE INTO ingest_estado (clave, valor) VALUES (?, ?)").bind(clave, valor).run();
 }
 
-/** Toma el lease si venció. Devuelve false si otra invocación sigue adentro. */
-export async function tomarLease(db: D1Database, ahora: number, ms: number): Promise<boolean> {
-  await db.prepare("INSERT OR IGNORE INTO ingest_estado (clave, valor) VALUES ('lease', '0')").run();
+/**
+ * Toma el lease si venció. El valor es `dueno|hasta`, así solo lo suelta quien lo tomó: una
+ * corrida lenta no le borra el lease a la que empezó después.
+ */
+export async function tomarLease(db: D1Database, ahora: number, ms: number, dueno: string): Promise<boolean> {
+  await db.prepare("INSERT OR IGNORE INTO ingest_estado (clave, valor) VALUES ('lease', '|0')").run();
   const r = await db
-    .prepare("UPDATE ingest_estado SET valor = ? WHERE clave = 'lease' AND CAST(valor AS INTEGER) < ?")
-    .bind(String(ahora + ms), String(ahora))
+    .prepare(
+      "UPDATE ingest_estado SET valor = ? WHERE clave = 'lease' " +
+        "AND CAST(substr(valor, instr(valor, '|') + 1) AS INTEGER) < ?",
+    )
+    .bind(`${dueno}|${ahora + ms}`, String(ahora))
     .run();
   return (r.meta?.changes ?? 0) === 1;
 }
 
-export const liberarLease = (db: D1Database, ahora = Date.now()) => ponerEstado(db, "lease", String(ahora));
+/** Suelta el lease solo si sigue siendo de este dueño. */
+export async function liberarLease(db: D1Database, dueno: string, ahora = Date.now()): Promise<void> {
+  await db
+    .prepare("UPDATE ingest_estado SET valor = ? WHERE clave = 'lease' AND valor LIKE ?")
+    .bind(`${dueno}|${ahora}`, `${dueno}|%`)
+    .run();
+}
 
 /** Consumo del día, para el tope. */
 export async function consumoHoy(db: D1Database, fecha: string): Promise<number> {
@@ -212,7 +229,7 @@ export async function guardarCeldas(db: D1Database, celdas: readonly Celda[]): P
       lote.map((c) =>
         db
           .prepare(
-            "INSERT OR REPLACE INTO ingest_celdas (id, x, y, depth, lat, lng, r, due, ultima_ok, sat, en_suelo, hits) " +
+            "INSERT OR IGNORE INTO ingest_celdas (id, x, y, depth, lat, lng, r, due, ultima_ok, sat, en_suelo, hits) " +
               "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           )
           .bind(c.id, c.x, c.y, c.depth, c.lat, c.lng, c.r, c.due, c.ultimaOk, c.sat, c.enSuelo, c.hits),
@@ -238,6 +255,16 @@ export async function registrarCorrida(db: D1Database, celdas: number, nuevas: n
     .run();
 }
 
+/** Borra corridas y consumos viejos: si no, son 1.440 filas y una clave por día. */
+export async function purgar(db: D1Database, dias: number): Promise<void> {
+  const corte = new Date(Date.now() - dias * 24 * 3_600_000).toISOString();
+  const clave = `consumo:${corte.slice(0, 10)}`;
+  await db.batch([
+    db.prepare("DELETE FROM ingest_runs WHERE at < ?").bind(corte),
+    db.prepare("DELETE FROM ingest_estado WHERE clave LIKE 'consumo:%' AND clave < ?").bind(clave),
+  ]);
+}
+
 export interface Frescura {
   ultimo_reporte: string | null;
   ultimo_scrapeo: string | null;
@@ -247,6 +274,13 @@ export interface Frescura {
 }
 
 /** Letra chica de la operación: si el scrapeo está vivo y qué está entrando. */
+/** Cuándo corrió el cron y cuándo fue el último scrapeo bueno. */
+export async function salud(db: D1Database): Promise<{ ultimo_cron: string | null; ultimo_scrapeo: string | null }> {
+  const cron = await leerEstado(db, "ultimo_cron");
+  const fila = await db.prepare("SELECT MAX(datetime(scraped_at)) AS ultimo FROM reports").first<{ ultimo: string | null }>();
+  return { ultimo_cron: cron, ultimo_scrapeo: fila?.ultimo ?? null };
+}
+
 export async function frescura(db: D1Database): Promise<Frescura> {
   const desde = new Date(Date.now() - 24 * 3_600_000).toISOString();
   const desde2 = new Date(Date.now() - 2 * 3_600_000).toISOString();

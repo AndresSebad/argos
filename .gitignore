@@ -130,3 +130,6 @@ backend/collectors/leystop/.venv-workers/
 
 # ---------- Scrapeo local (SOSAFE) ----------
 .scratch/
+
+# Caché local de bunx (se usa BUN_INSTALL_CACHE_DIR en el worktree)
+.bun-cache/

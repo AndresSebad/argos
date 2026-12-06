@@ -8,7 +8,7 @@
 // `bun scripts/login.ts`; el Worker no se loguea solo.
 
 import { leerCfg } from "./config";
-import { corrida, estado, frescura, hoy, type Env } from "./corrida";
+import { corrida, estado, frescura, hoy, salud, type Env } from "./corrida";
 import { consumoHoy, leerEstado, ponerEstado } from "./d1";
 
 export type { Env };
@@ -45,7 +45,7 @@ export default {
     if (peticion.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
     if (url.pathname === "/") {
-      return json({ nombre: "hack-sosafe", rutas: ["POST /api/run", "POST /api/parar", "GET /api/estado", "GET /api/frescura"] });
+      return json({ nombre: "hack-sosafe", rutas: ["POST /api/run", "POST /api/parar", "POST /api/reanudar", "GET /api/health", "GET /api/estado", "GET /api/frescura"] });
     }
     if (!autorizado(peticion, env)) {
       return json({ error: "falta el Bearer de administración (SOSAFE_ADMIN_TOKEN)" }, 401);
@@ -55,21 +55,30 @@ export default {
 
     if (url.pathname === "/api/health") {
       const e = await estado(env, cfg);
-      return json({ ...e, ok: e.ok && !e.degradado });
+      const s = await salud(env.DB_SOSAFE);
+      const hace = (iso: string | null) => (iso ? (Date.now() - Date.parse(iso.includes("T") ? iso : `${iso}Z`)) / 60_000 : Infinity);
+      const minutosCron = hace(s.ultimo_cron);
+      const minutosDatos = hace(s.ultimo_scrapeo);
+      // Sin datos frescos no sirve de nada estar "ok": que lo vea el chequeo de uptime.
+      const fresco = minutosCron <= cfg.frescuraMaxMin && minutosDatos <= cfg.frescuraMaxMin;
+      return json(
+        { ...e, sano: e.ok && !e.degradado && fresco, minutos_cron: Math.round(minutosCron), minutos_datos: Math.round(minutosDatos) },
+        e.ok && fresco ? 200 : 503,
+      );
     }
     if (url.pathname === "/api/estado") return json(await estado(env, cfg));
     if (url.pathname === "/api/frescura") {
       return json({ ...(await frescura(env.DB_SOSAFE)), consumo: await consumoHoy(env.DB_SOSAFE, hoy()), degradado: await leerEstado(env.DB_SOSAFE, "degradado") });
     }
     if (url.pathname === "/api/run" && peticion.method === "POST") {
-      // Forzado: no mira tope, degradado ni `parar`, para poder probar después de un deploy.
+      // Forzado: no mira tope ni degradado (sí `parar`), para probar después de un deploy.
       return json(await corrida(env, cfg, true), 202);
     }
-    if (url.pathname === "/api/parar" && peticion.method === "POST") {
+    if ((url.pathname === "/api/parar" || url.pathname === "/api/reanudar") && peticion.method === "POST") {
       const cuerpo = (await peticion.json().catch(() => ({}))) as { parar?: boolean };
-      const valor = cuerpo.parar === false ? "0" : "1";
-      await ponerEstado(env.DB_SOSAFE, "parar", valor);
-      return json({ parar: valor === "1" });
+      const parado = url.pathname === "/api/parar" ? cuerpo.parar !== false : cuerpo.parar === true;
+      await ponerEstado(env.DB_SOSAFE, "parar", parado ? "1" : "0");
+      return json({ parar: parado });
     }
     return json({ error: "no existe" }, 404);
   },
