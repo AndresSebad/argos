@@ -1,36 +1,35 @@
 # 4. Alcance del MVP
 
-El MVP es lo mínimo que hace funcionar el [flujo de la demo](05-flujo-demo.md) de punta a punta, con datos reales.
+El MVP es lo mínimo que hace funcionar el [flujo de la demo](05-flujo-demo.md) de punta a punta: una comuna y su vecina, un turno y un incidente que cruza el límite comunal.
 
 ## Entra
 
-| # | Funcionalidad | Notas |
-|---|---|---|
-| 1 | Formulario de búsqueda | Campos de `SourceInput`. Mostrar solo los que use el usuario principal |
-| 2 | Endpoint de búsqueda en el orquestador | Llama a todas las fuentes en paralelo, junta los resultados y tolera que una fuente falle |
-| 3 | Fuentes de redes sociales | TikTok, Instagram y Facebook (ya implementadas) |
-| 4 | Al menos 1 fuente no social | **[POR DEFINIR]** Prensa es la más fácil de integrar |
-| 5 | Lista de resultados | Fuente, título, extracto, fecha, enlace |
-| 6 | Entidades extraídas | Patentes, teléfonos y @usuarios destacados y clicables para buscar de nuevo |
-| 7 | Una vista consolidada | **[POR DEFINIR]** Elegir una sola: ficha, mapa, línea de tiempo o grafo (D3) |
+| # | Funcionalidad | Pieza | Notas |
+|---|---|---|---|
+| 1 | Base consolidada de hechos para 2 comunas | Base | Denuncias (datos abiertos o simulados) + redes sociales ya implementadas. Cada hecho con tipo, gravedad, fuente y si fue denunciado |
+| 2 | Clasificación de cada hecho | Base | Tipo de delito, gravedad y presencia de armas a partir del texto (LLM) |
+| 3 | Mapa de calor: cantidad vs. daño esperado | Antes | Dos capas para comparar el método actual con el nuestro |
+| 4 | Plan de despliegue para un turno | Antes | Entrada: personas disponibles y sectores. Salida: cuántas personas por sector, con su justificación |
+| 5 | Unidades de las fuerzas en el mapa | Durante | Posiciones simuladas de Seguridad Ciudadana de ambas comunas y de Carabineros |
+| 6 | Agente coordinador | Durante | Recibe un incidente (texto o audio transcrito), lo clasifica y propone qué unidad va y a quién se traspasa |
+| 7 | Alerta compartida | Durante | La misma alerta llega a la central de cada fuerza; el operador confirma |
 
 ## Queda fuera
 
-- Cuentas de usuario, roles y permisos (para la demo se usa un acceso fijo).
-- Alertas y monitoreo continuo.
-- Historial de búsquedas guardado.
-- Más de 4 fuentes.
-- App móvil.
-- Integraciones con sistemas oficiales que pidan convenio.
+- **Todo el después del delito:** investigación, fichas de personas, grafo de vínculos, lectura de patentes en videos para causas, informes para fiscalía.
+- Integraciones reales con sistemas de Carabineros o de las municipalidades (se simulan).
+- Cuentas, roles y permisos (para la demo se usa un acceso fijo).
+- Más de 2 comunas.
+- App móvil para los funcionarios en terreno.
 
 ## Puede entrar si sobra tiempo
 
-- Resumen con LLM, citando las fuentes.
-- Exportar la ficha a PDF (el almacenamiento en R2 ya existe).
-- Deduplicar el mismo hecho reportado por varias fuentes.
+- Audio en vivo: el agente escucha una llamada real actuada y transcribe mientras ocurre.
+- Re-optimización en vivo: después del incidente, el plan del turno se ajusta para cubrir el hueco que dejaron las unidades despachadas.
+- Coordinación de tareas no delictuales (tránsito a la salida de un colegio).
 
 ## Criterio de terminado
 
-- Una búsqueda real devuelve resultados de al menos 2 fuentes en menos de 15 segundos.
-- Si una fuente falla, la búsqueda igual muestra el resto y avisa cuál falló.
+- Para una comuna, el plan de despliegue se genera en menos de 10 segundos y muestra la diferencia con el reparto por cantidad de denuncias.
+- Un incidente que cruza el límite comunal genera la alerta y la propuesta de traspaso en menos de 15 segundos.
 - La demo funciona desplegada en Cloudflare, no solo en local.

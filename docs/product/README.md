@@ -2,6 +2,8 @@
 
 Esta carpeta reúne las definiciones de producto de hack-infra-future-26. Cada archivo cubre un tema; se leen en orden.
 
+**Foco actual (desde el 2026-12-05):** que todas las fuerzas de seguridad de una ciudad trabajen como una sola, antes y durante el delito. El después queda fuera. El origen de este foco está en [10-entrevista-lavin.md](10-entrevista-lavin.md).
+
 | # | Archivo | Qué responde |
 |---|---|---|
 | 1 | [01-problema.md](01-problema.md) | Qué problema resolvemos y por qué importa |
@@ -13,6 +15,7 @@ Esta carpeta reúne las definiciones de producto de hack-infra-future-26. Cada a
 | 7 | [07-legal-y-privacidad.md](07-legal-y-privacidad.md) | Límites legales y éticos (Ley 21.719) |
 | 8 | [08-decisiones-abiertas.md](08-decisiones-abiertas.md) | Lo que falta decidir, con dueño y fecha |
 | 9 | [09-caso-guardias-universidad.md](09-caso-guardias-universidad.md) | Caso simple con los guardias del campus y teléfonos como cámaras |
+| 10 | [10-entrevista-lavin.md](10-entrevista-lavin.md) | Lo que nos contó Joaquín Lavín y lo que concluimos |
 
 ## Cómo mantener estos documentos
 

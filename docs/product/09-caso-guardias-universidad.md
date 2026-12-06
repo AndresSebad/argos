@@ -2,6 +2,8 @@
 
 Un caso más simple y concreto para probar la idea con usuarios reales: el equipo de seguridad de nuestra universidad.
 
+> **Nota (2026-12-05):** este caso es anterior al cambio de foco hacia la coordinación entre fuerzas ([10-entrevista-lavin.md](10-entrevista-lavin.md)). Su fase "Después" ya no aplica y su papel en el producto está abierto (D10 en [08-decisiones-abiertas.md](08-decisiones-abiertas.md)).
+
 ## Por qué este caso
 
 - **Usuarios reales y accesibles:** podemos hablar con ellos esta semana, verlos trabajar y probar con ellos.

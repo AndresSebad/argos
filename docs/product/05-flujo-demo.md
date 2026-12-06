@@ -1,107 +1,63 @@
 # 5. Flujo de la demo
 
-La demo recorre las tres fases de un delito: **antes** (prevención), **durante** (respuesta) y **después** (investigación). En cada fase se muestra lo mismo: con la información que ya existe en fuentes abiertas, se puede actuar **antes y mejor** que hoy.
+La demo recorre dos fases de un delito: **antes** (prevención) y **durante** (respuesta). El **después** queda fuera (ver [01-problema.md](01-problema.md)). En las dos fases se muestra lo mismo: si las fuerzas de seguridad actúan como una sola, se llega antes y a donde importa.
 
 ## Principios
 
-- **Lo más realista posible.** Cada fase se basa en un caso real de Chile, con publicaciones, videos y notas de prensa reales.
-- **Modo replay.** No dependemos de que ocurra algo en vivo. Reproducimos un caso real ya pasado, en tiempo acelerado: las publicaciones aparecen en el orden y la hora en que se publicaron de verdad. Así es real, se puede repetir y no falla.
-- **El efecto wow viene de encontrar algo, no de mostrar mucho.** En cada fase, el sistema muestra algo que una persona no habría visto a tiempo.
-- **Cuidado con los datos.** Se difuminan rostros y datos de terceros que no son parte del caso. Solo se usa información publicada.
+- **Lo más realista posible.** Cada fase se basa en un caso o un problema real que nos contó Lavín ([10-entrevista-lavin.md](10-entrevista-lavin.md)).
+- **Comparar contra cómo se hace hoy.** Cada fase muestra primero el método actual y después el nuestro, con los mismos datos.
+- **Modo replay.** No dependemos de que algo ocurra en vivo: reproducimos un caso en tiempo acelerado. Así se puede repetir y no falla.
+- **Cuidado con los datos.** Solo información publicada o simulada; sin datos de personas privadas en pantalla.
 
 ## Estructura (3 minutos)
 
 | Fase | Usuario | Pregunta | Efecto wow | Tiempo |
 |---|---|---|---|---|
-| Antes | Analista de seguridad municipal | ¿Dónde y cuándo va a pasar? | Patrones que nunca llegaron a una denuncia formal | 50 s |
-| Durante | Central de monitoreo / Carabineros | ¿Qué está pasando ahora? | Alerta con patente y dirección minutos antes que la denuncia | 60 s |
-| Después | Investigador / fiscal | ¿Quién fue y dónde está el auto? | Patente leída de un video, saltos entre datos, ruta en el mapa | 70 s |
+| Antes | Director de seguridad municipal | ¿Dónde pongo a mi gente este turno? | El sector con delitos graves que hoy queda sin cobertura | 75 s |
+| Durante | Central de monitoreo + Carabineros + comuna vecina | ¿Quién va y quién lo sigue si cruza a otra comuna? | El traspaso a Vitacura que hoy no ocurre | 90 s |
 
 ---
 
-## Fase 1: Antes (prevención)
+## Fase 1: Antes (plan de despliegue)
 
-**Escena:** el encargado de seguridad de una comuna arma el plan de patrullaje de la semana. Hoy solo cuenta con las denuncias formales, que llegan tarde y son una fracción de lo que pasa (la "cifra negra").
+**Escena:** el director de seguridad de Las Condes arma el plan del turno de noche. Tiene 120 personas disponibles.
 
 **Lo que se ve:**
 
-1. Elige la comuna y los últimos 30 días.
-2. Aparece un mapa de calor alimentado por denuncias de prensa, grupos vecinales de Facebook, TikTok, Instagram por ubicación y X.
-3. El sistema agrupa los reportes por modo de operar: "auto sospechoso merodeando", "portonazo", "encerrona".
-4. **Momento wow:** aparece un sector con 9 reportes en redes de un mismo auto merodeando, entre 20:00 y 22:00, que nunca llegó a una denuncia. Al lado, un resumen: *"Patrón: auto gris, mismo horario, 3 calles. Recomendación: patrullaje preventivo de 20:00 a 22:00 en este sector."*
+1. **Cómo se hace hoy:** el mapa muestra los sectores ordenados por cantidad de denuncias y el reparto que sale de ese ranking.
+2. **Lo que no se ve hoy:** se encienden los hechos no denunciados que vienen de redes, grupos de vecinos y prensa. Cada punto muestra su fuente.
+3. **Gravedad:** el mapa cambia de "cantidad" a "daño esperado". Un sector con pocos hechos, pero con portonazos con armas entre 20:00 y 23:00, pasa a ser el más crítico.
+4. **Momento wow:** el plan optimizado mueve personas a ese sector. Al lado se ve lo que ya cubre Carabineros, para no duplicar. Resumen: *"Con el mismo personal, la cobertura del daño esperado sube de 41 % a 73 %."* (cifras ilustrativas)
 
-**Caso real de base (por validar):** la banda de encerronas y portonazos de Pudahuel, Colina y Lampa desbaratada en octubre de 2026. La idea es reconstruir las señales que había en redes **antes** de la detención.
-
-**Qué se necesita:** fuentes con comuna y fecha, clasificación por modo de operar (LLM), mapa de calor y agrupación por zona y horario.
+**Qué se necesita:** base consolidada con gravedad, mapa con dos capas, optimizador y posiciones de Carabineros (simuladas).
 
 ---
 
-## Fase 2: Durante (respuesta)
+## Fase 2: Durante (coordinación en vivo)
 
-**Escena:** un portonazo en curso. La víctima todavía está haciendo la denuncia, pero los vecinos ya están publicando.
+**Escena:** un portonazo en Las Condes. Los delincuentes huyen en auto hacia Vitacura.
 
-**Lo que se ve (en replay, con las horas reales):**
+**Lo que se ve (en replay, con horas simuladas):**
 
-1. `21:04` Un vecino publica en un grupo de Facebook: *"acaban de robar un auto en [calle], se fueron hacia [dirección]"*.
-2. `21:06` El sistema detecta la publicación (comuna + palabras clave) y crea un incidente en el mapa.
-3. `21:09` Aparece un video en TikTok o Instagram. El sistema extrae la patente y la descripción del auto.
-4. `21:11` **Momento wow:** el sistema cruza la patente y descubre que ese mismo auto fue reportado como "sospechoso" la semana anterior en otra comuna. Envía una alerta a la central con la patente, la foto, la última ubicación conocida y la dirección de huida.
-5. Contador al pie de pantalla: *"Alerta generada 23 minutos antes de la denuncia formal."*
+1. `21:04` Entra la llamada a la central de Las Condes. El agente la transcribe en vivo y extrae: portonazo, auto gris, dos personas, **arma a la vista**, huyen por Av. Kennedy hacia el poniente.
+2. `21:05` El agente propone: el móvil municipal más cercano sigue a distancia; por el arma, se avisa de inmediato a Carabineros. El operador confirma con un toque.
+3. `21:07` Un vecino publica en un grupo de Facebook que el auto pasó por una calle cercana. El agente lo suma y actualiza la ruta probable.
+4. `21:09` **Momento wow:** el auto cruza a Vitacura. **Hoy**, el móvil de Las Condes se detiene y el caso se pierde. **Con nosotros**, el agente ya traspasó el incidente a la central de Vitacura y a la comisaría del sector, con la ruta, el auto y la alerta de arma. Una unidad de Vitacura y una patrulla de Carabineros cortan la ruta.
+5. Cierre de la fase: *"Tres fuerzas, una sola alerta, cero llamadas telefónicas."*
 
-**Caso real de base:** Quinta Normal, junio de 2026. Mientras la víctima hacía la denuncia, alguien le avisó por redes sociales dónde estaba el auto, y así lo recuperaron.
+**Caso real de base:** el ejemplo de la frontera Las Condes–Vitacura que contó Lavín. **[POR VALIDAR]** buscar un caso público parecido para darle respaldo.
 
-**Qué se necesita:** búsqueda periódica por comuna y palabras clave, extracción de patentes, cruce con reportes anteriores, vista de alerta y motor de replay.
-
----
-
-## Fase 3: Después (investigación)
-
-**Escena:** un fiscal o investigador recibe el caso al día siguiente. Tiene un video viral del robo y nada más.
-
-**Lo que se ve:**
-
-1. Se pega el enlace de un video real (YouTube o TikTok) de un robo de auto.
-2. **Momento wow 1:** la patente no está en el texto de la publicación. El sistema la lee de un cuadro del video y la marca sobre la imagen.
-3. Con esa patente, busca solo en todas las fuentes. Los resultados aparecen en vivo, fuente por fuente.
-4. **Momento wow 2:** el grafo crece solo. La patente aparece en una publicación de Marketplace con otra patente pero el mismo auto, con un teléfono de contacto. Ese teléfono aparece en otras dos publicaciones de venta.
-5. El mapa dibuja el recorrido: dónde se robó, dónde se vio después y dónde se ofrece a la venta.
-6. Cierre: un informe de una página para la fiscalía, con cada afirmación enlazada a su fuente. *"Lo que tomaba días, en 70 segundos."*
-
-**Casos reales de base (por validar):**
-
-- 64 autos robados que se vendían por redes sociales, con 85 empresas falsas (abril de 2024).
-- Camioneta robada en La Reina, recuperada por el propio dueño investigando en Facebook a pesar de la patente falsa (2022).
-- Robo grabado en video en Cuesta Barriga: personas identificaron a los ladrones por la patente del auto (noviembre de 2025).
-
-**Qué se necesita:** extracción de frames y visión para leer patentes, motor que siga los datos encontrados (máximo 2 niveles), grafo, mapa con ruta e informe con LLM.
+**Qué se necesita:** transcripción de audio, agente que extrae datos y propone acciones, mapa con unidades de las tres fuerzas, alerta compartida y motor de replay.
 
 ---
 
-## Cierre de la demo (10 s)
+## Cierre de la demo (15 s)
 
-Una pantalla con las tres fases y una frase:
+Una pantalla con las dos fases y una frase:
 
-> *"La información ya existe. Está repartida. Nosotros la juntamos a tiempo."*
-
-## Casos candidatos
-
-| Caso | Fase | Fecha | Fuente | Estado |
-|---|---|---|---|---|
-| Banda de encerronas y portonazos en Pudahuel, Colina y Lampa | Antes | Oct 2026 | [Emol](https://www.emol.com/noticias/Nacional/2026/10/16/1214333/banda-criminal-portonazos-encerronas.html) | Por validar |
-| Auto recuperado por un dato en redes, Quinta Normal | Durante | Jun 2026 | [Radio Agricultura](https://www.radioagricultura.cl/noticias/nacional/el-dato-aparecio-en-redes-sociales-asi-recuperaron-un-auto-robado-en-quinta-normal_20260608/) | Por validar |
-| Misma banda roba dos autos en 24 horas, Conchalí | Durante | — | [CHV](https://www.chilevision.cl/noticias/casos-policiales/misma-banda-robo-violentamente-dos-autos-en-24-horas-en-conchali/) | Por validar |
-| Portonazo grabado por cámaras en Conchalí | Durante | Nov 2025 | [Meganoticias](https://www.meganoticias.cl/nacional/506697-video-portonazo-conchali-violento-24-11-2025.html) | Por validar |
-| 64 autos robados vendidos por redes sociales | Después | Abr 2024 | [BioBio](https://www.biobiochile.cl/noticias/nacional/region-metropolitana/2024/04/26/recuperan-64-autos-robados-que-vendian-ilegalmente-por-redes-sociales-indagan-85-empresas-falsas.shtml) | Por validar |
-| Camioneta robada recuperada vía Facebook, La Reina | Después | May 2022 | [Meganoticias](https://www.meganoticias.cl/nacional/377404-camioneta-robada-facebook-18-05-2022.html) | Por validar |
-| Robo grabado en Cuesta Barriga, ladrones identificados por la patente | Después | Nov 2025 | [The Clinic](https://www.theclinic.cl/2025/11/24/hombres-fueron-grabados-robando-un-chivo-a-plena-luz-del-dia-en-cuesta-barriga-y-habrian-amenazado-a-testigos-con-cuchillos/) | Por validar |
-
-Para validar un caso hay que revisar:
-
-- Que existan el video y las publicaciones originales, y que se puedan recuperar con nuestras fuentes.
-- Que haya patente o datos que el sistema pueda extraer.
-- Que no exponga a personas privadas que no forman parte del hecho.
+> *"Los delincuentes no respetan los límites comunales. La seguridad tampoco debería."*
 
 ## Plan B
 
 - Una grabación de pantalla de cada fase, por si falla la red o una fuente.
-- Las respuestas de las fuentes del caso se guardan de antemano (como los fixtures de `tests/fixtures/treg/`), así el replay funciona sin conexión.
+- Las respuestas de las fuentes y el audio de la llamada se guardan de antemano (como los fixtures de `tests/fixtures/treg/`), así el replay funciona sin conexión.

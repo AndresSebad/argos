@@ -2,28 +2,56 @@
 
 ## En una frase
 
-> **[POR DEFINIR]** Borrador:
-> *Una sola búsqueda que cruza fuentes oficiales, prensa y redes sociales y te muestra, en segundos, todo lo que se sabe públicamente sobre un hecho, una patente o una comuna.*
+> *Todas las fuerzas de seguridad de una ciudad trabajando como una sola: un mapa común de lo que pasa (denunciado o no), un plan de patrullaje que pone a la gente donde está el riesgo real y un agente que coordina a todos en vivo cuando algo ocurre.*
 
-## Qué entrega
+## Las tres piezas
 
-| Capacidad | Descripción | Estado |
-|---|---|---|
-| Búsqueda unificada | Un solo formulario (RUT, nombre, patente, teléfono, usuario, comuna, texto libre, fechas) que consulta todas las fuentes en paralelo | Contrato listo (`SourceInput`) |
-| Resultados normalizados | Todas las fuentes responden con el mismo formato (`SourceOutput`) | Contrato listo |
-| Extracción de entidades | Patentes, RUT, teléfonos y @usuarios que aparecen en el texto | Hecho en redes sociales |
-| Vista consolidada | **[POR DEFINIR]** Ficha de entidad, mapa, línea de tiempo o grafo de vínculos | Pendiente |
-| Resumen | **[POR DEFINIR]** Resumen generado con un LLM, citando las fuentes | Pendiente |
+### 1. Base consolidada de delitos (la base de todo)
+
+Una sola base con todos los hechos de la zona, sin importar de dónde vengan.
+
+| Campo | Ejemplo |
+|---|---|
+| Tipo de delito | Portonazo, robo con violencia, hurto, auto sospechoso |
+| Gravedad | Puntaje según el daño (ver más abajo) |
+| ¿Hubo armas? | Sí / no / no se sabe |
+| Lugar y hora del hecho | Sector, calle, `occurred_at` |
+| Fuente | Denuncia formal, Carabineros, Seguridad Ciudadana, red social, prensa, Google Maps |
+| ¿Denunciado? | Sí / no. Lo no denunciado es la cifra negra |
+
+Las fuentes de redes sociales que ya existen (TikTok, Instagram, Facebook, X, Google Maps) alimentan la parte no denunciada.
+
+### 2. Plan de despliegue optimizado (antes del delito)
+
+Responde: *con las personas que tengo en este turno, ¿dónde pongo a cada una?*
+
+- **Hoy:** más gente donde hay más denuncias.
+- **Con nosotros:** más gente donde el **daño esperado** es mayor. El daño esperado de un sector suma sus hechos (denunciados y no denunciados) ponderados por gravedad, para ese día y horario.
+- **Entre fuerzas:** el plan considera lo que ya cubre Carabineros y las comunas vecinas, para no duplicar y no dejar huecos.
+- **Gravedad:** una propuesta es usar la pena que fija la ley para cada delito como peso, como hace el *Cambridge Crime Harm Index* con las condenas. Así un robo con arma pesa mucho más que un hurto. **[POR DEFINIR]** D11.
+
+### 3. Agente coordinador en vivo (durante el delito)
+
+Cuando ocurre un incidente:
+
+1. **Escucha:** recibe la denuncia, la llamada o el mensaje de radio (transcrito en vivo) y las publicaciones en redes de la zona.
+2. **Entiende:** extrae qué pasó, dónde, hacia dónde va, el vehículo y si hay armas.
+3. **Propone:** qué unidad de qué fuerza está más cerca, quién corta la ruta de escape y a quién traspasar el caso si cruza a otra comuna.
+4. **Avisa:** manda la alerta a cada fuerza involucrada, al mismo tiempo y con la misma información.
+5. **La persona decide:** el operador confirma o cambia la propuesta. El agente nunca despacha solo.
+
+También sirve para coordinar tareas que no son delitos, como dirigir el tránsito a la salida de un colegio entre un carabinero y un inspector municipal.
 
 ## En qué se diferencia
 
-- **Cruza fuentes formales e informales.** Los sistemas oficiales no miran redes sociales y las herramientas de monitoreo de redes no miran fuentes oficiales.
-- **Contrato de datos único.** Agregar una fuente es implementar una clase (`DataSource.search`) sin tocar el resto del sistema.
-- **Trazabilidad.** Cada dato conserva su fuente, URL, autor y fecha de obtención.
-- **Costo controlado.** Cada llamada a redes sociales tiene un tope de gasto (USD 0,05).
+- **Pone a todas las fuerzas en el mismo mapa.** Hoy cada una optimiza su parte; nadie optimiza el todo.
+- **Cuenta lo que no se denuncia.** Los sistemas oficiales solo ven denuncias formales.
+- **Pesa la gravedad, no solo la cantidad.**
+- **Coordina en segundos, no por teléfono.**
+- **Cada fuerza conserva sus datos.** Comparte solo lo necesario y recibe valor a cambio, lo que baja el recelo entre instituciones.
 
 ## Qué no es
 
-- No es un sistema de vigilancia de personas.
-- No reemplaza a las fuentes oficiales ni emite juicios sobre culpabilidad.
-- No publica ni comparte resultados con terceros.
+- No es un sistema de vigilancia de personas ni de reconocimiento facial.
+- No reemplaza al operador ni al jefe de seguridad: propone, y ellos deciden.
+- No investiga delitos pasados ni apoya causas judiciales (el después queda fuera).

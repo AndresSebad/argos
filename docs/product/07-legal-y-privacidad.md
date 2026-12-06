@@ -29,6 +29,13 @@
 - Usar casos reales y públicos (por ejemplo, una noticia de prensa) o datos de prueba.
 - No mostrar en pantalla RUT, teléfonos ni nombres de personas privadas reales.
 
+## Con el foco actual
+
+El producto trabaja sobre el territorio y la coordinación (D2), así que el riesgo base es bajo. Hay dos puntos que sí tocan datos personales:
+
+- **Durante un incidente** se manejan patentes, descripciones de personas y audios de llamadas. Deben usarse solo para ese incidente y borrarse después de un plazo definido.
+- **Datos compartidos entre fuerzas:** cada institución sigue siendo responsable de sus datos. Hay que dejar por escrito qué comparte cada una, con qué fin y quién lo puede ver.
+
 ## Siguiente paso
 
-Si se elige el enfoque en la entidad, correr la skill `compliance-cl` sobre el repo para generar el registro de actividades de tratamiento (RAT) y la evaluación de impacto (EIPD).
+Si se agrega cualquier búsqueda por persona, correr la skill `compliance-cl` sobre el repo para generar el registro de actividades de tratamiento (RAT) y la evaluación de impacto (EIPD).

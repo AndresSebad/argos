@@ -1,26 +1,32 @@
 # 2. Usuarios
 
-> **[POR DEFINIR]** Elegir **un** usuario principal para el MVP (ver [08-decisiones-abiertas.md](08-decisiones-abiertas.md), D1). Los demás quedan como posibles usuarios futuros.
+El producto lo usan las fuerzas de seguridad, no los ciudadanos. Hay dos usuarios principales, uno por fase.
 
-## Candidatos
+## Usuarios principales
 
-| Usuario | Qué necesita | Qué busca | Riesgo legal |
-|---|---|---|---|
-| **Analista de seguridad municipal** | Saber qué pasa en su comuna y dónde poner recursos | Comuna, tipo de delito, rango de fechas | Bajo si se trabaja con datos agregados |
-| **Analista o fiscal investigador** | Juntar todo lo público sobre una patente, un teléfono o una cuenta | Patente, teléfono, RUT, usuario | Alto: trata datos personales de personas identificables |
-| **Periodista** | Verificar y dar contexto a un hecho | Palabra clave, comuna, patente | Medio |
-| **Vecino o junta de vecinos** | Saber si un auto o un número ya fue reportado | Patente, teléfono | Alto si expone a terceros |
+| Fase | Usuario | Qué necesita | Cómo lo hace hoy | Qué le duele |
+|---|---|---|---|---|
+| **Antes** | **Director o jefe de seguridad municipal** | Decidir cuántas personas van a cada sector y en qué turno | Ranking de sectores por cantidad de denuncias, en planilla | No considera la gravedad ni lo que no se denuncia; no sabe qué cubre Carabineros |
+| **Durante** | **Operador de la central de monitoreo** (municipal o de Carabineros) | Saber qué está pasando y a quién mandar, en segundos | Teléfono, radio y WhatsApp, cada fuerza por su lado | No ve las unidades de las otras fuerzas ni de la comuna vecina; los traspasos se pierden |
 
-## Usuario principal (borrador)
+## Usuarios secundarios
 
-> Rellenar cuando se cierre D1.
+| Usuario | Qué gana |
+|---|---|
+| **Carabineros (comisaría del sector)** | Ve el despliegue municipal y recibe incidentes ya clasificados |
+| **Comunas vecinas** | Reciben el traspaso de un incidente que entra a su territorio |
+| **Alcalde o concejo** | Ve el estado de la seguridad de la comuna y el efecto del plan |
 
-- **Quién es:**
-- **Qué trabajo intenta hacer:**
-- **Cómo lo hace hoy:**
-- **Qué le duele del método actual:**
-- **Qué tendría que pasar para que adopte la herramienta:**
+## Usuario principal para la demo
+
+- **Quién es:** el director de seguridad de una comuna del sector oriente (por ejemplo, Las Condes) y su central de monitoreo.
+- **Qué trabajo intenta hacer:** proteger la comuna con un número fijo de personas por turno y responder rápido cuando algo pasa.
+- **Cómo lo hace hoy:** reparte según cantidad de denuncias y coordina por teléfono y radio.
+- **Qué le duele del método actual:** los delitos graves quedan sin cobertura, la información de Carabineros y de las comunas vecinas no le llega, y los incidentes se pierden en el límite comunal.
+- **Qué tendría que pasar para que adopte la herramienta:** **[POR VALIDAR]** que no le pida cambiar cómo trabaja su gente, que no lo obligue a entregar datos sin recibir nada a cambio y que muestre resultados en el primer mes.
 
 ## Fuera de foco
 
-Personas sin un propósito legítimo y verificable para consultar datos de terceros. El producto no debe servir para seguir o exponer a particulares (ver [07-legal-y-privacidad.md](07-legal-y-privacidad.md)).
+- Ciudadanos y juntas de vecinos como usuarios directos (son fuente de información, no usuarios).
+- Investigadores y fiscales: el después del delito queda fuera.
+- Personas sin un propósito legítimo y verificable para consultar datos de terceros (ver [07-legal-y-privacidad.md](07-legal-y-privacidad.md)).

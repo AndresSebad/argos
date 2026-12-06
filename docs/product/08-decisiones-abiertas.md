@@ -6,20 +6,24 @@ Cada decisión tiene un dueño y una fecha límite. Cuando se cierre, se mueve a
 
 | ID | Decisión | Opciones | Afecta a | Dueño | Fecha límite |
 |---|---|---|---|---|---|
-| D1 | ¿Quién es el usuario principal? | Analista municipal · Investigador o fiscal · Periodista · Vecino | [02](02-usuarios.md), [05](05-flujo-demo.md) | | |
-| D2 | ¿Foco en la entidad o en el territorio? | Entidad (patente, teléfono, cuenta) · Territorio (comuna, tendencias) | [01](01-problema.md), [05](05-flujo-demo.md), [07](07-legal-y-privacidad.md) | | |
-| D3 | ¿Qué vista consolidada se construye? | Ficha de entidad · Mapa · Línea de tiempo · Grafo de vínculos | [03](03-propuesta-de-valor.md), [04](04-alcance-mvp.md) | | |
-| D4 | ¿Qué fuente no social se integra primero? | Prensa · Carabineros · PDI | [06](06-fuentes-de-datos.md) | | |
-| D5 | ¿Se incluye un resumen con LLM? | Sí, en el MVP · Solo si sobra tiempo · No | [03](03-propuesta-de-valor.md), [04](04-alcance-mvp.md) | | |
-| D6 | ¿Cuál es la métrica principal? | Tiempo para tener la ficha · Fuentes por búsqueda · Conexiones nuevas | [01](01-problema.md) | | |
+| D4 | ¿De dónde salen las denuncias formales? | Datos abiertos (CEAD, Fiscalía) · Simuladas · Prensa como sustituto | [06](06-fuentes-de-datos.md) | | |
+| D5 | ¿Cómo se presenta la salida del agente? | Solo propuesta en pantalla · Propuesta + mensaje a cada central · Voz | [03](03-propuesta-de-valor.md), [04](04-alcance-mvp.md) | | |
+| D6 | ¿Cuál es la métrica principal? | Cobertura ponderada por gravedad · Tiempo de respuesta · Traspasos entre comunas · Cifra negra capturada | [01](01-problema.md) | | |
 | D7 | ¿Qué pide el hackathon? | Pegar aquí el enunciado y los criterios de evaluación | Todos | | |
-| D8 | ¿Qué caso real se usa en cada fase de la demo? | Ver "Casos candidatos" en el archivo 05 | [05](05-flujo-demo.md) | | |
-| D9 | ¿Se muestran las tres fases o se profundiza en una? | Las tres (3 min) · Solo "Después" con más detalle | [04](04-alcance-mvp.md), [05](05-flujo-demo.md) | | |
-| D10 | ¿La demo principal es el caso de los guardias o el caso ciudad? | Guardias (campus) · Ciudad (fuentes abiertas) · Guardias como prueba + ciudad como visión | [05](05-flujo-demo.md), [09](09-caso-guardias-universidad.md) | | |
+| D8 | ¿Qué caso se usa en cada fase de la demo? | Frontera Las Condes–Vitacura · Otro caso público | [05](05-flujo-demo.md) | | |
+| D10 | ¿Qué papel tiene el caso de los guardias? | Se descarta · Prueba a escala campus del mismo producto · Solo para entrevistas | [09](09-caso-guardias-universidad.md) | | |
+| D11 | ¿Cómo se mide la gravedad de un delito? | Pena legal (tipo Cambridge Crime Harm Index) · Escala propia por tipo de delito · Validada con Seguridad Ciudadana | [03](03-propuesta-de-valor.md) | | |
+| D12 | ¿Qué optimiza el plan de despliegue? | Cobertura del daño esperado · Tiempo de respuesta máximo por sector · Ambos con pesos | [03](03-propuesta-de-valor.md), [04](04-alcance-mvp.md) | | |
+| D13 | ¿Qué entrada recibe el agente en la demo? | Audio de llamada transcrito · Texto de denuncia · Radio | [04](04-alcance-mvp.md), [05](05-flujo-demo.md) | | |
+| D14 | ¿Qué comunas usamos? | Las Condes + Vitacura · Otro par con más datos abiertos | [05](05-flujo-demo.md) | | |
 
 ## Decisiones tomadas
 
 | ID | Decisión | Elegida | Por qué | Fecha |
 |---|---|---|---|---|
 | — | Contrato de datos común para todas las fuentes | `SourceInput` / `SourceOutput` | Permite sumar fuentes sin tocar el resto | — |
-| — | Redes sociales vía treg.to | TikTok, Instagram, Facebook | Un solo proveedor con tope de costo por llamada | — |
+| — | Redes sociales vía treg.to | TikTok, Instagram, Facebook, X | Un solo proveedor con tope de costo por llamada | — |
+| D1 | ¿Quién es el usuario principal? | Director de seguridad municipal (antes) y central de monitoreo (durante) | Son quienes deciden el reparto y la respuesta; validado con Lavín | 2026-12-05 |
+| D2 | ¿Foco en la entidad o en el territorio? | Territorio y coordinación entre fuerzas | El problema validado es el reparto de recursos y la falta de coordinación, no la búsqueda de personas | 2026-12-05 |
+| D3 | ¿Qué vista consolidada se construye? | Mapa común con hechos, gravedad y unidades de todas las fuerzas | Es lo que necesitan las dos fases | 2026-12-05 |
+| D9 | ¿Cuántas fases muestra la demo? | Dos: antes y durante. El después queda fuera | El después es muy complejo y agrega poco valor frente a un problema ya validado | 2026-12-05 |
