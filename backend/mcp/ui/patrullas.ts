@@ -34,6 +34,8 @@ interface Resultado {
   en_ronda: number;
   simulado: { simulado: boolean; simulados: number; total: number; texto: string };
   fuente: { nombre: string };
+  /** Período de Ley STOP del plan del turno (#30), para citarlo junto a la fuente. */
+  periodo_plan?: { texto: string; fuente: string; texto_completo: string };
 }
 
 const COMUNAS_D23 = new Set([13114, 13132, 13115, 13123]);
@@ -203,7 +205,8 @@ function listaUnidades(r: Resultado) {
   );
   marco.marcarVacio(orden.length === 0);
   const mision = r.unidades.filter(enMision).length;
-  marco.nota.textContent = `${r.en_ronda} en ronda · ${mision} con misión. ${r.fuente.nombre}.`;
+  const periodo = r.periodo_plan?.texto_completo;
+  marco.nota.textContent = `${r.en_ronda} en ronda · ${mision} con misión. ${r.fuente.nombre}.${periodo ? ` ${periodo}.` : ""}`;
 }
 
 function render(r: Resultado) {

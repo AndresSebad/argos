@@ -25,6 +25,7 @@ import {
 } from "./durante";
 import { CENTRALES, ESCENARIO, EVENTOS, UNIDADES, lugarPorId, type EventoReplay } from "./escenario";
 import { estadoReplay, HORAS_REPLAY } from "./replay";
+import { FUENTE_PLAN_TURNO, PERIODO_PLAN_TURNO, TEXTO_PLAN_TURNO } from "./plan_turno";
 
 /** Escenarios disponibles (hoy uno: el de T02, #15). */
 export const ESCENARIOS = [{ id: ESCENARIO.id, nombre: ESCENARIO.nombre }];
@@ -270,6 +271,8 @@ export async function estadoCaso(opciones: OpcionesCaso = {}) {
       escenario: ESCENARIO.fuente,
       tiempos: plan?.fuente_tiempos ?? null,
       limites_comunales: "Límites comunales de la BCN",
+      // #30: el período de Ley STOP del plan del turno, para citarlo junto a la fuente.
+      plan: { texto: PERIODO_PLAN_TURNO, fuente: FUENTE_PLAN_TURNO, texto_completo: TEXTO_PLAN_TURNO },
     },
     limites: [
       "Escenario SIMULADO de demo: unidades, eventos y textos inventados; esquinas y calles reales.",

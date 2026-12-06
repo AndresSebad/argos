@@ -73,6 +73,7 @@ import {
   resumenUnidad,
   unidadesDelMundo,
 } from "./patrullas";
+import { FUENTE_PLAN_TURNO, PERIODO_PLAN_TURNO, TEXTO_PLAN_TURNO } from "./plan_turno";
 import {
   ESCENARIO_DEMO,
   FUENTE_AGENTES,
@@ -1024,7 +1025,16 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       const personas = args.personas ?? 120;
       const { zonas, fuente, nivel, ubicaciones } = await zonasDe(args);
       const { plan, casos_cerrados } = await planConCasosCerrados(args, zonas, ubicaciones, personas, args.escala);
-      return { nivel, ...resumenPlan(plan), casos_cerrados, gravedad: GRAVEDAD_NOTA, modelo: MODELO_NOTA, fuente };
+      return {
+        nivel,
+        ...resumenPlan(plan),
+        casos_cerrados,
+        gravedad: GRAVEDAD_NOTA,
+        modelo: MODELO_NOTA,
+        fuente,
+        // #30: el período de Ley STOP del plan del turno, para citarlo junto a la fuente.
+        periodo: { texto: PERIODO_PLAN_TURNO, fuente: FUENTE_PLAN_TURNO, texto_completo: TEXTO_PLAN_TURNO },
+      };
     }),
   );
 
@@ -2166,6 +2176,8 @@ function registrarOrquestador(
         en_ronda: unidades.filter((u) => !conMision(u.estado)).length,
         simulado: declararSimulado(unidades.map((u) => ({ simulada: u.simulado }))),
         fuente: FUENTE_AGENTES,
+        // #30: el período de Ley STOP del plan del turno, para citarlo junto a la fuente.
+        periodo_plan: { texto: PERIODO_PLAN_TURNO, fuente: FUENTE_PLAN_TURNO, texto_completo: TEXTO_PLAN_TURNO },
         limites: LIMITES_AGENTES,
       };
     }),

@@ -118,6 +118,8 @@ interface Estado {
   centrales_a_sumar: { central: string; motivo: string; nombre: string }[];
   senales: Senal[];
   bitacora: Entrada[];
+  /** Fuentes del caso, con el período del plan del turno (#30). */
+  fuentes?: { plan?: { texto: string; fuente: string; texto_completo: string } };
 }
 
 // Colores de las centrales en la sala común (--nu, --pr, --ca). Los tramos usan "municipal-<CUT>".
@@ -177,7 +179,18 @@ for (const [clase, texto, color] of [
 const textoFijo = document.createElement("p");
 textoFijo.className = "nota-texto";
 textoFijo.textContent = LEYENDA_FIJA;
-marco.nota.append(textoFijo, leyenda);
+// #30: el período de Ley STOP del plan del turno, el mismo que cita el panel del plan.
+const textoPlan = document.createElement("p");
+textoPlan.className = "nota-texto nota-plan";
+// El período lo pone el structuredContent del caso (fuente y período del plan del turno).
+textoPlan.textContent = "Plan del turno: Carabineros de Chile (Ley STOP), semanas 47 a 48/2026";
+marco.nota.append(textoFijo, textoPlan, leyenda);
+
+/** El plan del turno (#30): lo cita el panel desde el structuredContent; el fallback es el mismo texto. */
+function notaPlan(e: Estado) {
+  const texto = e.fuentes?.plan?.texto_completo ?? "Plan del turno: Carabineros de Chile (Ley STOP), semanas 47 a 48/2026";
+  textoPlan.textContent = texto;
+}
 
 function avisar(texto: string) {
   const a = $("aviso");
@@ -817,6 +830,7 @@ function dibujarPie(e: Estado) {
 
 function render(e: Estado) {
   caso = e;
+  notaPlan(e);
   dibujarTiempo(e);
   dibujarPie(e);
   if (!mapa) crearMapa(e);
