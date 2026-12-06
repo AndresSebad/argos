@@ -135,6 +135,37 @@ no se toca.
 Regenerar la caché del replay (si cambia un escenario, el prompt del copiloto o la Señal de la
 llamada): `bun scripts/grabar-cache.ts`.
 
+## Capa de agentes de IA (T27)
+
+El algoritmo decide con reglas y Jev; el agente de IA propone sobre ese conjunto de candidatos,
+con contexto cualitativo. La persona decide siempre.
+
+**Dónde va.** `src/agentes/capa.ts` (`decidir` / `salida`). Los sub-issues la usan: vigía
+(`src/vigia/agente.ts`, T29), unión (`src/orquestador/agente.ts`, T30) y asignación
+(`src/tactico/agente.ts`, T31) — ya implementados; rutas (`src/tactico/agente.ts`, T28) queda
+pendiente.
+
+**Qué hace.** Envuelve `pedirJson` (zod) con presupuesto, caché por hash, fallback determinista
+y `origen` (red/cache/fallback). Cada salida dice `origen`, `simulada` y la justificación
+(la justificación va dentro del JSON del agente, validado por zod). La clave de caché
+(`clave`) sirve para registrar fixtures.
+
+**Qué no hace.** Nunca reemplaza la decisión determinista: el algoritmo sigue siendo la fuente
+de verdad. Nunca inventa: si no hay salida válida, usa el fallback. Nunca recibe datos que el
+motor no le debe dar (la ruta "verdad", por ejemplo).
+
+**Cómo se usa.**
+
+```ts
+const d = await decidir(env, {
+  esquema: z.object({ es_hecho: z.boolean(), justificacion: z.string() }),
+  sistema: "...",
+  usuario: "...",
+  fallback: () => ({ es_hecho: <regla>, justificacion: "regla determinista" }),
+});
+return salida(d); // { es_hecho, justificacion, origen, simulada }
+```
+
 ## Secretos
 
 `wrangler secret put <NOMBRE>` (también con `--env preview`). En local van en `.dev.vars` (ver
@@ -188,6 +219,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/clientes/**` | Caché por hash, Jev, LLM, hack-api y ElevenLabs |
 | `src/workflows/ingesta.ts`, `src/cron.ts`, `src/ingesta/**` | Rondas de ingesta |
 | `src/perfiles/**`, `data/perfiles/**`, `scripts/perfiles.ts` | Perfiles de zona (OSM) y reconocimiento de comuna |
+| `src/agentes/capa.ts` | Capa de agentes de IA (T27): `decidir` + `salida` |
 | `src/agentes/orquestador.ts`, `src/orquestador/**`, `src/cola.ts` | Orquestador y consumer de la Queue |
 | `src/agentes/vigia.ts`, `src/vigia/**` | Vigías de comuna |
 | `src/agentes/incidente.ts`, `src/incidente/**`, `src/supervisor.ts` | Expediente con bitácora y supervisor |
