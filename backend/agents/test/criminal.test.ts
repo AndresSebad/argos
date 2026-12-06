@@ -96,6 +96,14 @@ describe("sorteo del criminal (D30)", () => {
     expect(semillaDe("LLA-x", 42)).toBe(42);
   });
 
+  it("semilla de la demo: el auto toma la ruta más probable (la que cubre el plan), sin cambio en cruces", () => {
+    expect(CONFIG.criminal.semilla).not.toBeNull();
+    const h = trazarHuida(rutas, semillaDe("LLA-cualquiera"))!;
+    expect(h.ruta_inicial).toBe(rutas[0].id);
+    expect(h.ruta_final).toBe(rutas[0].id);
+    expect(h.cambio_en_m).toBeNull();
+  });
+
   it("1000 sorteos: la más probable sale cerca de su probabilidad ajustada y nunca > 1 − desvío", () => {
     const probs = [0.9, 0.07, 0.03];
     const ajustadas = ajustarDesvio(probs, 0.2);
