@@ -18,6 +18,8 @@ interface Props {
   errorCiudad: ErrorArgos | undefined;
   reportes: ReporteSosafe[];
   verSosafe: boolean;
+  /** Incidentes recién llegados por una llamada: la fila entra iluminada. */
+  recientes?: ReadonlySet<string>;
   alAbrirCaso: (id: string) => void;
   alEnfocar: (foco: Foco) => void;
 }
@@ -60,7 +62,7 @@ export function PanelCiudad(p: Props) {
         ) : (
           <ol className="lineas">
             {p.incidentes.map((i) => (
-              <li key={i.id}>
+              <li key={i.id} className={p.recientes?.has(i.id) ? "entrante" : undefined}>
                 <button type="button" className={`linea${i.estado === "cerrado" ? " cerrado" : ""}`} onClick={() => p.alAbrirCaso(i.id)}>
                   <span className={`punto ${i.nivel}`} />
                   <span className="principal">{i.tipo}</span>
