@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DatoNoEncontrado } from "../src/datos";
 import { FaltaConfirmacion } from "../src/durante";
 import {
-  declararSimulado,
+  declararDemo,
   elegirIncidente,
   horaAIso,
   limpiarTexto,
@@ -81,8 +81,8 @@ describe("resumirCiudad", () => {
     assert.ok(!JSON.stringify(r).includes("ABCD12"));
     assert.equal(r.vigias[0].comuna, "Las Condes");
     assert.equal(r.conteo.alertas_vigia, 1);
-    assert.equal(r.simulado.simulado, true);
-    assert.ok(r.simulado.simulados < r.simulado.total);
+    assert.equal(r.demo.demo, true);
+    assert.ok(r.demo.demos < r.demo.total);
   });
 
   test("filtra por comunas", () => {
@@ -90,7 +90,7 @@ describe("resumirCiudad", () => {
     assert.equal(r.incidentes_activos.length, 1);
     assert.equal(r.incidentes_activos[0].comuna, "Providencia");
     assert.equal(r.unidades_por_central.length, 0);
-    assert.equal(r.simulado.simulado, false);
+    assert.equal(r.demo.demo, false);
   });
 });
 
@@ -134,7 +134,7 @@ describe("resumirVista", () => {
     assert.equal(r.bitacora.eventos[1].texto, "Cruzó de Las Condes a Vitacura.");
     assert.equal(r.propuestas[0].puede_confirmar, true);
     assert.equal(r.centrales_sumadas[1].nombre, "Seguridad municipal de Vitacura");
-    assert.equal(r.simulado.simulado, true);
+    assert.equal(r.demo.demo, true);
   });
 
   test("rebobina la bitácora a una hora", () => {
@@ -216,7 +216,7 @@ describe("bandeja y decisión", () => {
   });
 });
 
-test("declararSimulado", () => {
-  assert.equal(declararSimulado([]).simulado, false);
-  assert.match(declararSimulado([{ simulada: true }]).texto, /Todo es SIMULADO/);
+test("declararDemo", () => {
+  assert.equal(declararDemo([]).demo, false);
+  assert.match(declararDemo([{ demo: true }]).texto, /Todo viene de la demo/);
 });

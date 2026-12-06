@@ -24,7 +24,7 @@ interface Patrulla {
   estado: string;
   estado_texto: string;
   actualizada_en: string;
-  simulado: boolean;
+  demo: boolean;
 }
 interface Resultado {
   actualizado_en: string;
@@ -32,7 +32,7 @@ interface Resultado {
   unidades: Patrulla[];
   con_mision: number;
   en_ronda: number;
-  simulado: { simulado: boolean; simulados: number; total: number; texto: string };
+  demo: { demo: boolean; demos: number; total: number; texto: string };
   fuente: { nombre: string };
 }
 

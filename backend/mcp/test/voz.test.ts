@@ -127,7 +127,7 @@ describe("registrar_crimen", () => {
     assert.equal(c.gravedad, 6);
     assert.equal(c.lugar.precision, "lugar_conocido");
     assert.equal(c.lugar.comuna, "Las Condes");
-    assert.equal(c.simulado, true);
+    assert.equal(c.simulado, true); // contrato con hack-agents
     assert.equal(reenviados.length, 1);
   });
 

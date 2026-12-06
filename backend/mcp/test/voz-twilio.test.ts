@@ -131,7 +131,7 @@ describe("puerta de voz con Twilio", () => {
     assert.equal(c1.gravedad, 6);
     assert.notEqual(c1.lugar.precision, "sin_ubicar");
     assert.equal(c1.lugar.comuna, "Las Condes");
-    assert.equal(c1.simulado, true);
+    assert.equal(c1.simulado, true); // contrato con hack-agents
     assert.match(xml, /Registrado: Me hicieron un portonazo/);
     const detalles = accion(xml);
     assert.match(detalles, /^\/voz\/twilio\/detalles\?que=.+&donde=/);

@@ -7,14 +7,13 @@
 
 import { recencia, type Plan, type Zona } from "./prevencion";
 
-/** Cómo se cita el término. Los casos de la demo son simulados. */
+/** Cómo se cita el término. */
 export const FUENTE_CASOS_CERRADOS = {
-  nombre: "Caso cerrado en la sala común (simulado)",
+  nombre: "Caso cerrado en la sala común",
   tabla: "hechos_cerrados (hack-agents)",
   nota:
     "Casos que una persona cerró en la sala común y marcó como corroborados. Se suman como un " +
-    "término aparte del daño esperado: no cambian las cifras de Carabineros (Ley STOP). Los de la " +
-    "demo son simulados.",
+    "término aparte del daño esperado: no cambian las cifras de Carabineros (Ley STOP).",
 } as const;
 
 /**
@@ -40,7 +39,7 @@ export interface CasoCerrado {
   lat: number | null;
   lon: number | null;
   ocurrio_en: string;
-  simulada: boolean;
+  demo: boolean;
 }
 
 /** Un caso cerrado dentro de una zona, con lo que aportó. */
@@ -49,7 +48,7 @@ export interface CasoEnZona {
   tipo: string;
   gravedad: number | null;
   puntos: number;
-  simulado: boolean;
+  demo: boolean;
 }
 
 /** Zona con el término de casos cerrados. `daño` es el total que usa el optimizador. */
@@ -66,7 +65,7 @@ export interface UbicacionZona {
   centro?: [number, number];
 }
 
-const SQL_LEER = `SELECT id, tipo, gravedad, comuna, lat, lon, ocurrio_en, simulada
+const SQL_LEER = `SELECT id, tipo, gravedad, comuna, lat, lon, ocurrio_en, simulada AS demo
   FROM hechos_cerrados WHERE comuna IN (SELECT value FROM json_each(?)) ORDER BY ocurrio_en`;
 
 /**
@@ -79,8 +78,8 @@ export async function leerCasosCerrados(db: D1Database, comunas: string[]): Prom
     const { results } = await db
       .prepare(SQL_LEER)
       .bind(JSON.stringify(comunas))
-      .all<Omit<CasoCerrado, "simulada"> & { simulada: number }>();
-    return results.map((r) => ({ ...r, comuna: String(r.comuna), simulada: r.simulada === 1 }));
+      .all<Omit<CasoCerrado, "demo"> & { demo: number }>();
+    return results.map((r) => ({ ...r, comuna: String(r.comuna), demo: r.demo === 1 }));
   } catch (error) {
     if (/no such table/i.test(String(error))) return [];
     throw error;
@@ -137,7 +136,7 @@ export function aplicarCasosCerrados<Z extends Zona>(
     }
     const puntos = puntosCaso(caso, opciones.ahora, opciones.peso);
     extra[i] += puntos;
-    porZona[i].push({ id: caso.id, tipo: caso.tipo, gravedad: caso.gravedad, puntos, simulado: caso.simulada });
+    porZona[i].push({ id: caso.id, tipo: caso.tipo, gravedad: caso.gravedad, puntos, demo: caso.demo });
   }
   return {
     zonas: zonas.map((z, i) => ({

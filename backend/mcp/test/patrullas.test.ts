@@ -24,7 +24,7 @@ const UNIDAD: Unidad = {
   lon: -70.57,
   estado: "disponible",
   actualizada_en: "2026-12-06T21:06:00-03:00",
-  simulada: true,
+  demo: true,
   mundo_vivo: true,
 };
 
@@ -47,7 +47,7 @@ describe("patrullas: helpers", () => {
     assert.equal(r.id, "lc-r1");
     assert.equal(r.central_nombre, "Seguridad municipal de Las Condes");
     assert.equal(r.estado_texto, "en ronda");
-    assert.equal(r.simulado, true);
+    assert.equal(r.demo, true);
   });
 });
 

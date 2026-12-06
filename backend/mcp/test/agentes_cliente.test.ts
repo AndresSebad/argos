@@ -56,8 +56,10 @@ describe("ClienteAgentes", () => {
     assert.deepEqual(pedidos[8].cuerpo, {});
   });
 
-  test("devuelve el JSON tal cual", async () => {
-    const { e } = enlace(() => Response.json(CIUDAD));
+  test("devuelve el JSON con `simulada` de hack-agents traducido a `demo`", async () => {
+    // hack-agents responde con su nombre interno; el MCP lo recibe como `demo`.
+    const crudo = JSON.parse(JSON.stringify(CIUDAD).replaceAll('"demo":', '"simulada":'));
+    const { e } = enlace(() => Response.json(crudo));
     assert.deepEqual(await new ClienteAgentes(e).estadoCiudad(), CIUDAD);
   });
 

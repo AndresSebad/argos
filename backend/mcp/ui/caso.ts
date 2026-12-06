@@ -52,7 +52,7 @@ interface Patrulla {
   lng: number;
   lat: number;
   propuesta: string | null;
-  simulado: boolean;
+  demo: boolean;
 }
 interface Propuesta {
   id: string;

@@ -61,10 +61,10 @@ describe("estado_caso", async () => {
   });
 
   test("declara fuente, período, supuestos y que es simulado", () => {
-    assert.equal(fin.simulado, true);
+    assert.equal(fin.demo, true);
     assert.equal(fin.periodo.desde, "21:04");
     assert.equal(fin.periodo.hasta, "21:09");
-    assert.equal(fin.origen_datos.unidades, "simulado");
+    assert.equal(fin.origen_datos.unidades, "simulado"); // del motor compartido; la salida lo quita
     assert.ok(fin.fuentes.tiempos);
     assert.ok(fin.limites.some((l) => /No despacha ni avisa/.test(l)));
   });

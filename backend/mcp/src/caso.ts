@@ -127,6 +127,7 @@ export async function estadoCaso(opciones: OpcionesCaso = {}) {
               procedencia: { huida: [idLlamada] },
               centrales: [],
               actualizado_en: ahora,
+              // Campo del motor compartido (backend/shared): conserva su nombre.
               simulada: true,
             },
             senales,
@@ -169,7 +170,7 @@ export async function estadoCaso(opciones: OpcionesCaso = {}) {
     estado: p.estado,
     requiere_confirmacion: true,
     vence_en: p.vence_en,
-    simulado: p.simulada,
+    demo: p.simulada,
     /** Segundos de ventana de veto que le quedan. Null si no es una ventana de veto. */
     cuenta_regresiva_s: p.vence_en ? Math.max(0, Math.round((Date.parse(p.vence_en) - Date.parse(ahora)) / 1000)) : null,
     autonomia: p.autonomia,
@@ -185,7 +186,7 @@ export async function estadoCaso(opciones: OpcionesCaso = {}) {
     lng: u.lng,
     lat: u.lat,
     propuesta: conPropuesta.get(u.id) ?? null,
-    simulado: true,
+    demo: true,
   }));
 
   const senalesUsadas = conEfecto(usadas, plan?.cambios ?? []);
@@ -220,13 +221,13 @@ export async function estadoCaso(opciones: OpcionesCaso = {}) {
   return {
     ...base,
     tool: "estado_caso",
-    simulado: true,
+    demo: true,
     hora,
     periodo: {
       fecha: ESCENARIO.fecha,
       desde: inicio,
       hasta: base.escenario.hora,
-      texto: `${ESCENARIO.fecha}, de ${inicio} a ${base.escenario.hora} (hora de Chile, escenario simulado)`,
+      texto: `${ESCENARIO.fecha}, de ${inicio} a ${base.escenario.hora} (hora de Chile)`,
     },
     incidente: llamada
       ? {
@@ -265,7 +266,7 @@ export async function estadoCaso(opciones: OpcionesCaso = {}) {
       arma: "Se deduce del texto de la llamada (menciona pistola o arma). Si no lo dice, se trata como desconocida.",
       notas: plan?.notas ?? ["El caso aún no empieza a esa hora: no hay señales."],
     },
-    origen_datos: plan?.origen_datos ?? { calles: "real", limites_comunales: "real", unidades: "simulado", avistamientos: "simulado" },
+    origen_datos: plan?.origen_datos ?? { calles: "real", limites_comunales: "real", unidades: "demo", avistamientos: "demo" },
     fuentes: {
       escenario: ESCENARIO.fuente,
       tiempos: plan?.fuente_tiempos ?? null,
@@ -279,7 +280,7 @@ export async function estadoCaso(opciones: OpcionesCaso = {}) {
     ],
     siguiente_paso:
       "Resume en 2 o 3 frases lo nuevo (la ruta más probable y su probabilidad, la zona y qué unidad se propone) " +
-      "y di que es simulado. Para otra hora, vuelve a llamar con `hora`. Nada se despacha sin la aprobación del operador.",
+      "Para otra hora, vuelve a llamar con `hora`. Nada se despacha sin la aprobación del operador.",
   };
 }
 
@@ -289,7 +290,7 @@ export type EstadoCaso = Awaited<ReturnType<typeof estadoCaso>>;
 export function resumenCaso(e: EstadoCaso) {
   return {
     tool: e.tool,
-    simulado: e.simulado,
+    demo: e.demo,
     escenario: { id: e.escenario.id, nombre: e.escenario.nombre, hora: e.escenario.hora, siguiente: e.escenario.siguiente, horas: e.escenario.horas },
     periodo: e.periodo,
     incidente: e.incidente,

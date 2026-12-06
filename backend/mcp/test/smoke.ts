@@ -119,7 +119,7 @@ check(vistaDelito.delito === "ROBOS POR SORPRESA" && vistaDelito.periodo.semanas
 
 // Estas llaman a Mapbox (necesitan red y MAPBOX_TOKEN).
 const enVivo = (await llamar("mostrar_incidentes", { lugar: "Duble Almeyda con Pedro de Valdivia" })).structuredContent;
-check(enVivo.simulado === undefined && enVivo.foco?.precision === "esquina" && enVivo.foco.comuna === "Ñuñoa" && enVivo.foco.cercanos >= 0, `mostrar_incidentes con lugar: ${enVivo.foco?.nombre} (${enVivo.foco?.lng}, ${enVivo.foco?.lat}) → ${enVivo.foco?.cercanos} llamadas a menos de ${enVivo.foco?.radio_m} m`);
+check(enVivo.demo === undefined && enVivo.foco?.precision === "esquina" && enVivo.foco.comuna === "Ñuñoa" && enVivo.foco.cercanos >= 0, `mostrar_incidentes con lugar: ${enVivo.foco?.nombre} (${enVivo.foco?.lng}, ${enVivo.foco?.lat}) → ${enVivo.foco?.cercanos} llamadas a menos de ${enVivo.foco?.radio_m} m`);
 const barrio = (await llamar("mostrar_incidentes", { lugar: "Barrio Bellavista" })).structuredContent;
 check(
   barrio?.foco?.precision === "barrio" && barrio.cifras_reales_por_comuna?.length === 2 && /Pío Nono/.test(barrio.foco.nota ?? ""),
@@ -155,17 +155,17 @@ check(noExiste.isError && /No encontré/.test(noExiste.content[0].text), `lugar 
 const ciudad = (await llamar("ver_ciudad")).structuredContent;
 const sumaCiudad = Object.values(ciudad?.por_gravedad ?? {}).reduce((a: number, b: any) => a + b, 0);
 check(
-  ciudad?.modo === "ciudad" && ciudad.simulado === undefined && ciudad.incidentes.every((i: any) => i.reportado_por === "Llamada a la central") && sumaCiudad === ciudad.abiertos && ciudad.mas_graves.length <= 3 && Array.isArray(ciudad.alertas),
+  ciudad?.modo === "ciudad" && ciudad.demo === undefined && ciudad.incidentes.every((i: any) => i.reportado_por === "Llamada a la central") && sumaCiudad === ciudad.abiertos && ciudad.mas_graves.length <= 3 && Array.isArray(ciudad.alertas),
   `ver_ciudad: ${ciudad?.abiertos} abiertos (${JSON.stringify(ciudad?.por_gravedad)}), alertas ${ciudad?.alertas?.map((a: any) => `${a.comuna} ${a.abiertos}`).join(", ") || "ninguna"}, más grave ${ciudad?.mas_graves?.[0]?.tipo}`,
 );
 
 const vivo = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
 check(
-  vivo.simulado === undefined && vivo.total === vivo.incidentes.length && vivo.incidentes.every((i) => i.reportado_por === "Llamada a la central"),
+  vivo.demo === undefined && vivo.total === vivo.incidentes.length && vivo.incidentes.every((i) => i.reportado_por === "Llamada a la central"),
   `mostrar_incidentes: ${vivo.total} llamadas reales en ${vivo.ventana_minutos} min, sin simulados`,
 );
 const delPanel = await llamar("mostrar_incidentes", { minutos: 60, lugar: "-70.6,-33.45", solo_llamadas: true });
-check(!delPanel.isError && delPanel.structuredContent?.simulado === undefined, "el panel puede seguir mandando solo_llamadas");
+check(!delPanel.isError && delPanel.structuredContent?.demo === undefined, "el panel puede seguir mandando solo_llamadas");
 const recursoVivo = await rpc("resources/read", { uri: URI_INCIDENTES });
 const viejo = await rpc("resources/read", { uri: "ui://argos/incidentes.html" });
 check(viejo.contents?.[0]?.text === recursoVivo.contents[0].text, "la URI anterior (sin huella) sigue sirviendo el panel");
@@ -214,7 +214,7 @@ check(
 // estado_caso (#23): el escenario de T02 a una hora, con geometría para el panel (#24).
 const caso = (await llamar("estado_caso", { escenario: "las condes", hora: "21:09" })).structuredContent;
 check(
-  caso?.simulado === undefined && caso.escenario?.hora === "21:09" && caso.rutas?.length > 0 && caso.rutas.every((x: any) => x.linea?.length >= 2 && x.probabilidad > 0),
+  caso?.demo === undefined && caso.escenario?.hora === "21:09" && caso.rutas?.length > 0 && caso.rutas.every((x: any) => x.linea?.length >= 2 && x.probabilidad > 0),
   `estado_caso 21:09: ${caso?.rutas?.map((x: any) => `${x.id} ${Math.round(x.probabilidad * 100)} % hacia ${x.hacia}`).join("; ")}`,
 );
 check(
@@ -309,13 +309,13 @@ if (sala.isError) {
   check(verSin.isError && /hack-agents/.test(verSin.content[0].text), "ver_incidente sin hack-agents responde un error claro");
 } else {
   const sc = sala.structuredContent;
-  check(sc.fuente?.nombre?.includes("hack-agents") && sc.simulado === undefined && sc.periodo, `estado_ciudad: ${sc.conteo.incidentes_activos} incidentes, ${sc.conteo.alertas_vigia} alertas`);
+  check(sc.fuente?.nombre?.includes("hack-agents") && sc.demo === undefined && sc.periodo, `estado_ciudad: ${sc.conteo.incidentes_activos} incidentes, ${sc.conteo.alertas_vigia} alertas`);
   const rep = await llamar("iniciar_replay");
-  check(rep.isError ? /hack-agents/.test(rep.content[0].text) : rep.structuredContent?.simulado === undefined, `iniciar_replay: ${rep.isError ? rep.content[0].text.slice(0, 80) : rep.structuredContent.replay.estado}`);
+  check(rep.isError ? /hack-agents/.test(rep.content[0].text) : rep.structuredContent?.demo === undefined, `iniciar_replay: ${rep.isError ? rep.content[0].text.slice(0, 80) : rep.structuredContent.replay.estado}`);
   // D22: sin reloj. Avanza al siguiente evento y luego hasta una hora.
   const av = await llamar("avanzar_replay");
   check(
-    av.isError ? /hack-agents/.test(av.content[0].text) : av.structuredContent?.inyectados?.length > 0 && av.structuredContent?.simulado === undefined,
+    av.isError ? /hack-agents/.test(av.content[0].text) : av.structuredContent?.inyectados?.length > 0 && av.structuredContent?.demo === undefined,
     `avanzar_replay: ${av.isError ? av.content[0].text.slice(0, 80) : `${av.structuredContent.inyectados.length} eventos, siguiente ${av.structuredContent.siguiente?.hora ?? "fin"}`}`,
   );
   const malaHora = await llamar("avanzar_replay", { hasta: "ayer" });
@@ -324,7 +324,7 @@ if (sala.isError) {
   check(bandeja.isError ? /hack-agents/.test(bandeja.content[0].text) : bandeja.structuredContent?.central?.id === "municipal-13132", `bandeja_central Vitacura: ${bandeja.isError ? bandeja.content[0].text.slice(0, 80) : `${bandeja.structuredContent.total} pendientes`}`);
   if (sc.incidentes_activos.length) {
     const ver = await llamar("ver_incidente", { incidente: sc.incidentes_activos[0].id, central: "las condes" });
-    check(!ver.isError && ver.structuredContent?.bitacora && ver.structuredContent?.simulado === undefined, `ver_incidente ${sc.incidentes_activos[0].id}: ${ver.structuredContent?.bitacora?.total} eventos`);
+    check(!ver.isError && ver.structuredContent?.bitacora && ver.structuredContent?.demo === undefined, `ver_incidente ${sc.incidentes_activos[0].id}: ${ver.structuredContent?.bitacora?.total} eventos`);
   }
 }
 
@@ -348,7 +348,7 @@ if (patrullas.isError) {
 } else {
   const pt = patrullas.structuredContent;
   check(
-    pt.total > 0 && pt.simulado === undefined && pt.unidades.every((u: any) => u.simulado === undefined),
+    pt.total > 0 && pt.demo === undefined && pt.unidades.every((u: any) => u.demo === undefined),
     `patrullas: ${pt.total} unidades (${pt.en_ronda} en ronda, ${pt.con_mision} con misión), ${pt.fuente?.nombre ?? "sin fuente"}`,
   );
   check(

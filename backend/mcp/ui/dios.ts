@@ -49,7 +49,7 @@ interface IncidentePublico {
   lon: number | null;
 }
 interface Respuesta {
-  dios: { generado_en: string; simulado: boolean; crimenes: CrimenDios[] };
+  dios: { generado_en: string; demo: boolean; crimenes: CrimenDios[] };
   mundo: { generado_en: string; fuente: string; moviles: Movil[]; incidentes: IncidentePublico[] } | null;
   aviso?: string;
 }

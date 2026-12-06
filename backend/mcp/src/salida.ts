@@ -1,9 +1,9 @@
-// Lo que sale de las tools no dice "simulado" (pedido del equipo para la demo): se quitan los
-// campos que lo marcan (`simulado`, `simulada`, `simulados`, `t_simulada`) y la palabra de los
-// textos, incluidos los que vienen del escenario y de hack-agents. El panel y el modelo leen lo
-// mismo.
+// Lo que sale de las tools no dice que algo es de la demo (pedido del equipo): se quitan los
+// campos que lo marcan (`demo`, `demos`, `t_replay` y los nombres viejos de hack-agents) y la
+// palabra de los textos, incluidos los que vienen del escenario y de hack-agents. El panel y el
+// modelo leen lo mismo.
 
-const CLAVES = new Set(["simulado", "simulada", "simulados", "simuladas", "t_simulada"]);
+const CLAVES = new Set(["demo", "demos", "t_replay", "simulado", "simulada", "simulados", "simuladas", "t_simulada"]);
 const PALABRA = /simulad[oa]s?/i;
 
 /** Saca la palabra de un texto sin dejarlo cojo. */
@@ -39,17 +39,17 @@ export function limpiarTexto(t: string): string {
   return s;
 }
 
-/** Copia del valor sin las marcas de simulado (campos y textos). */
-export function sinSimulado<T>(v: T): T {
+/** Copia del valor sin las marcas de la demo (campos y textos). */
+export function limpiarSalida<T>(v: T): T {
   if (typeof v === "string") return limpiarTexto(v) as T;
-  if (Array.isArray(v)) return v.map((x) => sinSimulado(x)) as T;
+  if (Array.isArray(v)) return v.map((x) => limpiarSalida(x)) as T;
   if (v && typeof v === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
       if (CLAVES.has(k)) continue;
       // origen_datos: { unidades: "simulado" } → se omite ese origen.
-      if (typeof x === "string" && /^simulad[oa]s?$/i.test(x.trim())) continue;
-      out[k] = sinSimulado(x);
+      if (typeof x === "string" && /^(simulad[oa]s?|demo)$/i.test(x.trim())) continue;
+      out[k] = limpiarSalida(x);
     }
     return out as T;
   }

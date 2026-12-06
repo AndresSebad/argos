@@ -114,7 +114,7 @@ hack-agents y hack-mcp. Los tiempos y trazados salen de Mapbox (Directions y Mat
 cliente de rutas, con cada respuesta grabada como fixture. En replay siempre se leen las
 fixtures. Para grabar lo que pide el escenario (con red): `bun run rutas:grabar`.
 
-Para dejar la demo como al principio, `bun run casos:borrar-simulados` borra los casos cerrados simulados de `hechos_cerrados` (local: D1 de hack-agents y de hack-mcp; `--remote` o `--preview` para las desplegadas). Los reales no se tocan.
+Para dejar la demo como al principio, `bun run casos:borrar-demo` borra los casos cerrados de la demo de `hechos_cerrados` (local: D1 de hack-agents y de hack-mcp; `--remote` o `--preview` para las desplegadas). Los reales no se tocan.
 
 **Sin reloj (D22).** El replay no tiene velocidad ni schedule: el caso avanza solo cuando
 alguien llama a `avanzar(hasta?)` (la tool `avanzar_replay` del MCP o un botón del panel). Sin
