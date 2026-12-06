@@ -50,11 +50,11 @@ check(favicon.ok && favicon.headers.get("content-type") === "image/x-icon", `fav
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 29, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 30, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 // Las únicas que cambian algo: la alerta simulada, la decisión del operador, el replay de demo,
-// la llamada al denunciante y las dos tools que mueven el mundo vivo.
-const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay", "llamar_denunciante", "mover_patrulla", "reiniciar_mundo", "cerrar_caso"]);
+// la llamada al denunciante y las tres tools que mueven el mundo vivo.
+const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay", "llamar_denunciante", "mover_patrulla", "asignar_patrulla", "reiniciar_mundo", "cerrar_caso"]);
 check(
   tools.every((t: any) => t.title && t.annotations?.readOnlyHint === !ESCRITURA.has(t.name)),
   `todas con title; solo ${[...ESCRITURA].join(", ")} no son de solo lectura`,
@@ -329,6 +329,10 @@ const sinConfirmarMover = await llamar("mover_patrulla", {
   unidad: "lc-r1",
 });
 check(sinConfirmarMover.isError && /confirmación explícita/.test(sinConfirmarMover.content[0].text), "mover_patrulla sin confirmación no mueve nada");
+const sinConfirmarAsignar = await llamar("asignar_patrulla", { confirmado_por_operador: false, incidente: "LLA-x" });
+check(sinConfirmarAsignar.isError && /confirmación explícita/.test(sinConfirmarAsignar.content[0].text), "asignar_patrulla sin confirmación no asigna nada");
+const asignarInexistente = await llamar("asignar_patrulla", { confirmado_por_operador: true, incidente: "no-existe" });
+check(asignarInexistente.isError && /últimas 24 h/.test(asignarInexistente.content[0].text), "asignar_patrulla con un incidente que no existe lo dice");
 const sinConfirmarReiniciar = await llamar("reiniciar_mundo", { confirmado_por_operador: false });
 check(sinConfirmarReiniciar.isError && /confirmación explícita/.test(sinConfirmarReiniciar.content[0].text), "reiniciar_mundo sin confirmación no reinicia nada");
 
@@ -340,6 +344,11 @@ if (patrullas.isError) {
   check(
     pt.total > 0 && pt.simulado?.simulado === true && pt.unidades.every((u: any) => u.simulado),
     `patrullas: ${pt.total} unidades (${pt.en_ronda} en ronda, ${pt.con_mision} con misión), ${pt.fuente?.nombre ?? "sin fuente"}`,
+  );
+  check(
+    // Las del replay pueden ir con misión sin ruta (no son del mundo vivo); al revés, nunca.
+    pt.unidades.every((u: any) => u.mision === null || ((u.estado === "en_ruta" || u.estado === "ocupada") && Array.isArray(u.mision.ruta))),
+    "patrullas: mision (llamadas y ruta) solo en las con misión",
   );
   const conCentral = await llamar("patrullas", { central: "las condes" });
   check(

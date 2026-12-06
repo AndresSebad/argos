@@ -1,0 +1,35 @@
+/* Solo lo propio de la tarjeta de incidentes; lo común está en lib/tema.css. */
+
+/* Asignación automática de patrullas: caja negra junto a la de volver al norte. Encendida, el
+   mismo borde dorado que el interruptor de capas. */
+.asignar {
+  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; left: 37.5px; top: -42px;
+  display: grid; place-items: center; width: 34px; height: 34px;
+  background: #000; color: var(--tx2); border: 0.5px solid rgb(255 255 255 / 0.6);
+}
+.asignar[hidden] { display: none; }
+.asignar svg { width: 17px; height: 17px; }
+.asignar:hover, .asignar:focus-visible { color: #fff; background: #111418; }
+.asignar[aria-pressed="true"] { color: #fff; border: 1.5px solid var(--gold); }
+
+/* Patrullas: con misión, más tenues salvo la que va al incidente tocado. */
+.patrulla.mision { opacity: 0.75; }
+.patrulla.mision::after { content: "misión"; color: var(--red); font-weight: 400; }
+.patrulla.elegida { opacity: 1; outline: 1.5px solid var(--fuerza); outline-offset: 1px; }
+
+/* En el popup de una llamada: su patrulla o las que se le pueden mandar. */
+.marco .popup-extra { margin-top: 8px; padding-top: 7px; border-top: 0.5px solid rgb(255 255 255 / 0.25); }
+.marco .popup-extra .asignacion-titulo { color: #fff; font-weight: 500; margin-bottom: 4px; }
+.marco .popup-extra .asignada,
+.marco .popup-extra .asignar-opcion { display: flex; align-items: center; gap: 6px; }
+.marco .popup-extra .asignada::before,
+.marco .popup-extra .asignar-opcion::before { content: ""; width: 3px; align-self: stretch; background: var(--fuerza, transparent); }
+.marco .popup-extra .asignar-opcion {
+  all: unset; box-sizing: border-box; display: flex; gap: 6px; width: 100%; cursor: pointer;
+  padding: 4px 6px 4px 0; color: var(--tx2);
+}
+.marco .popup-extra .asignar-opcion::before { content: ""; width: 3px; align-self: stretch; background: var(--fuerza, transparent); }
+.marco .popup-extra .asignar-opcion:hover,
+.marco .popup-extra .asignar-opcion:focus-visible { color: #fff; background: rgb(255 255 255 / 0.08); }
+.marco .popup-extra .asignar-opcion:disabled { cursor: progress; opacity: 0.5; }
+.marco .popup-extra .asignacion-fallo { color: var(--red); margin-bottom: 4px; }

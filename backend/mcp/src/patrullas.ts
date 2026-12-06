@@ -5,6 +5,7 @@
 // No se importa de backend/agents: cada Worker compila solo (ver agentes_cliente.ts).
 
 import type { ClienteAgentes, CentralId, Unidad } from "./agentes_cliente";
+import { distanciaM } from "./geo";
 
 /** Centrales del mundo vivo: las municipalidades de D23 + Carabineros. */
 export const CENTRALES_MUNDO: readonly CentralId[] = [
@@ -34,8 +35,23 @@ export function conMision(estado: string): boolean {
   return estado === "en_ruta" || estado === "ocupada";
 }
 
+/** incidente del orquestador → llamadas que lo abrieron (del tablero de hack-agents). */
+export type LlamadasPorIncidente = ReadonlyMap<string, readonly string[]>;
+
+/** Lee el par incidente → llamadas. Si el tablero no responde, vacío: las misiones despachadas a una llamada siguen sirviendo. */
+export async function llamadasPorIncidente(agentes: ClienteAgentes): Promise<Map<string, string[]>> {
+  try {
+    const t = await agentes.tablero();
+    return new Map((t?.incidentes ?? []).map((i) => [i.id, [...(i.llamadas ?? [])]]));
+  } catch (error) {
+    console.error("patrullas: no se pudo leer el tablero", error);
+    return new Map();
+  }
+}
+
 /** Resumen de una unidad para el chat: sin datos personales, con su fuente. */
-export function resumenUnidad(u: Unidad, nombreCentral: (id: CentralId) => string) {
+export function resumenUnidad(u: Unidad, nombreCentral: (id: CentralId) => string, llamadas: LlamadasPorIncidente = new Map()) {
+  const m = u.mision;
   return {
     id: u.id,
     central: u.central,
@@ -47,17 +63,59 @@ export function resumenUnidad(u: Unidad, nombreCentral: (id: CentralId) => strin
     estado_texto: estadoTexto(u.estado),
     actualizada_en: u.actualizada_en,
     simulado: u.simulada,
+    /** Se puede asignar (móvil del mundo vivo). Las unidades del replay se ven pero no se mueven. */
+    asignable: u.mundo_vivo === true,
+    // Con misión: a qué llamadas va (ID de la llamada, como en ver_ciudad) y lo que le falta de ruta.
+    mision:
+      m && conMision(u.estado)
+        ? {
+            incidente_id: m.incidente_id,
+            llamadas: m.incidente_id ? [...(llamadas.get(m.incidente_id) ?? [m.incidente_id])] : [],
+            fase: m.fase,
+            destino: m.destino,
+            ruta: m.ruta,
+            llega_en: m.llega_en,
+          }
+        : null,
   };
 }
+
+export type ResumenUnidad = ReturnType<typeof resumenUnidad>;
 
 /** Unidades de las centrales dadas (o de todas las del mundo), con su resumen. */
 export async function unidadesDelMundo(
   agentes: ClienteAgentes,
   centrales: readonly CentralId[],
   nombreCentral: (id: CentralId) => string,
-): Promise<{ unidades: ReturnType<typeof resumenUnidad>[]; actualizado_en: string }> {
-  const listas = await Promise.all(centrales.map((c) => agentes.unidadesDe(c)));
-  const unidades = listas.flat().map((u) => resumenUnidad(u, nombreCentral));
+  llamadas?: LlamadasPorIncidente,
+): Promise<{ unidades: ResumenUnidad[]; actualizado_en: string }> {
+  const [listas, mapa] = await Promise.all([
+    Promise.all(centrales.map((c) => agentes.unidadesDe(c))),
+    llamadas ?? llamadasPorIncidente(agentes),
+  ]);
+  const unidades = listas.flat().map((u) => resumenUnidad(u, nombreCentral, mapa));
   const actualizado = unidades.map((u) => u.actualizada_en).sort().at(-1) ?? new Date().toISOString();
   return { unidades, actualizado_en: actualizado };
+}
+
+/** Unidades con misión en esa llamada (yendo o atendiendo). */
+export function asignadasA(unidades: readonly ResumenUnidad[], llamadaId: string): ResumenUnidad[] {
+  return unidades.filter((u) => u.mision?.llamadas.includes(llamadaId));
+}
+
+/**
+ * La patrulla asignable en ronda más cercana al punto, en línea recta (las calles pueden
+ * alargarla). Null si no hay ninguna.
+ */
+export function masCercana(
+  unidades: readonly ResumenUnidad[],
+  punto: { lat: number; lon: number },
+): { unidad: ResumenUnidad; distancia_m: number } | null {
+  let mejor: { unidad: ResumenUnidad; distancia_m: number } | null = null;
+  for (const u of unidades) {
+    if (!u.asignable || conMision(u.estado)) continue;
+    const d = distanciaM({ lat: u.lat, lng: u.lon }, { lat: punto.lat, lng: punto.lon });
+    if (!mejor || d < mejor.distancia_m) mejor = { unidad: u, distancia_m: Math.round(d) };
+  }
+  return mejor;
 }

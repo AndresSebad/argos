@@ -60,10 +60,14 @@ import {
 } from "./sosafe";
 import { hechoEnMapa, hechosDibujables, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
 import { ClienteAgentes, type CentralId } from "./agentes_cliente";
+import { distanciaM } from "./geo";
 import {
+  asignadasA,
   CENTRALES_MUNDO,
   conMision,
   estadoTexto,
+  llamadasPorIncidente,
+  masCercana,
   resumenUnidad,
   unidadesDelMundo,
 } from "./patrullas";
@@ -242,10 +246,12 @@ Detalle de los datos de Carabineros:
   Cada uno trae \`propuesta_args\`: pásalos tal cual a proponer_respuesta para armar el accionable.
 - "Llámame" → llamar_denunciante: Twilio llama a la persona, que dicta la denuncia; después
   llamadas_recientes.
-- Mundo vivo (patrullas, mover_patrulla, reiniciar_mundo): las patrullas de las municipalidades
-  de D23 y de Carabineros recorren su sector todo el tiempo. Di siempre que es simulado.
-  mover_patrulla y reiniciar_mundo solo con la aprobación explícita del operador en este chat;
-  la vista general no mueve nada. Nada de eso mete crímenes: eso solo lo hace la llamada.`;
+- Mundo vivo (patrullas, mover_patrulla, asignar_patrulla, reiniciar_mundo): las patrullas de las
+  municipalidades de D23 y de Carabineros recorren su sector todo el tiempo. Di siempre que es
+  simulado. "Manda una patrulla a ese incidente" → asignar_patrulla con el \`id\` del incidente (con
+  \`unidad\` si nombran una; sin ella, la más cercana en ronda). mover_patrulla, asignar_patrulla y
+  reiniciar_mundo solo con la aprobación explícita del operador en este chat (o su clic en el
+  panel); la vista general no mueve nada. Nada de eso mete crímenes: eso solo lo hace la llamada.`;
 
 const NOTA_LLAMADAS =
   'Los incidentes de `llamadas` (reportado_por "Llamada a la central") son DENUNCIAS REALES recibidas ' +
@@ -1681,7 +1687,8 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
   panel("Mapa semáforo de Carabineros", MAPA_URI, "Mapa de comunas coloreado por variación de casos", mapaHtml);
   panel("Patrullas del mundo vivo (simuladas)", PATRULLAS_URI, "Mapa con las patrullas en ronda, moviéndose", patrullasHtml);
 
-  registrarOrquestador(server, datos, new ClienteAgentes(env.AGENTS));
+  // asignar_patrulla busca la llamada en la misma ventana que el mapa (24 h).
+  registrarOrquestador(server, datos, new ClienteAgentes(env.AGENTS), () => llamadasEnMapa(Date.now() - VENTANA_LLAMADAS_MS));
 
   return server;
 }
@@ -1707,7 +1714,12 @@ const centralSchema = z
       'municipal por comuna ("Las Condes", "sc-vitacura", "municipal-13114"). Tildes opcionales.',
   );
 
-function registrarOrquestador(server: McpServer, datos: Datos, agentes: ClienteAgentes) {
+function registrarOrquestador(
+  server: McpServer,
+  datos: Datos,
+  agentes: ClienteAgentes,
+  llamadasRecientes: () => Promise<{ id: string; tipo: string; comuna: string; lat: number; lng: number }[]>,
+) {
   const resolverComuna = (t: string) => datos.resolverComuna(t);
   const ahora = () => new Date().toISOString();
 
@@ -2188,6 +2200,112 @@ function registrarOrquestador(server: McpServer, datos: Datos, agentes: ClienteA
         };
       },
     ),
+  );
+
+  // Asignar una patrulla a una llamada (a mano o la más cercana). La usa el panel de incidentes
+  // (botón de asignación automática y popup de cada llamada) y el agente cuando el operador lo pide.
+  server.registerTool(
+    "asignar_patrulla",
+    {
+      title: "Asignar una patrulla a un incidente",
+      description:
+        "Manda una patrulla del mundo vivo al lugar de un incidente que entró por llamada (el `id` " +
+        "que dan ver_ciudad y mostrar_incidentes). Con `unidad`, asigna esa (manual); sin ella, la " +
+        "patrulla en ronda más cercana en línea recta (automático), y si el incidente ya tiene una " +
+        "patrulla asignada no manda otra. La patrulla va por calles y la ruta se ve en el mapa de " +
+        "incidentes al tocar el incidente. Exige confirmado_por_operador = true y que el operador lo " +
+        "pidió explícitamente en este chat (o tocó asignar en el panel); sin eso no hace nada. No " +
+        "avisa a otras centrales ni cierra el incidente. Las patrullas son SIMULADAS; la llamada es real.",
+      inputSchema: {
+        confirmado_por_operador: z
+          .boolean()
+          .describe("true solo si el operador aprobó esta asignación explícitamente."),
+        incidente: z.string().min(1).describe("`id` del incidente (la llamada), como lo dan ver_ciudad o mostrar_incidentes."),
+        unidad: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Id de la patrulla ("lc-r1", "cb-r2"…), como lo da patrullas. Omitir para la más cercana en ronda.'),
+        operador: z.string().min(1).max(80).optional().describe("Id de la cuenta del operador (no su nombre)."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    seguro(async (args: { confirmado_por_operador: boolean; incidente: string; unidad?: string; operador?: string }) => {
+      exigirConfirmacion(args);
+      const id = args.incidente.trim();
+      const llamada = (await llamadasRecientes()).find((l) => l.id === id);
+      if (!llamada) {
+        throw new DatoNoEncontrado(
+          `No hay un incidente con id "${id}" entre las llamadas de las últimas 24 h. Usa el \`id\` que dan ver_ciudad o mostrar_incidentes.`,
+        );
+      }
+      const nombres = await nombresComunas(datos);
+      const llamadas = await llamadasPorIncidente(agentes);
+      const { unidades } = await unidadesDelMundo(agentes, CENTRALES_MUNDO, nombreCentralDe(nombres), llamadas);
+      const punto = { lat: llamada.lat, lon: llamada.lng };
+      const ya = asignadasA(unidades, id);
+      const base = {
+        incidente: { id, tipo: llamada.tipo, comuna: llamada.comuna, lat: llamada.lat, lon: llamada.lng },
+        simulado: declararSimulado(unidades.map((u) => ({ simulada: u.simulado }))),
+        fuente: FUENTE_AGENTES,
+        limites: LIMITES_AGENTES,
+      };
+
+      let elegida: (typeof unidades)[number];
+      let distancia_m: number;
+      if (args.unidad?.trim()) {
+        const buscada = args.unidad.trim().toLowerCase();
+        const u = unidades.find((x) => x.id.toLowerCase() === buscada);
+        if (!u) {
+          throw new DatoNoEncontrado(
+            `"${args.unidad}" no es una patrulla del mundo vivo. Se pueden asignar: ${unidades.filter((x) => x.asignable).map((x) => x.id).join(", ") || "(ninguna)"}.`,
+          );
+        }
+        if (!u.asignable) {
+          throw new DatoNoEncontrado(`${u.id} es una unidad del replay: se ve en el mapa pero no se puede mandar. Elige una patrulla del mundo vivo.`);
+        }
+        if (ya.some((x) => x.id === u.id)) {
+          return { ...base, accion: "ya_asignada", modo: "manual", unidades_asignadas: ya, nota: `${u.id} ya va a este incidente. No se mandó de nuevo.` };
+        }
+        elegida = u;
+        distancia_m = Math.round(distanciaM({ lat: u.lat, lng: u.lon }, { lat: llamada.lat, lng: llamada.lng }));
+      } else {
+        if (ya.length) {
+          return {
+            ...base,
+            accion: "ya_asignada",
+            modo: "automatico",
+            unidades_asignadas: ya,
+            nota: `El incidente ya tiene patrulla (${ya.map((x) => x.id).join(", ")}). No se mandó otra.`,
+          };
+        }
+        const cerca = masCercana(unidades, punto);
+        if (!cerca) throw new DatoNoEncontrado("No hay patrullas del mundo vivo en ronda para asignar: todas tienen misión.");
+        elegida = cerca.unidad;
+        distancia_m = cerca.distancia_m;
+      }
+
+      // Si la llamada ya abrió un incidente en el orquestador, la misión queda en ese incidente.
+      const incidenteOrquestador = [...llamadas].find(([, ls]) => ls.includes(id))?.[0];
+      const actualizada = await agentes.despacharMovil(elegida.central, elegida.id, {
+        ...punto,
+        operador: args.operador?.trim() || OPERADOR_CHAT,
+        incidente_id: incidenteOrquestador ?? id,
+      });
+      const unidad = resumenUnidad(actualizada, nombreCentralDe(nombres), llamadas);
+      if (unidad.mision && !unidad.mision.llamadas.includes(id)) unidad.mision.llamadas.push(id);
+      return {
+        ...base,
+        accion: "asignada",
+        modo: args.unidad?.trim() ? "manual" : "automatico",
+        unidad,
+        distancia_m,
+        nota:
+          `${unidad.id} (${unidad.central_nombre}) va al ${llamada.tipo.toLowerCase()} en ${llamada.comuna || "el punto de la llamada"}, ` +
+          `a ${(distancia_m / 1000).toFixed(1).replace(".", ",")} km en línea recta` +
+          (unidad.mision ? `; llega cerca de las ${new Date(unidad.mision.llega_en).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Santiago" })}.` : "."),
+      };
+    }),
   );
 
   server.registerTool(

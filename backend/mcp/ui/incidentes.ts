@@ -6,6 +6,9 @@
 // Se actualiza sola cada pocos segundos llamando a la misma tool. Las dos usan el marco común
 // (lib/marco.ts): hora arriba, pie con el título y la lista; un clic en una fila le pregunta al
 // agente (sendMessage).
+// Encima, las patrullas del mundo vivo (simuladas, incidentes-patrullas.ts): se asignan a mano desde
+// el popup de cada llamada o solas con el botón del rayo, junto al de volver al norte; al tocar un
+// incidente se dibuja la ruta de su patrulla.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import { ESTILO_MAPBOX, FUENTE_MAPA, capaEdificios, configBase } from "./lib/estilo";
@@ -31,6 +34,8 @@ import {
   token,
 } from "./lib/tarjeta";
 import { armarMarco, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
+import { ICONOS } from "./lib/iconos";
+import { PatrullasEnMapa } from "./incidentes-patrullas";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -98,6 +103,24 @@ const lista = document.createElement("ol");
 lista.className = "pie-lista";
 lista.setAttribute("aria-label", "Incidentes");
 marco.cuerpo.append(lista);
+
+// Asignación automática de patrullas: junto al botón de volver al norte.
+const botonAuto = document.createElement("button");
+botonAuto.type = "button";
+botonAuto.id = "asignar";
+botonAuto.className = "asignar";
+botonAuto.innerHTML = ICONOS.rayo;
+marco.pie.querySelector("#norte")!.after(botonAuto);
+const patrullas = new PatrullasEnMapa(app, {
+  boton: botonAuto,
+  margenes: () => ({ top: marco.arriba.offsetTop + marco.arriba.offsetHeight + 24, bottom: marco.pie.offsetHeight + 30 }),
+});
+let ultimo: Resultado | undefined;
+/** Todo lo que va al mapa como incidente: llamadas, prensa y SoSafe. */
+const enMapa = (r: Resultado) => [...r.incidentes, ...(r.hechos_en_mapa ?? []), ...(r.sosafe_en_mapa ?? [])];
+/** Automático: solo las llamadas de la ventana de la tarjeta (no las de hace un día). */
+const revisarAuto = () => ultimo && void patrullas.revisarAuto(ultimo.incidentes, Date.parse(ultimo.generado_en) - minutos * 60_000);
+patrullas.alCambiarAuto = revisarAuto;
 
 const sinTildes = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -177,12 +200,13 @@ function crearMapa() {
   }
   if (import.meta.env.DEV) (window as unknown as { mapa?: mapboxgl.Map }).mapa = mapa; // para depurar en la vitrina
   conectarNorte(mapa);
-  marcadores = new Marcadores(mapa);
+  marcadores = new Marcadores(mapa, { alTocar: (i, extra, popup) => patrullas.tocar(i, extra, popup) });
   mapa.on("error", (ev) => console.error("mapbox:", ev.error?.message ?? ev));
   mapa.on("style.load", () => {
     estiloListo = true;
     dibujarFoco();
     dibujarAlertas();
+    if (mapa) patrullas.conectar(mapa);
   });
 }
 
@@ -326,8 +350,10 @@ function render(r: Resultado) {
     listaCiudad(r);
   }
   if (!mapa) crearMapa();
-  marcadores?.sincronizar([...r.incidentes, ...(r.hechos_en_mapa ?? []), ...(r.sosafe_en_mapa ?? [])]);
+  marcadores?.sincronizar(enMapa(r));
   if (!foco) dibujarAlertas();
+  ultimo = r;
+  revisarAuto();
 }
 
 // ---------- en vivo ----------
@@ -361,6 +387,7 @@ app.addEventListener("toolresult", (resultado) => {
     avisar("No se pudo dibujar el mapa.");
   }
   temporizador ??= setInterval(() => void actualizar(), CADA_MS);
+  patrullas.empezar();
 });
 app.addEventListener("hostcontextchanged", aplicarFuentes);
 
