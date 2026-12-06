@@ -92,8 +92,9 @@ describe("escenarios empaquetados", () => {
         for (const p of e.pasos) {
           if (p.tipo === "senal") {
             if (p.senal.comuna) expect(COMUNAS_ETAPA).toContain(p.senal.comuna);
-            // De treg solo X (D31). Fiscalía y Transporte no son treg.
-            expect(["x", "fiscalia", "transporte", "llamada"]).toContain(p.senal.fuente);
+            // De treg solo X (D31). Fiscalía y Transporte no son treg. Terreno: un móvil ve el
+            // auto (simulado, como el del mundo vivo).
+            expect(["x", "fiscalia", "transporte", "llamada", "terreno"]).toContain(p.senal.fuente);
           }
           if (p.tipo === "llamada" || p.tipo === "decision") {
             const comuna = comunaDeCentral(p.central);
