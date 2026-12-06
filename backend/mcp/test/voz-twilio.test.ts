@@ -1,6 +1,14 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { armaDe, detallesDe, firmaTwilio, manejarTwilio, separarComuna, type TwilioEnv } from "../src/voz-twilio";
+import {
+  armaDe,
+  detallesDe,
+  firmaTwilio,
+  llamarDenunciante,
+  manejarTwilio,
+  separarComuna,
+  type TwilioEnv,
+} from "../src/voz-twilio";
 import type { Almacen, DepsVoz } from "../src/voz";
 import type { CrimenLlamada } from "../src/voz-contrato";
 
@@ -168,5 +176,59 @@ describe("lo que se entiende de la llamada", () => {
       huida: "hacia vitacura",
     });
     assert.deepEqual(detallesDe("a pie"), { vehiculo: null, huida: null });
+  });
+});
+
+describe("llamada saliente (llamar_denunciante)", () => {
+  const envSaliente = { ...env, TWILIO_ACCOUNT_SID: "AC123", VOZ_NUMEROS: "+56 9 1111 2222, +56 9 3333 4444" } satisfies TwilioEnv;
+
+  function falsoTwilio() {
+    const pedidos: { url: string; init?: RequestInit }[] = [];
+    const f = (async (url: string | URL | Request, init?: RequestInit) => {
+      pedidos.push({ url: String(url), init });
+      if (String(url).includes("IncomingPhoneNumbers")) {
+        return Response.json({ incoming_phone_numbers: [{ phone_number: "+15550001111" }] });
+      }
+      return Response.json({ sid: "CAsaliente", status: "queued" }, { status: 201 });
+    }) as typeof fetch;
+    return { f, pedidos };
+  }
+
+  test("llama al primero de la lista desde el número de la cuenta y vuelve a /voz/entrante", async () => {
+    const { f, pedidos } = falsoTwilio();
+    const r = await llamarDenunciante(envSaliente, "https://hack-mcp.test/", undefined, f);
+    assert.equal(r.llamada_sid, "CAsaliente");
+    assert.equal(r.desde, "+15550001111");
+    assert.equal(r.a, "+569 …2222");
+    const llamada = pedidos.at(-1)!;
+    assert.equal(llamada.url, "https://api.twilio.com/2010-04-01/Accounts/AC123/Calls.json");
+    const cuerpo = new URLSearchParams(String(llamada.init!.body));
+    assert.equal(cuerpo.get("To"), "+56911112222");
+    assert.equal(cuerpo.get("From"), "+15550001111");
+    assert.equal(cuerpo.get("Url"), "https://hack-mcp.test/voz/entrante");
+    assert.equal(new Headers(llamada.init!.headers).get("authorization"), `Basic ${btoa(`AC123:${TOKEN}`)}`);
+  });
+
+  test("con TWILIO_NUMERO no consulta la cuenta, y llama a otro número de la lista", async () => {
+    const { f, pedidos } = falsoTwilio();
+    await llamarDenunciante({ ...envSaliente, TWILIO_NUMERO: "+15559998888" }, "https://x.test", "+56933334444", f);
+    assert.equal(pedidos.length, 1);
+    assert.equal(new URLSearchParams(String(pedidos[0].init!.body)).get("To"), "+56933334444");
+  });
+
+  test("no llama a números fuera de la lista ni sin configurar", async () => {
+    const { f, pedidos } = falsoTwilio();
+    await assert.rejects(llamarDenunciante(envSaliente, "https://x.test", "+56900000000", f), /lista blanca/);
+    await assert.rejects(llamarDenunciante({ ...env }, "https://x.test", undefined, f), /no está configurada/);
+    assert.equal(pedidos.length, 0);
+  });
+
+  test("al contestar, la lista blanca se revisa con el número llamado (To)", async () => {
+    const saliente = { Direction: "outbound-api", From: "+15550001111", To: NUESTRO };
+    const xml = await (await manejarTwilio(await twilio("/voz/entrante", saliente), env, deps())).text();
+    assert.match(xml, /<Gather/);
+    const ajeno = { Direction: "outbound-api", From: NUESTRO, To: "+56900000000" };
+    const xml2 = await (await manejarTwilio(await twilio("/voz/entrante", ajeno), env, deps())).text();
+    assert.match(xml2, /no está autorizado/);
   });
 });

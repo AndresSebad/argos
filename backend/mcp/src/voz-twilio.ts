@@ -7,6 +7,10 @@
 //   POST /voz/twilio/comuna     Solo si la esquina es ambigua: la comuna.
 //   POST /voz/twilio/detalles   Huida, vehículo y arma. Actualiza el crimen y corta.
 //
+// También sirve para llamadas salientes: la tool MCP llamar_denunciante (llamarDenunciante) le pide a
+// Twilio que llame a un número de la lista blanca y Twilio sigue el mismo flujo desde /voz/entrante.
+// En trial así no hay llamada internacional: Twilio llama a un número verificado del mismo país.
+//
 // Funciona en cuentas trial: no usa <ConversationRelay>, <Stream> ni <Record>, que ahí están bloqueados.
 // Toda petición debe venir firmada por Twilio (X-Twilio-Signature con TWILIO_AUTH_TOKEN). Sin
 // TWILIO_AUTH_TOKEN ni VOZ_NUMEROS, la línea dice que no está configurada y corta: por defecto no entra nada.
@@ -14,7 +18,7 @@
 // Privacidad (Ley 21.719): el número que llama solo se compara con la lista blanca. El id de la
 // llamada es el CallSid de Twilio. No se graba audio; el texto pasa por sinDatosPersonales.
 
-import { normalizar } from "./datos";
+import { DatoNoEncontrado, normalizar } from "./datos";
 import comunasGeo from "../ui/geo/comunas.json";
 import {
   almacenD1,
@@ -31,6 +35,12 @@ import type { CrimenLlamada, EntradaLlamada } from "./voz-contrato";
 export interface TwilioEnv extends VozEnv {
   /** Auth Token de la cuenta de Twilio, para validar X-Twilio-Signature. Solo como secret. */
   TWILIO_AUTH_TOKEN?: string;
+  /** Account SID (AC...), para llamar con la API de Calls. Secret. */
+  TWILIO_ACCOUNT_SID?: string;
+  /** Número de Twilio desde el que se llama (+1...). Si falta, se usa el primero de la cuenta. */
+  TWILIO_NUMERO?: string;
+  /** URL pública del worker que Twilio puede alcanzar. Si falta, el origen de la petición MCP. */
+  VOZ_URL_PUBLICA?: string;
 }
 
 export const FUENTE_TWILIO = "Llamada a la central (Twilio)" as const;
@@ -258,8 +268,10 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
   if (!igualesSeguro(firma, await firmaTwilio(token, request.url, params))) {
     return new Response("Firma de Twilio inválida", { status: 403 });
   }
-  // La lista blanca se revisa en cada paso, no solo al inicio. El número no se guarda.
-  if (!permitidos.has(soloDigitos(params.From ?? ""))) {
+  // La lista blanca se revisa en cada paso, no solo al inicio. El número no se guarda. En una
+  // llamada saliente (llamar_denunciante) la persona es To; en una entrante, From.
+  const persona = params.Direction?.startsWith("outbound") ? params.To : params.From;
+  if (!permitidos.has(soloDigitos(persona ?? ""))) {
     return twiml(decir("Este número no está autorizado para registrar denuncias en la demo. Adiós.") + "<Hangup/>");
   }
   const callSid = params.CallSid;
@@ -335,4 +347,72 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
   }
 
   return new Response("Paso desconocido", { status: 404 });
+}
+
+// ---- Llamada saliente (tool llamar_denunciante) ----
+
+/** "+56 9 1111 2222" → "+569 …2222": para mostrar a quién se llamó sin repetir el número. */
+export function enmascarar(numero: string): string {
+  const d = soloDigitos(numero);
+  return `+${d.slice(0, Math.max(0, d.length - 8))} …${d.slice(-4)}`;
+}
+
+export interface LlamadaSaliente {
+  llamada_sid: string;
+  estado: string;
+  a: string;
+  desde: string;
+}
+
+/**
+ * Pide a Twilio que llame a un número de la lista blanca (VOZ_NUMEROS). Al contestar, Twilio pide
+ * /voz/entrante y sigue el mismo flujo que una llamada entrante. Sin `numero`, llama al primero.
+ */
+export async function llamarDenunciante(
+  env: TwilioEnv,
+  urlPublica: string,
+  numero?: string,
+  f: typeof fetch = fetch,
+): Promise<LlamadaSaliente> {
+  const sid = env.TWILIO_ACCOUNT_SID;
+  const token = env.TWILIO_AUTH_TOKEN;
+  const lista = (env.VOZ_NUMEROS ?? "").split(",").map((n) => n.trim()).filter((n) => soloDigitos(n).length >= 8);
+  if (!sid || !token || !lista.length) {
+    throw new DatoNoEncontrado(
+      "La llamada saliente no está configurada: faltan los secrets TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN o VOZ_NUMEROS.",
+    );
+  }
+  const destino = numero ? lista.find((n) => soloDigitos(n) === soloDigitos(numero)) : lista[0];
+  if (!destino) {
+    throw new DatoNoEncontrado("Ese número no está en la lista blanca de la demo (VOZ_NUMEROS): solo se llama a esos.");
+  }
+  const auth = `Basic ${btoa(`${sid}:${token}`)}`;
+  const api = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}`;
+
+  let desde = env.TWILIO_NUMERO;
+  if (!desde) {
+    const r = await f(`${api}/IncomingPhoneNumbers.json?PageSize=1`, { headers: { authorization: auth } });
+    if (!r.ok) throw new DatoNoEncontrado(`Twilio rechazó la consulta del número (${r.status}). Revisa TWILIO_ACCOUNT_SID y TWILIO_AUTH_TOKEN.`);
+    const cuerpo = (await r.json()) as { incoming_phone_numbers?: { phone_number: string }[] };
+    desde = cuerpo.incoming_phone_numbers?.[0]?.phone_number;
+    if (!desde) throw new DatoNoEncontrado("La cuenta de Twilio no tiene un número. Configura TWILIO_NUMERO.");
+  }
+
+  const r = await f(`${api}/Calls.json`, {
+    method: "POST",
+    headers: { authorization: auth, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      To: `+${soloDigitos(destino)}`,
+      From: desde,
+      Url: `${urlPublica.replace(/\/$/, "")}/voz/entrante`,
+      Method: "POST",
+    }).toString(),
+  });
+  const cuerpo = (await r.json().catch(() => ({}))) as { sid?: string; status?: string; message?: string; code?: number };
+  if (!r.ok || !cuerpo.sid) {
+    throw new DatoNoEncontrado(
+      `Twilio no pudo llamar (${r.status}${cuerpo.code ? `, código ${cuerpo.code}` : ""}): ${cuerpo.message ?? "sin detalle"}.`,
+    );
+  }
+  return { llamada_sid: cuerpo.sid, estado: cuerpo.status ?? "queued", a: enmascarar(destino), desde };
 }

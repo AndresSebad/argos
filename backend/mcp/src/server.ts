@@ -34,6 +34,7 @@ import { estadoReplay, HORAS_REPLAY } from "./replay";
 import { alertasPorComuna, contarPorGravedad, FUENTE_SIMULADA, incidentesSimulados, masGraves } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
 import { almacenD1, faltantes } from "./voz";
+import { llamarDenunciante, type TwilioEnv } from "./voz-twilio";
 
 export interface Env {
   DB: D1Database;
@@ -131,7 +132,9 @@ Detalle de Ley STOP (Carabineros):
   enviar_alerta sin que el operador lo haya aprobado en este chat. El escenario es simulado.
 - "¿Qué denuncias / llamadas entraron?" o "¿hay algo nuevo?" → llamadas_recientes. Trae los
   crímenes que entraron por teléfono (Twilio o el agente de voz), ya ubicados y con gravedad.
-  Cada uno trae \`propuesta_args\`: pásalos tal cual a proponer_respuesta para armar el accionable.`;
+  Cada uno trae \`propuesta_args\`: pásalos tal cual a proponer_respuesta para armar el accionable.
+- "Llámame" → llamar_denunciante: Twilio llama a la persona, que dicta la denuncia; después
+  llamadas_recientes.`;
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -384,7 +387,7 @@ async function ubicar(texto: string, env: Env): Promise<Lugar[]> {
   }
 }
 
-export function crearServidor(env: Env): McpServer {
+export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpServer {
   const datos = new Datos(env.DB);
   const server = new McpServer(
     { name: "leystop", title: "Seguridad por comuna (Ley STOP y hechos recientes)", version: "0.1.0" },
@@ -901,6 +904,37 @@ export function crearServidor(env: Env): McpServer {
             "con su propuesta_args y muestra la propuesta al operador. Si faltan datos, dilo."
           : "No entraron llamadas en ese período.",
         nota: "Crímenes simulados: la demo no recibe denuncias reales. El número que llamó no se guarda.",
+        simulado: true,
+      };
+    }),
+  );
+
+  server.registerTool(
+    "llamar_denunciante",
+    {
+      title: "Llamar a quien denuncia",
+      description:
+        "Hace que la central LLAME por teléfono (Twilio) a un número de la lista blanca de la demo. " +
+        "Al contestar, una voz pregunta qué pasó, dónde y cómo huyeron, y el crimen queda registrado: " +
+        "después usa llamadas_recientes para verlo. Úsala solo si la persona pide que la llamen " +
+        '("llámame"). Sin número llama al primero de la lista; a números fuera de la lista no llama.',
+      inputSchema: {
+        numero: z
+          .string()
+          .optional()
+          .describe("Número a llamar, solo si la persona lo dio. Debe estar en la lista blanca."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    seguro(async ({ numero }: { numero?: string }) => {
+      const url = env.VOZ_URL_PUBLICA ?? urlPublica;
+      if (!url) throw new DatoNoEncontrado("Falta la URL pública del worker (VOZ_URL_PUBLICA).");
+      const llamada = await llamarDenunciante(env, url, numero);
+      return {
+        ...llamada,
+        siguiente_paso:
+          "Dile a la persona que su teléfono va a sonar (en cuenta trial primero suena un aviso: " +
+          "que apriete una tecla). Cuando cuelgue, usa llamadas_recientes para ver el crimen.",
         simulado: true,
       };
     }),

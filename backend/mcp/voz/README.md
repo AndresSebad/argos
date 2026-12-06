@@ -36,6 +36,18 @@ Puesta en marcha:
    Manquehue en Las Condes», luego «se fueron en un sedán gris por Kennedy hacia el poniente».
 5. En Claude: «¿qué denuncias entraron?» → `llamadas_recientes` → `proponer_respuesta`.
 
+**Que Twilio te llame (sin llamada internacional):** la tool MCP `llamar_denunciante` le pide a la
+API de Calls que llame al primer número de `VOZ_NUMEROS` (o al que se indique, si está en la lista).
+Al contestar sigue el mismo flujo desde `/voz/entrante`. Necesita además:
+
+```bash
+bunx wrangler secret put TWILIO_ACCOUNT_SID   # AC..., de la consola de Twilio
+# Opcional: TWILIO_NUMERO (si no, usa el primer número de la cuenta) y
+# VOZ_URL_PUBLICA (si no, la URL por la que llega el MCP: hack-mcp.andres-seba-ai.workers.dev)
+```
+
+En Claude: «llámame» → contestas, aprietas una tecla después del aviso del trial y dictas la denuncia.
+
 Límites de la cuenta trial: solo llaman números verificados (hasta 5) y del mismo país, cada llamada
 parte con el aviso de cuenta trial y hay 75 minutos de voz.
 
