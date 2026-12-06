@@ -50,7 +50,7 @@ check(favicon.ok && favicon.headers.get("content-type") === "image/x-icon", `fav
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 28, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 29, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 // Las únicas que cambian algo: la alerta simulada, la decisión del operador, el replay de demo,
 // la llamada al denunciante y las dos tools que mueven el mundo vivo.
