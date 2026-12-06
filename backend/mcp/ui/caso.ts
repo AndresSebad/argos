@@ -7,6 +7,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import { ESTILO_MAPBOX, FUENTE_MAPA, configBase } from "./lib/estilo";
 import { $, aplicarFuentes, capital, chip, crearApp, linea, textoDeError, token } from "./lib/tarjeta";
+import { dibujarSalidas, prepararInterruptorSalidas } from "./lib/interruptor-salidas";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -157,6 +158,8 @@ function dibujarCapas() {
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-emissive-strength": 1, "line-color": ROJO, "line-width": 4 },
     });
+    // Salidas candidatas (#17): apagadas hasta que el operador use el interruptor.
+    dibujarSalidas(mapa);
   } else {
     (mapa.getSource("ruta-prevista") as mapboxgl.GeoJSONSource).setData(linea2(caso.ruta.prevista));
     (mapa.getSource("ruta-recorrida") as mapboxgl.GeoJSONSource).setData(linea2(caso.ruta.recorrida));
@@ -282,6 +285,7 @@ app.addEventListener("toolresult", (resultado) => {
 });
 app.addEventListener("hostcontextchanged", aplicarFuentes);
 
+prepararInterruptorSalidas();
 await prepararMapbox();
 await app.connect();
 aplicarFuentes(app.getHostContext());

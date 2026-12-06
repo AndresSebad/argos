@@ -36,6 +36,10 @@
       <div class="lienzo">
         <div id="mapa" class="mapa" role="img" aria-label="Mapa con las patrullas en ronda"></div>
         <ul id="leyenda" class="leyenda"></ul>
+        <!-- Capa de salidas (#17): apagada por defecto, ver lib/interruptor-salidas.ts. -->
+        <button id="interruptor-salidas" class="interruptor-capa" type="button" aria-pressed="false">
+          <span class="punto salida" aria-hidden="true"></span>Salidas
+        </button>
       </div>
       <ol id="lineas" class="lineas"></ol>
     </main>
