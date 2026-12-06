@@ -30,7 +30,8 @@ export function textoAvisoDecision(d: Decision, p: Propuesta): string {
   const unidad = p.unidad ?? "sin unidad";
   const lugar = p.destino.nombre ?? `${p.destino.lat.toFixed(4)}, ${p.destino.lon.toFixed(4)}`;
   if (d.resultado === "cambiada") {
-    return `${quien} cambió la propuesta (${unidad}, ${ROL_AVISO[p.rol]} en ${lugar}): ${d.cambio ?? "sin detalle"}.`;
+    const cambio = (d.cambio ?? "sin detalle").trim().replace(/\.+$/, "");
+    return `${quien} cambió la propuesta (${unidad}, ${ROL_AVISO[p.rol]} en ${lugar}): ${cambio}.`;
   }
   const eta = p.eta !== null ? `, llega en ${formatoTiempo(p.eta)}` : "";
   const margen = p.margen !== null ? ` (margen ${formatoTiempo(p.margen)})` : "";

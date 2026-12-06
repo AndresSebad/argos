@@ -170,6 +170,20 @@ export const datosDecisionSchema = z
     path: ["cambio"],
   });
 
+/** Una propuesta creada a más de esto de la hora real es de otro reloj (replay). */
+const RELOJ_REAL_MS = 60 * 60 * 1000;
+
+/**
+ * Hora de una decisión sin `t`. Real: la del clic. Simulada de replay (otro reloj, D22): la hora
+ * simulada de la propuesta. Simulada del mundo vivo (reloj real): la del clic, para que la
+ * bitácora diga cuándo decidió el operador.
+ */
+export function horaDecision(p: Pick<Propuesta, "simulada" | "creada_en"> | null, ahoraReal: string): string {
+  if (!p?.simulada) return ahoraReal;
+  const desfase = Math.abs(Date.parse(ahoraReal) - Date.parse(p.creada_en));
+  return Number.isFinite(desfase) && desfase <= RELOJ_REAL_MS ? ahoraReal : p.creada_en;
+}
+
 /** Prefijo del motivo de un rechazo: así quien solo lee `cambio` (hack-mcp) entiende que fue un rechazo. */
 export const PREFIJO_RECHAZO = "Rechazada por el operador: ";
 

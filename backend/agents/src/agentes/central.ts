@@ -44,6 +44,7 @@ import {
   buscarPendiente,
   describirCentral,
   pendientes,
+  horaDecision,
   prepararDecision,
   sumarIncidente,
 } from "../copiloto/central";
@@ -147,9 +148,10 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
   @callable({ description: "Confirmar o cambiar una propuesta de la bandeja" })
   async decidirPropuesta(id: string, decision: DatosDecision): Promise<Decision> {
     if (this.decidiendo.has(id)) throw new Error(`La propuesta ${id} ya se está decidiendo`);
-    // Una propuesta simulada sin `t` se decide en su hora simulada, no en la hora real.
+    // Una propuesta simulada de replay sin `t` se decide en su hora simulada; la del mundo vivo
+    // (reloj real), a la hora del clic (horaDecision).
     const propuesta = this.state.bandeja.find((x) => x.id === id);
-    const ahora = propuesta?.simulada ? propuesta.creada_en : new Date().toISOString();
+    const ahora = horaDecision(propuesta ?? null, new Date().toISOString());
     const r = prepararDecision(this.name, this.state, id, decision, ahora);
     if (!r.ok) throw new Error(r.error);
 

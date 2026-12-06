@@ -46,6 +46,8 @@ describe("avisosAlDecidir", () => {
     expect(cambio).toHaveLength(2);
     expect(cambio[0].texto).toContain("cambió la propuesta");
     expect(cambio[0].texto).toContain("Va lc-r2 a Kennedy con Vespucio");
+    const conPunto = avisosAlDecidir(general, decision({ resultado: "cambiada", cambio: "Va lc-r2." }), propuestaLC);
+    expect(conPunto[0].texto).toMatch(/Va lc-r2\.$/);
     const rechazo = decision({ resultado: "cambiada", rechazada: true, cambio: "Rechazada por el operador: ocupada" });
     expect(avisosAlDecidir(general, rechazo, propuestaLC)).toEqual([]);
   });

@@ -12,6 +12,7 @@ import {
   aplicarDecision,
   buscarPendiente,
   describirCentral,
+  horaDecision,
   LIMITE_HISTORIAL,
   pendientes,
   prepararDecision,
@@ -206,6 +207,14 @@ describe("decisiones", () => {
     // Confirmar y cambiar no llevan la marca.
     const c = prepararDecision(LC, estado, "pro_1", { resultado: "cambiada", operador: "op", cambio: "Va lc-02" }, AHORA);
     expect(c.ok && c.decision).not.toHaveProperty("rechazada");
+  });
+
+  it("hora de la decisión: real, mundo vivo (reloj real) y replay (otro reloj)", () => {
+    const real = "2026-12-06T10:12:00.000Z";
+    expect(horaDecision(null, real)).toBe(real);
+    expect(horaDecision({ simulada: false, creada_en: "2026-12-06T10:10:00.000Z" }, real)).toBe(real);
+    expect(horaDecision({ simulada: true, creada_en: "2026-12-06T10:10:34.000Z" }, real)).toBe(real);
+    expect(horaDecision({ simulada: true, creada_en: "2026-12-06T00:04:00.000Z" }, real)).toBe("2026-12-06T00:04:00.000Z");
   });
 
   it("aplicar: una propuesta cambiada no mueve la unidad", () => {
