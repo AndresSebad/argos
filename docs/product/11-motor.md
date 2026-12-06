@@ -57,6 +57,21 @@ Lo único que las dos fases comparten. Su trabajo:
 - **Frecuencia:** *por evento* — en segundos, cuando entra el incidente. No hay schedule.
 - **Lo que no hace:** no despacha solo. El operador confirma o cambia la propuesta.
 
+## La gravedad (mapeo de categorías)
+
+La Ley STOP no trae gravedad: solo 21 categorías de delito. Para el MVP, la gravedad la define el equipo, como mapeo de las 21 categorías a 4 niveles. Es provisional — no viene del dato ni de Lavín — y queda pendiente de D11.
+
+| Nivel | Peso | Categorías |
+|---|---|---|
+| **Crítico** | 10 | HOMICIDIOS Y FEMICIDIOS · VIOLACIONES Y DELITOS SEXUALES |
+| **Alto** | 6 | LESIONES GRAVES · LEY DE CONTROL DE ARMAS · AMENAZAS CON ARMAS · ROBOS CON VIOLENCIA E INTIMIDACIÓN · ROBOS POR SORPRESA · DELITOS EN CONTEXTO DE VIOLENCIA INTRAFAMILIAR |
+| **Medio** | 3 | HURTOS · LESIONES MENOS GRAVES · LESIONES LEVES · ROBOS DE VEHÍCULOS Y SUS ACCESORIOS · ROBOS EN LUGARES HABITADOS Y NO HABITADOS · OTROS ROBOS CON FUERZA EN LAS COSAS · RECEPTACIÓN · LEY DE DROGAS · AMENAZAS Y RIÑAS |
+| **Bajo** | 1 | DAÑOS · INCIVILIDADES · CONSUMO DE ALCOHOL Y DE DROGAS EN LA VÍA PÚBLICA · OTROS DESÓRDENES PÚBLICOS |
+
+Los pesos (10/6/3/1) son arbitrarios pero razonables: cada nivel es ~2x el anterior. Se pueden ajustar en backtesting.
+
+**Ejemplo (Las Condes, semanas 47–48):** 307 casos → 964 puntos de daño esperado. El reparto actual (por cantidad) pondría a la gente donde hay más hurtos; el plan ponderado por gravedad pondría más gente donde hay más violencia y armas. El ratio de daño esperado vs. ratio crudo (~3,4:1 vs. ~2,7:1 con Vitacura) muestra la diferencia.
+
 ## El ciclo de consultas
 
 | | Prevención | Durante |
@@ -82,5 +97,6 @@ El **después** del delito: investigación, fichas de personas, grafo de víncul
 ## Lo que falta definir
 
 - Intervalo de refresco de la prevención. **[POR DEFINIR]** D15.
-- Qué métrica define el daño esperado. **[POR DEFINIR]** D6, D11, D12.
+- Qué métrica define el daño esperado. **[POR DEFINIR]** D6, D12.
+- Gravedad: mapeo provisional ya definido arriba (ver "La gravedad"). Queda pendiente de D11.
 - Datos exactos que consume la fase Durante. **[POR DEFINIR]** D13.
