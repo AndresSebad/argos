@@ -927,40 +927,26 @@ export function crearServidor(env: Env): McpServer {
     }),
   );
 
-  registerAppResource(
-    server,
-    "Incidentes en vivo (simulados)",
-    INCIDENTES_URI,
-    { description: "Mapa 3D con incidentes simulados en vivo", mimeType: RESOURCE_MIME_TYPE },
-    async () => ({
+  // Cada panel se publica en su URI con huella y, además, en la URI anterior sin huella: un host
+  // que guardó la lista de tools vieja sigue pidiendo esa y no debe recibir "Resource not found".
+  const panel = (nombre: string, uri: string, descripcion: string, html: string) => {
+    const leer = async (u: URL) => ({
       contents: [
         {
-          uri: INCIDENTES_URI,
-          mimeType: RESOURCE_MIME_TYPE,
-          text: incidentesHtml.replace("__MAPBOX_TOKEN__", env.MAPBOX_TOKEN ?? ""),
-          _meta: { ui: { csp: MAPBOX_CSP } },
-        },
-      ],
-    }),
-  );
-
-  registerAppResource(
-    server,
-    "Mapa semáforo Ley STOP",
-    MAPA_URI,
-    { description: "Mapa de comunas coloreado por variación de casos", mimeType: RESOURCE_MIME_TYPE },
-    async () => ({
-      contents: [
-        {
-          uri: MAPA_URI,
+          uri: u.href,
           mimeType: RESOURCE_MIME_TYPE,
           // El token público de Mapbox (pk.*) se inyecta acá para no pasarlo por el modelo.
-          text: mapaHtml.replace("__MAPBOX_TOKEN__", env.MAPBOX_TOKEN ?? ""),
+          text: html.replace("__MAPBOX_TOKEN__", env.MAPBOX_TOKEN ?? ""),
           _meta: { ui: { csp: MAPBOX_CSP } },
         },
       ],
-    }),
-  );
+    });
+    registerAppResource(server, nombre, uri, { description: descripcion, mimeType: RESOURCE_MIME_TYPE }, leer);
+    const anterior = uri.replace(/-[0-9a-f]{8}\.html$/, ".html");
+    registerAppResource(server, `${nombre} (URI anterior)`, anterior, { description: `${descripcion}. Alias de ${uri}.`, mimeType: RESOURCE_MIME_TYPE }, leer);
+  };
+  panel("Incidentes en vivo (simulados)", INCIDENTES_URI, "Mapa 3D con incidentes simulados en vivo", incidentesHtml);
+  panel("Mapa semáforo Ley STOP", MAPA_URI, "Mapa de comunas coloreado por variación de casos", mapaHtml);
 
   return server;
 }
