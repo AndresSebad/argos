@@ -69,6 +69,16 @@ describe("ronda", () => {
     expect(distanciaALinea(m.ronda.geometria, coord(p1))).toBeLessThan(5);
   });
 
+  it("a las 21:05:30 cada unidad de la flota está sobre su ronda (a menos de 30 m)", () => {
+    const t = Date.parse("2026-12-06T21:05:30-03:00");
+    for (const s of FLOTA) {
+      const m = movil(s.unidad_id);
+      const p = posicionMovil(m, t);
+      expect(p.fase).toBe("ronda");
+      expect(distanciaALinea(m.ronda.geometria, coord(p)), s.unidad_id).toBeLessThan(30);
+    }
+  });
+
   it("es cíclica: una vuelta entera la deja en el mismo punto", () => {
     const m = movil("pr-r1");
     const vuelta = (m.ronda.largo_m / (m.velocidad_kmh / 3.6)) * 1000;
