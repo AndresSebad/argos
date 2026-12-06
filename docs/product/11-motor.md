@@ -106,7 +106,7 @@ La prevención es una consulta periódica que refresca la base; durante es una r
 Las dos fases se reproducen con datos guardados, en tiempo acelerado:
 
 - **Antes:** el motor recorre la base simulada y muestra el mapa de calor + el plan, y la comparación con el reparto actual.
-- **Durante:** el motor reproduce el incidente (Las Condes → Vitacura), la extracción, la propuesta y el traspaso.
+- **Durante:** el motor reproduce un incidente que cruza entre comunas, la extracción, la propuesta y el incidente compartido entre centrales.
 
 ## Lo que queda fuera
 
@@ -118,3 +118,4 @@ El **después** del delito: investigación, fichas de personas, grafo de víncul
 - Qué métrica define el daño esperado. **[POR DEFINIR]** D6, D12. Implementado como modelo configurable (ver "El plan de despliegue").
 - Gravedad: mapeo provisional ya definido arriba (ver "La gravedad"). Queda pendiente de D11.
 - Datos exactos que consume la fase Durante. **[POR DEFINIR]** D13.
+- El detalle de la fase Durante está en [12-orquestador.md](12-orquestador.md).
