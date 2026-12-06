@@ -35,6 +35,8 @@ content-type: application/json
   una celda satura: con radio grande solo se ven las últimas ~48 h.
 - `reportTypes` viene como objeto indexado por id y **en inglés**. El nombre en español sale del
   catálogo `GET /app-reports/report-types` (`nameLocalized.es`), que se refresca una vez al día.
+  Del catálogo se toman solo los `types`: las categorías comparten el espacio de ids (la 6 es
+  "MERCADO" y pisaría al tipo 6, "Actividad sospechosa").
 - `all-reports` trae todo; `home-filters` lista los demás filtros.
 
 ## Grilla

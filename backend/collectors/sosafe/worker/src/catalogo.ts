@@ -15,19 +15,18 @@ interface Localizado {
   types?: Localizado[];
 }
 
-/** Recorre categorías y tipos quedándose con el nombre en español de cada id. */
-function recorrer(nodo: unknown, mapa: Map<number, string>): void {
-  if (!nodo || typeof nodo !== "object") return;
-  if (Array.isArray(nodo)) {
-    for (const item of nodo) recorrer(item, mapa);
-    return;
+/**
+ * Se queda solo con los **tipos**, no con las categorías: comparten espacio de ids y una
+ * categoría (id 6, "MERCADO") pisaría al tipo 6 ("Actividad sospechosa").
+ */
+function recorrer(categorias: Localizado[] | undefined, mapa: Map<number, string>): void {
+  for (const categoria of categorias ?? []) {
+    for (const tipo of categoria.types ?? []) {
+      if (typeof tipo.id !== "number") continue;
+      const nombre = tipo.nameLocalized?.es ?? tipo.nameLocalized?.en;
+      if (nombre) mapa.set(tipo.id, nombre);
+    }
   }
-  const n = nodo as Localizado;
-  if (typeof n.id === "number") {
-    const nombre = n.nameLocalized?.es ?? n.nameLocalized?.en;
-    if (nombre) mapa.set(n.id, nombre);
-  }
-  if (n.types) recorrer(n.types, mapa);
 }
 
 /** Baja el catálogo con los nombres en español. */
@@ -49,7 +48,7 @@ export async function traerCatalogo(
   if (!respuesta.ok) throw new Error(`catálogo HTTP ${respuesta.status}`);
   const cuerpo = (await respuesta.json()) as { result?: { categories?: unknown } };
   const mapa = new Map<number, string>();
-  recorrer(cuerpo.result?.categories, mapa);
+  recorrer(cuerpo.result?.categories as Localizado[] | undefined, mapa);
   if (!mapa.size) throw new Error("el catálogo de tipos vino vacío");
   return mapa;
 }

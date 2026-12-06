@@ -70,14 +70,16 @@ describe("traerCatalogo", () => {
     const cuerpo = {
       result: {
         categories: [
-          { id: 1, nameLocalized: { es: "ROBO" }, types: [{ id: 17, nameLocalized: { es: "Robo a persona", en: "Robbery" } }] },
+          { id: 1, nameLocalized: { es: "ROBO" }, types: [{ id: 17, nameLocalized: { es: "Robo a persona", en: "Robbery" } }, { id: 6, nameLocalized: { es: "Actividad sospechosa" } }] },
         ],
       },
     };
     const fetchFalso = vi.fn(async () => new Response(JSON.stringify(cuerpo), { status: 200 }));
     const mapa = await traerCatalogo("t", "d", fetchFalso as unknown as typeof fetch);
     expect(mapa.get(17)).toBe("Robo a persona");
-    expect(mapa.get(1)).toBe("ROBO");
+    // La categoría (id 1) no pisa a ningún tipo.
+    expect(mapa.has(1)).toBe(false);
+    expect(mapa.get(6)).toBe("Actividad sospechosa");
   });
 
   it("revienta si el catálogo viene vacío o con 401", async () => {
