@@ -240,7 +240,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `GET /api/incidentes` | Índice de incidentes abiertos |
 | `GET /api/incidentes/:id?central=X&t=ISO` | Expediente para esa audiencia. Con `t`, rebobinado a esa hora |
 | `GET /api/incidentes/:id/eventos?desde=N&central=X` | Eventos con `seq > N` visibles para esa central |
-| `GET /api/incidentes/:id/caso?central=X&t=ISO` | `VistaCaso`: recorte para dibujar el caso (~15 KB): señales, rutas, zona, puntos, propuestas (las vencidas aparte, con la cuenta regresiva de la ventana de veto), decisiones (con `decidido_por`), avisos armados y unidades, más `puntos_calientes` y `contexto_plan` (#26). Sin patente ni ruta real. La cuenta del operador de una decisión solo la ve su central |
+| `GET /api/incidentes/:id/caso?central=X&t=ISO` | `VistaCaso`: recorte para dibujar el caso (~15 KB): señales, rutas, `giro_ruta` (último cambio de la ruta favorita, con la señal que lo causó; sin probabilidad de antes si el motor re-ancló), zona, puntos, propuestas (las vencidas aparte, con la cuenta regresiva de la ventana de veto), decisiones (con `decidido_por`), avisos armados y unidades, más `puntos_calientes` y `contexto_plan` (#26). Sin patente ni ruta real. La cuenta del operador de una decisión solo la ve su central |
 | `GET /api/incidentes/:id/alternativas?central=X&propuesta=P` | `AlternativasPropuesta`: otras unidades disponibles de esa central y los puntos del plan, con la llegada de cada unidad (matriz del motor, D20) y el margen recalculado. Solo lectura |
 | `GET /api/centrales/:id/bandeja` | Propuestas pendientes de la central |
 | `GET /api/centrales/:id/unidades` | Unidades de la central con su GPS, más sus móviles en ronda a la hora actual |
