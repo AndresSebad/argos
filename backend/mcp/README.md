@@ -37,8 +37,8 @@ Cada panel es un recurso `ui://leystop/<panel>.html`; `bun run build:ui` compila
 | `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; el envío es simulado |
 
 Los nombres de tools son solo ASCII (`dano_esperado`, sin ñ): Claude y ChatGPT exigen
-`^[a-zA-Z0-9_-]{1,64}$`. El modelo de cobertura y la escala de gravedad son provisionales
-(D6, D11, D12) y cada respuesta lo declara; ver [11-motor.md](../../docs/product/11-motor.md).
+`^[a-zA-Z0-9_-]{1,64}$`. La escala de gravedad está validada (D11). El modelo de cobertura sigue
+provisional (D6, D12) y cada respuesta lo declara; ver [11-motor.md](../../docs/product/11-motor.md).
 
 Las comunas y los delitos se pueden pasar por nombre o por parte del nombre
 ("las condes", "sorpresa"). Si el nombre es ambiguo, la tool responde con las opciones.
@@ -101,7 +101,7 @@ las que haya) y los compara con las mismas semanas del año anterior:
 
 - **Rojo:** subió más que `umbral_pct` (default 10 %). **Verde:** bajó más que el umbral.
   **Amarillo:** entre medio. **Gris:** sin datos o menos de 10 casos el año anterior.
-- Es un criterio provisorio: no pondera por gravedad (D11) ni ve la cifra negra. La salida
+- Es un criterio provisorio: no pondera por gravedad ni ve la cifra negra. La salida
   trae `criterio`, `periodo` y `fuente` para que el agente los cite.
 
 Piezas:

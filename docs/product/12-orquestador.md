@@ -2,7 +2,7 @@
 
 El orquestador convierte muchas señales sueltas en un solo incidente y entrega una propuesta que una persona confirma. Es la pieza que une las dos fases del [motor](11-motor.md): lo que pasa durante un incidente alimenta la prevención, y la prevención deja las unidades bien ubicadas para el próximo incidente.
 
-Este documento describe el orquestador a nivel de producto y fija el contrato de datos con el front. La implementación está en [arquitectura del orquestador](../architecture/orquestador.md).
+Este documento describe el orquestador a nivel de producto y fija el contrato de datos con los paneles del MCP. La implementación está en [arquitectura del orquestador](../architecture/orquestador.md).
 
 ## Principios
 
@@ -25,6 +25,8 @@ Este documento describe el orquestador a nivel de producto y fija el contrato de
 **Solo el investigador y el copiloto usan LLM.** El investigador de un incidente es el conjunto de especialistas que lanza su playbook. La ingesta, los vigías y el orquestador siguen reglas fijas. Así el replay da siempre el mismo resultado y cada decisión se puede explicar.
 
 **El copiloto no atiende la llamada.** La atiende el operador, y el copiloto lo ayuda. Una IA que contesta emergencias sola abre una discusión que no queremos tener.
+
+**La voz es una puerta, no el núcleo.** Conectar el copiloto a los canales de voz de cada municipio es parte de la solución, pero no se implementa como producto: entra solo en la demo, con una llamada real en vivo (D24).
 
 ## Dos puertas de entrada
 
@@ -185,7 +187,7 @@ Cada agente deja su hilo (consultas, resultados y propuestas) visible en la fich
 
 ## Visión: Palantir Santiago
 
-El orquestador alimenta dos vistas. Las dibuja el front; el orquestador entrega los datos.
+El orquestador alimenta dos vistas. Las dos son **paneles MCP App que abre el mismo MCP dentro del chat** (ChatGPT o Claude), no una web aparte (D25). El orquestador entrega los datos y el panel los dibuja.
 
 ### Sala de situación
 
@@ -239,9 +241,22 @@ Los objetos que comparten todas las fuerzas:
 | Serie | Incidentes de distintas comunas que parecen del mismo grupo |
 | Zona de búsqueda | El área donde puede estar el vehículo, según el tiempo desde el último avistamiento |
 
-## Contrato con el front
+## La interfaz: el MCP
 
-El orquestador entrega un **flujo de eventos ordenado** y el estado actual de cada objeto. El front reconstruye la pantalla con los eventos. Así el replay y el modo en vivo usan el mismo contrato.
+Todo se usa desde el chat. El MCP expone tools para conversar y paneles para ver en vivo (D25).
+
+| Quién | Pide en el chat | Qué pasa |
+|---|---|---|
+| Mando o cualquier central | "¿Qué está pasando ahora?" | Se abre el panel **sala de situación** |
+| Operador | "Abre el robo de Apoquindo" | Se abre el panel **vista del caso**, filtrado para su central |
+| Operador | "Confirma la unidad 3" o el botón del panel | Una tool registra la decisión, con confirmación explícita |
+| Director | "Arma el plan del turno" | `plan_despliegue` y el panel del mapa (ya existen) |
+
+**Lo en vivo ocurre dentro del panel.** El chat no recibe avisos de afuera: el modelo solo actúa cuando alguien escribe. El panel abierto, en cambio, le pide al orquestador los eventos nuevos cada pocos segundos (a través de una tool del MCP) y se redibuja solo. Los nombres de las tools nuevas quedan para la implementación.
+
+## Contrato con los paneles
+
+El orquestador entrega un **flujo de eventos ordenado** y el estado actual de cada objeto. El panel reconstruye la vista con los eventos. Así el replay y el modo en vivo usan el mismo contrato.
 
 ### Evento
 
@@ -265,13 +280,13 @@ El orquestador entrega un **flujo de eventos ordenado** y el estado actual de ca
 - **Predicción:** `incidente_id`, `rutas` (polilínea, probabilidad, señales que la respaldan), `area_alcanzable`, `calculada_en`.
 - **Punto de intercepción:** `id`, `incidente_id`, `ruta`, `lat`, `lon`, `eta_auto`, `unidad`, `eta_unidad`, `margen`.
 - **Mensaje:** `incidente_id`, `audiencia` (general, una central o Carabineros), `texto`, `propuestas`.
-- **Zona de búsqueda:** `incidente_id`, `ultimo_avistamiento` (`lat`, `lon`, `hora`, `senal_id`), `velocidad_estimada`, `isocronas` (lista de `minutos` y `poligono`). El front anima el crecimiento entre isócronas.
+- **Zona de búsqueda:** `incidente_id`, `ultimo_avistamiento` (`lat`, `lon`, `hora`, `senal_id`), `velocidad_estimada`, `isocronas` (lista de `minutos` y `poligono`). El panel anima el crecimiento entre isócronas.
 - **Serie:** `id`, `incidentes`, `comunas`, `criterio` (modus operandi, descripción del vehículo), `probabilidad`.
 - **Estado de la ciudad** (snapshot para la sala de situación): `incidentes_activos`, `unidades`, `vigias` (comuna, señales en la última hora, alertas activas), `series`.
 - **Decisión:** `propuesta_id`, `operador`, `resultado` (confirmada o cambiada), `cambio`, `hora`.
 - **Unidad:** `id`, `fuerza`, `comuna`, `lat`, `lon`, `estado`, `simulada`.
 
-Todo lo simulado lleva `simulada: true`, y el front lo marca en pantalla.
+Todo lo simulado lleva `simulada: true`, y el panel lo marca.
 
 ## Lo que falta definir
 

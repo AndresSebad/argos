@@ -17,7 +17,7 @@ Esta carpeta reúne las definiciones de producto de hack-infra-future-26. Cada a
 | 9 | [09-caso-guardias-universidad.md](09-caso-guardias-universidad.md) | Caso simple con los guardias del campus y teléfonos como cámaras |
 | 10 | [10-entrevista-lavin.md](10-entrevista-lavin.md) | Lo que nos contó Joaquín Lavín y lo que concluimos |
 | 11 | [11-motor.md](11-motor.md) | Cómo se organiza el motor: núcleo común, prevención y durante |
-| 12 | [12-orquestador.md](12-orquestador.md) | Roles, camino de una señal, autonomía y contrato de eventos con el front |
+| 12 | [12-orquestador.md](12-orquestador.md) | Roles, camino de una señal, autonomía y interfaz en el MCP y contrato de eventos con sus paneles |
 
 ## Cómo mantener estos documentos
 
