@@ -61,14 +61,15 @@ export default {
       // La frescura se mide por respuestas buenas de la API, no por filas nuevas: una noche quieta
       // no es una caída. Los datos que no llegan hace 6 h sí son un problema.
       const minutosDatos = hace(ultimo_ok);
-      const vivo = minutosCron <= cfg.cronMaxMin && minutosDatos <= cfg.frescuraMaxMin;
-      // Frenado a propósito o en el tope se informa, pero no es una caída: el monitor no debe gritar.
+      // Frenado a propósito o en el tope no actualiza `ultimo_ok`, así que no se le exige frescura.
+      // El cron sí se sigue mirando: un cron muerto es un problema aunque esté parado.
+      const frenado = e.parar || e.consumo.n >= e.consumo.tope;
+      const vivo = minutosCron <= cfg.cronMaxMin && (frenado || minutosDatos <= cfg.frescuraMaxMin);
       const grave = Boolean(e.degradado) || !vivo;
-      const motivo = e.parar
-        ? "parado a propósito"
-        : e.consumo.n >= e.consumo.tope
-          ? "tope diario alcanzado"
-          : (e.degradado?.motivo ?? (vivo ? null : "sin cron o sin respuestas buenas"));
+      // El degradado manda en el texto: es lo que hay que arreglar primero.
+      const motivo =
+        e.degradado?.motivo ??
+        (e.parar ? "parado a propósito" : e.consumo.n >= e.consumo.tope ? "tope diario alcanzado" : vivo ? null : "sin cron o sin respuestas buenas");
       return json(
         { ...e, sano: !grave, motivo, minutos_cron: Math.round(minutosCron), minutos_datos: Math.round(minutosDatos) },
         grave ? 503 : 200,
