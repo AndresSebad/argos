@@ -3,10 +3,9 @@
 
 import useSWR from "swr";
 
+import { refrescoCaso, refrescoTablero } from "./refresco";
 import type { AlternativasPropuesta, CentralId, CuerpoDecision, EstadoCiudad, ReporteSosafe, Tablero, VistaCaso } from "./tipos";
 
-/** Refresco de lo que se mueve (patrullas, caso). */
-export const CADA_MS = 5_000;
 const SOSAFE_CADA_MS = 60_000;
 const CIUDAD_CADA_MS = 30_000;
 
@@ -48,12 +47,12 @@ async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
 const leer = <T>(ruta: string) => pedir<T>(ruta);
 
 export function useTablero() {
-  return useSWR<Tablero, ErrorArgos>("/tablero", leer, { refreshInterval: CADA_MS, keepPreviousData: true });
+  return useSWR<Tablero, ErrorArgos>("/tablero", leer, { refreshInterval: refrescoTablero, keepPreviousData: true });
 }
 
 export function useCaso(id: string | null, central: CentralId) {
   const clave = id ? `/incidentes/${encodeURIComponent(id)}/caso?central=${encodeURIComponent(central)}` : null;
-  return useSWR<VistaCaso, ErrorArgos>(clave, leer, { refreshInterval: CADA_MS, keepPreviousData: true });
+  return useSWR<VistaCaso, ErrorArgos>(clave, leer, { refreshInterval: refrescoCaso, keepPreviousData: true });
 }
 
 /**

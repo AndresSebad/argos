@@ -432,8 +432,10 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
       ? await step.do(`ventana-${p.id}`, async () => {
           const ahora = Date.now();
           if (p.simulada && !enRelojReal(p.creada_en, ahora)) return null;
-          // Mismo fin que pone IncidenteAgent.proponer (el vence_en del playbook es el de aprobación).
-          const fin = Date.parse(p.creada_en) + CONFIG.autonomia.veto_s * 1000;
+          // El fin que dejó IncidenteAgent.proponer en el expediente (en el reloj real cuenta desde
+          // que la propuesta entra, no desde la hora del plan). Sin él, el mismo cálculo.
+          const guardada = (await this.expediente()).propuestas.find((x) => x.id === p.id);
+          const fin = guardada?.vence_en ? Date.parse(guardada.vence_en) : Date.parse(p.creada_en) + CONFIG.autonomia.veto_s * 1000;
           return Math.max(1, Math.ceil((fin - ahora) / 1000));
         })
       : null;

@@ -298,11 +298,19 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       resultados.push({ propuesta_id: p.id, veredicto });
       if (this.state.propuestas.some((x) => x.id === p.id)) continue;
 
-      const t = p.creada_en || this.ahora();
+      let t = p.creada_en || this.ahora();
       let final = propuestaSegunVeredicto(p, veredicto);
       // Con la ventana de veto (D32), la propuesta vence al terminar la ventana: el sistema la
       // ejecuta sola (o el operador frena o cambia). Sin veto, vence al plazo normal.
       if (veredicto.resultado === "ejecutar_con_veto") {
+        // En el reloj real (lo real y el mundo vivo) la ventana cuenta desde que la propuesta entra
+        // al expediente: lo que tardó el plan no se descuenta de los segundos del operador.
+        // Date.now() y no this.ahora(): en MODO replay this.ahora() es la hora del expediente.
+        const ahoraMs = Date.now();
+        if (enRelojReal(final.creada_en || t, ahoraMs) && ahoraMs > Date.parse(final.creada_en || t)) {
+          t = new Date(ahoraMs).toISOString();
+          final = { ...final, creada_en: t };
+        }
         final = { ...final, vence_en: new Date(Date.parse(final.creada_en || t) + CONFIG.autonomia.veto_s * 1000).toISOString() };
       }
 
