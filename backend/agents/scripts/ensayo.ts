@@ -1,5 +1,6 @@
-// Ensayo de la demo de punta a punta (#27): llamada simulada → incidente → propuestas →
-// confirmación del operador → final (captura o escape) → cierre. Mide el tiempo (meta: < 3 min).
+// Ensayo de la demo de punta a punta (#27): llamada simulada → incidente → propuestas con
+// ventana de veto (D32: salen solas si el operador no las frena) → final (captura o escape) →
+// cierre. Mide el tiempo (meta: < 3 min).
 //
 // Dos objetivos:
 //
@@ -25,8 +26,10 @@
 // ENSAYO_REPORTE (por defecto .wrangler/ensayo/reporte.md). Salida: 0 si todo bien, 1 si algo
 // falló, 2 si el objetivo no responde.
 //
-// El agente propone, la persona decide: el script nunca confirma, despacha ni cierra sin la
-// respuesta "s" del operador en la terminal (o --confirmar, que es esa misma decisión dada antes).
+// El sistema coordina y la persona supervisa (D32): los despachos salen solos al terminar la
+// ventana de veto; frenar se responde siempre en la terminal (--confirmar no frena). El script
+// nunca cierra ni escribe en el MCP sin la respuesta "s" del operador (o --confirmar, que es esa
+// misma decisión dada antes).
 
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -138,6 +141,9 @@ interface Propuesta {
   destino?: { nombre: string | null };
   incidente_id: string;
   simulada: boolean;
+  /** D32: "veto" = se ejecuta sola al terminar la ventana. */
+  autonomia?: string;
+  vence_en?: string | null;
 }
 interface Movil {
   id: string;
@@ -247,15 +253,19 @@ async function ensayoLocal(): Promise<void> {
     `incidente.simulada=${exp?.incidente?.simulada}; señales simuladas: ${senales.filter((s) => s.simulada).length}/${senales.length}`,
   ]);
 
-  // 3. Propuestas: esperan al operador, no se ejecutan solas.
+  // 3. Propuestas con ventana de veto (D32): el sistema las ejecuta solo si nadie las frena.
   const pendientes = bandeja.filter((p) => p.estado === "pendiente");
   const mundo0 = (await agentes<{ moviles: Movil[] }>("GET", "/api/mundo/estado")).datos;
   const movil0 = mundo0.moviles?.find((m) => m.id === cercana?.unidad);
-  reg.registrar("3. El sistema propone la patrulla más cercana y espera al operador", !!cercana && pendientes.length > 0 && movil0?.fase === "ronda", [
-    ...pendientes.map((p) => `${p.id}: ${textoPropuesta(p)} (${p.estado}${p.simulada ? ", simulada" : ""})`),
-    cercana ? `motivo: ${cercana.motivo}` : "sin propuesta de la patrulla más cercana",
-    `${movil0?.id ?? "?"} sigue en fase ${movil0?.fase ?? "?"} hasta que alguien confirme`,
-  ]);
+  reg.registrar(
+    "3. El sistema propone la patrulla más cercana con ventana de veto",
+    !!cercana && pendientes.length > 0 && cercana.autonomia === "veto" && movil0?.fase === "ronda",
+    [
+      ...pendientes.map((p) => `${p.id}: ${textoPropuesta(p)} (${p.estado}, ${p.autonomia}${p.simulada ? ", simulada" : ""})`),
+      cercana ? `motivo: ${cercana.motivo}` : "sin propuesta de la patrulla más cercana",
+      `${movil0?.id ?? "?"} sigue en fase ${movil0?.fase ?? "?"} hasta que termine la ventana (${cercana?.vence_en ?? "?"})`,
+    ],
+  );
   if (!cercana) return;
   const duena = cercana.central;
 
@@ -272,20 +282,33 @@ async function ensayoLocal(): Promise<void> {
     reg.registrar("   El tablero no trae patentes, RUT, teléfonos ni correos", priv.length === 0, priv);
   }
 
-  // 4. Confirmación del operador.
+  // 4. Ventana de veto: el operador puede frenar (siempre en la terminal, nunca con --confirmar).
+  // Sin veto, el sistema despacha solo al vencer la ventana (decidido_por "sistema").
   const tDecision = Date.now();
-  const si = await preguntarOperador(`Confirmas: ${textoPropuesta(cercana)}`);
-  if (si) {
+  const frena = await preguntarEnTerminal(`Frenas: ${textoPropuesta(cercana)} (si no, sale sola al terminar la ventana)`);
+  if (frena) {
+    const cuerpo = { resultado: "frenada", cambio: "Frenada en el ensayo" };
     const d = web
-      ? await web("POST", `/api/argos/centrales/${duena}/propuestas/${cercana.id}/decision`, { resultado: "confirmada" })
-      : await agentes("POST", `/api/centrales/${duena}/propuestas/${cercana.id}/decision`, { resultado: "confirmada", operador });
+      ? await web("POST", `/api/argos/centrales/${duena}/propuestas/${cercana.id}/decision`, cuerpo)
+      : await agentes("POST", `/api/centrales/${duena}/propuestas/${cercana.id}/decision`, { ...cuerpo, operador });
     const m = (await agentes<{ moviles: Movil[] }>("GET", "/api/mundo/estado")).datos.moviles?.find((x) => x.id === cercana!.unidad);
-    reg.registrar("4. El operador confirma y la patrulla sale", d.estado === 200 && m?.fase === "ida", [
+    reg.registrar("4. El operador frena y la patrulla no sale", d.estado === 200 && m?.fase === "ronda", [
       `decisión${web ? " (por la web)" : ""} → HTTP ${d.estado}: ${d.datos?.resultado ?? JSON.stringify(d.datos).slice(0, 160)}`,
       `${m?.id}: fase=${m?.fase}`,
     ]);
   } else {
-    reg.registrar("4. El operador confirma y la patrulla sale", false, ["El operador no confirmó: nada se despacha."], { aviso: true });
+    let decision: any = null;
+    const tope = Date.now() + 30_000;
+    while (!decision && Date.now() < tope) {
+      await esperar(1000);
+      const e = (await agentes("GET", `/api/incidentes/${incId}?central=${duena}`)).datos;
+      decision = (e?.decisiones ?? []).find((d: any) => d.propuesta_id === cercana!.id) ?? null;
+    }
+    const m = (await agentes<{ moviles: Movil[] }>("GET", "/api/mundo/estado")).datos.moviles?.find((x) => x.id === cercana!.unidad);
+    reg.registrar("4. Sin veto, el sistema despacha la patrulla al terminar la ventana", decision?.decidido_por === "sistema" && m?.fase === "ida", [
+      `decisión: ${decision ? `${decision.resultado}, decidido_por ${decision.decidido_por}, ${decision.hora}` : "ninguna en 30 s"}`,
+      `${m?.id}: fase=${m?.fase}`,
+    ]);
   }
 
   // 5. Seguimiento: avistamientos, re-objetivos (cada uno con confirmación) y el final.
@@ -301,9 +324,10 @@ async function ensayoLocal(): Promise<void> {
     );
     for (const p of nuevas) {
       vistos.add(p.id);
-      console.log(`      Propuesta nueva: ${textoPropuesta(p)} — ${p.motivo}`);
-      if (await preguntarOperador(`Confirmas: ${textoPropuesta(p)}`)) {
-        const d = await agentes("POST", `/api/centrales/${duena}/propuestas/${p.id}/decision`, { resultado: "confirmada", operador });
+      // D32: el re-objetivo también sale solo tras la ventana; el operador puede frenarlo.
+      console.log(`      Propuesta nueva (${p.autonomia}): ${textoPropuesta(p)} — ${p.motivo}`);
+      if (await preguntarEnTerminal(`Frenas: ${textoPropuesta(p)}`)) {
+        const d = await agentes("POST", `/api/centrales/${duena}/propuestas/${p.id}/decision`, { resultado: "frenada", cambio: "Frenada en el ensayo", operador });
         console.log(`      decisión → HTTP ${d.estado}`);
       }
     }
