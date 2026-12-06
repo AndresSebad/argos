@@ -78,6 +78,9 @@ jobs:
       # hack-ingest se despliega solo cuando su stream de Basin ya existe
       # (make ingest-infra y el id copiado en backend/ingest/wrangler.jsonc)
       - name: Deploy ingest
+        env:
+          # Opcional: habilita las redes sociales. Si el secret no existe, no se toca
+          TREG_TOKEN: ${{ secrets.TREG_TOKEN }}
         run: |
           # Cada entorno tiene su propio marcador: solo importa el del que se despliega
           MARCADOR='REEMPLAZAR_POR_ID_DEL_STREAM_PREVIEW'
@@ -92,4 +95,30 @@ jobs:
             make ingest-deploy
           else
             make ingest-deploy-preview
+          fi
+
+          if [[ -n "$TREG_TOKEN" ]]; then
+            WORKER_ENV="preview"
+            if [[ "${{ inputs.environment }}" == "production" ]]; then
+              WORKER_ENV=""
+            fi
+            cd backend/ingest
+            printf '%s' "$TREG_TOKEN" | bunx wrangler@4.171.0 secret put TREG_TOKEN --env="$WORKER_ENV"
+          fi
+
+      # hack-leystop: solo se despliega; la recolección se lanza a mano
+      - name: Deploy leystop
+        run: |
+          MARCADOR='REEMPLAZAR_POR_ID_DEL_STREAM_LEYSTOP_PREVIEW'
+          if [[ "${{ inputs.environment }}" == "production" ]]; then
+            MARCADOR='REEMPLAZAR_POR_ID_DEL_STREAM_LEYSTOP"'
+          fi
+          if grep -q "$MARCADOR" backend/collectors/leystop/wrangler.jsonc; then
+            echo "::warning::hack-leystop no se desplegó: falta el id del stream en backend/collectors/leystop/wrangler.jsonc"
+            exit 0
+          fi
+          if [[ "${{ inputs.environment }}" == "production" ]]; then
+            make leystop-deploy
+          else
+            make leystop-deploy-preview
           fi

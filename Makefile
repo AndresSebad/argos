@@ -9,7 +9,7 @@ INGEST := backend/ingest
 .PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview diagrams \
 	mcp-dev mcp-db-local mcp-db-remote \
 	ingest-sync-sources ingest-dev ingest-test ingest-cf-dev ingest-deploy ingest-deploy-preview \
-	ingest-infra ingest-seed leystop-infra leystop-deploy-preview leystop-run
+	ingest-infra ingest-seed leystop-infra leystop-deploy leystop-deploy-preview leystop-run
 
 help: ## Mostrar comandos disponibles
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -107,11 +107,14 @@ ingest-seed: ## Subir la config inicial al bucket R2 (BUCKET=hack-ingest|hack-in
 		"$(or $(BUCKET),hack-ingest)/config/search_config.json" \
 		--file seed/search_config.json --content-type application/json --remote
 
-# --- Recolector Ley STOP en Cloudflare (solo preview por ahora) ---
+# --- Recolector Ley STOP en Cloudflare (producción aún sin pipeline) ---
 
 leystop-infra: ## Crear stream, sink y pipeline de Ley STOP (interactivo)
-	@echo "Bucket hack-ingest-preview, tabla ingest.leystop, esquema infra/leystop.schema.json"
+	@echo "Bucket hack-ingest-preview, tabla default.leystop, esquema infra/leystop.schema.json"
 	cd $(LEYSTOP) && bunx wrangler@4.171.0 basin pipelines setup --name leystop_preview
+
+leystop-deploy: ## Desplegar hack-leystop a producción
+	cd $(LEYSTOP) && uv run poe deploy --env=""
 
 leystop-deploy-preview: ## Desplegar hack-leystop a preview
 	cd $(LEYSTOP) && uv run poe deploy --env=preview

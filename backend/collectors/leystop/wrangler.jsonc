@@ -24,7 +24,7 @@
       ],
       "r2_buckets": [{ "binding": "LEYSTOP_BUCKET", "bucket_name": "hack-ingest-preview" }],
       "pipelines": [
-        { "binding": "LEYSTOP_STREAM", "stream": "REEMPLAZAR_POR_ID_DEL_STREAM_LEYSTOP_PREVIEW" }
+        { "binding": "LEYSTOP_STREAM", "stream": "5fe4724b10d84a86b7be8450ddde6234" }
       ]
     }
   }

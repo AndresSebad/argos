@@ -49,7 +49,7 @@ volver a correr el mismo comando.
 
 Corre a mano como un Workflow. Baja la semana más reciente de la Región Metropolitana con
 el perfil `propio`, guarda el JSON crudo en el bucket de ingest (`leystop/`) y publica las filas
-por delito en la tabla Iceberg `ingest.leystop`. Ante un CAPTCHA, un 404 u otro error se
+por delito en la tabla Iceberg `default.leystop`. Ante un CAPTCHA, un 404 u otro error se
 detiene sin reintentar y lo deja en `leystop/runs/{id}/summary.json`.
 
 **Aún no se ha probado en Cloudflare**: no sabemos si el WAF acepta peticiones desde ahí.
