@@ -65,3 +65,38 @@ export const COMUNAS_D23 = [13114, 13132, 13115, 13123];
 
 /** Vista inicial: el sector oriente de Santiago. */
 export const VISTA_INICIAL = { center: [-70.575, -33.405] as [number, number], zoom: 11.8 };
+
+/**
+ * Edificios 3D propios (copia de backend/mcp/ui/lib/estilo.ts): con el tema monocromo de noche
+ * Standard ignora `colorBuildings` y sus edificios quedan casi negros. Usar con
+ * `show3dBuildings: false` en configBase y llamar en cada `style.load` (es idempotente).
+ */
+export const COLOR_EDIFICIOS = "#5b616b";
+export function capaEdificios(mapa: import("mapbox-gl").Map) {
+  if (mapa.getLayer("edificios")) return;
+  if (!mapa.getSource("edificios")) mapa.addSource("edificios", { type: "vector", url: "mapbox://mapbox.mapbox-streets-v8" });
+  mapa.addLayer({
+    id: "edificios",
+    type: "fill-extrusion",
+    slot: "middle", // bajo los nombres de calles, que van en "top"
+    source: "edificios",
+    "source-layer": "building",
+    minzoom: 14,
+    filter: ["==", ["get", "extrude"], "true"],
+    paint: {
+      "fill-extrusion-color": COLOR_EDIFICIOS,
+      "fill-extrusion-height": ["get", "height"],
+      "fill-extrusion-base": ["get", "min_height"],
+      "fill-extrusion-emissive-strength": 0.35,
+    },
+  });
+}
+
+/** Color de cada central (copia de backend/mcp/ui/lib/centrales.ts). Gris si no es del mundo vivo. */
+export const COLOR_CENTRAL: Readonly<Record<string, string>> = {
+  "municipal-13114": "#3fc7bc", // Las Condes
+  "municipal-13132": "#a08cf6", // Vitacura
+  "municipal-13115": "#4c90f0", // Lo Barnechea
+  "municipal-13123": "#ec9a3c", // Providencia
+  carabineros: "#32a467",
+};
