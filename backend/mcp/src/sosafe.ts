@@ -1,0 +1,127 @@
+// Reportes ciudadanos de SoSafe (D1 `sosafe` del recolector, tabla `reports`) en el mapa en vivo.
+// Mismo criterio que la capa de la web (frontend/web/src/argos/sosafe.ts): solo tipos de
+// seguridad, texto limpio y recortado, nada que identifique a quien reporta (uuid, share_url,
+// media, likes no se piden). Si cambia la limpieza allá, cambiarla acá también.
+//
+// Diferencias con la web: acá no entran accidentes (el mapa es de delitos) y sí "Encerrona" y
+// "Robo a casa", que aparecen en los datos. Solo se dibuja lo que cae en una comuna de la RM.
+
+import { comunaEn } from "./lugares";
+import { distanciaM } from "./geo";
+import type { Gravedad } from "./simulado";
+
+export const FUENTE_SOSAFE = {
+  nombre: "SoSafe (reportes ciudadanos, no verificados)",
+  detalle: "Reportes que publica la gente en la app SoSafe, con el punto que marca quien reporta. No pasan por ninguna central.",
+};
+
+/** Tipos de seguridad que entran, con su nivel en la escala de Argos. */
+export const TIPOS_SOSAFE: Readonly<Record<string, Gravedad>> = {
+  Encerrona: "alta",
+  "Emergencia de Seguridad": "alta",
+  "Robo a persona": "alta",
+  "Robo de vehículo": "alta",
+  "Robo a casa": "media",
+  "Robo frustrado": "media",
+  Disturbios: "media",
+  "Actividad sospechosa": "baja",
+};
+
+export const HORAS_SOSAFE = 48;
+const MAXIMO_REPORTES = 500;
+const MAXIMO_TEXTO = 140;
+
+/** Fila de `reports`: solo las columnas que se publican. */
+export interface FilaSosafe {
+  id: number | string;
+  type_name: string | null;
+  description: string | null;
+  lat: number | null;
+  lng: number | null;
+  created_at: string | null;
+}
+
+// Orden: primero lo que contiene dígitos largos (correo, URL, RUT), después teléfonos y patentes.
+const CORREO = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+const URL_WEB = /\b(?:https?:\/\/|www\.)\S+/gi;
+const RUT = /\b\d{1,2}(?:\.?\d{3}){2}\s?-\s?[\dkK]\b/g;
+const TELEFONO = /(?:\+?\s?56[\s.-]?)?(?:\(?\d\)?[\s.-]?)?\d{4}[\s.-]?\d{4}\b/g;
+const PATENTE_PEGADA = /\b[a-z]{2}[·.-]?(?:[a-z]{2}[·.-]?\d{2}|\d{2}[·.-]?\d{2})\b/gi;
+const PATENTE_ESPACIOS = /\b[A-Z]{2}\s(?:[A-Z]{2}\s?\d{2}|\d{2}\s?\d{2})\b/g;
+
+/** Sin correos, URLs, RUT, teléfonos ni patentes, en una línea y recortado. No detecta nombres. */
+export function limpiarTexto(texto: string | null | undefined, max = MAXIMO_TEXTO): string {
+  if (!texto) return "";
+  const limpio = texto
+    .replace(CORREO, "[correo]")
+    .replace(URL_WEB, "[enlace]")
+    .replace(RUT, "[RUT]")
+    .replace(TELEFONO, "[teléfono]")
+    .replace(PATENTE_PEGADA, "[patente]")
+    .replace(PATENTE_ESPACIOS, "[patente]")
+    .replace(/\s+/g, " ")
+    .trim();
+  return limpio.length <= max ? limpio : `${limpio.slice(0, max - 1).trimEnd()}…`;
+}
+
+/** `created_at` del recolector ("2026-12-06 08:15:34", UTC) o ISO → ISO. Inválida: null. */
+export function fechaSosafe(valor: string | null | undefined): string | null {
+  if (!valor) return null;
+  const v = valor.trim();
+  const ms = Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(v) ? v : `${v.replace(" ", "T")}Z`);
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
+}
+
+const redondear4 = (n: number) => Math.round(n * 1e4) / 1e4;
+
+/** Fila → marcador (mismo formato que un incidente, `origen: "sosafe"`). Fuera de la RM o sin datos: null. */
+export function reporteEnMapa(fila: FilaSosafe, cerca?: { lng: number; lat: number }) {
+  const tipo = fila.type_name?.trim() ?? "";
+  const gravedad = TIPOS_SOSAFE[tipo];
+  const reportado_en = fechaSosafe(fila.created_at);
+  const lat = Number(fila.lat);
+  const lng = Number(fila.lng);
+  if (!gravedad || !reportado_en || fila.lat == null || fila.lng == null) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const punto = { lng: redondear4(lng), lat: redondear4(lat) };
+  const comuna = comunaEn(punto);
+  if (!comuna) return null;
+  return {
+    id: `sosafe-${fila.id}`,
+    origen: "sosafe" as const,
+    tipo,
+    gravedad,
+    comuna: comuna.nombre,
+    ...punto,
+    reportado_en,
+    reportado_por: "SoSafe (reporte ciudadano, sin verificar)",
+    estado: "en_atencion" as const,
+    titulo: limpiarTexto(fila.description) || null,
+    ...(cerca ? { distancia_m: Math.round(distanciaM(punto, cerca)) } : {}),
+  };
+}
+export type ReporteEnMapa = NonNullable<ReturnType<typeof reporteEnMapa>>;
+
+/**
+ * Reportes de seguridad de las últimas `horas`, del más reciente al más antiguo. Sin binding, sin
+ * tabla o con error: [] (es un complemento, nunca rompe la tool).
+ */
+export async function leerSosafe(db: D1Database | undefined, horas: number, cerca?: { lng: number; lat: number }): Promise<ReporteEnMapa[]> {
+  if (!db) return [];
+  const tipos = Object.keys(TIPOS_SOSAFE);
+  const desde = new Date(Date.now() - horas * 3_600_000).toISOString().slice(0, 19).replace("T", " ");
+  try {
+    const { results } = await db
+      .prepare(
+        "SELECT id, type_name, description, lat, lng, created_at FROM reports " +
+          `WHERE type_name IN (${tipos.map(() => "?").join(", ")}) AND created_at >= ? ` +
+          `AND lat IS NOT NULL AND lng IS NOT NULL ORDER BY created_at DESC LIMIT ${MAXIMO_REPORTES}`,
+      )
+      .bind(...tipos, desde)
+      .all<FilaSosafe>();
+    return results.map((f) => reporteEnMapa(f, cerca)).filter((r): r is ReporteEnMapa => r !== null);
+  } catch (error) {
+    console.warn("sosafe: no se pudo leer la D1", error);
+    return [];
+  }
+}

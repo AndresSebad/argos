@@ -15,6 +15,7 @@ import {
   Datos,
   FUENTE,
   FUENTE_HECHOS,
+  normalizar,
   type Semana,
   variacion,
 } from "./datos";
@@ -46,6 +47,7 @@ import { CORREDORES, ESCENARIO } from "./escenario";
 import { HORAS_REPLAY } from "./replay";
 import { alertasPorComuna, contarPorGravedad, type Incidente, masGraves } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
+import { FUENTE_SOSAFE, HORAS_SOSAFE, leerSosafe } from "./sosafe";
 import { hechoEnMapa, hechosDibujables, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
 import { ClienteAgentes, type CentralId } from "./agentes_cliente";
 import {
@@ -81,6 +83,8 @@ import { llamarDenunciante, type TwilioEnv } from "./voz-twilio";
 
 export interface Env {
   DB: D1Database;
+  /** Reportes ciudadanos de SoSafe (D1 `sosafe`, tabla `reports`), solo lectura. Opcional: sin él no hay capa SoSafe. */
+  SOSAFE?: D1Database;
   /** Token público de Mapbox (pk.*) para el mapa. Restringirlo por URL en la cuenta de Mapbox. */
   MAPBOX_TOKEN?: string;
   /** hack-agents (orquestador, incidentes, centrales, replay) por service binding. Opcional en dev. */
@@ -171,11 +175,13 @@ Detalle de los datos de Carabineros:
   con \`lugar\` (pasa el nombre tal como lo dijo la persona): muestra el mapa en vivo centrado ahí
   y trae \`cifras_reales\` (cifras de Carabineros de la comuna). Si el lugar cruza un límite
   comunal trae además \`cifras_reales_por_comuna\` y \`foco.nota\`: da las cifras de cada comuna.
-  Trae tres fuentes; preséntalas por separado y no las sumes: (1) llamadas reales a la central
+  Trae cuatro fuentes; preséntalas por separado y no las sumes: (1) llamadas reales a la central
   (\`foco.cercanos\`; si es 0, di que no entraron llamadas cerca, no que no pase nada); (2)
   \`hechos\`: lo publicado en prensa y redes cerca (\`hechos.cerca\`) y en la comuna
   (\`hechos.en_la_comuna\`), sin verificar: cuenta de qué se habla (balazos, turbazos…) con
-  título, fecha y medio; (3) \`cifras_reales\` de Carabineros, de la comuna completa.
+  título, fecha y medio; (3) \`sosafe\`: reportes de vecinos en la app SoSafe cerca
+  (\`sosafe.cerca\`) y en la comuna, sin verificar; (4) \`cifras_reales\` de Carabineros, de la
+  comuna completa.
 - "¿Hubo balazos / turbazos / homicidios en <comuna>?" → hechos_recientes con \`comuna\` y \`tipo\`
   (como lo dijo la persona). Si no trae nada, dilo: no es lo mismo que "no pasó".
 - No agregues riesgos, consejos ni explicaciones que no salgan de los datos (por ejemplo, qué
@@ -1393,7 +1399,8 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "`cifras_reales` (Carabineros, comuna completa; por cada comuna si el barrio cruza un " +
         "límite). Trae además `hechos`: lo que se publicó en prensa y redes (balazos, turbazos, " +
         "homicidios…) cerca del lugar y en su comuna, sin verificar; los que tienen punto propio " +
-        "salen en el mapa con otro marcador. No hay datos simulados. No despacha unidades ni avisa a nadie.",
+        "salen en el mapa con otro marcador. Y `sosafe`: reportes ciudadanos de la app SoSafe " +
+        `(últimas ${HORAS_SOSAFE} h, sin verificar), con su punto en el mapa. No hay datos simulados. No despacha unidades ni avisa a nadie.`,
       inputSchema: {
         minutos: z
           .number()
@@ -1448,6 +1455,31 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         foco && foco.precision !== "coordenadas" && nombresComunasFoco.length
           ? await datos.hechosConPunto({ dias: diasHechos, comunas: nombresComunasFoco, excluir: NO_DELITOS })
           : undefined;
+      // SoSafe: reportes de vecinos con su propio punto. Con lugar, al mapa solo los del radio.
+      const reportes = await leerSosafe(env.SOSAFE, HORAS_SOSAFE, foco);
+      const sosafeEnMapa = foco ? reportes.filter((r) => (r.distancia_m ?? Infinity) <= foco.radio_m) : reportes;
+      const sosafeComuna = foco ? reportes.filter((r) => nombresComunasFoco.some((n) => normalizar(n) === normalizar(r.comuna))) : reportes;
+      const sosafe = {
+        fuente: FUENTE_SOSAFE,
+        horas: HORAS_SOSAFE,
+        en_el_mapa: sosafeEnMapa.length,
+        ...(foco
+          ? {
+              cerca: sosafeEnMapa.slice(0, 10).map((r) => ({
+                tipo: r.tipo,
+                texto: r.titulo,
+                fecha: r.reportado_en,
+                distancia_m: r.distancia_m,
+              })),
+              en_la_comuna: { comunas: nombresComunasFoco, total: sosafeComuna.length, por_tipo: contarPor(sosafeComuna.map((r) => r.tipo)) },
+            }
+          : { por_tipo: contarPor(reportes.map((r) => r.tipo)) }),
+        limite:
+          "Reportes de vecinos en la app SoSafe, sin verificar: no son denuncias ni delitos confirmados " +
+          "y no se suman a Carabineros, a las llamadas ni a la prensa. El punto lo marca quien reporta. " +
+          "El texto viene recortado y sin datos personales (teléfonos, RUT, patentes). Solo tipos de " +
+          `seguridad, sin accidentes; últimas ${HORAS_SOSAFE} h.`,
+      };
       const hechos = {
         fuente: FUENTE_HECHOS,
         dias: diasHechos,
@@ -1513,6 +1545,8 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         hechos,
         // Para el panel: marcadores de prensa, aparte de las llamadas.
         hechos_en_mapa: enMapa,
+        sosafe,
+        sosafe_en_mapa: sosafeEnMapa,
       };
     }),
   );

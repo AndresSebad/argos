@@ -17,6 +17,12 @@
       "binding": "DB",
       "database_name": "leystop",
       "database_id": "8a9d0fbf-aa79-4281-8a3d-84f76e8dd86f"
+    },
+    // Reportes ciudadanos de SoSafe (la misma base que lee la web), solo lectura.
+    {
+      "binding": "SOSAFE",
+      "database_name": "sosafe",
+      "database_id": "9d936317-1f18-48c8-bba0-8bc5ae26540e"
     }
   ],
   // Token público de Mapbox (pk.*) para el mapa. Es público por diseño (va al navegador);

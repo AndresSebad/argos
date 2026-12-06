@@ -126,6 +126,10 @@ check(
   prensa?.hechos?.fuente && Array.isArray(prensa.hechos_en_mapa) && prensa.hechos_en_mapa.every((h) => h.origen === "prensa"),
   `prensa y redes en el lugar: ${prensa?.hechos?.en_la_comuna?.total ?? 0} en ${prensa?.hechos?.en_la_comuna?.comunas?.join(", ")} (${JSON.stringify(prensa?.hechos?.en_la_comuna?.por_tipo ?? {}).slice(0, 80)}), ${prensa?.hechos?.en_el_mapa} con punto en el radio`,
 );
+check(
+  prensa?.sosafe?.fuente?.nombre?.includes("SoSafe") && Array.isArray(prensa.sosafe_en_mapa) && prensa.sosafe_en_mapa.every((r) => r.origen === "sosafe" && !("uuid" in r)),
+  `SoSafe en el lugar: ${prensa?.sosafe?.en_el_mapa} en el radio, ${prensa?.sosafe?.en_la_comuna?.total} en la comuna (${JSON.stringify(prensa?.sosafe?.en_la_comuna?.por_tipo ?? {}).slice(0, 80)})`,
+);
 const balazos = await llamar("hechos_recientes", { comuna: "ñuñoa", tipo: "balazos", dias: 30 });
 check(!balazos.isError && balazos.structuredContent?.tipos?.[0] === "disparos", `hechos_recientes "balazos" en Ñuñoa → disparos: ${balazos.structuredContent?.hechos_totales} hechos`);
 const reales = enVivo.cifras_reales;
