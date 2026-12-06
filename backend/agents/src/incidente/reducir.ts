@@ -185,7 +185,10 @@ function aplicarCuerpo(exp: Expediente, e: EventoCualquiera): Expediente {
       const incidente = cambiarIncidente(exp.incidente, e.t, (inc) =>
         inc.estado === "cerrado" ? inc : { ...inc, estado: "cerrado", cerrado_en: e.t },
       );
-      return { ...exp, incidente };
+      const propuestas = exp.propuestas.map((p) =>
+        p.estado === "pendiente" ? { ...p, estado: "vencida" as const } : p,
+      );
+      return { ...exp, incidente, propuestas };
     }
 
     // Quedan en la bitácora, pero no cambian el expediente.

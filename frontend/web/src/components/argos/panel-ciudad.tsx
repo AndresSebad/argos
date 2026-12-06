@@ -146,7 +146,7 @@ export function PanelCiudad(p: Props) {
       <section className="bloque">
         <h2>
           Reportes SoSafe <span className="cuenta">{p.reportes.length}</span>
-          <span className="niveles">no verificados · 48 h</span>
+          <span className="niveles">48 h</span>
         </h2>
         {!p.verSosafe ? <p className="vacio">Capa apagada en el mapa.</p> : null}
         {p.reportes.length === 0 ? <p className="vacio">Sin reportes de seguridad en las últimas 48 h.</p> : null}
@@ -157,7 +157,7 @@ export function PanelCiudad(p: Props) {
                 type="button"
                 className="linea"
                 onClick={() =>
-                  p.alEnfocar({ id: `${r.id}-${Date.now()}`, lng: r.lng, lat: r.lat, titulo: r.tipo, detalle: `${r.texto || "Sin texto"} · SoSafe, no verificado` })
+                  p.alEnfocar({ id: `${r.id}-${Date.now()}`, lng: r.lng, lat: r.lat, titulo: r.tipo, detalle: `${r.texto || "Sin texto"} · SoSafe` })
                 }
                 title={r.texto}
               >

@@ -293,7 +293,7 @@ function popupBase(i: Incidente): mapboxgl.Popup {
     l1.textContent = [i.lugar, i.comuna, fechaCorta.format(new Date(i.reportado_en))].filter(Boolean).join(" · ");
     // La fuente va en el detalle: cada dato dice de dónde viene.
     const l2 = document.createElement("div");
-    l2.textContent = esHecho(i) ? `${tituloTipo(i.tipo)} · prensa y redes, sin verificar` : "SoSafe, reporte de un vecino";
+    l2.textContent = esHecho(i) ? `${tituloTipo(i.tipo)} · prensa y redes, sin verificar` : "SoSafe";
     cont.append(tituloPopup(i, esHecho(i) ? (i.titulo ?? tituloTipo(i.tipo)) : tituloTipo(i.tipo)), l1);
     if (esSosafe(i)) {
       // Lo que escribió el vecino y sus fotos, antes de la fuente.

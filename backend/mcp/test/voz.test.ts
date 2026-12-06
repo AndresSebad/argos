@@ -148,7 +148,7 @@ describe("registrar_crimen", () => {
     const { huida, vehiculo, ...sinDatos } = await llamadaBase();
     const r = await manejarVoz(post("/voz/crimen", { ...sinDatos, arma: undefined }, conBearer), env, d);
     const resp = (await r.json()) as RespuestaAlAgente;
-    assert.deepEqual(resp.faltan, ["hacia dónde huyeron", "en qué vehículo, sin patente", "si vio un arma"]);
+    assert.deepEqual(resp.faltan, ["hacia dónde huyeron", "en qué vehículo y su patente", "si vio un arma"]);
     const c = d.almacen.datos.get("LLA-conv_1")!;
     assert.equal(c.huida, null);
     assert.equal(c.vehiculo, null);
@@ -172,11 +172,11 @@ describe("registrar_crimen", () => {
 });
 
 describe("privacidad", () => {
-  test("quita patentes, RUT y teléfonos", () => {
-    assert.equal(sinDatosPersonales("sedán gris patente BBCL-12"), "sedán gris patente [patente]");
-    assert.equal(sinDatosPersonales("auto AB1234"), "auto [patente]");
-    assert.equal(sinDatosPersonales("RUT 12.345.678-9"), "RUT [rut]");
-    assert.equal(sinDatosPersonales("llamar al +56 9 1234 5678"), "llamar al [teléfono]");
+  test("conserva patentes, RUT y teléfonos para identificar el delito", () => {
+    assert.equal(sinDatosPersonales("sedán gris patente BBCL-12"), "sedán gris patente BBCL-12");
+    assert.equal(sinDatosPersonales("auto AB1234"), "auto AB1234");
+    assert.equal(sinDatosPersonales("RUT 12.345.678-9"), "RUT 12.345.678-9");
+    assert.equal(sinDatosPersonales("llamar al +56 9 1234 5678"), "llamar al +56 9 1234 5678");
     assert.equal(sinDatosPersonales("dos tipos en un auto gris"), "dos tipos en un auto gris");
   });
 
