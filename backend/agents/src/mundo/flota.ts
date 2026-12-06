@@ -10,6 +10,9 @@ import type { CentralId, TipoFuerza, Unidad } from "../contrato";
 import { comunaDe } from "../../../shared/tactico/comunas";
 import type { Grafo } from "../../../shared/tactico/red";
 import { PLAN_TURNO_EMPAQUETADO } from "../../data/planes/index";
+import RONDAS_CIUDAD from "../../data/rondas-ciudad.json";
+import { largoM } from "../../../shared/tactico/geo";
+import type { Polilinea } from "../contrato";
 import { posicionesIniciales, type PlanDespliegue, type SectorDelPlan } from "./plan";
 import { armarRonda, idaRestante, PARAMETROS_MUNDO, posicionMovil, type FaseMovil, type Movil } from "./rondas";
 import { simplificarLinea } from "./tablero";
@@ -33,6 +36,8 @@ export interface SectorMovil {
   puntos: string[];
   /** Sector que le asignó el plan del turno. Sin él, el sector es el fijo de FLOTA. */
   sector_plan?: SectorDelPlan;
+  /** Circuito ya grabado por calles (FLOTA_CIUDAD): no usa la red troncal y `puntos` va vacío. */
+  geometria?: Polilinea;
 }
 
 export const FLOTA: readonly SectorMovil[] = [
@@ -53,6 +58,21 @@ export const FLOTA: readonly SectorMovil[] = [
   { unidad_id: "cb-r2", fuerza: "carabineros", central: "carabineros", comuna: null, puntos: ["kennedy-manquehue", "manquehue-juan-xxiii", "vitacura-oriente", "kennedy-las-condes"] },
 ];
 
+/**
+ * Carabineros en el resto de Santiago: dos móviles por comuna urbana fuera de D23 (provincia de
+ * Santiago, Puente Alto y San Bernardo), cada uno con su circuito por calles reales grabado en
+ * data/rondas-ciudad.json (`bun scripts/grabar-rondas-ciudad.ts`). No están en el plan del turno
+ * (que es de D23): se suman tal cual. Se mandan como cualquier móvil del mundo vivo.
+ */
+export const FLOTA_CIUDAD: readonly SectorMovil[] = (RONDAS_CIUDAD.rondas as { unidad_id: string; geometria: number[][] }[]).map((r) => ({
+  unidad_id: r.unidad_id,
+  fuerza: "carabineros",
+  central: "carabineros",
+  comuna: null,
+  puntos: [],
+  geometria: r.geometria as Polilinea,
+}));
+
 /** Hash entero estable de un texto (FNV-1a). */
 function hash(texto: string): number {
   let h = 0x811c9dc5;
@@ -67,6 +87,10 @@ const cacheFlota = new WeakMap<Grafo, WeakMap<PlanDespliegue, SectorMovil[]>>();
 
 /** La flota con los sectores del plan (o los fijos, sin plan). Se calcula una vez por grafo y plan. */
 export function flotaDelPlan(grafo: Grafo, plan: PlanDespliegue | null = PLAN_TURNO): SectorMovil[] {
+  return [...flotaD23(grafo, plan), ...FLOTA_CIUDAD];
+}
+
+function flotaD23(grafo: Grafo, plan: PlanDespliegue | null): SectorMovil[] {
   if (!plan) return [...FLOTA];
   let porPlan = cacheFlota.get(grafo);
   if (!porPlan) cacheFlota.set(grafo, (porPlan = new WeakMap()));
@@ -77,7 +101,7 @@ export function flotaDelPlan(grafo: Grafo, plan: PlanDespliegue | null = PLAN_TU
 
 /** Sectores de una central, sin plan (los fijos). */
 export function sectoresDe(central: CentralId): SectorMovil[] {
-  return FLOTA.filter((s) => s.central === central);
+  return [...FLOTA, ...FLOTA_CIUDAD].filter((s) => s.central === central);
 }
 
 /**
@@ -86,7 +110,9 @@ export function sectoresDe(central: CentralId): SectorMovil[] {
  */
 export function armarMoviles(grafo: Grafo, central: CentralId, plan: PlanDespliegue | null = PLAN_TURNO, ensayo = false): Movil[] {
   return flotaDelPlan(grafo, plan).filter((s) => s.central === central).map((s) => {
-    const ronda = armarRonda(grafo, ensayo && s.unidad_id === "cb-r2" ? RONDA_ENSAYO : s.puntos);
+    const ronda = s.geometria
+      ? { puntos: [], geometria: s.geometria, largo_m: largoM(s.geometria) }
+      : armarRonda(grafo, ensayo && s.unidad_id === "cb-r2" ? RONDA_ENSAYO : s.puntos);
     return {
       unidad_id: s.unidad_id,
       ronda,
@@ -111,7 +137,7 @@ const PUNTOS_RONDA = 120;
 
 /** La Unidad del contrato para un móvil a la hora `t`. */
 export function unidadDeMovil(m: Movil, t: number): Unidad | null {
-  const s = FLOTA.find((x) => x.unidad_id === m.unidad_id);
+  const s = FLOTA.find((x) => x.unidad_id === m.unidad_id) ?? FLOTA_CIUDAD.find((x) => x.unidad_id === m.unidad_id);
   if (!s) return null;
   const p = posicionMovil(m, t);
   const resto = idaRestante(m, t);
