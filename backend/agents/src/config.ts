@@ -308,15 +308,18 @@ export const CONFIG = {
   llm: {
     /** Turnos máximos de un bucle de herramientas. */
     max_turnos: 6,
-    /** Tokens de salida máximos por llamada. */
-    max_tokens_salida: 1200,
+    /** Tokens de salida máximos por llamada. Incluye el razonamiento de Inkling (~700 en "max"). */
+    max_tokens_salida: 8000,
     /** Tokens totales (entrada + salida) por agente o por llamada de voz. */
     max_tokens_total: 40000,
     /** Reintentos si la salida no es JSON válido. */
     reintentos: 1,
     temperatura: 0,
-    /** Inkling razona antes de responder y esos tokens cuentan en max_tokens: "low" deja espacio para el JSON. */
-    reasoning_effort: "low" as "none" | "minimal" | "low" | "medium" | "high",
+    /**
+     * Razonamiento de Inkling para especialistas y contradictor: "max" (créditos ilimitados; medido
+     * ~2,8 s contra ~1,5 s en "low"). El copiloto de la llamada usa "low": su salida es de 600 tokens.
+     */
+    reasoning_effort: "max" as "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max",
     timeout_ms: 30000,
     /** Pedir response_format json_object. Depende del proveedor; si falla, solo prompt. */
     usar_response_format: false,

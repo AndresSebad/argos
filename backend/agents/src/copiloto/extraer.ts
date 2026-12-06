@@ -112,7 +112,8 @@ export async function extraerDatos(
       fallback: () => reglas,
       presupuesto: opciones.presupuesto,
       max_tokens: opciones.max_tokens ?? 600,
-      opciones: opciones.fetch ? { fetch: opciones.fetch } : undefined,
+      // En vivo durante la llamada: razonamiento bajo para responder rápido y caber en 600 tokens.
+      opciones: { razonamiento: "low", ...(opciones.fetch ? { fetch: opciones.fetch } : {}) },
     });
     if (r.origen === "fallback") return { datos: reglas, origen: "fallback", error: r.error };
     return { datos: combinar(r.valor, reglas), origen: r.origen, error: null };

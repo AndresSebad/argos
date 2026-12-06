@@ -93,6 +93,7 @@
     // puede ser en cualquier esquina), Mapbox con caché en memoria. También "fixtures" (sin red)
     // o "mapbox". En replay, "mapbox" se fuerza a fixtures; "mixto" se respeta.
     "RUTAS_PROVEEDOR": "mixto",
+    "SERVICIOS_EN_VIVO": "llm,jev",
     // Token público (pk.) de Mapbox, el mismo de hack-mcp. Para RUTAS_PROVEEDOR=mixto o mapbox.
     "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
   },
@@ -106,6 +107,7 @@
         "LLM_BASE_URL": "https://inkling.velum.sh/v1",
         "LLM_MODEL": "inkling-2-mini",
         "RUTAS_PROVEEDOR": "mixto",
+        "SERVICIOS_EN_VIVO": "llm,jev",
         "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
       },
       "durable_objects": {

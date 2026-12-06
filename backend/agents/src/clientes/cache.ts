@@ -5,6 +5,8 @@
 //   Si falta, devuelve el fallback determinista. Nunca llama a la red.
 // MODO "vivo": llama al servicio y guarda la respuesta en R2. Si la llamada falla, usa la
 //   caché si existe y si no, el fallback.
+// SERVICIOS_EN_VIVO ("llm,jev"): esos servicios se llaman en vivo aunque MODO sea "replay".
+//   Sirve para el mundo vivo: el LLM y Jev responden de verdad y la ingesta (treg) sigue apagada.
 
 import { CACHE_EMPAQUETADA } from "../../data/cache/index";
 import { CONFIG } from "../config";
@@ -14,7 +16,13 @@ import type { Env } from "../env";
 export type Servicio = "jev" | "llm" | "hackapi" | "elevenlabs";
 
 /** Lo que la caché necesita del Env. ARCHIVO es opcional para poder probar en Node. */
-export type EnvCache = Pick<Env, "MODO"> & { ARCHIVO?: Pick<R2Bucket, "get" | "put"> };
+export type EnvCache = Pick<Env, "MODO"> & { ARCHIVO?: Pick<R2Bucket, "get" | "put">; SERVICIOS_EN_VIVO?: string };
+
+/** El servicio se llama a la red: MODO "vivo" o está en SERVICIOS_EN_VIVO. */
+export function servicioEnVivo(env: EnvCache, servicio: Servicio): boolean {
+  if (env.MODO === "vivo") return true;
+  return (env.SERVICIOS_EN_VIVO ?? "").split(",").map((s) => s.trim()).includes(servicio);
+}
 
 export interface ResultadoCache<T> {
   valor: T;
@@ -118,7 +126,7 @@ export async function conCache<T>(
     clave,
   });
 
-  if (env.MODO !== "vivo") {
+  if (!servicioEnVivo(env, op.servicio)) {
     return (await desdeCache()) ?? (await desdeFallback());
   }
 

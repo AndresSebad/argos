@@ -34,9 +34,13 @@ export interface OpcionesChat {
   temperatura?: number;
   /** Pide response_format json_object (si el proveedor lo acepta). */
   json?: boolean;
+  /** Razonamiento de Inkling. No entra en la clave de la caché. Por defecto CONFIG.llm.reasoning_effort. */
+  razonamiento?: NivelRazonamiento;
   /** Para pruebas: reemplaza fetch. */
   fetch?: typeof fetch;
 }
+
+export type NivelRazonamiento = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 /** Turnos y tokens que le quedan a un agente. Se comparte entre llamadas del mismo agente. */
 export class Presupuesto {
@@ -83,7 +87,7 @@ export async function chat(env: EnvLLM, mensajes: MensajeChat[], opciones: Opcio
     messages: mensajes,
     max_tokens: opciones.max_tokens ?? CONFIG.llm.max_tokens_salida,
     temperature: opciones.temperatura ?? CONFIG.llm.temperatura,
-    reasoning_effort: CONFIG.llm.reasoning_effort,
+    reasoning_effort: opciones.razonamiento ?? CONFIG.llm.reasoning_effort,
   };
   if (opciones.json && CONFIG.llm.usar_response_format) cuerpo.response_format = { type: "json_object" };
 
@@ -115,7 +119,7 @@ export async function chatConCache(
   mensajes: MensajeChat[],
   opciones: OpcionesChat = {},
 ): Promise<{ respuesta: RespuestaChat | null; origen: OrigenRespuesta }> {
-  const { fetch: _f, ...resto } = opciones;
+  const { fetch: _f, razonamiento: _r, ...resto } = opciones;
   const r = await conCache<RespuestaChat | null>(env, {
     servicio: "llm",
     entrada: { modelo: env.LLM_MODEL ?? "", mensajes, ...resto },
