@@ -435,7 +435,10 @@ export function eventoVisible(e: Evento, audiencia: CentralId): boolean {
 
 // ─── Expediente ──────────────────────────────────────────────────────────────
 
-function resumenPropuesta(p: Propuesta, nombres: NombresComunas, puedeConfirmar: boolean) {
+function resumenPropuesta(p: Propuesta, nombres: NombresComunas, puedeConfirmar: boolean, ahora?: string) {
+  const vence = p.vence_en ? Date.parse(p.vence_en) : null;
+  const cuenta =
+    p.autonomia === "veto" && vence !== null && ahora ? Math.max(0, Math.round((vence - Date.parse(ahora)) / 1000)) : null;
   return {
     id: p.id,
     incidente_id: p.incidente_id,
@@ -454,6 +457,8 @@ function resumenPropuesta(p: Propuesta, nombres: NombresComunas, puedeConfirmar:
     version_plan: p.version_plan,
     creada_en: p.creada_en,
     vence_en: p.vence_en,
+    /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */
+    cuenta_regresiva_s: cuenta,
     puede_confirmar: puedeConfirmar,
     simulado: p.simulada,
   };
@@ -464,6 +469,8 @@ export interface OpcionesVista {
   hasta?: string;
   /** Máximo de eventos de la bitácora que se devuelven (los últimos). */
   maxEventos: number;
+  /** Hora de referencia para la cuenta regresiva de la ventana de veto. Por defecto, ahora. */
+  ahora?: string;
 }
 
 /** Expediente para el modelo: incidente, procedencia, propuestas y bitácora. */
@@ -558,7 +565,7 @@ export function resumirVista(
       no_confirmado: c.no_confirmado,
       unidades: c.unidades,
     })),
-    propuestas: vista.propuestas.map((p) => resumenPropuesta(p, nombres, puede.has(p.id))),
+    propuestas: vista.propuestas.map((p) => resumenPropuesta(p, nombres, puede.has(p.id), opciones.ahora)),
     puede_confirmar: vista.puede_confirmar,
     decisiones: vista.decisiones.map((d) => ({ ...d, cambio: limpiarTexto(d.cambio) })),
     mensajes: vista.mensajes.map((m) => ({ ...m, texto: limpiarTexto(m.texto, 600) })),
@@ -596,19 +603,19 @@ export function resumirVista(
 // ─── Bandeja y decisión ──────────────────────────────────────────────────────
 
 /** Propuestas pendientes de una central, la que vence primero arriba. */
-export function resumirBandeja(central: CentralResuelta, propuestas: readonly Propuesta[], nombres: NombresComunas) {
+export function resumirBandeja(central: CentralResuelta, propuestas: readonly Propuesta[], nombres: NombresComunas, ahora?: string) {
   const pendientes = propuestas
     .filter((p) => p.estado === "pendiente")
     .sort((a, b) => Date.parse(a.vence_en ?? "9999") - Date.parse(b.vence_en ?? "9999"));
   return {
     central,
     total: pendientes.length,
-    pendientes: pendientes.map((p) => resumenPropuesta(p, nombres, central.id !== "general")),
+    pendientes: pendientes.map((p) => resumenPropuesta(p, nombres, central.id !== "general", ahora)),
     simulado: declararSimulado(pendientes),
   };
 }
 
-export type ResultadoEntrada = "aprobar" | "cambiar";
+export type ResultadoEntrada = "aprobar" | "cambiar" | "frenar";
 
 export interface ArgsDecidir {
   confirmado_por_operador: boolean;
@@ -673,7 +680,7 @@ export function validarDecision(
   return {
     propuesta,
     datos: {
-      resultado: args.resultado === "cambiar" ? "cambiada" : "confirmada",
+      resultado: args.resultado === "cambiar" ? "cambiada" : args.resultado === "frenar" ? "frenada" : "confirmada",
       operador: args.operador?.trim() || OPERADOR_CHAT,
       cambio: args.resultado === "cambiar" ? cambio! : null,
     },

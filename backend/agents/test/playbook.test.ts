@@ -259,9 +259,9 @@ describe("reglas por fuerza", () => {
     expect(ajustarPropuesta(propuesta(), PLAYBOOKS.banda, false)).toBeNull();
   });
 
-  it("mover una unidad siempre espera a la central dueña", () => {
+  it("mover una unidad se ejecuta tras la ventana de veto (D32)", () => {
     const v = evaluarAccion(accionDe(propuesta()), { incidente_del_agente: "inc_prueba", incidente: expediente().incidente });
-    expect(v).toMatchObject({ resultado: "aprobacion", central_aprueba: "municipal-13114" });
+    expect(v).toMatchObject({ resultado: "ejecutar_con_veto", central_aprueba: "municipal-13114" });
     expect(fuerzaDeCentral("municipal-13114")).toBe("seguridad_municipal");
   });
 
@@ -285,7 +285,7 @@ describe("escalar a Carabineros", () => {
     const e = (await propuestaEscalar(propuesta(), ctx))!;
     const inc = expediente({ centrales: ["municipal-13114", "carabineros"] }).incidente;
     const v = evaluarPropuesta(e, inc, "inc_prueba", ACTORES.playbook);
-    expect(v).toMatchObject({ resultado: "aprobacion", central_aprueba: "carabineros" });
+    expect(v).toMatchObject({ resultado: "ejecutar_con_veto", central_aprueba: "carabineros" });
     // Sin unidad solo se permite a Carabineros: una municipal sin unidad se bloquea.
     const municipal = evaluarPropuesta({ ...e, central: "municipal-13114" }, inc, "inc_prueba", ACTORES.playbook);
     expect(municipal.resultado).toBe("bloquear");

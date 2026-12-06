@@ -16,8 +16,8 @@ export type Prioridad = "baja" | "media" | "alta" | "critica" | "maxima" | "seri
 export type GravedadOrquestador = 1 | 2 | 3 | 4 | 5;
 export type RolUnidad = "seguir" | "observar" | "interceptar" | "cubrir";
 export type EstadoUnidad = "disponible" | "asignada" | "en_ruta" | "ocupada" | "fuera_de_servicio";
-export type EstadoPropuesta = "pendiente" | "confirmada" | "cambiada" | "vencida" | "bloqueada";
-export type ResultadoDecision = "confirmada" | "cambiada";
+export type EstadoPropuesta = "pendiente" | "confirmada" | "cambiada" | "vencida" | "bloqueada" | "frenada";
+export type ResultadoDecision = "confirmada" | "cambiada" | "frenada";
 export type Puerta = "llamada" | "monitoreo";
 export type Resultado = "atrapado" | "escapado" | null;
 
@@ -90,6 +90,10 @@ export interface PropuestaCaso {
   vence_en: string | null;
   motivo: string;
   puede_confirmar: boolean;
+  /** Nivel de autonomía (D32): "veto" = la ventana de veto; "aprobacion" = espera al operador. */
+  autonomia?: string;
+  /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */
+  cuenta_regresiva_s?: number | null;
 }
 
 export interface UnidadCaso {

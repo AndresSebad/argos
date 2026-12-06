@@ -287,7 +287,7 @@ describe("patrulla más cercana (D29, D16)", () => {
     expect(r.propuesta.unidad).toBe("cb-r1");
     expect(r.propuesta.central).toBe("carabineros");
     expect(r.propuesta.estado).toBe("pendiente");
-    expect(r.propuesta.autonomia).toBe("aprobacion");
+    expect(r.propuesta.autonomia).toBe("veto");
     expect(r.propuesta.motivo.startsWith(MARCA_CERCANA)).toBe(true);
     expect(["unidad.despachar", "ruta.cortar"]).toContain(r.propuesta.accion);
   });

@@ -156,7 +156,7 @@ export function buscarPendiente(
 /** Valida lo que manda el operador. `t` es opcional: la hora simulada del replay. */
 export const datosDecisionSchema = z
   .object({
-    resultado: z.enum(["confirmada", "cambiada"]),
+    resultado: z.enum(["confirmada", "cambiada", "frenada"]),
     operador: z.string().trim().min(1, "Falta el operador"),
     cambio: z.string().nullable().optional(),
     t: z.string().optional(),

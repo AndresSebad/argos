@@ -190,7 +190,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
                 <span className="cuando">{hora(d.hora)}</span>
                 <span className="fuente-senal">{nombreCentral(d.central)}</span>
                 <span className="texto">
-                  {d.resultado === "confirmada" ? "Confirmó" : "Cambió"} {d.propuesta_id} · {d.operador}
+                  {d.resultado === "confirmada" ? "Confirmó" : d.resultado === "frenada" ? "Frenó" : "Cambió"} {d.propuesta_id} · {d.operador}
                   {d.cambio ? ` · ${d.cambio}` : ""}
                 </span>
               </li>
@@ -268,6 +268,7 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
   const [enviando, setEnviando] = useState(false);
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const decide = puedeDecidir(p, como);
+  const veto = p.autonomia === "veto";
 
   async function enviar(accion: Accion) {
     const cuerpo = cuerpoDecision(accion, motivo);
@@ -279,7 +280,8 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
     setMensaje(null);
     try {
       const d = await decidir(p.central, p.id, cuerpo);
-      setMensaje({ ok: true, texto: `${accion === "confirmar" ? "Confirmada" : "Rechazada"} por ${d.operador ?? operador} a las ${hora(d.hora)}.` });
+      const texto = accion === "confirmar" ? "Confirmada" : accion === "frenar" ? "Frenada" : "Rechazada";
+      setMensaje({ ok: true, texto: `${texto} por ${d.operador ?? operador} a las ${hora(d.hora)}.` });
       setRechazando(false);
       alDecidir();
     } catch (e) {
@@ -302,7 +304,8 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
         {p.destino.nombre ?? `${p.destino.lat.toFixed(4)}, ${p.destino.lon.toFixed(4)}`}
         {p.eta_s != null ? ` · llega en ${duracion(p.eta_s)}` : ""}
         {p.margen_s != null ? ` · margen ${duracion(p.margen_s)}` : ""}
-        {p.estado === "pendiente" && p.vence_en ? ` · ${vence(p.vence_en, ahora)}` : ""}
+        {p.estado === "pendiente" && veto && p.cuenta_regresiva_s != null ? ` · se despacha en ${p.cuenta_regresiva_s} s` : ""}
+        {p.estado === "pendiente" && !veto && p.vence_en ? ` · ${vence(p.vence_en, ahora)}` : ""}
       </p>
       <p className="motivo">{p.motivo}</p>
       {decide ? (
@@ -330,6 +333,16 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
                 Cancelar
               </button>
             </form>
+          ) : veto ? (
+            <>
+              <button type="button" className="boton peligro" disabled={enviando || !operador} onClick={() => void enviar("frenar")}>
+                {enviando ? "Enviando…" : "Frenar"}
+              </button>
+              <button type="button" className="boton" disabled={enviando || !operador} onClick={() => setRechazando(true)}>
+                Cambiar
+              </button>
+              {!operador ? <span className="nota">Falta la identidad de Cloudflare Access: no puedes decidir.</span> : null}
+            </>
           ) : (
             <>
               <button type="button" className="boton confirmar" disabled={enviando || !operador} onClick={() => void enviar("confirmar")}>

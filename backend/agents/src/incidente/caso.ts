@@ -159,6 +159,9 @@ export function vistaCaso(
     vence_en: p.vence_en,
     motivo: textoSeguro(p.motivo),
     puede_confirmar: confirmables.has(p.id) && p.estado === "pendiente",
+    autonomia: p.autonomia,
+    /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */
+    cuenta_regresiva_s: p.autonomia === "veto" && p.vence_en ? Math.max(0, Math.round((Date.parse(p.vence_en) - Date.parse(ahora)) / 1000)) : null,
   }));
 
   const enPlan = new Set<string>([

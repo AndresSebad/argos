@@ -1,9 +1,11 @@
-// Patrulla más cercana a un crimen (D29, D16; #38). El agente propone, la persona decide.
+// Patrulla más cercana a un crimen (D29, D16; #38). El sistema propone y ejecuta tras la
+// ventana de veto (D32): el operador frena o cambia.
 //
 // Con las posiciones actuales de los móviles (CentralAgent.unidades(), mundo vivo de #37) y la
 // matriz de tiempos del cliente de rutas (D20: Mapbox o fixtures), elige el móvil disponible
 // con menor ETA al lugar del crimen y arma UNA Propuesta normal para la central dueña. Al
-// confirmarla, CentralAgent.decidirPropuesta despacha el móvil con su misión (asignarMision).
+// confirmarla (o tras la ventana de veto), CentralAgent.decidirPropuesta despacha el móvil
+// con su misión (asignarMision).
 //
 // Si el playbook ya propone ese móvil en el incidente, no se duplica: se devuelve la suya.
 // Puro salvo el cliente de rutas, que se inyecta.
@@ -101,7 +103,7 @@ export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCe
   const intento = e.propuestas.filter((p) => p.motivo.startsWith(MARCA_CERCANA)).length;
   if (intento >= MAX_INTENTOS) return { accion: "sin_unidad", texto: `Ya se propuso la patrulla más cercana ${intento} veces.` };
   const { rol, accion } = rolPara(mejor.unidad, e.incidente.arma)!;
-  const plazo_s = e.plazo_s ?? 180;
+  const plazo_s = e.plazo_s ?? CONFIG.autonomia.veto_s;
   const minutos = Math.max(1, Math.round(mejor.eta_s / 60));
   const fuente = mejor.fuente === "matriz" ? FUENTE_RUTAS : "estimación por distancia (sin matriz)";
   return {
@@ -119,10 +121,10 @@ export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCe
       margen: null,
       motivo:
         `${MARCA_CERCANA}: ${mejor.unidad.id} llega en ~${minutos} min al lugar del crimen (ETA: ${fuente}). ` +
-        `Simulado. Confírmalo o cámbialo: nada sale sin tu decisión.`,
+        `Simulado. Se ejecuta en ${plazo_s} s, salvo que el operador frené o cambie.`,
       evidencia: e.evidencia,
       accion,
-      autonomia: "aprobacion",
+      autonomia: "veto",
       estado: "pendiente",
       version_plan: e.incidente.version,
       creada_en: e.ahora,
@@ -132,9 +134,7 @@ export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCe
   };
 }
 
-/** Plazo de aprobación en segundos (CONFIG.aprobacion.plazo, "3 minutes"). */
+/** Plazo de la ventana de veto en segundos (CONFIG.autonomia.veto_s). */
 export function plazoAprobacionS(): number {
-  const m = /^(\d+)\s*(second|minute|hour)s?$/.exec(CONFIG.aprobacion.plazo);
-  if (!m) return 180;
-  return Number(m[1]) * (m[2] === "second" ? 1 : m[2] === "minute" ? 60 : 3600);
+  return CONFIG.autonomia.veto_s;
 }

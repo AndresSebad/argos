@@ -116,16 +116,16 @@ describe("re-objetivo: espera al operador (#43)", () => {
     expect(r.cambio).toBe(true);
     expect(r.propuestas).toHaveLength(1);
     const p = r.propuestas[0];
-    expect(p).toMatchObject({ unidad: "lc-r1", central: "municipal-13114", rol: "interceptar", accion: "ruta.cortar", estado: "pendiente", autonomia: "aprobacion", simulada: true });
+    expect(p).toMatchObject({ unidad: "lc-r1", central: "municipal-13114", rol: "interceptar", accion: "ruta.cortar", estado: "pendiente", autonomia: "veto", simulada: true });
     expect(p.motivo.startsWith(MARCA_REOBJETIVO)).toBe(true);
-    expect(p.motivo).toContain("hasta que lo confirmes");
+    expect(p.motivo).toContain("Se ejecuta en");
     expect(esPropuestaDelMundo(p)).toBe(true);
     expect(distanciaM(coord(p.destino), coord(puntoNuevo))).toBeLessThan(1);
     expect(p.evidencia).toEqual(expect.arrayContaining(nueva.senales));
 
-    // El supervisor la manda a la bandeja de la central dueña: no se ejecuta sola.
+    // El supervisor la manda a la bandeja de la central dueña: no se ejecuta sola (ventana de veto).
     const v = evaluarPropuesta(p, incidente(), INC, ACTORES.playbook);
-    expect(v.resultado).toBe("aprobacion");
+    expect(v.resultado).toBe("ejecutar_con_veto");
     expect(v.central_aprueba).toBe("municipal-13114");
     expect(propuestaSegunVeredicto(p, v).estado).toBe("pendiente");
 
@@ -147,10 +147,11 @@ describe("re-objetivo: espera al operador (#43)", () => {
     expect(distanciaM(nuevo.mision!.ida.geometria[0], coord(posicionMovil(enMision, t + MIN)))).toBeLessThan(150);
   });
 
-  it("tras rechazar (cambiar), sigue igual", async () => {
+  it("tras cambiar (ventana de veto), ejecuta la versión cambiada", async () => {
     const p = (await proponerReobjetivo(entrada())).propuestas[0];
-    expect(misionAlDecidir(p, "cambiada")).toBeNull();
-    expect(distanciaM(destinoDe(enMision), coord(puntoViejo))).toBeLessThan(5);
+    const datos = misionAlDecidir(p, "cambiada");
+    expect(datos).not.toBeNull();
+    expect(datos!.destino.lat).toBeCloseTo(puntoNuevo.lat);
   });
 
   it("no se duplica y uno más nuevo reemplaza al pendiente", async () => {

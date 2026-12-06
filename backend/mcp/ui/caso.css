@@ -52,8 +52,10 @@
 }
 .accion svg { width: 12px; height: 12px; }
 .accion.confirmar { background: #fff; color: #000; border-color: #fff; }
+.accion.frenar { border-color: #e76a6e; color: #ff9d9f; }
 .accion:hover, .accion:focus-visible { background: rgb(255 255 255 / 0.12); }
 .accion.confirmar:hover, .accion.confirmar:focus-visible { background: #dfe2e6; }
+.accion.frenar:hover, .accion.frenar:focus-visible { background: rgb(231 106 110 / 0.15); }
 
 /* Pantalla completa y ancha: el pie pasa a ser un panel lateral, siempre abierto. */
 @media (min-width: 900px) {

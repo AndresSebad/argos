@@ -70,7 +70,7 @@ const cierreSchema = z.object({
 /** DatosDecision (src/contrato.ts). "cambiada" exige `cambio`. */
 const decisionSchema = z
   .object({
-    resultado: z.enum(["confirmada", "cambiada"]),
+    resultado: z.enum(["confirmada", "cambiada", "frenada"]),
     operador: z.string().trim().min(1),
     cambio: z.string().nullable().optional(),
     /** Solo en replay: hora simulada de la decisión. */

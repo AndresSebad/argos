@@ -79,16 +79,16 @@ export function confianzaIncidente(
 // (docs/product/12-orquestador.md, "Mundo vivo") y test/autonomia.test.ts, que prueba cada fila
 // contra el código que la cumple.
 //
-// | Acción                                  | Quién decide | Dónde se cumple                                |
-// | Patrullar su sector (ronda)             | solo         | src/mundo/rondas.ts (posicionMovil)            |
-// | Volver a la ronda tras atender          | solo         | rondas.ts (vuelta), final.ts (planFinal)       |
-// | La interceptora se queda en la escena   | solo         | final.ts (planFinal), quedarseEnEscena         |
-// | Liberar a la interceptora               | operador     | CentralAgent.liberarMovil (liberar)            |
-// | Despachar a un punto                    | operador     | cercana.ts y el playbook proponen; despacho.ts |
-// | Re-objetivo (punto nuevo por otra ruta) | operador     | reobjetivo.ts propone; despacho.ts             |
+// | Acción                                  | Quién decide            | Dónde se cumple                                |
+// | Patrullar su sector (ronda)             | solo                    | src/mundo/rondas.ts (posicionMovil)            |
+// | Volver a la ronda tras atender          | solo                    | rondas.ts (vuelta), final.ts (planFinal)       |
+// | La interceptora se queda en la escena   | solo                    | final.ts (planFinal), quedarseEnEscena         |
+// | Liberar a la interceptora               | operador                | CentralAgent.liberarMovil (liberar)            |
+// | Despachar a un punto                    | sistema con veto (D32)  | cercana.ts y el playbook proponen; despacho.ts |
+// | Re-objetivo (punto nuevo por otra ruta) | sistema con veto (D32)  | reobjetivo.ts propone; despacho.ts             |
 
-/** Quién decide una acción del mundo vivo: el sistema solo o el operador de la central dueña. */
-export type QuienDecide = "solo" | "operador";
+/** Quién decide una acción del mundo vivo: el sistema solo, con ventana de veto o el operador. */
+export type QuienDecide = "solo" | "operador" | "sistema_con_veto";
 
 export type AccionMundo =
   | "ronda"
@@ -129,14 +129,14 @@ export const AUTONOMIA_MUNDO: readonly FilaAutonomiaMundo[] = [
   },
   {
     accion: "despachar",
-    quien: "operador",
-    texto: "Despachar un móvil a un punto o a cortar una ruta",
+    quien: "sistema_con_veto",
+    texto: "Despachar un móvil a un punto o a cortar una ruta: el sistema ejecuta tras la ventana de veto, salvo que el operador frené o cambie",
     codigo: "src/mundo/cercana.ts y el playbook proponen; src/mundo/despacho.ts mueve al confirmar",
   },
   {
     accion: "reobjetivo",
-    quien: "operador",
-    texto: "Re-objetivo: mandar la unidad a un punto nuevo porque cambió la ruta más probable",
+    quien: "sistema_con_veto",
+    texto: "Re-objetivo: mandar la unidad a un punto nuevo porque cambió la ruta más probable. El sistema ejecuta tras la ventana de veto",
     codigo: "src/mundo/reobjetivo.ts propone; src/mundo/despacho.ts mueve al confirmar",
   },
 ];

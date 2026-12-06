@@ -108,6 +108,18 @@ export const CONFIG = {
     preguntar_operador: 0.5,
     /** Fuentes independientes que permiten avisos automáticos sin llamada (doc 12, cerrado). */
     fuentes_para_aviso: 2,
+    /**
+     * D32 (cerrada): modo por acción. "automatico_con_veto": el sistema ejecuta solo tras la
+     * ventana de veto (`veto_s`); "aprobacion": espera al operador como antes. Sin excepciones:
+     * arma, otra central o confianza no cambian el modo.
+     */
+    modo_por_accion: {
+      "unidad.despachar": "automatico_con_veto",
+      "ruta.cortar": "automatico_con_veto",
+      "incidente.cerrar": "aprobacion",
+    } as Record<string, "automatico_con_veto" | "aprobacion">,
+    /** D32: segundos de la ventana de veto. Sin veto, el sistema ejecuta la acción. */
+    veto_s: 15,
   },
 
   /** Cuándo se suma una central vecina al incidente. */
