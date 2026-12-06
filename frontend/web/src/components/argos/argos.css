@@ -200,6 +200,7 @@ body { margin: 0; color: var(--tx); }
 .senales li { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; align-items: baseline; color: var(--tx2); }
 .senales .cuando { color: var(--tx3); font-size: 11.5px; }
 .senales .fuente-senal { color: var(--tx); }
+.senales .union { grid-column: 1 / -1; }
 
 /* Marcadores sobre el mapa (las clases van en un hijo del elemento de Mapbox) */
 .marcador {

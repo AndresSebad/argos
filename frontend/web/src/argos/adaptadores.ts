@@ -247,6 +247,14 @@ export interface AlertaComuna {
   texto: string;
   emitida_en: string;
   simulada: boolean;
+  /** Segunda opinión del agente de IA, con su marca (marcaIA). Null si no hubo. */
+  opinion: string | null;
+}
+
+/** Marca de un texto de IA: de dónde salió y si es simulado. */
+export function marcaIA(n: { origen: string; simulada: boolean }): string {
+  const origen = n.origen === "red" ? "en vivo" : n.origen === "cache" ? "caché" : n.origen;
+  return `IA · ${origen}${n.simulada ? " · simulado" : ""}`;
 }
 
 /** Alertas activas de los vigías comunales, la más nueva primero. */
@@ -261,6 +269,9 @@ export function alertasDeVigias(ciudad: EstadoCiudad | null | undefined): Alerta
         texto: a.texto,
         emitida_en: a.emitida_en,
         simulada: a.simulada,
+        opinion: a.segunda_opinion
+          ? `${a.segunda_opinion.es_hecho ? "Parece un hecho" : "Parece ruido"}: ${a.segunda_opinion.texto} (${marcaIA(a.segunda_opinion)})`
+          : null,
       })),
     )
     .sort((a, b) => Date.parse(b.emitida_en) - Date.parse(a.emitida_en));

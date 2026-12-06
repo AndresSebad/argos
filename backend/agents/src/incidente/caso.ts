@@ -2,13 +2,14 @@
 //
 // Recorte del expediente de una audiencia (~15 KB en vez de ~85 KB): lo visto (señales y su
 // recorrido) y lo previsto por el motor (rutas probables, zona, puntos de intercepción), más las
-// propuestas que esperan al operador. No usa plan, hallazgos, consultas, especialistas, mensajes,
-// razones de unión ni propuesta.ruta (hoy vacía o en línea recta).
+// propuestas que esperan al operador. De las razones de unión, solo el texto y la narrativa de IA
+// por señal. No usa plan, hallazgos, consultas, especialistas, mensajes ni propuesta.ruta (hoy
+// vacía o en línea recta).
 //
 // Nunca sale: la patente (ni como campo ni en el texto) ni la ruta real del auto. Esta vista
 // solo lee el expediente; la verdad del criminal vive en MundoAgent y no llega aquí.
 
-import type { CodigoComuna, Polilinea, PropuestaCaso, Unidad, VistaCaso, VistaIncidente } from "../contrato";
+import type { CodigoComuna, Polilinea, PropuestaCaso, RazonUnion, Unidad, VistaCaso, VistaIncidente } from "../contrato";
 import { limpiarTexto } from "../especialistas/privacidad";
 
 export const FUENTE_CASO = "Orquestador de Argos: expediente del incidente (simulado)";
@@ -41,6 +42,19 @@ export function textoSeguro(texto: string): string {
   let salida = texto;
   for (const p of PATENTES) salida = salida.replace(p, "[placa omitida]");
   return limpiarTexto(salida);
+}
+
+/** La razón de la unión de una señal, limpia (el texto del LLM puede traer una patente). */
+function unionDe(r: RazonUnion | undefined): Pick<VistaCaso["senales"][number], "union"> {
+  if (!r) return {};
+  const j = r.justificacion;
+  return {
+    union: {
+      texto: recortar(textoSeguro(r.texto)),
+      decidio: r.decidio,
+      ...(j ? { justificacion: { texto: recortar(textoSeguro(j.texto), 300), origen: j.origen, simulada: j.simulada } } : {}),
+    },
+  };
 }
 
 function recortar(texto: string, max = TEXTO_MAX): string {
@@ -229,6 +243,7 @@ export function vistaCaso(
       lat: s.lat === null ? null : r5(s.lat),
       lon: s.lon === null ? null : r5(s.lon),
       texto: recortar(textoSeguro(s.extracto)),
+      ...unionDe(v.razones_union?.[s.id]),
     })),
     recorrido,
     ultimo_avistamiento,

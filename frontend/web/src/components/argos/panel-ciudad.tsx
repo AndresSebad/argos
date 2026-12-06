@@ -103,6 +103,7 @@ export function PanelCiudad(p: Props) {
                 <span className="resto">{a.texto}</span>
                 <span className="cuando">{hace(a.emitida_en, ahora)}</span>
               </div>
+              {a.opinion ? <p className="nota">{a.opinion}</p> : null}
             </li>
           ))}
         </ol>

@@ -173,7 +173,17 @@ export interface VistaCaso {
     fuentes_independientes: number;
     centrales: { central: CentralId; motivo: string; no_confirmado: boolean; unidades: string[] }[];
   };
-  senales: { id: string; puerta: Puerta; fuente: string; hora: string; lat: number | null; lon: number | null; texto: string }[];
+  senales: {
+    id: string;
+    puerta: Puerta;
+    fuente: string;
+    hora: string;
+    lat: number | null;
+    lon: number | null;
+    texto: string;
+    /** Por qué se unió al incidente. Puede faltar con un hack-agents anterior o en la señal que lo abrió. */
+    union?: { texto: string; decidio: "regla" | "jev"; justificacion?: NarrativaIA };
+  }[];
   /** Puntos de las señales en orden de hora: lo visto, no la verdad. */
   recorrido: Polilinea;
   ultimo_avistamiento: { lat: number; lon: number; hora: string; senal_id: string } | null;
@@ -252,6 +262,13 @@ export interface AlternativasPropuesta {
   simulado: true;
 }
 
+/** Texto de un agente de IA (no decide nada). "red" = en vivo; "cache" = replay. */
+export interface NarrativaIA {
+  texto: string;
+  origen: "red" | "cache" | "fallback";
+  simulada: boolean;
+}
+
 /** Alerta de un vigía comunal (GET /api/ciudad). */
 export interface AlertaVigia {
   id: string;
@@ -263,6 +280,8 @@ export interface AlertaVigia {
   texto: string;
   emitida_en: string;
   simulada: boolean;
+  /** Segunda opinión del agente de IA (banda «señal» de D16). La alerta sale igual. */
+  segunda_opinion?: NarrativaIA & { es_hecho: boolean };
 }
 
 /** Lo que la web usa de EstadoCiudad (GET /api/ciudad). */

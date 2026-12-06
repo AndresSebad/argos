@@ -106,6 +106,29 @@ describe("vistaCaso", () => {
     expect(c.propuestas[2]).not.toHaveProperty("ruta");
   });
 
+  it("cada señal unida dice por qué, con el texto de IA limpio y marcado (T30)", () => {
+    const [primera] = general.senales;
+    const segunda = { ...primera, id: "sen_unida" };
+    const v: VistaIncidente = {
+      ...general,
+      senales: [primera, segunda],
+      incidente: { ...general.incidente!, senales: [...general.incidente!.senales, segunda.id] },
+      razones_union: {
+        [segunda.id]: {
+          veredicto: "unir",
+          decidio: "jev",
+          texto: "A 300 m de la ruta R1 en 4 min",
+          justificacion: { texto: "Mismo auto, patente BBCL 12, por la ruta probable", origen: "cache", simulada: true },
+        } as unknown as VistaIncidente["razones_union"][string],
+      },
+    };
+    const c = vistaCaso(v, null, null, AHORA);
+    expect(c.senales.find((s) => s.id === primera.id)?.union).toBeUndefined();
+    const u = c.senales.find((s) => s.id === segunda.id)?.union;
+    expect(u).toMatchObject({ texto: "A 300 m de la ruta R1 en 4 min", decidio: "jev", justificacion: { origen: "cache", simulada: true } });
+    expect(u?.justificacion?.texto).not.toContain("BBCL");
+  });
+
   it("marca el aviso del playbook con su acción; el despacho no la repite", () => {
     const c = vistaCaso(general, null, null, AHORA);
     const accion = new Map(general.propuestas.map((p) => [p.id, p.accion]));

@@ -13,6 +13,7 @@ import {
   esAvisoPlaybook,
   hace,
   hora,
+  marcaIA,
   nivelDe,
   NIVEL_TEXTO,
   nombreCentral,
@@ -229,6 +230,12 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
               <span className="cuando">{hora(s.hora)}</span>
               <span className="fuente-senal">{s.puerta === "llamada" ? "Llamada" : "Monitoreo"}</span>
               <span className="texto">{s.texto}</span>
+              {s.union ? (
+                <span className="nota union">
+                  Unida: {s.union.texto}
+                  {s.union.justificacion ? ` · ${s.union.justificacion.texto} (${marcaIA(s.union.justificacion)})` : ""}
+                </span>
+              ) : null}
             </li>
           ))}
         </ol>

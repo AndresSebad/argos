@@ -1416,7 +1416,20 @@ export interface VistaCaso {
     centrales: { central: CentralId; motivo: string; no_confirmado: boolean; unidades: string[] }[];
   };
   /** Texto de 140 caracteres o menos, sin patente ni datos personales. */
-  senales: { id: string; puerta: Puerta; fuente: string; hora: string; lat: number | null; lon: number | null; texto: string }[];
+  senales: {
+    id: string;
+    puerta: Puerta;
+    fuente: string;
+    hora: string;
+    lat: number | null;
+    lon: number | null;
+    texto: string;
+    /**
+     * Por qué se unió al incidente (la primera señal, que lo abrió, no tiene). `justificacion`:
+     * el texto del agente de IA cuando Jev desempató (T30), con su origen ("red" o "cache").
+     */
+    union?: { texto: string; decidio: "regla" | "jev"; justificacion?: NarrativaIA };
+  }[];
   /** Puntos de las señales en orden de hora: lo VISTO, no la verdad. */
   recorrido: Polilinea;
   ultimo_avistamiento: { lat: number; lon: number; hora: string; senal_id: string } | null;

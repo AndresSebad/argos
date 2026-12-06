@@ -143,6 +143,12 @@ describe("ciudad", () => {
     };
     assert.deepEqual(alertasDeVigias(ciudad).map((a) => [a.comuna, a.texto]), [["Las Condes", "3 robos en una hora"]]);
     assert.deepEqual(alertasDeVigias(null), []);
+    assert.equal(alertasDeVigias(ciudad)[0].opinion, null);
+    const conOpinion: EstadoCiudad = {
+      ...ciudad,
+      vigias: [{ ...ciudad.vigias[0], alertas_activas: [{ ...ciudad.vigias[0].alertas_activas[0], segunda_opinion: { es_hecho: true, texto: "Tres fuentes en 10 min", origen: "cache", simulada: true } }] }],
+    };
+    assert.equal(alertasDeVigias(conOpinion)[0].opinion, "Parece un hecho: Tres fuentes en 10 min (IA · caché · simulado)");
   });
 });
 
