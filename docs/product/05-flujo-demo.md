@@ -14,7 +14,7 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 - **Una llamada real, con replay de respaldo.** La llamada se hace en vivo, no se graba (D24). Si algo falla, el mismo caso corre en replay con el audio guardado.
 - **Todo dentro del chat.** Lo que se ve son paneles que abre el MCP en Claude o ChatGPT, no una web aparte (D25).
 - **Comparar contra cómo se hace hoy.** El plan se muestra al lado del reparto por cantidad, y el caso al lado de lo que pasa hoy en el límite comunal.
-- **Cuidado con los datos.** Solo información publicada o simulada; sin datos de personas privadas en pantalla. Lo simulado se marca.
+- **Datos reales siempre que se puedan conseguir.** Todo lo que es público (Ley STOP, límites comunales, calles, comisarías, cuadrantes, prensa y redes) va con el dato real y su fuente. Solo se inventa lo que únicamente tendría la municipalidad (sectores internos, dotación por turno, móviles y cámaras municipales), y aun así tiene que ser verosímil y cuadrar con lo público: por ejemplo, los casos de los sectores suman lo que Ley STOP dice para la comuna. Lo inventado se marca como simulado. Sin datos de personas privadas en pantalla.
 
 ## Estructura (2 minutos)
 
