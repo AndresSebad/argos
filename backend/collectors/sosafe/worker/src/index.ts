@@ -76,6 +76,11 @@ export default {
 
   async scheduled(_control: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const cfg = leerCfg(env as unknown as Record<string, unknown>);
-    ctx.waitUntil(corrida(env, cfg).catch(() => undefined));
+    ctx.waitUntil(
+      (async () => {
+        await ponerEstado(env.DB_SOSAFE, "ultimo_cron", new Date().toISOString()).catch(() => undefined);
+        await corrida(env, cfg).catch((error) => ponerEstado(env.DB_SOSAFE, "cron_error", String(error)));
+      })(),
+    );
   },
 };

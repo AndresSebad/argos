@@ -7,6 +7,8 @@ MCP := backend/mcp
 AGENTS := backend/agents
 INGEST := backend/ingest
 SOSAFE := backend/collectors/sosafe/worker
+# Cuenta de la hackathon (hay tres en el login de wrangler).
+SOSAFE_CUENTA ?= 659eb51bdead676dfe2b57714dcec01b
 
 .PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview diagrams \
 	mcp-dev mcp-db-local mcp-db-remote \
@@ -128,20 +130,20 @@ sosafe-token: ## Renovar SOSAFE_TOKEN (llamada + 4 dígitos; ENV=preview|product
 	cd $(SOSAFE) && bun scripts/login.ts --subir $(or $(ENV),preview)
 
 sosafe-infra: ## Crear los buckets R2 y su retención de 7 días
-	cd $(SOSAFE) && bunx wrangler@4.171.0 r2 bucket create hack-sosafe || true
-	cd $(SOSAFE) && bunx wrangler@4.171.0 r2 bucket create hack-sosafe-preview || true
-	cd $(SOSAFE) && bunx wrangler@4.171.0 r2 bucket lifecycle add hack-sosafe --expire-days 7 || true
-	cd $(SOSAFE) && bunx wrangler@4.171.0 r2 bucket lifecycle add hack-sosafe-preview --expire-days 7 || true
+	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 r2 bucket create hack-sosafe || true
+	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 r2 bucket create hack-sosafe-preview || true
+	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 r2 bucket lifecycle add hack-sosafe crudos crudos/ --expire-days 7 || true
+	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 r2 bucket lifecycle add hack-sosafe-preview crudos crudos/ --expire-days 7 || true
 
 sosafe-migrate: ## Aplicar migraciones D1 (ENV=preview|production)
-	cd $(SOSAFE) && bunx wrangler@4.171.0 d1 migrations apply sosafe --remote \
+	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 d1 migrations apply sosafe --remote \
 		$(if $(filter production,$(ENV)),,--env preview)
 
 sosafe-deploy: ## Desplegar hack-sosafe a producción
-	cd $(SOSAFE) && bun run deploy
+	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bun run deploy
 
 sosafe-deploy-preview: ## Desplegar hack-sosafe a preview
-	cd $(SOSAFE) && bun run deploy:preview
+	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bun run deploy:preview
 
 sosafe-run: ## Adelantar una pasada (SOSAFE_URL=... ZONA=densa|completa)
 	curl -sS -X POST -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" \
