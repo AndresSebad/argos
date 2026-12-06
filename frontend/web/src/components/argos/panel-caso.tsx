@@ -204,7 +204,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         <p className="nota nota-cuenta">Tu cuenta no tiene central asignada: solo la vista general, sin decidir.</p>
       ) : null}
 
-      {cierre ? (
+      {cierre && pendientes === 0 ? (
         <details className="plegado">
           <summary>
             Propuestas{avisos.length ? " y avisos" : ""} del caso <span className="cuenta">{propuestas.length + avisos.length}</span>
