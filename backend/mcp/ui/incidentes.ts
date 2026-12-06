@@ -7,7 +7,7 @@
 // pregunta al agente (sendMessage); no hay listas ni cajones sobre el mapa.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
-import { ESTILO_MAPBOX, capaEdificios, configBase } from "./lib/estilo";
+import { ESTILO_MAPBOX, FUENTE_MAPA, capaEdificios, configBase } from "./lib/estilo";
 import {
   $,
   aplicarFuentes,
@@ -129,6 +129,7 @@ function crearMapa() {
   mapboxgl.accessToken = token;
   mapa = new mapboxgl.Map({
     container: "mapa",
+    localFontFamily: FUENTE_MAPA,
     style: ESTILO_MAPBOX,
     config: configBase(foco ? { show3dBuildings: false } : { show3dObjects: false }),
     center: (foco ? [foco.lng, foco.lat] : [-70.645, -33.46]) as [number, number],
@@ -155,6 +156,13 @@ function crearMapa() {
     mapa.on("resize", reencuadrar);
   }
   if (import.meta.env.DEV) (window as unknown as { mapa?: mapboxgl.Map }).mapa = mapa; // para depurar en la vitrina
+  // Botón "volver al norte": la flecha sigue al norte mientras el mapa gira; al tocarlo, gira el
+  // mapa al norte sin cambiar la inclinación.
+  const flecha = document.querySelector<SVGElement>("#norte svg");
+  const orientar = () => flecha && (flecha.style.transform = `rotate(${-45 - (mapa?.getBearing() ?? 0)}deg)`);
+  orientar();
+  mapa.on("rotate", orientar);
+  $("norte").onclick = () => mapa?.easeTo({ bearing: 0, duration: 600 });
   marcadores = new Marcadores(mapa);
   // Sin botón de atribución en el lugar (decisión de diseño). Mapbox y OpenStreetMap la exigen:
   // volver a ponerla antes de mostrar el mapa en público.

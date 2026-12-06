@@ -9,7 +9,7 @@
   /* Centrales: Las Condes, Vitacura, Carabineros */
   --nu: #3fc7bc; --pr: #a08cf6; --ca: #32a467;
   /* Gravedad (escala de 4 niveles) */
-  --critica: #e76a6e; --alta: #ec9a3c; --media: #d1b44a; --baja: #738091;
+  --critica: #e9362a; --alta: #e6e34f; --media: #469bd9; --baja: #c8ccd4;
   --sans: var(--font-sans, Inter, system-ui, -apple-system, sans-serif);
   --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace;
 }
@@ -31,7 +31,7 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
   padding: 3px 6px; border-radius: 4px; color: var(--tx3); border: 1px dashed var(--bd2);
   cursor: help;
 }
-.en-vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--red); flex: none; animation: latido 1.6s ease-in-out infinite; }
+.en-vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--critica); flex: none; animation: latido 1.6s ease-in-out infinite; }
 @keyframes latido { 50% { opacity: 0.3; } }
 
 .lienzo { position: relative; }
@@ -137,7 +137,7 @@ body:has(.modo-lugar), .tarjeta.modo-lugar { background: #000; }
   left: 10px; right: auto; top: 10px; gap: 8px; padding: 6px 10px;
   background: #000; border: 0.5px solid rgb(255 255 255 / 0.6); border-radius: 0;
 }
-.modo-lugar .sello::before, .modo-lugar .pie::before, .modo-lugar .mapboxgl-popup-content::before {
+.modo-lugar .sello::before, .modo-lugar .pie::before, .modo-lugar .mapboxgl-popup-content::before, .norte::before {
   content: ""; position: absolute; inset: -1px; pointer-events: none;
   background:
     linear-gradient(#fff, #fff) top left / 2px 2px no-repeat,
@@ -206,6 +206,15 @@ body:has(.modo-lugar), .tarjeta.modo-lugar { background: #000; }
 .modo-lugar .popup-critica strong::before { background: var(--critica) !important; }
 .modo-lugar .popup-alta strong::before { background: var(--alta) !important; }
 .modo-lugar .popup-media strong::before { background: var(--media) !important; }
+
+/* Volver al norte: caja como la de la hora, justo sobre la esquina superior izquierda del pie. */
+.norte {
+  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; left: -0.5px; top: -38px;
+  display: grid; place-items: center; width: 30px; height: 30px;
+  background: #000; border: 0.5px solid rgb(255 255 255 / 0.6);
+}
+.norte svg { width: 13px; height: 13px; fill: #fff; transition: transform 0.1s linear; }
+.norte:hover, .norte:focus-visible { background: #111; }
 
 /* Pin del lugar: punto blanco con borde negro. */
 .pin-lugar {

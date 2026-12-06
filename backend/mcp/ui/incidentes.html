@@ -34,6 +34,11 @@
         </div>
         <!-- Pie del lugar: ícono, título y la lista de incidentes de la zona, flotando sobre el mapa. Cada línea le pregunta al agente. -->
         <section id="pie" class="pie" hidden>
+          <!-- Volver al norte: sobre la esquina superior izquierda del pie (sube con él). La flecha
+               (Ionicons "navigate-sharp") apunta al norte mientras el mapa gira. -->
+          <button id="norte" type="button" class="norte" title="Volver al norte" aria-label="Volver al norte">
+            <svg viewBox="0 0 512 512" aria-hidden="true"><path d="M480 32L32 240h240v240L480 32z" /></svg>
+          </button>
           <!-- Toda la fila abre y cierra la lista. Ícono: Ionicons "shield-sharp" (los íconos de los paneles son Ionicons sharp). -->
           <button id="pie-abrir" type="button" class="pie-cabeza" aria-expanded="false" aria-controls="pie-lista" title="Ver los incidentes de la zona">
             <span class="pie-icono" aria-hidden="true">
