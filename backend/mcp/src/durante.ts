@@ -940,6 +940,6 @@ export function armarAlertas(a: AlertaEntrada, ahora: Date = new Date()) {
     enviada_en: ahora.toISOString(),
     simulada: true,
     contenido,
-    destinatarios: unicas.map((c) => ({ central: c.id, nombre: c.nombre, fuerza: c.fuerza, estado: "entregada (simulada)" })),
+    destinatarios: unicas.map((c) => ({ central: c.id, nombre: c.nombre, fuerza: c.fuerza, estado: "simulado, no enviado" })),
   };
 }
