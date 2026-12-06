@@ -1,6 +1,6 @@
 ---
 name: issues
-description: Cómo trabaja el equipo las tareas de hack-infra-future-26 en GitHub Issues (épica #13, T##, etiquetas, decisiones D##, ramas y PRs). Úsala al tomar, crear, actualizar o cerrar un issue, al preguntar "qué falta" o "quién tiene qué", o al abrir un PR de una tarea.
+description: Cómo trabaja el equipo las tareas de hack-infra-future-26 en GitHub Issues (épica #13, T##, etiquetas, decisiones D##, ramas, PRs y cierre). Úsala al tomar, implementar, actualizar o cerrar un issue, al preguntar "qué falta" o "quién tiene qué", o al abrir un PR de una tarea.
 ---
 
 # Cómo trabajamos los issues
@@ -12,7 +12,7 @@ Las tareas viven **solo en GitHub Issues** del repo `AndresSebad/hack-infra-futu
 
 - **Épica #13** · «El caso en vivo (fase Durante)»: agrupa todo. Cada issue dice `Parte de #13.`
 - **Título:** `T## · <qué se logra>` (ej. `T21 · Mundo vivo: patrullas en ronda continua por su sector`).
-  El próximo número es el T más alto + 1 (hoy el último es T24, #40).
+  El próximo número es el T más alto + 1 (hoy el último es T33, #51).
 - **Etiquetas** (siempre las tres):
   - prioridad `P0` (la demo no funciona sin esto) · `P1` · `P2`
   - `tamaño: S` · `tamaño: M` · `tamaño: L`
@@ -48,32 +48,64 @@ Las tareas viven **solo en GitHub Issues** del repo `AndresSebad/hack-infra-futu
   semilla (el sistema no la ve).
 - Ojo con números repetidos entre ramas (pasó con D27 vs. D31): revisar `dev` y la rama de V1TSO antes de numerar.
 
-## Tomar un issue
+## El flujo completo
+
+Cuando el usuario te pide tomar un issue, hazlo **de punta a punta**: tomar → implementar →
+verificar → PR → cerrar. El cierre del issue es el paso final, no opcional.
+
+### 1. Tomar
 
 1. Ver estado: `gh issue list --state open --limit 50 --json number,title,assignees,labels`.
 2. Asignarse y avisar: `gh issue edit N --add-assignee @me` y un comentario corto con la rama y
    hacia dónde va el PR. Si otro ya lo tiene, coordinar en un comentario, no pisarlo.
+   No tengas más de dos issues a la vez.
+
+### 2. Implementar
+
 3. Rama propia desde la base correcta:
    - trabajo sobre el orquestador `backend/agents` → sale de `feat/hack-agents` (de V1TSO) y el
      PR va hacia esa rama (o hacia `dev` cuando la suya entre);
    - lo demás → sale de `dev`, PR hacia `dev`.
-4. Antes del PR: en `backend/agents` `bun run typecheck && bun run test` (y `wrangler dev --local`
-   para probar rutas); en `backend/mcp` `bun run smoke` y `bun run host` (AGENTS.md).
-   Si falta bun en el PATH: `export PATH=/opt/homebrew/bin:$PATH`.
-5. PR con: qué hace, pruebas corridas, límites. `Cierra #N` si lo completa. Commits en español,
-   estilo `feat(agents): ... (#N)`.
-6. Commit y push **solo cuando el usuario lo pide**. Nunca subir secretos (`VOZ_SECRETO`,
+4. Commits en español, estilo `feat(agents): ... (#N)`. Nunca subir secretos (`VOZ_SECRETO`,
    `VOZ_NUMEROS` son secretos de wrangler).
+
+### 3. Verificar (antes del PR)
+
+5. En `backend/agents`: `bun run typecheck && bun run test` (y `wrangler dev --local` para probar
+   rutas). En `backend/mcp`: `bun run smoke` y `bun run host` (AGENTS.md).
+   Si falta bun en el PATH: `export PATH=/opt/homebrew/bin:$PATH`.
+
+### 4. PR
+
+6. PR con: qué hace, pruebas corridas, límites. `Cierra #N` si lo completa. Commit y push forman
+   parte del flujo: van cuando el usuario te pide tomar el issue (esa es la autorización).
+   Nunca mergees el PR por cuenta propia.
+
+### 5. Cerrar el issue — cuando esté listo
+
+7. Verificar que se cumplieron **todos** los criterios de aceptación del issue. Si falta algo,
+   no se cierra: se dice qué falta y se deja abierto.
+8. Si el PR apunta a la rama por defecto y lleva `Cierra #N`, GitHub cierra el issue al mergear:
+   verificar con `gh issue view N`.
+9. Si el PR va a otra rama (p. ej. `feat/hack-agents`) o aún no mergea, cerrar el issue a mano:
+
+   ```bash
+   gh issue close N --comment "<qué se hizo y cómo se verificó; qué quedó pendiente, si algo>"
+   ```
+
+   El comentario dice qué se hizo y cómo se verificó (tests, smoke, host) y qué queda fuera
+   (p. ej. verificación en navegador que queda para la demo). Así el issue no se cierra a ciegas.
+10. Confirmar el cierre con `gh issue view N` y reportarlo al usuario.
 
 ## Quién tiene qué (6 dic 2026)
 
 | Persona | Issues |
 |---|---|
-| V1TSO | motor táctico y orquestador `hack-agents`: #16–#21, #38 (crimen de la llamada entra al mundo vivo), #39 (criminal elige ruta) |
-| Lucas-CE | #37 mundo vivo: PR #41 ya fusionado en `feat/hack-agents` (aún no en `dev`, por eso #37 sigue abierto; falta: sectores desde #30) |
-| AndresSebad | #36 llamada con Twilio (reusa lo de `backend/mcp/src/voz.ts`, commit 4224883) |
-| IgnacioPalma | #24 panel MCP del caso |
-| Libres | #15, #22, #23, #25, #26, #27, #30, #31, #40 (ver y mover patrullas desde el MCP) |
+| V1TSO | #22 (T09 · Simulador de patrullas) |
+| Lucas-CE | sin asignados (#37 cerrado: mundo vivo fusionado en `feat/hack-agents`, #40 cerrado) |
+| AndresSebad | #36 (T20 · Agente de ElevenLabs) |
+| IgnacioPalma | #24 (T11 · Panel MCP del caso) |
+| Libres | #23 (T10), #25 (T12), #26 (T13), #27 (T14), #30 (T16), #31 (T17), #45 (T28), #50 (T32), #51 (T33) |
 
 Esto cambia: confirmar siempre con `gh issue list` antes de afirmarlo.
 
