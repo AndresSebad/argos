@@ -29,6 +29,10 @@ KEYWORDS = (
     "robo de vehículo",
     "atropello",
     "robo",
+    # X busca palabras enteras: "robo" no trae "están robando en la UDD". Las redes cuentan en presente.
+    "robando",
+    "asaltando",
+    "disparando",
     "hurto",
     "secuestro",
     "femicidio",
