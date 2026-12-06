@@ -22,8 +22,8 @@ import {
   textoTipo,
   vence,
 } from "@/argos/adaptadores";
-import { decidir, type ErrorArgos } from "@/argos/api";
-import { guardarOperador, irA, useAhora, useOperador } from "@/argos/estado";
+import { decidir, type ErrorArgos, useYo } from "@/argos/api";
+import { irA, useAhora } from "@/argos/estado";
 import type { CentralId, PropuestaCaso, VistaCaso } from "@/argos/tipos";
 
 interface Props {
@@ -97,7 +97,6 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
             ))}
           </select>
         </label>
-        <Operador />
       </div>
 
       <section className="bloque">
@@ -208,54 +207,8 @@ function Volver() {
   );
 }
 
-function Operador() {
-  const operador = useOperador();
-  const [editando, setEditando] = useState(false);
-  const [borrador, setBorrador] = useState("");
-
-  if (operador && !editando) {
-    return (
-      <div className="campo">
-        <span>Operador</span>
-        <span className="operador">
-          {operador}
-          <button
-            type="button"
-            className="enlace"
-            onClick={() => {
-              setBorrador(operador);
-              setEditando(true);
-            }}
-          >
-            cambiar
-          </button>
-        </span>
-      </div>
-    );
-  }
-  return (
-    <form
-      className="campo"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!borrador.trim()) return;
-        guardarOperador(borrador);
-        setEditando(false);
-      }}
-    >
-      <label htmlFor="operador">Tu nombre de operador (para decidir)</label>
-      <span className="operador">
-        <input id="operador" value={borrador} maxLength={80} placeholder="Nombre o código" onChange={(e) => setBorrador(e.target.value)} />
-        <button type="submit" className="boton">
-          Guardar
-        </button>
-      </span>
-    </form>
-  );
-}
-
 function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: CentralId; ahora: number; alDecidir: () => void }) {
-  const operador = useOperador();
+  const operador = useYo().data?.operador ?? "";
   const [rechazando, setRechazando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -263,7 +216,7 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
   const decide = puedeDecidir(p, como);
 
   async function enviar(accion: Accion) {
-    const cuerpo = cuerpoDecision(accion, operador, motivo);
+    const cuerpo = cuerpoDecision(accion, motivo);
     if (typeof cuerpo === "string") {
       setMensaje({ ok: false, texto: cuerpo });
       return;
@@ -272,7 +225,7 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
     setMensaje(null);
     try {
       const d = await decidir(p.central, p.id, cuerpo);
-      setMensaje({ ok: true, texto: `${accion === "confirmar" ? "Confirmada" : "Rechazada"} por ${d.operador ?? cuerpo.operador} a las ${hora(d.hora)}.` });
+      setMensaje({ ok: true, texto: `${accion === "confirmar" ? "Confirmada" : "Rechazada"} por ${d.operador ?? operador} a las ${hora(d.hora)}.` });
       setRechazando(false);
       alDecidir();
     } catch (e) {
@@ -331,7 +284,7 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
               <button type="button" className="boton" disabled={enviando || !operador} onClick={() => setRechazando(true)}>
                 Rechazar
               </button>
-              {!operador ? <span className="nota">Escribe tu nombre de operador arriba para decidir.</span> : null}
+              {!operador ? <span className="nota">Falta la identidad de Cloudflare Access: no puedes decidir.</span> : null}
             </>
           )}
         </div>

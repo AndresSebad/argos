@@ -1,7 +1,7 @@
 "use client";
 
-// Estado de la página que vive fuera de React: la vista (en el hash de la URL), el nombre del
-// operador (localStorage) y el reloj. Con useSyncExternalStore, sin efectos que copien estado.
+// Estado de la página que vive fuera de React: la vista (en el hash de la URL) y el reloj.
+// Con useSyncExternalStore, sin efectos que copien estado.
 
 import { useSyncExternalStore } from "react";
 
@@ -40,44 +40,6 @@ function suscribirHash(avisar: () => void) {
 
 export function useHash(): string {
   return useSyncExternalStore(suscribirHash, () => window.location.hash, () => "");
-}
-
-// ─── Operador ────────────────────────────────────────────────────────────────
-
-const CLAVE_OPERADOR = "argos.operador";
-const EVENTO_OPERADOR = "argos:operador";
-
-function leerOperador(): string {
-  try {
-    return localStorage.getItem(CLAVE_OPERADOR) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-export function guardarOperador(nombre: string) {
-  try {
-    if (nombre.trim()) localStorage.setItem(CLAVE_OPERADOR, nombre.trim().slice(0, 80));
-    else localStorage.removeItem(CLAVE_OPERADOR);
-  } catch {
-    // Sin almacenamiento (modo privado): el nombre dura hasta recargar.
-    respaldo = nombre.trim();
-  }
-  window.dispatchEvent(new Event(EVENTO_OPERADOR));
-}
-let respaldo = "";
-
-function suscribirOperador(avisar: () => void) {
-  window.addEventListener(EVENTO_OPERADOR, avisar);
-  window.addEventListener("storage", avisar);
-  return () => {
-    window.removeEventListener(EVENTO_OPERADOR, avisar);
-    window.removeEventListener("storage", avisar);
-  };
-}
-
-export function useOperador(): string {
-  return useSyncExternalStore(suscribirOperador, () => leerOperador() || respaldo, () => "");
 }
 
 // ─── Reloj ───────────────────────────────────────────────────────────────────

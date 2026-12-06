@@ -12,7 +12,7 @@ import "./argos.css";
 import { useCallback, useMemo, useState } from "react";
 
 import { alertasDeVigias, hora, incidenteVista, ordenarIncidentes } from "@/argos/adaptadores";
-import { useCaso, useCiudad, useSosafe, useTablero } from "@/argos/api";
+import { useCaso, useCiudad, useSosafe, useTablero, useYo } from "@/argos/api";
 import { irA, leerVista, useHash } from "@/argos/estado";
 
 import { type Foco, MapaArgos } from "./mapa";
@@ -25,6 +25,7 @@ export function Argos() {
   const tablero = useTablero();
   const ciudad = useCiudad();
   const sosafe = useSosafe();
+  const yo = useYo();
   const caso = useCaso(enCaso ? vista.id : null, enCaso ? vista.como : "general");
   const [verSosafe, setVerSosafe] = useState(true);
   const [foco, setFoco] = useState<Foco | null>(null);
@@ -56,6 +57,9 @@ export function Argos() {
           <span className={enCaso ? "" : "actual"}>Ciudad</span>
           {enCaso ? <span className="actual">Caso {vista.id}</span> : null}
         </nav>
+        <span className="operando" title="Identidad de Cloudflare Access: queda como operador en cada decisión.">
+          {yo.data ? `Operando como ${yo.data.operador}` : yo.error ? "Sin identidad de Access" : ""}
+        </span>
         <span className="sello">
           <span className={`en-vivo${tablero.error ? " apagado" : ""}`} aria-hidden="true" />
           <span className="hora">{hora(tablero.data?.generado_en)}</span>

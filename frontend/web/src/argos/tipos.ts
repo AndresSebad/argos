@@ -187,6 +187,9 @@ export interface DatosDecision {
   cambio?: string | null;
 }
 
+/** Lo que manda la web a /api/argos/.../decision: hack-web agrega el operador (Cloudflare Access). */
+export type CuerpoDecision = Omit<DatosDecision, "operador">;
+
 /** Un reporte ciudadano de SoSafe ya limpio (GET /api/argos/sosafe). No está verificado. */
 export interface ReporteSosafe {
   id: string;

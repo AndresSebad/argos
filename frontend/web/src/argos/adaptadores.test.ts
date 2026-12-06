@@ -165,33 +165,30 @@ describe("caso", () => {
 });
 
 describe("decisiones", () => {
-  test("el clic del operador arma el cuerpo de hack-agents", () => {
-    assert.deepEqual(cuerpoDecision("confirmar", " Ana "), { resultado: "confirmada", operador: "Ana" });
-    assert.deepEqual(cuerpoDecision("rechazar", "Ana", "la unidad está en otro procedimiento"), {
+  test("el clic del operador arma el cuerpo, sin operador (lo pone hack-web)", () => {
+    assert.deepEqual(cuerpoDecision("confirmar"), { resultado: "confirmada" });
+    assert.deepEqual(cuerpoDecision("rechazar", "la unidad está en otro procedimiento"), {
       resultado: "cambiada",
-      operador: "Ana",
       cambio: "Rechazada por el operador: la unidad está en otro procedimiento",
     });
-    assert.equal(typeof cuerpoDecision("confirmar", "  "), "string", "sin operador no hay decisión");
-    assert.equal(typeof cuerpoDecision("rechazar", "Ana", ""), "string", "rechazar pide motivo");
+    assert.equal(typeof cuerpoDecision("rechazar", ""), "string", "rechazar pide motivo");
   });
 
-  test("normalizarDecision (worker)", () => {
-    assert.deepEqual(normalizarDecision({ resultado: "confirmada", operador: "Ana" }), {
+  test("normalizarDecision (worker): el operador es el de Access, no el del cuerpo", () => {
+    assert.deepEqual(normalizarDecision({ resultado: "confirmada", operador: "Intruso" }, "ana@muni.cl"), {
       ok: true,
-      datos: { resultado: "confirmada", operador: "Ana" },
+      datos: { resultado: "confirmada", operador: "ana@muni.cl" },
     });
-    assert.deepEqual(normalizarDecision({ resultado: "rechazada", operador: "Ana", motivo: "sin unidad" }), {
+    assert.deepEqual(normalizarDecision({ resultado: "rechazada", motivo: "sin unidad" }, "ana@muni.cl"), {
       ok: true,
-      datos: { resultado: "cambiada", operador: "Ana", cambio: "Rechazada por el operador: sin unidad" },
+      datos: { resultado: "cambiada", operador: "ana@muni.cl", cambio: "Rechazada por el operador: sin unidad" },
     });
     // El cuerpo que ya armó la web (rechazo como "cambiada") pasa igual.
-    const web = cuerpoDecision("rechazar", "Ana", "sin unidad");
-    assert.deepEqual(normalizarDecision(web), { ok: true, datos: web });
-    assert.equal(normalizarDecision({ resultado: "confirmada" }).ok, false);
-    assert.equal(normalizarDecision({ resultado: "confirmada", operador: "   " }).ok, false);
-    assert.equal(normalizarDecision({ resultado: "cambiada", operador: "Ana" }).ok, false);
-    assert.equal(normalizarDecision({ resultado: "despachar", operador: "Ana" }).ok, false);
-    assert.equal(normalizarDecision(null).ok, false);
+    const web = cuerpoDecision("rechazar", "sin unidad");
+    assert.deepEqual(normalizarDecision(web, "ana@muni.cl"), { ok: true, datos: { ...(web as object), operador: "ana@muni.cl" } });
+    assert.equal(normalizarDecision({ resultado: "confirmada" }, "   ").ok, false);
+    assert.equal(normalizarDecision({ resultado: "cambiada" }, "ana@muni.cl").ok, false);
+    assert.equal(normalizarDecision({ resultado: "despachar" }, "ana@muni.cl").ok, false);
+    assert.equal(normalizarDecision(null, "ana@muni.cl").ok, false);
   });
 });

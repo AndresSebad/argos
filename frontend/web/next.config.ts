@@ -19,14 +19,19 @@ export default function nextConfig(phase: string): NextConfig {
       },
     },
     // Solo en `next dev`. En Cloudflare, worker.ts atiende /api/argos/* (hack-agents y la D1 de
-    // SoSafe) y envía el resto de /api/* al Worker de la API. /api/argos/sosafe en dev lo
-    // responde src/app/api/argos/sosafe/route.ts (las rutas de archivos van antes que estos rewrites).
+    // SoSafe) y envía el resto de /api/* al Worker de la API. En dev, las rutas de Next de
+    // /api/argos/{sosafe,yo} y de la decisión (src/app/api/argos) van antes: los rewrites están en
+    // `fallback`, que se evalúa después de las rutas dinámicas.
     async rewrites() {
       if (phase !== PHASE_DEVELOPMENT_SERVER) return [];
-      return [
-        { source: "/api/argos/:path*", destination: `${ARGOS_AGENTS_URL}/api/:path*` },
-        { source: "/api/:path*", destination: `${API_URL}/api/:path*` },
-      ];
+      return {
+        beforeFiles: [],
+        afterFiles: [],
+        fallback: [
+          { source: "/api/argos/:path*", destination: `${ARGOS_AGENTS_URL}/api/:path*` },
+          { source: "/api/:path*", destination: `${API_URL}/api/:path*` },
+        ],
+      };
     },
   };
 }

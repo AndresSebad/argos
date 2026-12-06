@@ -78,28 +78,46 @@ describe("manejarArgos", () => {
     assert.deepEqual(depurar([{ cambio_en_m: 740, ruta_inicial: "R1", ruta_final: "R2", ok: 1 }]), [{ ok: 1 }]);
   });
 
-  test("decisión: exige operador y reenvía el cuerpo normalizado", async () => {
+  test("decisión: el operador sale de Cloudflare Access, nunca del cuerpo", async () => {
     const { env, pedidos } = agentes(() => Response.json({ propuesta_id: "pro_1", resultado: "confirmada" }));
     const ruta = "/api/argos/centrales/municipal-13114/propuestas/pro_c1phabnp2wpj/decision";
-    const post = (cuerpo: unknown) =>
-      manejarArgos(pedir(ruta, { method: "POST", body: JSON.stringify(cuerpo), headers: { "content-type": "application/json" } }), env);
+    const post = (cuerpo: unknown, cabeceras: Record<string, string> = {}, e: EnvArgos = env) =>
+      manejarArgos(
+        pedir(ruta, { method: "POST", body: JSON.stringify(cuerpo), headers: { "content-type": "application/json", ...cabeceras } }),
+        e,
+      );
+    const access = { "Cf-Access-Authenticated-User-Email": "ana@muni.cl" };
 
-    const sinOperador = (await post({ resultado: "confirmada" }))!;
-    assert.equal(sinOperador.status, 400);
-    assert.match((await sinOperador.json()).error, /operador/);
-    assert.equal(pedidos.length, 0, "sin operador no llega a hack-agents");
+    const sinAccess = (await post({ resultado: "confirmada", operador: "Ana" }))!;
+    assert.equal(sinAccess.status, 401);
+    assert.match((await sinAccess.json()).error, /Cloudflare Access/);
+    assert.equal(pedidos.length, 0, "sin identidad no llega a hack-agents");
 
-    assert.equal((await post({ resultado: "rechazada", operador: "Ana", motivo: "sin unidad" }))!.status, 200);
+    assert.equal((await post({ resultado: "rechazada", operador: "Intruso", motivo: "sin unidad" }, access))!.status, 200);
     assert.deepEqual(pedidos[0], {
       metodo: "POST",
       ruta: "/api/centrales/municipal-13114/propuestas/pro_c1phabnp2wpj/decision",
-      cuerpo: { resultado: "cambiada", operador: "Ana", cambio: "Rechazada por el operador: sin unidad" },
+      cuerpo: { resultado: "cambiada", operador: "ana@muni.cl", cambio: "Rechazada por el operador: sin unidad" },
     });
+
+    // Local (next dev, wrangler dev): solo con ARGOS_LOCAL=1.
+    assert.equal((await post({ resultado: "confirmada" }, {}, { ...env, ARGOS_LOCAL: "1" }))!.status, 200);
+    assert.equal((pedidos[1].cuerpo as { operador: string }).operador, "operador-local");
+    await post({ resultado: "confirmada" }, {}, { ...env, ARGOS_LOCAL: "1", ARGOS_OPERADOR_LOCAL: "Turno A" });
+    assert.equal((pedidos[2].cuerpo as { operador: string }).operador, "Turno A");
 
     const get = (await manejarArgos(pedir(ruta), env))!;
     assert.equal(get.status, 405);
-    const malo = (await manejarArgos(pedir(ruta, { method: "POST", body: "no es json" }), env))!;
+    const malo = (await manejarArgos(pedir(ruta, { method: "POST", body: "no es json", headers: access }), env))!;
     assert.equal(malo.status, 400);
+  });
+
+  test("yo: el correo de Access, el operador local o 401", async () => {
+    const yo = (cabeceras: Record<string, string>, env: EnvArgos) => manejarArgos(pedir("/api/argos/yo", { headers: cabeceras }), env);
+    const conAccess = (await yo({ "Cf-Access-Authenticated-User-Email": "ana@muni.cl" }, {}))!;
+    assert.deepEqual(await conAccess.json(), { operador: "ana@muni.cl" });
+    assert.equal((await yo({}, {}))!.status, 401);
+    assert.deepEqual(await (await yo({}, { ARGOS_LOCAL: "1" }))!.json(), { operador: "operador-local" });
   });
 
   test("errores de hack-agents: 4xx con su texto; caída o 5xx, 502 legible", async () => {

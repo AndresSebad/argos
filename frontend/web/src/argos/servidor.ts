@@ -3,9 +3,15 @@
 //   GET  /api/argos/tablero                               → hack-agents GET /api/tablero
 //   GET  /api/argos/incidentes/:id/caso?central=&t=       → hack-agents GET /api/incidentes/:id/caso
 //   GET  /api/argos/centrales/:c/bandeja                  → hack-agents GET /api/centrales/:c/bandeja
-//   POST /api/argos/centrales/:c/propuestas/:p/decision   → hack-agents POST .../decision (operador obligatorio)
+//   POST /api/argos/centrales/:c/propuestas/:p/decision   → hack-agents POST .../decision
 //   GET  /api/argos/ciudad                                → hack-agents GET /api/ciudad (vigías y alertas)
 //   GET  /api/argos/sosafe?desde=<ms>                     → D1 `sosafe` (reportes ciudadanos, no verificados)
+//   GET  /api/argos/yo                                    → { operador } (identidad de Cloudflare Access)
+//
+// El operador de cada decisión sale de Cloudflare Access (cabecera
+// Cf-Access-Authenticated-User-Email), nunca del cuerpo. Sin esa cabecera solo se acepta en local
+// con ARGOS_LOCAL=1 (operador ARGOS_OPERADOR_LOCAL ?? "operador-local"); si no, 401. El correo no
+// se guarda ni se registra en logs: solo se pasa a hack-agents como operador.
 //
 // Si hack-agents falla o no responde: 502 con { error } legible. Nunca sale la verdad del criminal
 // ni una patente: además de lo que ya filtra hack-agents, aquí se borran esas claves.
@@ -21,6 +27,26 @@ export interface Agentes {
 export interface EnvArgos {
   AGENTS?: Agentes;
   SOSAFE?: BaseD1;
+  /** "1" solo en local (next dev, wrangler dev): permite decidir sin Cloudflare Access. */
+  ARGOS_LOCAL?: string;
+  ARGOS_OPERADOR_LOCAL?: string;
+}
+
+/** Cabecera que pone Cloudflare Access con el correo de la persona que inició sesión. */
+export const CABECERA_ACCESS = "cf-access-authenticated-user-email";
+export const SIN_ACCESS = "Falta la identidad de Cloudflare Access";
+
+/** Variable de env (binding del Worker) o, si no está, de process.env. */
+function variable(env: EnvArgos, nombre: "ARGOS_LOCAL" | "ARGOS_OPERADOR_LOCAL"): string | undefined {
+  return env[nombre] ?? globalThis.process?.env?.[nombre];
+}
+
+/** Quién opera: el correo de Cloudflare Access o, solo con ARGOS_LOCAL=1, el operador local. */
+export function operadorDe(request: Request, env: EnvArgos): string | null {
+  const access = request.headers.get(CABECERA_ACCESS)?.trim();
+  if (access) return access.slice(0, 200);
+  if (variable(env, "ARGOS_LOCAL") === "1") return variable(env, "ARGOS_OPERADOR_LOCAL")?.trim() || "operador-local";
+  return null;
 }
 
 export const PREFIJO = "/api/argos";
@@ -111,7 +137,9 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
     } catch {
       // Se informa abajo.
     }
-    const datos = normalizarDecision(cuerpo);
+    const operador = operadorDe(request, env);
+    if (!operador) return error(SIN_ACCESS, 401);
+    const datos = normalizarDecision(cuerpo, operador);
     if (!datos.ok) return error(datos.error, 400);
     return reenviar(env, `/api/centrales/${decision[1]}/propuestas/${decision[2]}/decision`, {
       metodo: "POST",
@@ -120,6 +148,11 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
   }
 
   if (!get) return error("Método no permitido.", 405);
+
+  if (ruta === `${PREFIJO}/yo`) {
+    const operador = operadorDe(request, env);
+    return operador ? json({ operador }) : error(SIN_ACCESS, 401);
+  }
 
   if (ruta === `${PREFIJO}/tablero`) return reenviar(env, "/api/tablero");
   if (ruta === `${PREFIJO}/ciudad`) return reenviar(env, "/api/ciudad");

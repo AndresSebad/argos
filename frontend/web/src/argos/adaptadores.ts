@@ -4,6 +4,7 @@
 
 import type {
   CentralId,
+  CuerpoDecision,
   DatosDecision,
   EstadoCiudad,
   GravedadOrquestador,
@@ -401,37 +402,39 @@ export type Accion = "confirmar" | "rechazar";
 /**
  * Cuerpo de la decisión que el operador toma con un clic. hack-agents conoce "confirmada" y
  * "cambiada": rechazar se registra como "cambiada" con el motivo ("Rechazada por el operador: …").
- * Devuelve un texto de error si falta el operador o el motivo del rechazo.
+ * No lleva operador: hack-web lo pone con la identidad de Cloudflare Access. Devuelve un texto de
+ * error si falta el motivo del rechazo.
  */
-export function cuerpoDecision(accion: Accion, operador: string, motivo = ""): DatosDecision | string {
-  const quien = operador.trim();
-  if (!quien) return "Escribe tu nombre de operador antes de decidir.";
-  if (accion === "confirmar") return { resultado: "confirmada", operador: quien };
+export function cuerpoDecision(accion: Accion, motivo = ""): CuerpoDecision | string {
+  if (accion === "confirmar") return { resultado: "confirmada" };
   const porque = motivo.trim();
   if (porque.length < 3) return "Di en pocas palabras por qué la rechazas.";
-  return { resultado: "cambiada", operador: quien, cambio: `Rechazada por el operador: ${porque}`.slice(0, 500) };
+  return { resultado: "cambiada", cambio: `Rechazada por el operador: ${porque}`.slice(0, 500) };
 }
 
 /**
- * Normaliza un cuerpo de decisión que llega a /api/argos (worker.ts). Acepta también
+ * Normaliza un cuerpo de decisión que llega a /api/argos (worker.ts) y le pone el `operador` que
+ * sale de Cloudflare Access: el `operador` del cuerpo se ignora. Acepta también
  * `resultado: "rechazada"` con `cambio` o `motivo`, y lo pasa a la forma de hack-agents.
  */
-export function normalizarDecision(cuerpo: unknown): { ok: true; datos: DatosDecision } | { ok: false; error: string } {
+export function normalizarDecision(
+  cuerpo: unknown,
+  operador: string,
+): { ok: true; datos: DatosDecision } | { ok: false; error: string } {
   if (!cuerpo || typeof cuerpo !== "object") return { ok: false, error: "Falta el cuerpo de la decisión (JSON)." };
+  const quien = operador.trim();
+  if (!quien) return { ok: false, error: "Falta el operador: la decisión la toma una persona identificada." };
   const c = cuerpo as Record<string, unknown>;
-  const operador = typeof c.operador === "string" ? c.operador.trim() : "";
-  if (!operador) return { ok: false, error: "Falta el operador: la decisión la toma una persona con nombre." };
-  if (operador.length > 80) return { ok: false, error: "El operador no puede tener más de 80 caracteres." };
   const cambio = typeof c.cambio === "string" ? c.cambio.trim() : typeof c.motivo === "string" ? c.motivo.trim() : "";
   switch (c.resultado) {
     case "confirmada":
-      return { ok: true, datos: { resultado: "confirmada", operador } };
+      return { ok: true, datos: { resultado: "confirmada", operador: quien } };
     case "cambiada":
       if (cambio.length < 3) return { ok: false, error: "Si cambias la propuesta, di qué cambió y por qué." };
-      return { ok: true, datos: { resultado: "cambiada", operador, cambio: cambio.slice(0, 500) } };
+      return { ok: true, datos: { resultado: "cambiada", operador: quien, cambio: cambio.slice(0, 500) } };
     case "rechazada": {
-      const r = cuerpoDecision("rechazar", operador, cambio.replace(/^Rechazada por el operador:\s*/i, ""));
-      return typeof r === "string" ? { ok: false, error: r } : { ok: true, datos: r };
+      const r = cuerpoDecision("rechazar", cambio.replace(/^Rechazada por el operador:\s*/i, ""));
+      return typeof r === "string" ? { ok: false, error: r } : { ok: true, datos: { ...r, operador: quien } };
     }
     default:
       return { ok: false, error: 'resultado debe ser "confirmada", "cambiada" o "rechazada".' };
