@@ -5,7 +5,9 @@
 //
 // Tiempos y márgenes salen del motor táctico compartido (backend/shared/tactico, el mismo de
 // hack-agents): ruta del auto por calle (Mapbox Directions) e intercepción con la matriz de
-// tiempos de cada unidad (Mapbox Matrix). En la demo se leen fixtures grabadas: sin red.
+// tiempos de cada unidad (Mapbox Matrix). Además, `plan` es el mismo planTactico que usa
+// hack-agents (rutas probables D26, zona con isócronas, D19 e intercepción). En la demo se leen
+// fixtures grabadas: sin red.
 
 import {
   FUENTE_RUTAS,
@@ -18,8 +20,12 @@ import {
   leerRuta,
   nombreComuna,
   peticionRuta,
+  planTactico,
   type ClienteRutas,
   type CruceVia,
+  type DireccionHuida,
+  type ExpedienteMotor,
+  type ResultadoPlanTactico,
   type ErrorRutas,
   type PropuestaIntercepcion,
   type ResultadoIntercepcion,
@@ -306,6 +312,8 @@ export interface Propuesta {
   cruce: { comuna: string; lugar: string; minutos: number; hora_estimada?: string } | null;
   acciones: Accion[];
   centrales: Central[];
+  /** El plan táctico del motor compartido (el mismo de hack-agents), resumido para el chat. */
+  plan: PlanCaso | null;
   /** Puntos, márgenes positivos, tramos sin cobertura y centrales a sumar del motor (#21). */
   intercepcion: Pick<ResultadoIntercepcion, "puntos" | "margenes" | "tramos_sin_cobertura" | "centrales_a_sumar"> | null;
   supuestos: {
@@ -319,6 +327,78 @@ export interface Propuesta {
     avisos: string[];
   };
   origen_datos: { calles: "real"; limites_comunales: "real"; unidades: "simulado"; incidente: "extraido_por_el_modelo" };
+}
+
+/** Resumen del planTactico compartido: sin polilíneas para no llenar el chat. */
+export interface PlanCaso {
+  rutas: { id: string; hacia: string; minutos: number; probabilidad: number; explicacion: string }[];
+  zona: string | null;
+  propuestas: { unidad: string | null; central: string; rol: string; donde: string | null; eta_s: number | null; margen_s: number | null; motivo: string }[];
+  centrales_a_sumar: ResultadoPlanTactico["centrales_a_sumar"];
+  supuestos: ResultadoPlanTactico["supuestos"];
+  notas: string[];
+  origen_datos: ResultadoPlanTactico["origen_datos"];
+  fuente: string;
+}
+
+/** Dirección cardinal en el texto de la huida ("hacia el poniente"). Null si no dice. */
+export function direccionDe(texto: string | undefined): DireccionHuida | null {
+  if (!texto) return null;
+  const t = normalizar(texto).toLowerCase();
+  for (const d of ["nororiente", "norponiente", "suroriente", "surponiente", "oriente", "poniente", "norte", "sur"] as const) {
+    if (new RegExp(`\\b${d}\\b`).test(t)) return d;
+  }
+  return null;
+}
+
+/** Hora ISO de hoy en Santiago para "HH:MM" (la demo es en verano: −03:00). Sin hora, ahora al minuto. */
+function horaIso(hora: string | undefined, ahora: Date = new Date()): string {
+  const fecha = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(ahora);
+  if (hora && /^\d{1,2}:\d{2}$/.test(hora)) return `${fecha}T${hora.padStart(5, "0")}:00-03:00`;
+  return new Date(Math.floor(ahora.getTime() / 60_000) * 60_000).toISOString();
+}
+
+/** El incidente del chat como expediente del motor: la llamada es la primera señal. */
+function expedienteDe(inc: IncidenteEntrada, origen: Lugar, hora: string): ExpedienteMotor {
+  const direccion = direccionDe(inc.huida);
+  return {
+    incidente: {
+      id: "caso",
+      version: 1,
+      arma: ARMA_MOTOR[inc.arma],
+      huida: direccion ? { direccion, lat: null, lon: null, hora } : null,
+      comuna_actual: comunaDe(coord(origen)),
+      senales: ["llamada"],
+      procedencia: { huida: ["llamada"] },
+      centrales: [],
+      actualizado_en: hora,
+      simulada: true,
+    },
+    senales: [
+      { id: "llamada", lat: origen.lat, lon: origen.lng, ocurrio_en: hora, recibida_en: hora, datos: direccion ? { huida: { direccion } } : null },
+    ],
+  };
+}
+
+function resumirPlan(r: ResultadoPlanTactico): PlanCaso {
+  return {
+    rutas: r.rutas.map((x) => ({ id: x.id, hacia: x.salida.nombre, minutos: x.minutos, probabilidad: x.probabilidad, explicacion: x.explicacion })),
+    zona: r.resumen_zona,
+    propuestas: r.propuestas_base.map((p) => ({
+      unidad: p.unidad,
+      central: p.central,
+      rol: p.rol,
+      donde: p.destino.nombre,
+      eta_s: p.eta,
+      margen_s: p.margen,
+      motivo: p.motivo,
+    })),
+    centrales_a_sumar: r.centrales_a_sumar,
+    supuestos: r.supuestos,
+    notas: r.notas,
+    origen_datos: r.origen_datos,
+    fuente: r.fuente_tiempos,
+  };
 }
 
 const FUERZA_MOTOR: Record<Unidad["fuerza"], UnidadMotor["fuerza"]> = {
@@ -390,9 +470,12 @@ function desdePropuesta(p: PropuestaIntercepcion, accion: Accion["accion"], moti
  * Propuesta de respuesta. Cliente de rutas por defecto: fixtures (sin red). El servidor pasa el
  * de RUTAS_PROVEEDOR (clienteRutasMcp).
  */
-export async function proponer(inc: IncidenteEntrada, opciones: { cliente?: ClienteRutas } = {}): Promise<Propuesta> {
+export async function proponer(inc: IncidenteEntrada, opciones: { cliente?: ClienteRutas; ahora?: string } = {}): Promise<Propuesta> {
   const cliente = opciones.cliente ?? crearClienteRutas();
   const origen = resolverLugar(inc.lugar);
+  // El mismo plan táctico de hack-agents (rutas probables, zona, D19 e intercepción).
+  const hora = opciones.ahora ?? horaIso(inc.hora);
+  const plan = await planTactico(expedienteDe(inc, origen, hora), UNIDADES.map(aMotor), null, hora, { cliente });
   const corredor = inc.huida ? resolverCorredor(inc.huida) : null;
   const trazado = corredor ? await trazarRuta(corredor, origen, cliente) : null;
   const ruta = trazado?.puntos ?? [];
@@ -494,7 +577,8 @@ export async function proponer(inc: IncidenteEntrada, opciones: { cliente?: Clie
   //    traspaso) y una unidad suya toma el seguimiento del otro lado.
   if (cruce) {
     const local = acciones[0]?.unidad;
-    const d19 = res?.centrales_a_sumar.find((c) => centralDeComuna(c.central.replace("municipal-", ""))?.jurisdiccion === cruce.comuna);
+    const esCruce = (c: { central: string }) => centralDeComuna(c.central.replace("municipal-", ""))?.jurisdiccion === cruce.comuna;
+    const d19 = res?.centrales_a_sumar.find(esCruce) ?? plan.centrales_a_sumar.find(esCruce);
     acciones.push({
       orden: 0,
       accion: "sumar_central",
@@ -551,6 +635,7 @@ export async function proponer(inc: IncidenteEntrada, opciones: { cliente?: Clie
     cruce,
     acciones,
     centrales: CENTRALES.filter((c) => fuerzasInvolucradas.has(c.id)),
+    plan: resumirPlan(plan),
     intercepcion: res
       ? { puntos: res.puntos, margenes: res.margenes, tramos_sin_cobertura: res.tramos_sin_cobertura, centrales_a_sumar: res.centrales_a_sumar }
       : null,

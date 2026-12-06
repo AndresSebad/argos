@@ -11,6 +11,7 @@ import { manejarFetch } from "./rutas";
 export { CentralAgent } from "./agentes/central";
 export { EspecialistaAgent } from "./agentes/especialista";
 export { IncidenteAgent } from "./agentes/incidente";
+export { MundoAgent } from "./agentes/mundo";
 export { OrquestadorAgent } from "./agentes/orquestador";
 export { ReplayRunner } from "./agentes/replay";
 export { VigiaAgent } from "./agentes/vigia";

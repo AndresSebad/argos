@@ -47,6 +47,7 @@ bun run test           # vitest (lógica pura, en Node, sin red)
 bun run db:local       # migraciones D1 en local (.wrangler/state)
 bun run dev            # wrangler dev --local en :8790: replay sin red, sin login
 bun run e2e            # con dev corriendo: prueba de punta a punta (ver abajo)
+bun run e2e:mundo      # con dev corriendo: crimen por llamada y criminal (ver "Crimen por llamada")
 bun run dev:remoto     # wrangler dev con Workers AI remoto (Jev en vivo, pide login)
 bun run deploy         # producción; deploy:preview para preview
 ```
@@ -104,7 +105,7 @@ La prueba avanza el escenario evento a evento (`POST /api/replay/avanzar`), y un
 | Entradas | `ReplayRunner` inyecta el escenario por las mismas entradas: Queue, copiloto, GPS y decisiones | Llamadas reales, rondas de ingesta por cron, GPS |
 | Jev, LLM, hack-api, ElevenLabs | Caché por hash (`data/cache` empaquetada, luego R2). Sin caché: respaldo determinista | Llaman al servicio y guardan la respuesta en R2 (`cache/`) |
 | Crons | No hacen nada | Ronda ciudad cada 5 min, local cada 60 |
-| Rutas por calle (D20) y perfiles | Fixtures de Mapbox empaquetadas (`../shared/tactico/fixtures/rutas`), sin red | Según `RUTAS_PROVEEDOR`: `fixtures` (por defecto) o `mapbox` con `MAPBOX_TOKEN` |
+| Rutas por calle (D20) y perfiles | Fixtures de Mapbox empaquetadas (`../shared/tactico/fixtures/rutas`), sin red (`mixto` se respeta: lo grabado sale de la fixture) | Según `RUTAS_PROVEEDOR`: `mixto` (wrangler.jsonc: fixture y, si falta, Mapbox con caché), `fixtures` o `mapbox` con `MAPBOX_TOKEN` |
 
 **Rutas por calle (D20).** El motor táctico vive en `../shared/tactico` y lo usan igual
 hack-agents y hack-mcp. Los tiempos y trazados salen de Mapbox (Directions y Matrix) por el
@@ -172,6 +173,9 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `POST /api/replay/iniciar` | `{ escenario }`. Carga el escenario en su hora de inicio, sin inyectar nada. 400 si no existe |
 | `POST /api/replay/avanzar` | `{ hasta? }` ("HH:MM:SS"). Inyecta el siguiente evento o todos hasta esa hora. Devuelve `inyectados`, `ultimo`, `siguiente` y `notas`. 400 si la hora no es válida, 409 sin replay iniciado |
 | `POST /api/llamada/token` | `{ central }`: token de un solo uso de ElevenLabs Scribe |
+| `POST /voz/crimen` | `CrimenLlamada` de hack-mcp (D29) → `ResultadoCrimen`. 400 con `detalle` si no es válido |
+| `GET /api/mundo/estado` | Móviles e incidentes abiertos, sin la ruta del criminal |
+| `GET /api/mundo/dios` | La verdad del criminal. Pide `X-Modo-Dios: <MODO_DIOS_CLAVE>`: 401 con otra clave, 404 sin la var |
 
 ## Mapa de archivos
 
@@ -194,7 +198,8 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/mundo/**` | Mundo vivo: flota simulada en ronda por su sector y misiones (#37) |
 | `src/agentes/replay.ts`, `src/replay/**`, `data/escenarios/**`, `data/cache/**`, `scripts/grabar-cache.ts` | Replay y caché empaquetada |
 | `migrations/**` | Tablas propias en D1 |
-| `scripts/e2e.ts` | Prueba de punta a punta |
+| `src/voz/**`, `src/agentes/mundo.ts`, `src/criminal/**` | Crimen por llamada (D29) y criminal simulado (D30) |
+| `scripts/e2e.ts`, `scripts/e2e-mundo.ts` | Pruebas de punta a punta (replay y mundo vivo) |
 
 ## Convenciones del contrato
 
@@ -222,7 +227,46 @@ Un móvil sale de la ronda solo con la confirmación del operador: al confirmar 
 
 Los sectores están fijos en `FLOTA` hasta que exista el plan de despliegue por turno (#30).
 Los móviles corren también en modo replay: sus IDs (`lc-r1`, `cb-r2`…) no chocan con los de
-los escenarios, pero su posición sigue la hora real, no la simulada.
+los escenarios, pero su posición sigue la hora real, no la simulada. En un incidente del
+replay, una posición más de 1 h adelante de su bitácora se anota a la hora del escenario: así el
+plan no salta a la hora real.
+
+## Crimen por llamada y criminal (#38, #39)
+
+Sin crimen no pasa nada (D22). Un crimen entra solo por la llamada (D29): el agente de voz de
+hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (contrato en
+`../mcp/src/voz-contrato.ts`). `MundoAgent` (uno solo, `santiago`):
+
+1. Convierte el crimen en una Señal `puerta: llamada` y la manda por el camino normal (Queue y
+   orquestador): incidente, playbook y plan con el motor compartido. Una versión mayor corrige el
+   mismo incidente (misma `fuente_raiz`); una vieja o repetida se ignora.
+2. Propone a la central dueña la patrulla más cercana por ETA (`src/mundo/cercana.ts`). Espera
+   la confirmación como toda propuesta; al confirmar, el móvil sale a su misión (fase `ida`).
+   Un plan nuevo del playbook no la vence ni la duplica.
+3. Sortea la huida del criminal sobre las rutas probables del motor (D30, semilla por crimen).
+   La ruta sorteada vive solo en el storage de `MundoAgent`.
+4. Con una alarma cada `CONFIG.criminal.revision_s` (solo si hay un criminal activo): un móvil a
+   ≤ 150 m emite una Señal `terreno` (avistamiento) y el final (atrapado o escapado) queda en la
+   bitácora del incidente.
+
+| Variable | Para qué |
+|---|---|
+| `RUTAS_PROVEEDOR` | `mixto` (wrangler.jsonc): fixture si existe, si no Mapbox con caché. `fixtures` sin red |
+| `MAPBOX_TOKEN` | Token público (`pk.`) para `mixto` o `mapbox` |
+| `MODO_DIOS_CLAVE` | Secreto para `GET /api/mundo/dios`. `wrangler secret put MODO_DIOS_CLAVE` en cada env; sin él, la ruta da 404 |
+
+Probar en local con los dos workers:
+
+```sh
+bun run dev -- --var MODO_DIOS_CLAVE:e2e-dios    # hack-agents en :8790
+bun run e2e:mundo                                # móviles, crimen, propuesta, confirmar, corrección, dios
+cd ../mcp && bunx wrangler dev --port 8788 --var VOZ_SECRETO:x --var VOZ_NUMEROS:56900000000
+```
+
+Con los dos en `wrangler dev`, el binding `AGENTS` de hack-mcp llega a hack-agents: un
+`POST /voz/crimen` al MCP (con el `token_llamada` de `/voz/inicio`) aparece en `/api/mundo/dios`.
+Los radios, la velocidad del auto y la ETA sin matriz son valores de simulación
+(`CONFIG.criminal`, `src/mundo/cercana.ts`).
 
 ## Límites conocidos
 

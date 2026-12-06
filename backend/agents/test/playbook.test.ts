@@ -381,8 +381,8 @@ describe("plan táctico desde el playbook", () => {
   it("arma un plan determinista con propuestas para cada central dueña", async () => {
     const { armarPlan } = await import("../src/playbooks/plan");
     const e = expediente({ arma: true });
-    const a = armarPlan({ expediente: e, unidades, ahora: "2026-12-06T21:06:00.000Z", tipo_plan: "huida" });
-    const b = armarPlan({ expediente: e, unidades, ahora: "2026-12-06T21:06:00.000Z", tipo_plan: "huida" });
+    const a = await armarPlan({ expediente: e, unidades, ahora: "2026-12-06T21:06:00.000Z", tipo_plan: "huida" });
+    const b = await armarPlan({ expediente: e, unidades, ahora: "2026-12-06T21:06:00.000Z", tipo_plan: "huida" });
     expect(a).not.toBeNull();
     expect(a!.plan.prediccion.rutas.length).toBeGreaterThan(0);
     expect(a).toEqual(b);
@@ -398,6 +398,6 @@ describe("plan táctico desde el playbook", () => {
     const e = expediente();
     e.senales = e.senales.map((s) => ({ ...s, lat: null, lon: null, datos: s.datos && { ...s.datos, huida: null } }));
     e.incidente = { ...e.incidente!, huida: null };
-    expect(armarPlan({ expediente: e, unidades, ahora: T0, tipo_plan: "huida" })).toBeNull();
+    expect(await armarPlan({ expediente: e, unidades, ahora: T0, tipo_plan: "huida" })).toBeNull();
   });
 });

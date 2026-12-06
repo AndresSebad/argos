@@ -6,8 +6,21 @@ import type { Avistamiento } from "./avistamientos";
 import { comunaDe, idCentralMunicipal, nombreComuna, puntoDeCruce, tramosPorComuna } from "./comunas";
 import { largoM, puntoALo, redondearCoord } from "./geo";
 import { PARAMETROS, type Parametros } from "./parametros";
-import { avanceEnRuta, type RutaPredicha } from "./probables";
-import type { CentralASumar, CentralId, CodigoComuna, Coordenada, LimiteCruzado } from "./tipos";
+import type { CentralASumar, CentralId, CodigoComuna, Coordenada, LimiteCruzado, Polilinea } from "./tipos";
+
+/** Lo que la regla D19 lee de una ruta: trazado, segundos de punta a punta y probabilidad. */
+export interface RutaLimites {
+  id: string;
+  probabilidad: number;
+  camino: { geometria: Polilinea; tiempo_s: number };
+}
+
+/** Metros recorridos por el auto en la ruta después de `segundos` desde el inicio. */
+export function avanceEnRuta(r: RutaLimites, segundos: number): number {
+  const largo = largoM(r.camino.geometria);
+  if (r.camino.tiempo_s <= 0) return 0;
+  return largo * Math.min(1, Math.max(0, segundos / r.camino.tiempo_s));
+}
 
 /** Una comuna que toca alguna ruta probable. */
 export interface ComunaEnRuta {
@@ -49,7 +62,7 @@ const minutos = (s: number) => `${(Math.round((s / 60) * 10) / 10).toString().re
  * ruta según su velocidad. Regla D19 por ruta: una sola ruta debe cumplir probabilidad y tiempo.
  */
 export function comunasEnRuta(
-  rutas: RutaPredicha[],
+  rutas: RutaLimites[],
   ultimo: Avistamiento,
   transcurrido_s: number,
   p: Parametros = PARAMETROS,
@@ -152,7 +165,7 @@ export interface OpcionesCentrales {
  * cuando una ruta con ≥ prob_min cruza a su comuna en ≤ minutos_al_limite; la central de la
  * comuna donde está el auto, siempre; Carabineros, si hay arma. Todo configurable.
  */
-export function centralesPorRutas(rutas: RutaPredicha[], o: OpcionesCentrales): { centrales: CentralASumar[]; comunas: ComunaEnRuta[] } {
+export function centralesPorRutas(rutas: RutaLimites[], o: OpcionesCentrales): { centrales: CentralASumar[]; comunas: ComunaEnRuta[] } {
   const p = o.parametros ?? PARAMETROS;
   const ultimo: Avistamiento = { senal_id: "", coord: o.origen, hora: o.hora ?? "", direccion: null };
   const regla = p.sumar_central;

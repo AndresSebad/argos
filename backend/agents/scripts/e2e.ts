@@ -340,6 +340,7 @@ async function main(): Promise<void> {
     ? (await get<Unidad[]>(`/api/centrales/${objetivo.central}/unidades`)).find((u) => u.id === objetivo.unidad)?.estado
     : null;
   evidenciaDecision.push(`unidad ${objetivo.unidad} después de confirmar: ${unidadAsignada}`);
+  // asignada, o en_ruta si es un móvil del mundo vivo (#37): sale a su misión al confirmar.
   // El workflow: cada propuesta espera su evento aprobacion_<id>; con todas decididas, el paso
   // espera-0 queda en "decididas".
   let avance = "sin datos del explorador local";
@@ -364,7 +365,7 @@ async function main(): Promise<void> {
   evidenciaDecision.push(avance);
   registrar(
     "7. Solo la central dueña decide; al aprobar, el workflow avanza",
-    rAjena.estado === 404 && rGeneral.estado === 409 && rSinCambio.estado === 400 && todasOk && unidadAsignada === "asignada" && avanzo,
+    rAjena.estado === 404 && rGeneral.estado === 409 && rSinCambio.estado === 400 && todasOk && (unidadAsignada === "asignada" || unidadAsignada === "en_ruta") && avanzo,
     evidenciaDecision,
   );
 

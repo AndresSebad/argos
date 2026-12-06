@@ -6,6 +6,7 @@ import { getAgentByName } from "agents";
 import type { CentralAgent } from "./agentes/central";
 import type { EspecialistaAgent } from "./agentes/especialista";
 import type { IncidenteAgent } from "./agentes/incidente";
+import type { MundoAgent } from "./agentes/mundo";
 import type { OrquestadorAgent } from "./agentes/orquestador";
 import type { ReplayRunner } from "./agentes/replay";
 import type { VigiaAgent } from "./agentes/vigia";
@@ -47,4 +48,9 @@ export function central(env: EnvAgentes, id: CentralId): Promise<DurableObjectSt
 /** El ReplayRunner único ("demo"). */
 export function replay(env: EnvAgentes): Promise<DurableObjectStub<ReplayRunner>> {
   return getAgentByName(env.ReplayRunner, NOMBRE_REPLAY);
+}
+
+/** El MundoAgent único ("santiago"): el crimen y la verdad del criminal (D28). */
+export function mundo(env: Pick<Env, "MundoAgent">): Promise<DurableObjectStub<MundoAgent>> {
+  return getAgentByName(env.MundoAgent, NOMBRE_ORQUESTADOR);
 }

@@ -4,6 +4,7 @@
 import type { CentralAgent } from "./agentes/central";
 import type { EspecialistaAgent } from "./agentes/especialista";
 import type { IncidenteAgent } from "./agentes/incidente";
+import type { MundoAgent } from "./agentes/mundo";
 import type { OrquestadorAgent } from "./agentes/orquestador";
 import type { ReplayRunner } from "./agentes/replay";
 import type { VigiaAgent } from "./agentes/vigia";
@@ -22,6 +23,8 @@ export interface Env {
   EspecialistaAgent: DurableObjectNamespace<EspecialistaAgent>;
   CentralAgent: DurableObjectNamespace<CentralAgent>;
   ReplayRunner: DurableObjectNamespace<ReplayRunner>;
+  /** Mundo vivo (D28): el crimen y la verdad del criminal. Uno solo, "santiago". */
+  MundoAgent: DurableObjectNamespace<MundoAgent>;
 
   // Workflows
   INGESTA: Workflow<ParamsIngesta>;
@@ -45,10 +48,12 @@ export interface Env {
   MODO: Modo;
   LLM_BASE_URL: string;
   LLM_MODEL: string;
-  /** D20: "fixtures" (por defecto, sin red) o "mapbox". En replay siempre fixtures. */
+  /** D20: "fixtures" (por defecto, sin red), "mixto" (fixture y, si falta, Mapbox) o "mapbox". En replay, "mapbox" pasa a fixtures. */
   RUTAS_PROVEEDOR?: string;
-  /** Token público de Mapbox (pk.) para RUTAS_PROVEEDOR=mapbox. */
+  /** Token público de Mapbox (pk.) para RUTAS_PROVEEDOR=mixto o mapbox. */
   MAPBOX_TOKEN?: string;
+  /** Clave de GET /api/mundo/dios (header X-Modo-Dios). Sin ella, esa ruta responde 404. */
+  MODO_DIOS_CLAVE?: string;
 
   // Secretos (opcionales: en replay no hacen falta)
   LLM_API_KEY?: string;

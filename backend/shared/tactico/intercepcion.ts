@@ -8,12 +8,12 @@
 // 4. Rol según el arma: con arma posible (sí o no se sabe), la seguridad municipal solo observa
 //    o sigue a distancia y solo Carabineros intercepta. Sin arma, cualquier fuerza puede cortar.
 // 5. Tramos sin cobertura: partes de la ruta donde ninguna unidad llega antes que el auto.
-// 6. Centrales a sumar (D19): una ruta con ≥30 % que entra a otra comuna en ≤3 min; Carabineros
-//    si hay arma.
+// 6. Centrales a sumar (D19): la misma regla de limites.ts (centralesPorRutas).
 // El motor propone: cada propuesta espera a la central dueña de la unidad.
 
 import { formatoTiempo, nombreFuerza } from "./asignacion";
 import { comunaDe, comunaDeCentral, idCentralMunicipal, nombreComuna, tramosPorComuna } from "./comunas";
+import { centralesPorRutas } from "./limites";
 import { distanciaM, largoM, proyectar, puntoALo, recortar, redondearCoord } from "./geo";
 import { conParametros, type CambiosParametros, type Parametros } from "./parametros";
 import { FUENTE_RUTAS, LIMITES_MAPBOX, type ClienteRutas, type MatrizCalle, type Respuesta } from "./rutas/cliente";
@@ -553,7 +553,18 @@ export async function intercepcion(
   }
 
   // 6. Centrales a sumar (D19).
-  const centrales_a_sumar = centralesASumar(elegibles, o.transcurrido_s, comunaActual, o.arma, p);
+  const centrales_a_sumar = principal
+    ? centralesPorRutas(
+        elegibles.map((r) => ({
+          id: r.id,
+          probabilidad: r.probabilidad,
+          camino: { geometria: r.polilinea, tiempo_s: tiempoEnRuta(r, p.velocidad_auto_kmh)(largoM(r.polilinea)) },
+        })),
+        { origen: principal.polilinea[0], transcurrido_s: o.transcurrido_s, arma: o.arma, parametros: p },
+      ).centrales
+    : o.arma === true && p.sumar_central.carabineros_si_arma
+      ? [{ central: "carabineros", motivo: "Hay un arma: se suma Carabineros (regla D19)." }]
+      : [];
 
   const roles = Object.fromEntries(
     (["carabineros", "seguridad_municipal", "pdi"] as TipoFuerza[]).map((f) => [f, rolesPermitidos(f, o.arma, p)]),
@@ -601,40 +612,4 @@ function motivo(x: Opcion, rol: RolUnidad, r: RutaIntercepcion, arma_posible: bo
     default:
       return `${tiempos} Observa y reporta el paso del auto en ${nombreComuna(x.pt.comuna)} (${ruta}).${arma_posible ? " Arma posible: sin interceptar." : ""}`;
   }
-}
-
-/**
- * D19: se suma la central de una comuna cuando una ruta con ≥ prob_min entra a ella en
- * ≤ minutos_al_limite. Carabineros se suma si hay arma (configurable).
- */
-export function centralesASumar(
-  rutas: RutaIntercepcion[],
-  transcurrido_s: number,
-  comuna_actual: CodigoComuna | null,
-  arma: boolean | null,
-  p: Parametros,
-): CentralASumar[] {
-  const salida: CentralASumar[] = [];
-  const regla = p.sumar_central;
-  for (const r of rutas) {
-    if (r.probabilidad < regla.prob_min || r.polilinea.length < 2) continue;
-    const tiempo = tiempoEnRuta(r, p.velocidad_auto_kmh);
-    const tramos = tramosPorComuna(r.polilinea);
-    const origen = comuna_actual ?? tramos[0]?.comuna ?? null;
-    for (const t of tramos) {
-      if (!t.comuna || t.comuna === origen) continue;
-      const eta = tiempo(t.desde_m) - transcurrido_s;
-      if (eta < 0 || eta > regla.minutos_al_limite * 60) continue;
-      const central = idCentralMunicipal(t.comuna);
-      if (salida.some((x) => x.central === central)) continue;
-      salida.push({
-        central,
-        motivo: `La ruta ${r.nombre ?? r.id} (${Math.round(r.probabilidad * 100)} %) entra a ${nombreComuna(t.comuna)} en ${formatoTiempo(eta)}. D19: ≥${Math.round(
-          regla.prob_min * 100,
-        )} % y ≤${regla.minutos_al_limite} min.`,
-      });
-    }
-  }
-  if (arma === true && regla.carabineros_si_arma) salida.push({ central: "carabineros", motivo: "Hay un arma: se suma Carabineros (D19)." });
-  return salida;
 }

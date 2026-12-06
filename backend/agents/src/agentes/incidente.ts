@@ -92,6 +92,9 @@ export type { DatosCierre, ResultadoPropuesta };
  * Tipos de evento que no se pueden anotar con registrarEvento(): pasan por un método que
  * aplica el supervisor o exige una persona.
  */
+/** Una posición más de 1 h adelante de la bitácora de un incidente simulado viene de otro reloj. */
+const SALTO_OTRO_RELOJ_MS = 60 * 60 * 1000;
+
 const EVENTOS_RESERVADOS: Partial<Record<TipoEvento, string>> = {
   "incidente.abierto": "abrir()",
   "incidente.cerrado": "cerrar()",
@@ -237,8 +240,12 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
     const previa = (this.state.unidades ?? []).find((x) => x.id === u.id);
     if (!debeAnotarUnidad(previa, u, CONFIG.unidades_bitacora.intervalo_min_s)) return true;
     // La hora del evento no retrocede la bitácora: una posición vieja se anota a la hora actual.
+    // Tampoco la adelanta si viene de otro reloj: un móvil del mundo vivo (hora real) en un
+    // incidente del replay (hora simulada) movería el plan a la hora real.
     const ultima = this.state.t ? Date.parse(this.state.t) : Number.NaN;
-    const t = Number.isFinite(ultima) && Date.parse(u.actualizada_en) < ultima ? (this.state.t as string) : u.actualizada_en;
+    const tu = Date.parse(u.actualizada_en);
+    const otroReloj = inc.simulada && tu - ultima > SALTO_OTRO_RELOJ_MS;
+    const t = Number.isFinite(ultima) && (tu < ultima || otroReloj) ? (this.state.t as string) : u.actualizada_en;
     this.anotar({
       tipo: "unidad.actualizada",
       payload: u,

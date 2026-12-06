@@ -3,10 +3,9 @@
 // tramos sin cobertura y cruce de comuna. Los tiempos por calle salen del cliente de rutas
 // (D20: Mapbox con fixtures grabadas; por defecto, fixtures).
 
-// Plan táctico.
+// Plan táctico: rutasProbables + actualizar + zonaBusquedaIsocronas + centralesPorRutas + intercepcion.
 export {
   planTactico,
-  planTacticoConRutas,
   hashCorto,
   duracionMs,
   type OpcionesPlan,
@@ -46,6 +45,7 @@ export {
   transporteFixtures,
   transporteGrabar,
   transporteMapbox,
+  transporteMixto,
   urlMapbox,
   claveDe,
   canonica,
@@ -84,6 +84,7 @@ export {
   actualizarCon,
   aRutaProbable,
   fraccionSobre,
+  normalizarProbabilidades,
   origenDe,
   posicionEnRuta,
   rutaJSON,
@@ -99,6 +100,7 @@ export {
   type ResultadoActualizar,
   type ResultadoRutas,
   type RutaHuida,
+  type RutaPredicha,
   type SalidaDeRuta,
   type SenalRutas,
   type SupuestosRutas,
@@ -111,8 +113,9 @@ export type * from "./tipos";
 
 // Piezas sueltas (para tools y pruebas).
 export { comunaDe, comunaDeCentral, idCentralMunicipal, nombreComuna, puntoDeCruce, tramosPorComuna, type TramoComuna } from "./comunas";
-export { centralesPorRutas, comunasEnRuta, detectarCruce, type ComunaEnRuta, type OpcionesCentrales } from "./limites";
-export { formatoTiempo, nombreFuerza, type Asignacion, type CoberturaUnidad } from "./asignacion";
+// D19: una sola regla para sumar centrales.
+export { avanceEnRuta, centralesPorRutas, comunasEnRuta, detectarCruce, type ComunaEnRuta, type OpcionesCentrales, type RutaLimites } from "./limites";
+export { formatoTiempo, nombreFuerza, type CoberturaUnidad } from "./asignacion";
 export { avistamientos, type Avistamiento } from "./avistamientos";
 
 // Zona de búsqueda con isócronas de Mapbox (#20).
@@ -130,7 +133,6 @@ export {
 // Puntos de intercepción y margen por unidad (#21).
 export {
   REGLAS_INTERCEPCION,
-  centralesASumar,
   comunaDeUnidadMotor,
   crucesPrincipales,
   etasADestinos,

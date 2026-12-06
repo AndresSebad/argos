@@ -225,7 +225,8 @@ describe("intercepción (#21)", () => {
   it("D19: suma la central vecina cuando el auto llega al límite en ≤3 min; Carabineros si hay arma", async () => {
     // El auto entra a Vitacura a los ~207 s: al inicio faltan más de 3 min.
     const inicio = await correr(true);
-    expect(inicio.centrales_a_sumar.map((c) => c.central)).toEqual(["carabineros"]);
+    // La central de la comuna donde está el auto va siempre (misma regla D19 que el plan).
+    expect(inicio.centrales_a_sumar.map((c) => c.central)).toEqual(["municipal-13114", "carabineros"]);
     // Un minuto después faltan ~147 s: se suma Vitacura.
     const r = await correr(true, UNIDADES, 60);
     expect(r.centrales_a_sumar.map((c) => c.central)).toContain("carabineros");

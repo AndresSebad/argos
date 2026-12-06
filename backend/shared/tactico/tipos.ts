@@ -100,6 +100,8 @@ export interface RutaProbable {
   id: string;
   polilinea: Polilinea;
   probabilidad: number;
+  /** Segundos del auto de punta a punta (D18 ubica al auto con esto). */
+  duracion_s?: number;
   /** IDs de las señales que respaldan la ruta. */
   senales: string[];
 }
@@ -205,13 +207,8 @@ export interface CentralASumar {
 export interface Supuestos {
   /** "© Mapbox, © OpenStreetMap" o el respaldo usado. */
   fuente_rutas: string;
-  /** Proveedor de rutas: "mapbox", "fixtures" o "linea_recta". */
+  /** Proveedor de rutas: "mapbox", "mixto" o "fixtures". */
   proveedor_rutas: string;
-  /** Tramos de la red con tiempo de Mapbox / total. */
-  tramos_con_rutas: number;
-  tramos_total: number;
-  /** Tramos dibujados en línea recta por falta de ruta (último recurso). */
-  tramos_linea_recta: number;
   /** Unidades con ETA de la matriz de Mapbox / unidades evaluadas. */
   etas_con_matriz: number;
   etas_total: number;
@@ -219,8 +216,6 @@ export interface Supuestos {
   velocidad_estimada: boolean;
   /** Fracción del tiempo de Mapbox que tarda una unidad en emergencia. */
   factor_unidad_emergencia: number;
-  /** Tramos con rodeo de la ruta (> max_tortuosidad × la línea recta): tiempo escalado y trazado recto. */
-  tramos_acotados: number;
   /** D26. */
   pesos: { escape: number; direccion: number; historial: number };
   sigma_m: number;

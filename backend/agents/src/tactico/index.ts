@@ -1,16 +1,16 @@
 // Adaptador fino al motor táctico compartido (backend/shared/tactico). El motor es el mismo que
 // usa hack-mcp: aquí solo se pasan los tipos del contrato, los parámetros de CONFIG y el cliente
-// de rutas según el entorno (D20: RUTAS_PROVEEDOR, por defecto fixtures; en replay, siempre).
+// de rutas según el entorno (D20: RUTAS_PROVEEDOR = fixtures | mixto | mapbox, por defecto
+// fixtures; en replay, siempre fixtures).
 
 import {
   cargarGrafo as cargarGrafoMotor,
   conParametros,
   crearClienteRutas,
-  etasUnidades,
+  elegirProveedor,
   planTactico as planTacticoMotor,
   type CambiosParametros,
   type ClienteRutas,
-  type EtasUnidades,
   type Grafo,
   type OpcionesPlan,
   type ResultadoPlanTactico,
@@ -60,16 +60,17 @@ export type ResultadoPlan = Omit<ResultadoPlanTactico, "plan" | "propuestas_base
 };
 
 /**
- * Plan táctico de un incidente (motor compartido). Misma firma que antes de moverlo: acepta el
- * Incidente o el Expediente del contrato. Los parámetros de CONFIG.tactico se aplican solos.
+ * Plan táctico de un incidente (motor compartido): rutas probables actualizadas con cada señal,
+ * zona con isócronas, D19 e intercepción. Acepta el Incidente o el Expediente del contrato. Los
+ * parámetros de CONFIG.tactico se aplican solos. Sin cliente, fixtures (sin red).
  */
-export function planTactico(
+export async function planTactico(
   entrada: Incidente | Expediente,
   unidades: Unidad[],
   planTurno: PlanTurno | PlanTurno[] | null | undefined,
   ahora: string,
   opciones: OpcionesPlan = {},
-): ResultadoPlan {
+): Promise<ResultadoPlan> {
   return planTacticoMotor(entrada, unidades, planTurno, ahora, {
     ...opciones,
     parametros: { ...parametrosDeConfig(), ...opciones.parametros },
@@ -80,9 +81,14 @@ type EnvRutas = Pick<Env, "MODO"> & Partial<Pick<Env, "RUTAS_PROVEEDOR" | "MAPBO
 
 let clienteCache: { clave: string; cliente: ClienteRutas } | null = null;
 
-/** Cliente de rutas del entorno. En replay, siempre fixtures: la demo no usa la red. */
+/**
+ * Cliente de rutas del entorno. En replay, "mapbox" pasa a fixtures (la demo no depende de la
+ * red); "mixto" se respeta: lo grabado sale de la fixture y solo una esquina sin fixture (crimen
+ * del mundo vivo) va a Mapbox.
+ */
 export function clienteRutas(env: EnvRutas): ClienteRutas {
-  const proveedor = env.MODO === "replay" ? "fixtures" : (env.RUTAS_PROVEEDOR ?? "fixtures");
+  const pedido = elegirProveedor(env.RUTAS_PROVEEDOR);
+  const proveedor = env.MODO === "replay" && pedido !== "mixto" ? "fixtures" : pedido;
   const clave = `${proveedor}|${env.MAPBOX_TOKEN ?? ""}`;
   if (clienteCache?.clave !== clave) clienteCache = { clave, cliente: crearClienteRutas({ proveedor, token: env.MAPBOX_TOKEN }) };
   return clienteCache.cliente;
@@ -94,14 +100,6 @@ const parametros = () => (parametrosCache ??= conParametros(parametrosDeConfig()
 /** Grafo de tiempos para el entorno (rutas de Mapbox o fixtures). */
 export async function cargarGrafo(env: EnvRutas): Promise<Grafo> {
   return cargarGrafoMotor(clienteRutas(env), { parametros: parametros() });
-}
-
-/** Grafo y ETAs de las unidades (matriz de rutas) para un plan. */
-export async function contextoRutas(env: EnvRutas, unidades: Unidad[]): Promise<{ grafo: Grafo; etas: EtasUnidades | null }> {
-  const cliente = clienteRutas(env);
-  const grafo = await cargarGrafoMotor(cliente, { parametros: parametros() });
-  const etas = unidades.length ? await etasUnidades(cliente, unidades, grafo) : null;
-  return { grafo, etas };
 }
 
 /** Compatibilidad: el nombre anterior de los parámetros del motor. */

@@ -1,11 +1,11 @@
 // Puente entre el playbook y el plan táctico (motor compartido en backend/shared/tactico, por el
 // adaptador src/tactico; dueño: tactico).
 // Dueño: playbook. El plan es código, no LLM: rutas probables, zona, puntos de intercepción
-// y asignación con el GPS de cada central. Aquí solo se adapta la salida de planTactico()
-// a lo que necesita el playbook.
+// y asignación con el GPS de cada central (rutasProbables + actualizar, zonaBusquedaIsocronas,
+// D19 e intercepcion). Aquí solo se adapta la salida de planTactico() a lo que necesita el playbook.
 
 import type { CentralId, Expediente, PayloadsEvento, PlanTactico, PlanTurno, Propuesta, Unidad } from "../contrato";
-import { planTactico, type EtasUnidades, type Grafo, type Supuestos } from "../tactico";
+import { planTactico, type ClienteRutas, type Supuestos } from "../tactico";
 import type { TipoPlan } from "./definiciones";
 
 export interface EntradaPlan {
@@ -18,10 +18,8 @@ export interface EntradaPlan {
   tipo_plan: Exclude<TipoPlan, "ninguno">;
   /** Plan de patrullaje del turno, si hay (cobertura mínima). */
   plan_turno?: PlanTurno[] | null;
-  /** Grafo de tiempos (contextoRutas(env)). Por defecto, el de las fixtures empaquetadas. */
-  grafo?: Grafo;
-  /** ETAs de las unidades por la matriz de rutas (contextoRutas(env)). Sin ellas, por el grafo. */
-  etas?: EtasUnidades | null;
+  /** Cliente de rutas (clienteRutas(env)). Por defecto, fixtures: sin red. */
+  cliente?: ClienteRutas;
 }
 
 export interface SalidaPlan {
@@ -39,11 +37,10 @@ export interface SalidaPlan {
 }
 
 /** Arma el plan táctico. Null si no hay datos para un plan (sin incidente ni último punto). */
-export function armarPlan(entrada: EntradaPlan): SalidaPlan | null {
+export async function armarPlan(entrada: EntradaPlan): Promise<SalidaPlan | null> {
   if (!entrada.expediente.incidente) return null;
-  const r = planTactico(entrada.expediente, entrada.unidades, entrada.plan_turno ?? null, entrada.ahora, {
-    grafo: entrada.grafo,
-    etas: entrada.etas,
+  const r = await planTactico(entrada.expediente, entrada.unidades, entrada.plan_turno ?? null, entrada.ahora, {
+    cliente: entrada.cliente,
   });
   if (!r.prediccion.rutas.length && !r.zona) return null;
   // Un plan de zona (persona o teléfono) no corta rutas: sus propuestas son de búsqueda.

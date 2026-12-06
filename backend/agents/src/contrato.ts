@@ -220,7 +220,8 @@ export interface Senal {
 /** Mensaje de la Queue "senales". */
 export interface MensajeSenales {
   senal: Senal;
-  origen: "ingesta" | "copiloto" | "replay";
+  /** "voz": crimen de la llamada (D29, vía hack-mcp). "mundo": avistamiento en terreno simulado. */
+  origen: "ingesta" | "copiloto" | "replay" | "voz" | "mundo";
 }
 
 // ─── Incidente ───────────────────────────────────────────────────────────────
@@ -1135,5 +1136,5 @@ export const senalSchema = z.object({
 
 export const mensajeSenalesSchema = z.object({
   senal: senalSchema,
-  origen: z.enum(["ingesta", "copiloto", "replay"]),
+  origen: z.enum(["ingesta", "copiloto", "replay", "voz", "mundo"]),
 }) satisfies z.ZodType<MensajeSenales>;

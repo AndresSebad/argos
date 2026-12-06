@@ -7,14 +7,13 @@
 // actualizar: cada señal con lugar y hora mueve las probabilidades según qué tan cerca queda
 // de donde estaría el auto en cada ruta a esa hora (σ D26). Un eco (repost) no cuenta.
 //
-// Las rutas calzan con RutaPredicha (la usan zona, asignación y límites): se agregan campos.
+// Las rutas calzan con RutaPredicha (la usan límites y el plan): se agregan campos.
 
 import { avistamientos, msDe, normalizarEntrada } from "../avistamientos";
 import { comunaDe, nombreComuna } from "../comunas";
 import { diferenciaAngular, distanciaALinea, distanciaM, largoM, proyectar, puntoALo, recortar, redondearCoord, rumbo, rumboDeDireccion } from "../geo";
 import { conParametros, PARAMETROS, type CambiosParametros, type Parametros } from "../parametros";
-import type { RutaPredicha } from "../probables";
-import type { Grafo } from "../red";
+import type { Camino, Grafo } from "../red";
 import { ARCHIVO_SALIDAS, type Salida, type TipoSalida } from "../salidas/index";
 import { grafoEmpaquetado, RED } from "../tiempos";
 import { NODOS_TRONCAL } from "../troncal";
@@ -138,7 +137,24 @@ export interface SalidaDeRuta {
   comuna_vecina: string | null;
 }
 
-/** Una ruta probable. Calza con RutaPredicha (zona, asignación y límites la usan). */
+/** Lo que límites (D19) y el plan leen de una ruta: el camino por calle con sus tiempos. */
+export interface RutaPredicha {
+  id: string;
+  /** Salida donde termina la ruta. */
+  destino: string;
+  nombre_destino: string;
+  /** El camino, con tiempo_s real del auto desde el origen. */
+  camino: Camino;
+  /** Segundos del auto desde el origen hasta cada punto clave de la red que pasa. */
+  tiempos: Map<string, number>;
+  probabilidad: number;
+  senales: string[];
+  puntaje: number;
+  /** 0 a 1: qué tanto calza con la dirección reportada (0,5 si no se sabe). */
+  alineacion: number;
+}
+
+/** Una ruta probable. Calza con RutaPredicha (límites y el plan la usan). */
 export interface RutaHuida extends RutaPredicha {
   /** "R1", "R2"... por probabilidad inicial. */
   id: string;
@@ -368,7 +384,8 @@ function redondearSuma1(valores: number[]): number[] {
   return base.map((x) => x / 1000);
 }
 
-function normalizarProbabilidades(rutas: RutaHuida[], exactas: number[]): RutaHuida[] {
+/** Normaliza pesos a probabilidades que suman 1 (exactas y redondeadas). */
+export function normalizarProbabilidades(rutas: RutaHuida[], exactas: number[]): RutaHuida[] {
   const suma = exactas.reduce((s, x) => s + x, 0) || 1;
   const norm = exactas.map((x) => x / suma);
   const redondas = redondearSuma1(norm);
@@ -564,7 +581,7 @@ export async function rutasProbables(incidente: EntradaMotor | IncidenteRutas, o
   // Origen: el exacto o, con fixtures sin ese origen, el punto clave más cercano.
   let desde = origen.coord;
   let ajuste: { id: string; d: number } | null = null;
-  if (salidas.length && cliente.proveedor === "fixtures") {
+  if (salidas.length && cliente.proveedor !== "mapbox") {
     const prueba = await pedirRutas(cliente, desde, salidas[0]);
     if (!prueba.ok && prueba.codigo === "sin_fixture") {
       for (const c of puntosClaveCerca(origen.coord, a.ajuste_origen_m)) {
@@ -871,7 +888,7 @@ export function actualizarCon(
 
 /** RutaHuida → RutaProbable del contrato (Prediccion.rutas). */
 export function aRutaProbable(r: RutaHuida): RutaProbable {
-  return { id: r.id, polilinea: r.linea, probabilidad: r.probabilidad, senales: r.senales };
+  return { id: r.id, polilinea: r.linea, probabilidad: r.probabilidad, duracion_s: r.segundos, senales: r.senales };
 }
 
 /** La ruta como JSON plano (sin Map ni camino): para structuredContent. */

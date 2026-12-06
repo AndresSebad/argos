@@ -13,7 +13,7 @@ import {
   GRABACIONES,
   grafoEmpaquetado,
   peticionRuta,
-  planTacticoConRutas,
+  planTactico,
   urlMapbox,
   type Coordenada,
   type EscenarioGrabable,
@@ -233,16 +233,17 @@ describe("escenarios sin red (RUTAS_PROVEEDOR=fixtures)", () => {
       actualizado_en: e.inicio,
       simulada: true,
     };
-    const r = await planTacticoConRutas(incidente, e.unidades, null, "2026-12-05T21:05:00-03:00", {
+    const r = await planTactico(incidente, e.unidades, null, "2026-12-05T21:05:00-03:00", {
       cliente: crearClienteRutas({ proveedor: "fixtures" }),
     });
     expect(r.prediccion.rutas.length).toBeGreaterThan(0);
-    expect(r.supuestos.etas_con_matriz).toBe(e.unidades.length);
-    expect(r.supuestos.tramos_linea_recta).toBe(0);
+    // ETAs a los puntos de las rutas: de la matriz grabada o en línea recta (avisado).
+    expect(r.supuestos.etas_total).toBeGreaterThan(0);
+    if (r.supuestos.etas_con_matriz < r.supuestos.etas_total) expect(r.supuestos.avisos.join(" ")).toContain("matriz");
     expect(r.supuestos.fuente_rutas).toContain(FUENTE_RUTAS);
     expect(r.centrales_a_sumar.some((c) => c.central === "carabineros")).toBe(true);
     // Determinista: dos corridas, la misma salida.
-    const r2 = await planTacticoConRutas(incidente, e.unidades, null, "2026-12-05T21:05:00-03:00", {
+    const r2 = await planTactico(incidente, e.unidades, null, "2026-12-05T21:05:00-03:00", {
       cliente: crearClienteRutas({ proveedor: "fixtures" }),
     });
     expect(r2).toEqual(r);

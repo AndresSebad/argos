@@ -4,6 +4,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import {
   armarAlertas,
+  direccionDe,
   distanciaM,
   FaltaConfirmacion,
   proponer,
@@ -186,6 +187,31 @@ describe("proponer con el motor compartido (#21)", async () => {
 
   test("es determinista", async () => {
     assert.equal(JSON.stringify(await proponer(PORTONAZO)), JSON.stringify(p));
+  });
+});
+
+describe("proponer usa el mismo planTactico que hack-agents", async () => {
+  const p = await proponer(PORTONAZO);
+
+  test("lee la dirección de la huida", () => {
+    assert.equal(direccionDe("por Kennedy hacia el poniente"), "poniente");
+    assert.equal(direccionDe("se fue al nororiente"), "nororiente");
+    assert.equal(direccionDe("no se sabe"), null);
+  });
+
+  test("trae rutas probables que suman 1, zona, D19 y supuestos con fuente", () => {
+    const plan = p.plan!;
+    assert.ok(plan.rutas.length > 0);
+    const suma = plan.rutas.reduce((s, r) => s + r.probabilidad, 0);
+    assert.ok(Math.abs(suma - 1) < 0.01);
+    assert.ok(plan.zona);
+    assert.ok(plan.centrales_a_sumar.some((c) => c.central === "carabineros"));
+    assert.equal(plan.supuestos.proveedor_rutas, "fixtures");
+    assert.equal(plan.origen_datos.unidades, "simulado");
+  });
+
+  test("con arma, en el plan ninguna unidad municipal intercepta", () => {
+    for (const x of p.plan!.propuestas) if (x.central !== "carabineros") assert.notEqual(x.rol, "interceptar");
   });
 });
 

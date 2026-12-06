@@ -22,6 +22,9 @@
 //   POST /api/replay/iniciar                       { escenario } → EstadoReplay
 //   POST /api/replay/avanzar                       { hasta? "HH:MM:SS" } → AvanceReplay (D22: sin reloj)
 //   POST /api/llamada/token                        { central } → TokenRealtime de ElevenLabs
+//   POST /voz/crimen                               CrimenLlamada de hack-mcp (D29) → ResultadoCrimen
+//   GET  /api/mundo/estado                         móviles e incidentes abiertos (sin la verdad)
+//   GET  /api/mundo/dios                           la verdad del criminal; solo con X-Modo-Dios = MODO_DIOS_CLAVE
 
 import { routeAgentRequest } from "agents";
 import { z } from "zod";
@@ -30,7 +33,8 @@ import type { EventoCualquiera, Expediente } from "./contrato";
 import { CENTRAL_GENERAL } from "./ids";
 import type { Env } from "./env";
 import { eventoVisible, vistaPara } from "./incidente/vistas";
-import { central, incidente, orquestador, replay } from "./stubs";
+import { central, incidente, mundo, orquestador, replay } from "./stubs";
+import { validarCrimen } from "./voz/http";
 
 const iniciarReplaySchema = z.object({
   escenario: z.string().min(1),
@@ -195,6 +199,20 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       const datos = tokenLlamadaSchema.safeParse(await leerJson(request));
       if (!datos.success) return json({ error: "Cuerpo no válido", detalle: datos.error.issues }, 400);
       return json({ central: datos.data.central, ...(await tokenRealtime(env)) });
+    }
+
+    // ─── Voz y mundo vivo (D29, D28) ────────────────────────────────────────
+    if (post && ruta === "/voz/crimen") {
+      const entrada = validarCrimen(await leerJson(request));
+      if (!entrada.ok) return json(entrada.cuerpo, entrada.estado);
+      return json(await (await mundo(env)).recibirCrimen(entrada.crimen));
+    }
+    if (get && ruta === "/api/mundo/estado") return json(await (await mundo(env)).estado());
+    if (get && ruta === "/api/mundo/dios") {
+      const clave = env.MODO_DIOS_CLAVE;
+      if (!clave) return json({ error: "Ruta no encontrada" }, 404);
+      if (request.headers.get("x-modo-dios") !== clave) return json({ error: "No autorizado." }, 401);
+      return json(await (await mundo(env)).dios());
     }
 
     return json({ error: "Ruta no encontrada" }, 404);

@@ -393,6 +393,29 @@ export const CONFIG = {
     permitir_en_vivo: false,
   },
 
+  /**
+   * Criminal simulado del mundo vivo (D29, D30; #39). La verdad vive solo en MundoAgent: la ruta
+   * sorteada nunca va al motor, al incidente ni al panel.
+   */
+  criminal: {
+    /** D30: la ruta más probable queda en ≤ 1 − desvio_minimo; el exceso se reparte por peso. */
+    desvio_minimo: 0.2,
+    /** En cada cruce donde otra ruta probable se separa, probabilidad de cambiarse a ella. */
+    prob_cambio_en_cruce: 0.1,
+    /** Un móvil a esta distancia o menos del auto lo ve: emite una señal "terreno". */
+    radio_avistamiento_m: 150,
+    /** Un móvil con misión confirmada a esta distancia o menos de la ruta, delante del auto, lo atrapa. */
+    radio_atrapado_m: 80,
+    /** Más lejos que esto del origen, el auto escapó. */
+    radio_escape_m: 8000,
+    /** Velocidad del auto que huye, km/h. Simulado. */
+    velocidad_auto_kmh: 40,
+    /** Segundos entre revisiones mientras haya un criminal activo (sin crimen, el DO duerme). */
+    revision_s: 10,
+    /** Semilla fija para todos los sorteos. Null: hash del ID del crimen. */
+    semilla: null as number | null,
+  },
+
   /** Caché por hash de entrada. */
   cache: {
     prefijo_r2: "cache/",

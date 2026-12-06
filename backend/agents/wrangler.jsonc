@@ -29,7 +29,8 @@
       { "name": "IncidenteAgent", "class_name": "IncidenteAgent" },
       { "name": "EspecialistaAgent", "class_name": "EspecialistaAgent" },
       { "name": "CentralAgent", "class_name": "CentralAgent" },
-      { "name": "ReplayRunner", "class_name": "ReplayRunner" }
+      { "name": "ReplayRunner", "class_name": "ReplayRunner" },
+      { "name": "MundoAgent", "class_name": "MundoAgent" }
     ]
   },
   "migrations": [
@@ -43,7 +44,8 @@
         "CentralAgent",
         "ReplayRunner"
       ]
-    }
+    },
+    { "tag": "v2", "new_sqlite_classes": ["MundoAgent"] }
   ],
 
   "workflows": [
@@ -87,9 +89,11 @@
     // Endpoint OpenAI-compatible de Inkling 2 Mini (Thinking Machines). Confirmar URL y modelo.
     "LLM_BASE_URL": "",
     "LLM_MODEL": "inkling-2-mini",
-    // D20: rutas por calle. "fixtures" (por defecto, sin red) o "mapbox". En replay siempre fixtures.
-    "RUTAS_PROVEEDOR": "fixtures",
-    // Token público (pk.) de Mapbox, el mismo de hack-mcp. Solo para RUTAS_PROVEEDOR=mapbox.
+    // D20: rutas por calle. "mixto": primero la fixture y, si no hay (el crimen del mundo vivo
+    // puede ser en cualquier esquina), Mapbox con caché en memoria. También "fixtures" (sin red)
+    // o "mapbox". En replay, "mapbox" se fuerza a fixtures; "mixto" se respeta.
+    "RUTAS_PROVEEDOR": "mixto",
+    // Token público (pk.) de Mapbox, el mismo de hack-mcp. Para RUTAS_PROVEEDOR=mixto o mapbox.
     "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
   },
 
@@ -101,7 +105,7 @@
         "MODO": "replay",
         "LLM_BASE_URL": "",
         "LLM_MODEL": "inkling-2-mini",
-        "RUTAS_PROVEEDOR": "fixtures",
+        "RUTAS_PROVEEDOR": "mixto",
         "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
       },
       "durable_objects": {
@@ -111,7 +115,8 @@
           { "name": "IncidenteAgent", "class_name": "IncidenteAgent" },
           { "name": "EspecialistaAgent", "class_name": "EspecialistaAgent" },
           { "name": "CentralAgent", "class_name": "CentralAgent" },
-          { "name": "ReplayRunner", "class_name": "ReplayRunner" }
+          { "name": "ReplayRunner", "class_name": "ReplayRunner" },
+          { "name": "MundoAgent", "class_name": "MundoAgent" }
         ]
       },
       "workflows": [

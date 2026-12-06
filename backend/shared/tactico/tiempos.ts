@@ -84,7 +84,7 @@ export async function cargarGrafo(
   const red = opciones.red ?? RED;
   const ahora = opciones.ahora_ms ?? Date.now();
   const previo = cacheGrafos.get(cliente);
-  if (previo && previo.red === red && previo.parametros === p && (cliente.proveedor === "fixtures" || ahora - previo.cargado < VIGENCIA_MS)) {
+  if (previo && previo.red === red && previo.parametros === p && (cliente.proveedor === "fixtures" || cliente.proveedor === "mixto" || ahora - previo.cargado < VIGENCIA_MS)) {
     return previo.grafo;
   }
   const grafo = construirGrafo(red, await medirRed(cliente, red), p);

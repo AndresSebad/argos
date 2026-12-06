@@ -3,6 +3,8 @@
 // - "fixtures" (por defecto): lee respuestas de Mapbox grabadas en fixtures/rutas. Sin red.
 // - "mapbox": llama a la API de Mapbox con el token que se le da.
 // - "grabar": llama a Mapbox y entrega cada respuesta a `guardar` (lo usa bun run rutas:grabar).
+// - "mixto": primero la fixture; si no hay y existe el token, Mapbox, con caché en memoria. Lo
+//   usa el mundo vivo: el crimen puede ser en cualquier esquina.
 // OSRM puede sumarse como otro Transporte. Nunca lanza: si falta una fixture o Mapbox falla,
 // devuelve { ok: false } con un mensaje que el modelo puede leer.
 
@@ -15,7 +17,7 @@ export { claveDe, canonica, describir, type Peticion, type Perfil } from "./clav
 /** Fuente que se cita en cada salida que usa rutas de Mapbox. */
 export const FUENTE_RUTAS = "© Mapbox, © OpenStreetMap";
 
-export type ProveedorRutas = "mapbox" | "fixtures" | "grabar";
+export type ProveedorRutas = "mapbox" | "fixtures" | "grabar" | "mixto";
 
 /** Límites de la API de Mapbox (perfil driving). */
 export const LIMITES_MAPBOX = {
@@ -188,6 +190,35 @@ export function transporteFixtures(fixtures: Record<string, FixtureRuta> = FIXTU
   return { proveedor: "fixtures", pedir: async (p) => leerFixture(p, fixtures) };
 }
 
+/** Respuestas de Mapbox del proveedor mixto, por clave. Vive lo que vive el aislado. */
+const CACHE_MIXTO = new Map<string, unknown>();
+/** Tope de la caché en memoria (las más viejas salen primero). */
+const MAX_CACHE_MIXTO = 2000;
+
+/**
+ * Transporte mixto: la fixture si existe; si no, Mapbox (con token) y guarda la respuesta en
+ * memoria. Sin token se comporta como fixtures (devuelve sin_fixture).
+ */
+export function transporteMixto(o: OpcionesMapbox & { fixtures?: Record<string, FixtureRuta> }): Transporte {
+  const mapbox = transporteMapbox({ ...o, proveedor: "mixto" });
+  return {
+    proveedor: "mixto",
+    async pedir(p) {
+      const f = leerFixture(p, o.fixtures);
+      if (f.ok) return f;
+      if (!o.token) return { ...f, proveedor: "mixto" };
+      const clave = claveDe(p);
+      if (CACHE_MIXTO.has(clave)) return { ok: true, respuesta: CACHE_MIXTO.get(clave) };
+      const r = await mapbox.pedir(p);
+      if (r.ok) {
+        if (CACHE_MIXTO.size >= MAX_CACHE_MIXTO) CACHE_MIXTO.delete(CACHE_MIXTO.keys().next().value!);
+        CACHE_MIXTO.set(clave, r.respuesta);
+      }
+      return r;
+    },
+  };
+}
+
 /** Transporte que llama a Mapbox y entrega cada respuesta buena a `guardar`. */
 export function transporteGrabar(o: OpcionesMapbox & { guardar: (f: FixtureRuta) => void | Promise<void> }): Transporte {
   const mapbox = transporteMapbox({ ...o, proveedor: "grabar" });
@@ -358,9 +389,9 @@ export function clienteSobre(t: Transporte): ClienteRutas {
 }
 
 export interface OpcionesCliente {
-  /** RUTAS_PROVEEDOR: "mapbox" o "fixtures". Cualquier otro valor (o nada) usa "fixtures". */
+  /** RUTAS_PROVEEDOR: "mapbox", "mixto" o "fixtures". Cualquier otro valor (o nada) usa "fixtures". */
   proveedor?: string | null;
-  /** MAPBOX_TOKEN (solo para "mapbox" y "grabar"). */
+  /** MAPBOX_TOKEN (para "mapbox", "mixto" y "grabar"). */
   token?: string;
   fetch?: typeof fetch;
   /** Fixtures a leer en vez de las empaquetadas (pruebas). */
@@ -372,13 +403,14 @@ export interface OpcionesCliente {
 /** Elige el proveedor. Por defecto "fixtures": la demo nunca depende de la red. */
 export function elegirProveedor(valor: string | null | undefined): ProveedorRutas {
   const v = (valor ?? "").trim().toLowerCase();
-  return v === "mapbox" ? "mapbox" : v === "grabar" ? "grabar" : "fixtures";
+  return v === "mapbox" ? "mapbox" : v === "grabar" ? "grabar" : v === "mixto" ? "mixto" : "fixtures";
 }
 
 /** Cliente de rutas según RUTAS_PROVEEDOR. "grabar" exige `guardar`. */
 export function crearClienteRutas(o: OpcionesCliente = {}): ClienteRutas {
   const proveedor = elegirProveedor(o.proveedor);
   if (proveedor === "mapbox") return clienteSobre(transporteMapbox({ token: o.token, fetch: o.fetch }));
+  if (proveedor === "mixto") return clienteSobre(transporteMixto({ token: o.token, fetch: o.fetch, fixtures: o.fixtures }));
   if (proveedor === "grabar") {
     if (!o.guardar) throw new Error("RUTAS_PROVEEDOR=grabar necesita una función guardar (solo en el script rutas:grabar).");
     return clienteSobre(transporteGrabar({ token: o.token, fetch: o.fetch, guardar: o.guardar }));
