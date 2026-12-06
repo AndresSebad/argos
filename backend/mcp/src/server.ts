@@ -158,12 +158,14 @@ Detalle de los datos de Carabineros:
 - Cuando pidan ver, visualizar o mapear cómo están las comunas, usa primero mostrar_mapa
   (semáforo por comuna). Después explica el criterio y cita el período.
 - Si preguntan por el delito o la seguridad en un lugar concreto (esquina, calle, dirección,
-  barrio), llama SIEMPRE a mostrar_incidentes con \`lugar\`: muestra el mapa en vivo centrado ahí
-  y trae también \`cifras_reales\` (cifras de Carabineros de la comuna). En la respuesta separa las dos cosas:
-  los incidentes del mapa son una DEMO simulada (dilo); las cifras reales son de la comuna
-  completa, no de la calle. La tarjeta solo muestra el mapa y el nombre del lugar: di tú cuántos
-  reportes hay en la zona (\`foco.cercanos\`, a menos de \`foco.radio_m\` m, en
-  \`ventana_minutos\`) y cuál es el más grave (\`mas_graves\`).
+  barrio como "Barrio Bellavista", hito como "Plaza Italia"), llama SIEMPRE a mostrar_incidentes
+  con \`lugar\` (pasa el nombre tal como lo dijo la persona): muestra el mapa en vivo centrado ahí
+  y trae \`cifras_reales\` (cifras de Carabineros de la comuna). Si el lugar cruza un límite
+  comunal trae además \`cifras_reales_por_comuna\` y \`foco.nota\`: da las cifras de cada comuna.
+  Los incidentes del mapa son solo llamadas reales recibidas por la central: si \`foco.cercanos\`
+  es 0, di que no entraron llamadas cerca (no que no pase nada). Las cifras son de la comuna
+  completa, no del barrio ni de la calle. Para noticias del lugar, sigue con hechos_recientes de
+  la comuna (otra fuente, sin verificar).
 - No agregues riesgos, consejos ni explicaciones que no salgan de los datos (por ejemplo, qué
   delitos "son típicos" en una calle).
 - hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Carabineros.
@@ -217,6 +219,13 @@ const soloLlamadasSchema = z
   .boolean()
   .optional()
   .describe("true: muestra solo las denuncias reales recibidas por teléfono, sin los incidentes simulados.");
+
+const FUENTE_LLAMADAS = {
+  nombre: "Llamadas recibidas por la central (Twilio y agente de voz)",
+  nota:
+    "Solo crímenes que entraron por teléfono y quedaron ubicados. No incluye lo que no se llamó ni " +
+    'lo que se denunció por otras vías. Si precision es "comuna", el punto es el centro de la comuna.',
+} as const;
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -274,7 +283,8 @@ const lugarSchema = z
   .min(3)
   .describe(
     'Lugar en la Región Metropolitana: esquina ("Dublé Almeyda con Pedro de Valdivia"), calle, ' +
-      'dirección ("Irarrázaval 3000"), barrio ("Plaza Ñuñoa") o coordenadas "lng,lat". Tildes opcionales.',
+      'dirección ("Irarrázaval 3000"), barrio ("Barrio Bellavista", "Lastarria"), hito ("Plaza Italia", ' +
+      '"Costanera Center") o coordenadas "lng,lat". Tildes opcionales.',
   );
 
 
@@ -461,8 +471,12 @@ async function semaforo(datos: Datos, args: { delito?: string; semanas?: number;
 }
 
 /** Cifras reales (Carabineros) de la comuna de un lugar, para responder junto al mapa en vivo. */
-async function cifrasDeComuna(datos: Datos, comunaId: number | null) {
+async function cifrasDeComunas(datos: Datos, comunaIds: (number | null)[]) {
   const mapa = await semaforo(datos, {});
+  return comunaIds.map((id) => cifrasDeFila(mapa, id));
+}
+
+function cifrasDeFila(mapa: Awaited<ReturnType<typeof semaforo>>, comunaId: number | null) {
   const fila = mapa.comunas.find((c) => c.comuna_id === comunaId);
   return {
     fuente: FUENTE,
@@ -1342,22 +1356,23 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     }),
   );
 
-  // MCP App "durante": mapa 3D con incidentes en vivo. Hoy SIMULADOS (src/simulado.ts).
+  // MCP App "durante": mapa 3D con incidentes en vivo. Solo datos reales: llamadas recibidas por
+  // la central y, con `lugar`, las cifras de Carabineros de la comuna. Sin incidentes simulados.
   registerAppTool(
     server,
     "mostrar_incidentes",
     {
-      title: "Incidentes en vivo (llamadas reales y simulación)",
+      title: "Incidentes en vivo",
       description:
-        "Monitoreo en vivo: mapa 3D con marcadores de incidentes reportados en los últimos " +
-        "minutos, coloreados por gravedad, que se actualiza solo. Úsala SIEMPRE que pregunten por " +
-        "el delito o la seguridad en un lugar concreto (esquina, calle, dirección, barrio), aunque " +
-        "pidan cifras: con `lugar` centra el mapa ahí, lista primero lo reportado cerca y además " +
-        "devuelve `cifras_reales` (cifras de Carabineros de la comuna donde cae el lugar). Los incidentes del " +
-        "mapa son SIMULADOS (demo), salvo las denuncias recibidas por teléfono (`llamadas`, reportado_por " +
-        "\"Llamada a la central\"), que son REALES: menciónalas primero y como reales, y no presentes " +
-        "los simulados como hechos reales. `solo_llamadas: true` deja solo las denuncias reales. No despacha unidades ni " +
-        "avisa a nadie.",
+        "Monitoreo en vivo: mapa 3D con los crímenes que entraron por llamada a la central en los " +
+        "últimos minutos (cada denuncia sigue 24 horas en el mapa), coloreados por gravedad, que se " +
+        "actualiza solo. Son DENUNCIAS REALES: preséntalas como tales, con hora, tipo y lugar. Úsala SIEMPRE que " +
+        "pregunten por el delito o la seguridad en un lugar concreto (esquina, calle, dirección, " +
+        "barrio como \"Bellavista\" o \"Barrio Yungay\", hito como \"Plaza Italia\"), aunque pidan " +
+        "cifras: con `lugar` centra el mapa ahí, lista lo reportado cerca y devuelve " +
+        "`cifras_reales` (Carabineros, comuna completa; por cada comuna si el barrio cruza un " +
+        "límite). No hay datos simulados: si no entraron llamadas, el mapa queda vacío. No " +
+        "despacha unidades ni avisa a nadie.",
       inputSchema: {
         minutos: z
           .number()
@@ -1367,13 +1382,13 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           .optional()
           .describe("Ventana hacia atrás desde ahora, en minutos (default 60)."),
         lugar: lugarSchema.optional(),
-        solo_llamadas: soloLlamadasSchema,
       },
       // openWorldHint: con `lugar` consulta Mapbox.
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: { ui: { resourceUri: INCIDENTES_URI } },
     },
-    seguro(async (args: { minutos?: number; lugar?: string; solo_llamadas?: boolean }) => {
+    // `solo_llamadas` (lo manda el panel) no hace falta: acá no hay simulados. Zod lo descarta.
+    seguro(async (args: { minutos?: number; lugar?: string }) => {
       const minutos = args.minutos ?? 60;
       const ahora = Date.now();
       let foco: (Lugar & { radio_m: number; cercanos: number }) | undefined;
@@ -1384,35 +1399,33 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
             `"${args.lugar}" puede ser: ${opciones.map((o) => `${o.nombre} (${o.comuna ?? "fuera de la RM"})`).join("; ")}. Pregunta cuál.`,
           );
         }
-        foco = { ...opciones[0], radio_m: RADIO_CERCA_M, cercanos: 0 };
+        // Un barrio trae su propio radio; una esquina o dirección usa el del servidor.
+        foco = { ...opciones[0], radio_m: opciones[0].radio_m ?? RADIO_CERCA_M, cercanos: 0 };
       }
-      const llamadas = await llamadasEnMapa(ahora - minutos * 60_000, foco);
-      const simulados = args.solo_llamadas ? [] : incidentesSimulados({ ahora, desde: ahora - minutos * 60_000, cerca: foco });
-      const incidentes = [...llamadas, ...simulados];
-      const cerca = (i: Incidente) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M;
-      if (foco) foco.cercanos = incidentes.filter(cerca).length;
-      const porGravedad = contarPorGravedad(incidentes);
+      const incidentes = await llamadasEnMapa(ahora - minutos * 60_000, foco);
+      const cerca = foco ? incidentes.filter((i) => (i.distancia_m ?? Infinity) <= foco.radio_m) : incidentes;
+      if (foco) foco.cercanos = cerca.length;
       // Las actualizaciones del panel piden por coordenadas: no hace falta repetir las cifras de Carabineros.
-      const cifrasReales =
-        foco && foco.precision !== "coordenadas" ? await cifrasDeComuna(datos, foco.comuna_id) : undefined;
+      const comunasFoco = foco?.comunas?.map((c) => c.id) ?? [foco?.comuna_id ?? null];
+      const cifras = foco && foco.precision !== "coordenadas" ? await cifrasDeComunas(datos, comunasFoco) : undefined;
+      // `cifras_reales` es la comuna del punto (la que lee la tarjeta); con varias, todas aparte.
+      const cifrasReales = cifras?.[Math.max(0, comunasFoco.indexOf(foco?.comuna_id ?? null))];
       return {
         modo: foco ? "lugar" : "ciudad",
         ...(cifrasReales ? { cifras_reales: cifrasReales } : {}),
-        simulado: simulados.length > 0,
-        solo_llamadas: args.solo_llamadas === true,
+        ...(cifras && cifras.length > 1 ? { cifras_reales_por_comuna: cifras } : {}),
+        simulado: false,
         generado_en: new Date(ahora).toISOString(),
         ventana_minutos: minutos,
         total: incidentes.length,
-        por_gravedad: porGravedad,
-        mas_graves: foco
-          ? masGravesConLlamadas(llamadas.filter(cerca), simulados.filter(cerca))
-          : masGravesConLlamadas(llamadas, simulados),
+        por_gravedad: contarPorGravedad(incidentes),
+        mas_graves: masGraves(cerca),
         ...(foco ? { foco: { ...foco, fuente: FUENTE_LUGAR } } : {}),
-        llamadas_reales: llamadas.length,
-        llamadas,
+        // Mismo formato que ver_ciudad: acá todo son llamadas.
+        llamadas_reales: incidentes.length,
+        llamadas: incidentes,
         incidentes,
-        fuente: FUENTE_SIMULADA,
-        nota_llamadas: NOTA_LLAMADAS,
+        fuente: FUENTE_LLAMADAS,
       };
     }),
   );
@@ -1441,7 +1454,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     const conHuella = new ResourceTemplate(uri.replace(/-[0-9a-f]{8}\.html$/, "-{huella}.html"), { list: undefined });
     server.registerResource(`${nombre} (huellas anteriores)`, conHuella, { description: `${descripcion}. Alias de ${uri}.`, mimeType: RESOURCE_MIME_TYPE }, leer);
   };
-  panel("Incidentes en vivo (simulados)", INCIDENTES_URI, "Mapa 3D con incidentes simulados en vivo", incidentesHtml);
+  panel("Incidentes en vivo", INCIDENTES_URI, "Mapa 3D con incidentes en vivo (llamadas a la central; en ver_ciudad, también simulados)", incidentesHtml);
   panel("Caso en curso (simulado)", CASO_URI, "Tarjeta del caso: ruta, avistamientos y unidades por fuerza", casoHtml);
   panel("Mapa semáforo de Carabineros", MAPA_URI, "Mapa de comunas coloreado por variación de casos", mapaHtml);
   panel("Patrullas del mundo vivo (simuladas)", PATRULLAS_URI, "Mapa con las patrullas en ronda, moviéndose", patrullasHtml);

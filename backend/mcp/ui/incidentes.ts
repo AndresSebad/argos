@@ -1,8 +1,8 @@
-// Tarjeta "durante" con incidentes en vivo (hoy SIMULADOS, ver src/simulado.ts). Dos preguntas:
+// Tarjeta "durante" con incidentes en vivo. Dos preguntas:
 // - ciudad (`ver_ciudad`): ¿cómo está la ciudad ahora? Gran Santiago, comunas en alerta y los 3
-//   incidentes abiertos más graves.
-// - lugar (`mostrar_incidentes` con `lugar`): ¿qué pasa cerca de X? Radio de 500 m, lo más grave
-//   cerca y las cifras reales de Carabineros de la comuna.
+//   incidentes abiertos más graves (llamadas reales más incidentes SIMULADOS, src/simulado.ts).
+// - lugar (`mostrar_incidentes` con `lugar`): ¿qué pasa cerca de X? Radio del lugar (500 m o el
+//   del barrio), lo más grave cerca y las cifras de Carabineros de la comuna. Solo llamadas reales.
 // Se actualiza sola cada pocos segundos llamando a la misma tool. Un clic en una línea le
 // pregunta al agente (sendMessage); no hay listas ni cajones sobre el mapa.
 import type { App } from "@modelcontextprotocol/ext-apps";

@@ -44,7 +44,7 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `delitos_comuna` | Desglose de una comuna por delito en una semana |
 | `mostrar_mapa` | Mapa semáforo de las comunas de la RM (MCP App). Primera opción para visualizar |
 | `ver_ciudad` | Durante (simulado): la ciudad ahora. Incidentes abiertos por gravedad (4 niveles), los 3 más graves y las comunas con 3 o más abiertos (MCP App) |
-| `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **incidentes simulados**). Con `lugar` se centra en esa esquina y trae `cifras_reales` de Carabineros de su comuna. Es la tool para cualquier pregunta por un lugar |
+| `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **solo llamadas reales a la central**, sin simulados). Con `lugar` (esquina, dirección, barrio o hito) se centra ahí y trae `cifras_reales` de Carabineros de su comuna. Es la tool para cualquier pregunta por un lugar |
 | `dano_esperado` | Daño esperado de una comuna: casos × gravedad (10/6/3/1) × recencia (media vida 2 semanas) |
 | `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos. Los casos cerrados y corroborados (`hechos_cerrados`) entran como término aparte, con peso configurable (`peso_casos_cerrados`, default 1), y `casos_cerrados.cambios` dice qué zona subió o bajó y por qué. Las cifras de Carabineros no cambian |
 | `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
@@ -219,7 +219,7 @@ Piezas:
   lo detecta y corre el código del worker en la página. Probar con
   `http://localhost:5174/?csp=estricta&worker=no` (CSP como la arma el host, sin `worker-src blob:`).
 
-## Incidentes en vivo (demo simulada)
+## Incidentes en vivo
 
 `ver_ciudad` y `mostrar_incidentes` prueban el modo "durante": un mapa **Mapbox Standard** con
 un marcador por incidente reportado en los últimos `minutos` (default 60), coloreado por
@@ -227,29 +227,44 @@ gravedad (crítica, alta, media, baja). Los nuevos laten y los cerrados se aten�
 las comunas con 3 o más abiertos se marcan en rojo y debajo van los 3 más graves; con un lugar,
 el mapa se inclina para ver los edificios y debajo va lo más grave cerca y las cifras de Carabineros de la comuna.
 
-- **Los datos son inventados** (`src/simulado.ts`): tipo, gravedad, zona aproximada, quién
-  reportó y estado según la edad. La salida trae `simulado: true` y la fuente lo dice; el panel
-  muestra la etiqueta "Simulado". Sin nombres ni datos de personas.
+- **`mostrar_incidentes` no tiene datos simulados:** solo los crímenes que entraron por llamada
+  (Twilio o el agente de voz) y quedaron ubicados. Si no entró ninguna, el mapa queda vacío y la
+  salida lo dice (`simulado: false`, `foco.cercanos: 0`).
+- **`ver_ciudad` sí mezcla incidentes inventados** (`src/simulado.ts`) con las llamadas: tipo,
+  gravedad, zona aproximada, quién reportó y estado según la edad. La salida trae
+  `simulado: true` y la fuente lo dice. Sin nombres ni datos de personas.
 - Son deterministas en el tiempo (una ventana de 40 s tiene o no un incidente fijo), así que el
   servidor sigue sin estado: el panel vuelve a llamar la misma tool cada 10 s y compara
   por `id` para animar los nuevos.
 - Para pasar a datos reales basta con reemplazar el generador manteniendo el formato de
   `Incidente`. Antes de exponer datos de otra fuerza hay que agregar OAuth (ver AGENTS.md).
-- Con `lugar` ("Dublé Almeyda con Pedro de Valdivia") el mapa se centra en ese punto, dibuja un
-  radio de 500 m y resume lo reportado ahí. El simulador agrega una
-  serie propia alrededor del punto (fija por lugar y hora) para que siempre haya algo que ver.
-  Las actualizaciones piden por coordenadas (`lugar: "lng,lat"`) para no geocodificar cada 10 s.
+- Con `lugar` ("Dublé Almeyda con Pedro de Valdivia", "Barrio Bellavista") el mapa se centra en
+  ese punto, dibuja un radio (500 m, o el del barrio) y resume lo reportado ahí. Las
+  actualizaciones piden por coordenadas (`lugar: "lng,lat"`) para no geocodificar cada 10 s.
 - Con `lugar` el resultado trae además `cifras_reales`: los casos de Carabineros de la comuna donde
-  cae el lugar (últimas 4 semanas vs. el año anterior, con su color de semáforo), separados de los
-  incidentes simulados. Así una pregunta como "¿qué delitos hay en Dublé Almeyda con Pedro de
+  cae el lugar (últimas 4 semanas vs. el año anterior, con su color de semáforo). Si el lugar
+  cruza un límite comunal (Bellavista: Recoleta y Providencia) trae también
+  `cifras_reales_por_comuna`, una por comuna. Así una pregunta como "¿qué delitos hay en Dublé Almeyda con Pedro de
   Valdivia?" se responde con una sola tool: el mapa y las cifras reales de Ñuñoa. Antes había una
   tool aparte (`ubicar_lugar`) y el modelo la prefería para contestar en texto sin mostrar el mapa.
 
 ## Ubicar lugares (`src/lugares.ts`)
 
-Lo usa `mostrar_incidentes` con `lugar`. Todo con Mapbox y el mismo token:
+Lo usa `mostrar_incidentes` con `lugar`. En este orden:
 
-- **Lugares sueltos** (dirección, calle, barrio): Geocoding API v6, acotada a la RM.
+- **Barrios e hitos conocidos** (`src/barrios.ts`): ~35 lugares de Santiago con punto, radio y,
+  si cruzan un límite, sus comunas ("Barrio Bellavista", "Plaza Italia", "Lastarria", "Meiggs",
+  "La Vega"). Mapbox casi no tiene barrios en Chile y no conoce los nombres populares: "Plaza
+  Italia" es Plaza Baquedano y "Yungay" lo ubica en Quinta Normal. Solo calza la frase completa:
+  "Bellavista 0550" sigue al geocodificador. Un nombre que también es avenida o comuna ("Brasil",
+  "Italia", "Estación Central") solo calza con "barrio" delante.
+- **Lugares sueltos** (dirección, calle, localidad): Geocoding API v6, acotada a la RM. "Barrio X"
+  o "sector X" busca X solo como barrio o localidad, nunca como calle (antes "Barrio Bellavista"
+  devolvía pasajes de Renca y Maipú).
+- **Hitos y puntos de interés** (plazas, parques, malls, estaciones, museos): Search Box API.
+  Se usa cuando el texto empieza como un sitio ("Plaza…", "Parque…", "Mall…") y el geocodificador
+  solo da calles, o cuando el geocodificador no encuentra nada. Se descartan hoteles,
+  departamentos, tiendas y oficinas que se llaman como el barrio.
 - **Esquinas** ("X con Y", "X y Y", "X esquina Y", "X & Y"): Mapbox no resuelve intersecciones
   en Chile (probado: devuelve cada calle por separado). Se geocodifica cada calle, se bajan los
   vector tiles de Mapbox Streets (z14, bloque de 3×3) alrededor y se cruzan las líneas de las dos
