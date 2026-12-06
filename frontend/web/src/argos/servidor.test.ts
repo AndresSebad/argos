@@ -122,6 +122,22 @@ describe("manejarArgos", () => {
     assert.equal(malo.status, 400);
   });
 
+  test("liberar: solo POST, con Access y por la central del operador", async () => {
+    const { env, pedidos } = agentes(() => Response.json({ id: "cb-r2", estado: "en_ruta" }));
+    const ruta = "/api/argos/centrales/carabineros/moviles/cb-r2/liberar";
+    const post = (cabeceras: Record<string, string>, e: EnvArgos = env) =>
+      manejarArgos(pedir(ruta, { method: "POST", body: "{}", headers: cabeceras }), e);
+    assert.equal((await post({}))!.status, 401);
+    assert.equal(pedidos.length, 0);
+    const ana = { "Cf-Access-Authenticated-User-Email": "ana@muni.cl" };
+    assert.equal((await post(ana))!.status, 200);
+    assert.deepEqual(pedidos[0], { metodo: "POST", ruta: "/api/centrales/carabineros/moviles/cb-r2/liberar", cuerpo: { operador: "ana@muni.cl" } });
+    const otra = (await post(ana, { ...env, ARGOS_CENTRALES: JSON.stringify({ "ana@muni.cl": "municipal-13114" }) }))!;
+    assert.equal(otra.status, 403);
+    assert.equal(pedidos.length, 1);
+    assert.equal((await manejarArgos(pedir(ruta), env))!.status, 405);
+  });
+
   test("yo: el correo de Access, el operador local o 401", async () => {
     const yo = (cabeceras: Record<string, string>, env: EnvArgos) => manejarArgos(pedir("/api/argos/yo", { headers: cabeceras }), env);
     const conAccess = (await yo({ "Cf-Access-Authenticated-User-Email": "ana@muni.cl" }, {}))!;

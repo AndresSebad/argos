@@ -1,12 +1,13 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { type CSSProperties, useState } from "react";
 
 import { type AlertaComuna, hace, type IncidenteVista, NIVEL_TEXTO, NIVELES, porNivel, resumenPatrullas } from "@/argos/adaptadores";
-import type { ErrorArgos } from "@/argos/api";
+import { type ErrorArgos, liberarUnidad } from "@/argos/api";
 import { useAhora } from "@/argos/estado";
 import { FUENTE_SOSAFE } from "@/argos/sosafe";
-import type { ReporteSosafe, Tablero } from "@/argos/tipos";
+import type { MovilPublico, ReporteSosafe, Tablero } from "@/argos/tipos";
+import { nombreUnidad, siglaUnidad } from "@/argos/unidades";
 
 import type { Foco } from "./mapa";
 
@@ -24,6 +25,8 @@ interface Props {
   recientes?: ReadonlySet<string>;
   alAbrirCaso: (id: string) => void;
   alEnfocar: (foco: Foco) => void;
+  /** Tras liberar una unidad: refrescar el tablero. */
+  alLiberar?: () => void;
 }
 
 const RANGO = { critica: 0, alta: 1, media: 2, baja: 3 } as const;
@@ -74,7 +77,7 @@ export function PanelCiudad(p: Props) {
 
       <section className="bloque">
         <h2>
-          En curso <span className="cuenta">{enCurso.length}</span>
+          En curso <Cuenta n={enCurso.length} />
           <span className="niveles">
             {NIVELES.filter((n) => cuenta[n] > 0).map((n) => (
               <span key={n} title={NIVEL_TEXTO[n]}>
@@ -98,7 +101,7 @@ export function PanelCiudad(p: Props) {
       {cerrados.length > 0 ? (
         <section className="bloque">
           <h2>
-            Cerrados <span className="cuenta">{cerrados.length}</span>
+            Cerrados <Cuenta n={cerrados.length} />
           </h2>
           <ol className="lineas">{cerrados.map(fila)}</ol>
         </section>
@@ -106,7 +109,7 @@ export function PanelCiudad(p: Props) {
 
       <section className="bloque">
         <h2>
-          Alertas por comuna <span className="cuenta">{p.alertas.length}</span>
+          Alertas por comuna <Cuenta n={p.alertas.length} />
         </h2>
         {p.errorCiudad ? <p className="vacio">Vigías sin respuesta: {p.errorCiudad.message}</p> : null}
         {!p.errorCiudad && p.alertas.length === 0 ? <p className="vacio">Sin alertas de los vigías comunales.</p> : null}
@@ -126,9 +129,11 @@ export function PanelCiudad(p: Props) {
 
       <section className="bloque">
         <h2>
-          Patrullas <span className="cuenta">{patrullas.total}</span>
+          Patrullas <Cuenta n={patrullas.total} />
           <span className="niveles">
-            {patrullas.con_mision} con misión · {patrullas.en_ronda} en ronda
+            {[patrullas.con_mision ? `${patrullas.con_mision} con misión` : "", patrullas.en_ronda ? `${patrullas.en_ronda} en ronda` : ""]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </h2>
         <ul className="centrales">
@@ -143,14 +148,15 @@ export function PanelCiudad(p: Props) {
             </li>
           ))}
         </ul>
+        <EnEscena moviles={p.tablero?.moviles ?? []} alLiberar={p.alLiberar} />
       </section>
 
       <section className="bloque">
         <h2>
-          Reportes SoSafe <span className="cuenta">{p.reportes.length}</span>
+          Reportes SoSafe <Cuenta n={p.reportes.length} />
           <span className="niveles">no verificados · 48 h</span>
         </h2>
-        {!p.verSosafe ? <p className="vacio">Capa apagada en el mapa.</p> : null}
+        {!p.verSosafe && p.reportes.length > 0 ? <p className="vacio">Capa apagada en el mapa.</p> : null}
         {p.errorSosafe ? (
           <p className="vacio">
             {p.errorSosafe.message} {p.reportes.length ? "Muestro los últimos que llegaron." : ""}
@@ -182,6 +188,56 @@ export function PanelCiudad(p: Props) {
       <p className="fuente">
         {p.tablero?.fuente ?? "Orquestador de Argos"} · {FUENTE_SOSAFE} · Vigías comunales. Mapa © Mapbox © OpenStreetMap.
       </p>
+    </>
+  );
+}
+
+/** Cifra del título; un cero no se muestra (el texto de abajo ya dice que no hay). */
+function Cuenta({ n }: { n: number }) {
+  return n > 0 ? <span className="cuenta">{n}</span> : null;
+}
+
+/**
+ * La unidad que atrapó el auto queda en la escena hasta que su central la libera (#42). Aquí el
+ * operador la devuelve a su ronda con un clic; nada la mueve solo.
+ */
+function EnEscena(p: { moviles: readonly MovilPublico[]; alLiberar?: () => void }) {
+  const [enviando, setEnviando] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const enEscena = p.moviles.filter((m) => m.en_escena);
+  if (enEscena.length === 0) return null;
+  const liberar = async (m: MovilPublico) => {
+    setEnviando(m.id);
+    setFallo(null);
+    try {
+      await liberarUnidad(m.central, m.id);
+      p.alLiberar?.();
+    } catch (e) {
+      setFallo(e instanceof Error ? e.message : "No se pudo liberar la unidad.");
+    } finally {
+      setEnviando(null);
+    }
+  };
+  return (
+    <>
+      <ul className="centrales en-escena">
+        {enEscena.map((m) => (
+          <li key={m.id}>
+            <span className="nombre" title={nombreUnidad(m.id)}>
+              {siglaUnidad(m.id)}
+            </span>
+            <span className="cifra">en la escena</span>
+            <button type="button" className="boton" disabled={enviando !== null} onClick={() => void liberar(m)}>
+              {enviando === m.id ? "Liberando…" : "Volver a ronda"}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {fallo ? (
+        <p className="aviso" role="alert">
+          {fallo}
+        </p>
+      ) : null}
     </>
   );
 }

@@ -9,6 +9,7 @@ import {
   calorGeo,
   detalleCalor,
   leyendaCalor,
+  leyendaCaso,
   numero,
   textoSectorPlan,
   textoTipoHecho,
@@ -432,5 +433,22 @@ describe("ventana de veto (D32) con el ciclo de decisión (#25)", () => {
     assert.equal(sinPrefijoRechazo("Frenada por el operador: ocupada"), "ocupada");
     assert.equal(sinPrefijoRechazo("Frenada por el operador."), "");
     assert.equal(quienDecidio({ central: "municipal-13114", operador: null, decidido_por: "operador" }), "operador de Seguridad Las Condes");
+  });
+});
+
+describe("leyendaCaso", () => {
+  test("solo lo que el mapa dibuja: con un solo punto visto no hay «Lo visto»", () => {
+    assert.deepEqual(
+      leyendaCaso(casoGeneral, false).map((x) => x.texto),
+      ["Ruta más probable", "Otras rutas", "Alcance 2 · 5 · 10 min", "Intercepción", "Tramo sin unidad", "Salida sin cubrir"],
+    );
+  });
+
+  test("atrapado: queda el recorrido visto y la captura", () => {
+    const caso = { ...casoGeneral, recorrido: [[-70.57, -33.39], [-70.58, -33.4]] as VistaCaso["recorrido"] };
+    assert.deepEqual(
+      leyendaCaso(caso, true).map((x) => x.pieza),
+      ["visto", "captura"],
+    );
   });
 });
