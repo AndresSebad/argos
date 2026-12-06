@@ -338,9 +338,10 @@ function Reloj({ abierto, ahora, cierre }: { abierto: string; ahora: number; cie
 function BandaCierre({ cierre }: { cierre: Cierre }) {
   const atrapado = cierre.resultado === "atrapado";
   const quien = cierre.central ? `${nombreCentral(cierre.central)}${cierre.unidad ? ` (${siglaUnidad(cierre.unidad)})` : ""}` : cierre.unidad ? siglaUnidad(cierre.unidad) : null;
-  const accion = atrapado ? (cierre.rol === "interceptar" ? "cortó la ruta" : cierre.rol === "seguir" ? "lo alcanzó" : "lo detuvo") : "llegó tarde";
+  const donde = cierre.punto ? ` en ${cierre.punto}` : "";
+  const accion = cierre.rol === "interceptar" ? "cortó la ruta" : cierre.rol === "seguir" ? "lo alcanzó" : "lo detuvo";
   const detalle = [
-    quien ? `${quien} ${accion}${cierre.punto ? ` en ${cierre.punto}` : ""}` : null,
+    quien ? (atrapado ? `${quien} ${accion}${donde}` : `Último corte: ${quien}${donde}`) : null,
     cierre.duracion_s != null ? `${textoReloj(cierre.duracion_s).slice(2)} desde la llamada` : null,
     `${cierre.centrales} ${cierre.centrales === 1 ? "central" : "centrales"}`,
   ].filter(Boolean);
