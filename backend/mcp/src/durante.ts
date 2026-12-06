@@ -89,27 +89,95 @@ function coincide(entrada: string, textos: string[]): boolean {
   });
 }
 
-/** Lugar por nombre o parte ("kennedy con manquehue", "parque arauco") o por coordenadas. */
-export function resolverLugar(entrada: string | Punto): Lugar {
-  if (typeof entrada !== "string") {
-    const cercano = [...LUGARES].sort((a, b) => distanciaM(entrada, a) - distanciaM(entrada, b))[0];
-    return { ...cercano, id: "coordenadas", nombre: `Coordenadas ${entrada.lng}, ${entrada.lat}`, lng: entrada.lng, lat: entrada.lat };
+/** Un lugar como opción para que el modelo pregunte cuál (sin coordenadas de más). */
+export interface OpcionLugar {
+  id: string;
+  nombre: string;
+  comuna: string;
+}
+
+/** El lugar coincide con varios del escenario: la tool devuelve las opciones en vez de adivinar. */
+export class LugarAmbiguo extends DatoNoEncontrado {
+  constructor(
+    mensaje: string,
+    readonly entrada: string,
+    readonly opciones: OpcionLugar[],
+    /** Qué entrada hay que precisar ("lugar", "senales[0].lugar"). */
+    readonly campo: string = "lugar",
+  ) {
+    super(mensaje);
   }
-  const exacto = LUGARES.find((l) => normalizar(l.nombre) === normalizar(entrada) || l.id === entrada);
+}
+
+const opcion = (l: Lugar): OpcionLugar => ({ id: l.id, nombre: l.nombre, comuna: l.comuna });
+
+/**
+ * Texto de un lugar en forma comparable: sin tildes, sin "Av."/"avenida", y con "y", "esquina" o
+ * "/" como "con" ("Av. Kennedy y Manquehue" = "kennedy con manquehue").
+ */
+export function normalizarLugar(texto: string): string {
+  return normalizar(texto)
+    .replace(/[.,;:()]/g, " ")
+    .replace(/\b(AVENIDA|AVDA|AV|CALLE|PASAJE)\b/g, " ")
+    .replace(/\s*\/\s*|\s+(Y|E|ESQUINA|ESQ|CON)\s+/g, " CON ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** "-70.57,-33.40" → punto (lng, lat). Si no son coordenadas válidas de Santiago, null. */
+export function puntoDeTexto(texto: string): Punto | null {
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(texto);
+  if (!m) return null;
+  let [a, b] = [Number(m[1]), Number(m[2])];
+  // Tolerante al orden: en Santiago la longitud es ~-70 y la latitud ~-33.
+  if (Math.abs(a) < 50 && Math.abs(b) > 50) [a, b] = [b, a];
+  if (a < -76 || a > -66 || b < -56 || b > -17) return null;
+  return { lng: a, lat: b };
+}
+
+/**
+ * Lugar por nombre o parte ("kennedy con manquehue", "parque arauco", "Av. Kennedy y Manquehue"),
+ * por coordenadas o por texto "lng,lat". Si coincide con varios, lanza LugarAmbiguo con las
+ * opciones; si con ninguno, DatoNoEncontrado con los lugares conocidos.
+ */
+export function resolverLugar(entrada: string | Punto): Lugar {
+  const punto = typeof entrada === "string" ? puntoDeTexto(entrada) : entrada;
+  if (punto) {
+    const cercano = [...LUGARES].sort((a, b) => distanciaM(punto, a) - distanciaM(punto, b))[0];
+    return { ...cercano, id: "coordenadas", nombre: `Coordenadas ${punto.lng}, ${punto.lat}`, lng: punto.lng, lat: punto.lat };
+  }
+  const texto = entrada as string;
+  const e = normalizarLugar(texto);
+  const exacto = LUGARES.find((l) => normalizarLugar(l.nombre) === e || l.id === texto);
   if (exacto) return exacto;
   // El alias más específico (más largo) gana: "apoquindo con manquehue" antes que "manquehue".
   const candidatos = LUGARES.map((l) => ({
     l,
-    largo: Math.max(0, ...l.alias.filter((a) => normalizar(entrada).includes(normalizar(a))).map((a) => a.length)),
+    largo: Math.max(0, ...[l.nombre, ...l.alias].map(normalizarLugar).filter((a) => e.includes(a)).map((a) => a.length)),
   })).filter((c) => c.largo > 0);
   const mejor = Math.max(0, ...candidatos.map((c) => c.largo));
-  const empatados = candidatos.filter((c) => c.largo === mejor);
-  if (empatados.length === 1) return empatados[0].l;
-  const opciones = (empatados.length ? empatados.map((c) => c.l) : LUGARES).map((l) => l.nombre).join("; ");
+  const empatados = candidatos.filter((c) => c.largo === mejor).map((c) => c.l);
+  // Nada contiene un alias: lugares cuyo nombre o alias contiene todas las palabras dichas
+  // ("kennedy" → las tres esquinas de Kennedy: hay que preguntar cuál).
+  const palabras = e.split(" ").filter((p) => p.length >= 3 && p !== "CON");
+  const parciales = empatados.length
+    ? empatados
+    : palabras.length
+      ? LUGARES.filter((l) => {
+          const t = [l.nombre, ...l.alias].map(normalizarLugar).join(" ");
+          return palabras.every((p) => t.includes(p));
+        })
+      : [];
+  if (parciales.length === 1) return parciales[0];
+  if (parciales.length > 1) {
+    throw new LugarAmbiguo(
+      `"${texto}" coincide con varios lugares: ${parciales.map((l) => l.nombre).join("; ")}. Pregunta cuál.`,
+      texto,
+      parciales.map(opcion),
+    );
+  }
   throw new DatoNoEncontrado(
-    empatados.length
-      ? `"${entrada}" coincide con varios lugares: ${opciones}. Indica cuál.`
-      : `No ubico "${entrada}" en el escenario. Lugares conocidos: ${opciones}.`,
+    `No ubico "${texto}" en el escenario. Lugares conocidos: ${LUGARES.map((l) => l.nombre).join("; ")}.`,
   );
 }
 
@@ -271,6 +339,69 @@ export interface IncidenteEntrada {
   personas?: number;
   arma: "si" | "no" | "no_se_sabe";
   hora?: string;
+  /** Señales posteriores a la llamada (avistamientos, cámaras, avisos): mueven las rutas y la zona. */
+  senales?: SenalEntrada[];
+}
+
+/** Tipos de señal que entiende el motor. */
+export const TIPOS_SENAL = ["llamada", "camara", "patrulla", "vecino", "red_social", "otro"] as const;
+export type TipoSenal = (typeof TIPOS_SENAL)[number];
+
+/**
+ * Confianza por defecto de cada tipo (0 a 1), la misma escala de hack-agents: una llamada 0,9
+ * (`confianza_llamada`), una publicación en redes 0,4 (`x`). Bajo 0,6 una señal no ancla la zona.
+ */
+export const CONFIANZA_SENAL: Record<TipoSenal, number> = {
+  llamada: 0.9,
+  camara: 0.85,
+  patrulla: 0.9,
+  vecino: 0.6,
+  red_social: 0.4,
+  otro: 0.5,
+};
+
+/** Cómo se llama la fuente en el motor (las fuentes "firmes" re-anclan las rutas). */
+const FUENTE_MOTOR: Record<TipoSenal, string> = {
+  llamada: "llamada",
+  camara: "camara",
+  patrulla: "unidad",
+  vecino: "vecino",
+  red_social: "red_social",
+  otro: "otro",
+};
+
+/** Una señal que llega después de la llamada: dónde y cuándo se vio el vehículo. */
+export interface SenalEntrada {
+  tipo: TipoSenal;
+  /** "HH:MM" o "HH:MM:SS" del mismo día del incidente. */
+  hora?: string;
+  /** Esquina o lugar ("Kennedy con Alonso de Córdova") o "lng,lat". */
+  lugar?: string;
+  lng?: number;
+  lat?: number;
+  /** Hacia dónde iba ("hacia el norte"). */
+  huida?: string;
+  /** 0 a 1. Sin esto, la de su tipo (CONFIANZA_SENAL). */
+  confianza?: number;
+  /** De dónde viene, para citarla ("Cámara municipal de Las Condes"). */
+  fuente?: string;
+}
+
+/** La señal tal como entró al motor y qué hizo con las rutas. */
+export interface SenalUsada {
+  id: string;
+  tipo: TipoSenal;
+  hora: string | null;
+  lugar: string | null;
+  lng: number | null;
+  lat: number | null;
+  direccion: DireccionHuida | null;
+  confianza: number;
+  confianza_por_defecto: boolean;
+  fuente: string;
+  /** aplicada, eco, no_compatible o sin_lugar (#19). Null: la llamada (es el origen). */
+  efecto: string | null;
+  explicacion: string | null;
 }
 
 export interface Accion {
@@ -316,6 +447,8 @@ export interface Propuesta {
   plan: PlanCaso | null;
   /** Puntos, márgenes positivos, tramos sin cobertura y centrales a sumar del motor (#21). */
   intercepcion: Pick<ResultadoIntercepcion, "puntos" | "margenes" | "tramos_sin_cobertura" | "centrales_a_sumar"> | null;
+  /** Las señales posteriores que entraron al motor y qué hizo cada una con las rutas (#19). */
+  senales: SenalUsada[];
   supuestos: {
     nota: string;
     fuente_tiempos: string;
@@ -344,38 +477,140 @@ export interface PlanCaso {
 /** Dirección cardinal en el texto de la huida ("hacia el poniente"). Null si no dice. */
 export function direccionDe(texto: string | undefined): DireccionHuida | null {
   if (!texto) return null;
-  const t = normalizar(texto).toLowerCase();
+  // Sinónimos: "oeste" es poniente, "este" es oriente ("noreste" → nororiente).
+  const t = normalizar(texto)
+    .toLowerCase()
+    .replace(/\bnor-?oeste\b/g, "norponiente")
+    .replace(/\bnor-?este\b/g, "nororiente")
+    .replace(/\bsur-?oeste\b/g, "surponiente")
+    .replace(/\bsur-?este\b/g, "suroriente")
+    .replace(/\boeste\b/g, "poniente")
+    .replace(/\b(hacia el|al) este\b/g, "$1 oriente")
+    .replace(/\b(hacia la|a la) cordillera\b/g, "$1 oriente")
+    .replace(/\b(hacia la|a la) costa\b/g, "$1 poniente");
   for (const d of ["nororiente", "norponiente", "suroriente", "surponiente", "oriente", "poniente", "norte", "sur"] as const) {
     if (new RegExp(`\\b${d}\\b`).test(t)) return d;
   }
   return null;
 }
 
+const HORA_RE = /^\d{1,2}:\d{2}(:\d{2})?$/;
+
+/** "21:04" o "21:04:30" → "21:04:00". */
+function horaLarga(hora: string): string {
+  const [h, m, s] = hora.split(":");
+  return `${h.padStart(2, "0")}:${m}:${s ?? "00"}`;
+}
+
+/** Hora ISO de una fecha "YYYY-MM-DD" y una hora de Chile (la demo es en verano: −03:00). */
+export function isoDe(fecha: string, hora: string): string {
+  return `${fecha}T${horaLarga(hora)}-03:00`;
+}
+
+/** Fecha de hoy en Santiago, "YYYY-MM-DD". */
+function hoy(ahora: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(ahora);
+}
+
 /** Hora ISO de hoy en Santiago para "HH:MM" (la demo es en verano: −03:00). Sin hora, ahora al minuto. */
 function horaIso(hora: string | undefined, ahora: Date = new Date()): string {
-  const fecha = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(ahora);
-  if (hora && /^\d{1,2}:\d{2}$/.test(hora)) return `${fecha}T${hora.padStart(5, "0")}:00-03:00`;
+  if (hora && HORA_RE.test(hora)) return isoDe(hoy(ahora), hora);
   return new Date(Math.floor(ahora.getTime() / 60_000) * 60_000).toISOString();
 }
 
+/** Señal con lo que lee el motor (confianza y fuente incluidas: actualizar y la zona las usan). */
+export type SenalMcp = ExpedienteMotor["senales"][number] & { confianza: number; fuente: string };
+
+/**
+ * Señales de la persona o del escenario → señales del motor. `fecha` es el día del incidente.
+ * Lanza LugarAmbiguo / DatoNoEncontrado si un lugar no se ubica (con las opciones).
+ */
+export function senalesAlMotor(
+  senales: SenalEntrada[],
+  fecha: string,
+  opciones: { prefijo?: string; recibida_en?: string } = {},
+): { motor: SenalMcp[]; usadas: SenalUsada[] } {
+  const motor: SenalMcp[] = [];
+  const usadas: SenalUsada[] = [];
+  senales.forEach((s, i) => {
+    const id = `${opciones.prefijo ?? "senal"}-${i + 1}`;
+    const tipo: TipoSenal = (TIPOS_SENAL as readonly string[]).includes(s.tipo) ? s.tipo : "otro";
+    let lugar: Lugar | null = null;
+    if (s.lng != null && s.lat != null) lugar = resolverLugar({ lng: s.lng, lat: s.lat });
+    else if (s.lugar) {
+      try {
+        lugar = resolverLugar(s.lugar);
+      } catch (error) {
+        const campo = `senales[${i}].lugar`;
+        if (error instanceof LugarAmbiguo) throw new LugarAmbiguo(`Señal ${i + 1}: ${error.message}`, error.entrada, error.opciones, campo);
+        if (error instanceof DatoNoEncontrado) throw new DatoNoEncontrado(`Señal ${i + 1} (${campo}): ${error.message}`);
+        throw error;
+      }
+    }
+    const hora = s.hora && HORA_RE.test(s.hora) ? isoDe(fecha, s.hora) : null;
+    const direccion = direccionDe(s.huida);
+    const confianza = s.confianza ?? CONFIANZA_SENAL[tipo];
+    motor.push({
+      id,
+      lat: lugar?.lat ?? null,
+      lon: lugar?.lng ?? null,
+      ocurrio_en: hora,
+      recibida_en: hora ?? opciones.recibida_en ?? new Date(0).toISOString(),
+      datos: direccion ? { huida: { direccion } } : null,
+      confianza,
+      fuente: FUENTE_MOTOR[tipo],
+    });
+    usadas.push({
+      id,
+      tipo,
+      hora: s.hora ?? null,
+      lugar: lugar?.nombre ?? null,
+      lng: lugar?.lng ?? null,
+      lat: lugar?.lat ?? null,
+      direccion,
+      confianza,
+      confianza_por_defecto: s.confianza == null,
+      fuente: s.fuente ?? `Señal de tipo ${tipo} (sin fuente declarada)`,
+      efecto: null,
+      explicacion: null,
+    });
+  });
+  return { motor, usadas };
+}
+
+/** Completa cada señal usada con lo que el motor hizo con ella (los cambios de #19). */
+export function conEfecto(usadas: SenalUsada[], cambios: ResultadoPlanTactico["cambios"]): SenalUsada[] {
+  return usadas.map((u) => {
+    const c = cambios.find((x) => x.senal_id === u.id);
+    return c ? { ...u, efecto: c.estado, explicacion: c.explicacion } : u;
+  });
+}
+
+/** La más tarde de dos horas ISO (sin la segunda, la primera). */
+function masTarde(a: string, b: string | null | undefined): string {
+  return b && Date.parse(b) > Date.parse(a) ? b : a;
+}
+
 /** El incidente del chat como expediente del motor: la llamada es la primera señal. */
-function expedienteDe(inc: IncidenteEntrada, origen: Lugar, hora: string): ExpedienteMotor {
+function expedienteDe(inc: IncidenteEntrada, origen: Lugar, hora: string, extra: SenalMcp[] = []): ExpedienteMotor {
   const direccion = direccionDe(inc.huida);
+  const ultima = [...extra].reverse().find((s) => s.ocurrio_en) ?? null;
   return {
     incidente: {
       id: "caso",
-      version: 1,
+      version: 1 + extra.length,
       arma: ARMA_MOTOR[inc.arma],
       huida: direccion ? { direccion, lat: null, lon: null, hora } : null,
       comuna_actual: comunaDe(coord(origen)),
-      senales: ["llamada"],
+      senales: ["llamada", ...extra.map((s) => s.id)],
       procedencia: { huida: ["llamada"] },
       centrales: [],
-      actualizado_en: hora,
+      actualizado_en: masTarde(hora, ultima?.ocurrio_en),
       simulada: true,
     },
     senales: [
       { id: "llamada", lat: origen.lat, lon: origen.lng, ocurrio_en: hora, recibida_en: hora, datos: direccion ? { huida: { direccion } } : null },
+      ...extra,
     ],
   };
 }
@@ -408,7 +643,7 @@ const FUERZA_MOTOR: Record<Unidad["fuerza"], UnidadMotor["fuerza"]> = {
 };
 
 /** Unidad del escenario → unidad del motor (comuna con código CUT; Carabineros sin comuna). */
-function aMotor(u: Unidad): UnidadMotor {
+export function aMotor(u: Unidad): UnidadMotor {
   const fuerza = FUERZA_MOTOR[u.fuerza];
   return {
     id: u.id,
@@ -429,7 +664,7 @@ function centralDeComuna(codigo: string | null): Central | undefined {
   return CENTRALES.find((c) => normalizar(c.jurisdiccion) === nombre);
 }
 
-function nombreCentral(id: string): string {
+export function nombreCentral(id: string): string {
   return CENTRALES.find((c) => c.id === id)?.nombre.replace("Central de monitoreo de ", "") ?? id;
 }
 
@@ -474,8 +709,12 @@ export async function proponer(inc: IncidenteEntrada, opciones: { cliente?: Clie
   const cliente = opciones.cliente ?? crearClienteRutas();
   const origen = resolverLugar(inc.lugar);
   // El mismo plan táctico de hack-agents (rutas probables, zona, D19 e intercepción).
-  const hora = opciones.ahora ?? horaIso(inc.hora);
-  const plan = await planTactico(expedienteDe(inc, origen, hora), UNIDADES.map(aMotor), null, hora, { cliente });
+  const horaLlamada = horaIso(inc.hora);
+  // Las señales son del mismo día que la llamada; el plan se calcula a la hora de la última.
+  const fecha = hoy();
+  const { motor: extra, usadas } = senalesAlMotor(inc.senales ?? [], fecha, { recibida_en: horaLlamada });
+  const hora = opciones.ahora ?? extra.reduce((h, s) => masTarde(h, s.ocurrio_en), horaLlamada);
+  const plan = await planTactico(expedienteDe(inc, origen, horaLlamada, extra), UNIDADES.map(aMotor), null, hora, { cliente });
   const corredor = inc.huida ? resolverCorredor(inc.huida) : null;
   const trazado = corredor ? await trazarRuta(corredor, origen, cliente) : null;
   const ruta = trazado?.puntos ?? [];
@@ -636,6 +875,7 @@ export async function proponer(inc: IncidenteEntrada, opciones: { cliente?: Clie
     acciones,
     centrales: CENTRALES.filter((c) => fuerzasInvolucradas.has(c.id)),
     plan: resumirPlan(plan),
+    senales: conEfecto(usadas, plan.cambios),
     intercepcion: res
       ? { puntos: res.puntos, margenes: res.margenes, tramos_sin_cobertura: res.tramos_sin_cobertura, centrales_a_sumar: res.centrales_a_sumar }
       : null,
