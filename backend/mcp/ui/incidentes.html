@@ -3,45 +3,39 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Incidentes en vivo</title>
+    <title>Incidentes</title>
     <!-- El servidor reemplaza el valor al servir el recurso (MAPBOX_TOKEN en wrangler.jsonc). -->
     <meta name="mapbox-token" content="__MAPBOX_TOKEN__" />
-    <link rel="stylesheet" href="./incidentes.css" />
+    <!-- Mapbox GL desde su CDN (api.mapbox.com está en _meta.ui.csp): así el panel pesa ~300 KB
+         en vez de 2 MB. Fijado en 3.25.0 (ver README). El script en línea guarda el código del
+         worker que Mapbox arma al cargar, para correrlo en la página si el host no permite
+         workers blob: (ver lib/mapbox.ts). Debe ir antes del script de Mapbox. -->
+    <script>
+      (function () {
+        var original = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = function (objeto) {
+          if (objeto instanceof Blob && objeto.type === "text/javascript" && !window.__mapboxWorker) window.__mapboxWorker = objeto;
+          return original(objeto);
+        };
+      })();
+    </script>
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.25.0/mapbox-gl.js"></script>
+    <link rel="stylesheet" href="./lib/tema.css" />
   </head>
   <body>
-    <main class="raiz" aria-live="polite">
-      <header class="cabecera">
-        <div>
-          <h1>
-            <span class="en-vivo" aria-hidden="true"></span>
-            <span id="titulo-texto">Incidentes en vivo · Gran Santiago</span>
-            <span class="simulado" title="Incidentes inventados para probar el mapa">Simulado</span>
-          </h1>
-          <p id="subtitulo" class="secundario">Esperando datos…</p>
-        </div>
-        <button id="avanzar" class="avanzar" type="button" hidden>Siguiente evento ›</button>
+    <!-- Tarjeta: "¿cómo está la ciudad?" (ver_ciudad) o "¿qué pasa cerca de X?" (mostrar_incidentes con lugar). -->
+    <main class="tarjeta" aria-live="polite">
+      <header class="titulo">
+        <span class="en-vivo" aria-hidden="true"></span>
+        <h1 id="titulo">Cargando…</h1>
+        <span id="hora" class="hora"></span>
+        <span class="simulado" title="Incidentes inventados para la demo (src/simulado.ts)">Simulado</span>
       </header>
-
       <div class="lienzo">
-        <div id="mapa" class="mapa" role="img" aria-label="Mapa 3D con incidentes reportados"></div>
-        <ul class="leyenda">
-          <li><span class="punto alta"></span>Alta <span id="n-alta" class="secundario">0</span></li>
-          <li><span class="punto media"></span>Media <span id="n-media" class="secundario">0</span></li>
-          <li><span class="punto baja"></span>Baja <span id="n-baja" class="secundario">0</span></li>
-        </ul>
-        <ul id="leyenda-replay" class="leyenda leyenda-replay" hidden>
-          <li><span class="cuadro" style="--fuerza: #0f8b8d"></span>Seg. Ciudadana Las Condes</li>
-          <li><span class="cuadro" style="--fuerza: #7c5cff"></span>Seg. Ciudadana Vitacura</li>
-          <li><span class="cuadro" style="--fuerza: #2e7d32"></span>Carabineros</li>
-          <li><span class="trazo"></span>Ruta recorrida · <span class="trazo prevista"></span>prevista</li>
-        </ul>
-        <section class="feed" aria-labelledby="titulo-feed">
-          <h2 id="titulo-feed">Últimos reportes</h2>
-          <ol id="feed"></ol>
-        </section>
+        <div id="mapa" class="mapa" role="img" aria-label="Mapa con incidentes reportados"></div>
+        <ul id="leyenda" class="leyenda"></ul>
       </div>
-
-      <footer class="pie secundario" id="fuente"></footer>
+      <ol id="lineas" class="lineas"></ol>
     </main>
     <script type="module" src="./incidentes.ts"></script>
   </body>

@@ -46,10 +46,14 @@ export class DatoNoEncontrado extends Error {}
 export const FUENTE_HECHOS = {
   nombre: "Publicaciones recolectadas por ingest (prensa, fuentes web y redes sociales)",
   nota:
-    "Son publicaciones sin verificar, no delitos confirmados: un mismo suceso puede aparecer " +
-    "varias veces. gravedad_maxima viene vacía (null) hasta que se integre el clasificador; " +
+    "Son publicaciones sin verificar, no delitos confirmados. Ingest junta las que hablan del " +
+    "mismo suceso (misma comuna y tipo, días cercanos, títulos parecidos), pero puede equivocarse. " +
+    "gravedad_maxima viene vacía (null) hasta que se integre el clasificador; " +
     "cuando exista irá de 1 a 5 y no es la escala del daño esperado. " +
-    "No sumar con las cifras de Ley STOP.",
+    "No sumar con las cifras de Ley STOP. `texto` es el contenido (post o bajada) para entender " +
+    "qué pasó. Títulos y textos van sin @usuarios, RUT, teléfonos ni " +
+    "patentes, y las publicaciones de redes sociales no llevan enlace. Ubicaciones: lugar " +
+    "extraído de la nota y geocodificado con © OpenStreetMap (Nominatim), redondeado a ~100 m.",
 } as const;
 
 const COLS_COMUNA = "id, nombre, provincia, region_id, region";
@@ -87,31 +91,112 @@ export class Datos {
     return s;
   }
 
-  /** Conteos de la tabla `hechos` (la escribe ingest). Sin textos ni enlaces. */
-  async hechosRecientes(dias: number, comuna?: string) {
+  /** Conteos y ejemplos de la tabla `hechos` (la escribe ingest), sin datos personales. */
+  /**
+   * Resumen acotado de la tabla `hechos`: la respuesta llega entera al contexto del agente, así
+   * que se limita a `limite` grupos y `ejemplos` por grupo (sin filtro eran 240 a 440 KB).
+   */
+  async hechosRecientes(dias: number, comuna?: string, limite = 15, nEjemplos = 1) {
+    const vacio = { grupos_totales: 0, hechos_totales: 0, menciones_totales: 0, por_comuna: [], hechos: [] };
     const existe = await this.db
       .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hechos'")
       .first();
-    if (!existe) return [];
+    if (!existe) return vacio;
     const desde = new Date(Date.now() - dias * 86_400_000).toISOString().slice(0, 10);
     const filtro = comuna ? "AND comuna_busqueda LIKE ?" : "";
     const { results } = await this.db
       .prepare(
-        `SELECT comuna, tipo, fuente, COUNT(DISTINCT item_id) AS publicaciones,
+        `SELECT comuna, tipo, fuente, COUNT(*) AS hechos_distintos,
+                SUM(COALESCE(menciones, 1)) AS menciones,
                 MAX(gravedad) AS gravedad_maxima, MAX(substr(fecha, 1, 10)) AS ultima_fecha
          FROM hechos WHERE substr(fecha, 1, 10) >= ? ${filtro}
-         GROUP BY comuna, tipo, fuente ORDER BY gravedad_maxima DESC, publicaciones DESC LIMIT 200`,
+         GROUP BY comuna, tipo, fuente ORDER BY gravedad_maxima DESC, hechos_distintos DESC LIMIT 500`,
       )
       .bind(desde, ...(comuna ? [`%${normalizar(comuna)}%`] : []))
       .all<{
         comuna: string;
         tipo: string;
         fuente: string;
-        publicaciones: number;
+        hechos_distintos: number;
+        menciones: number;
         gravedad_maxima: number | null;
         ultima_fecha: string;
       }>();
-    return results;
+    // Hasta 3 ejemplos por grupo (lo más reciente). Una base sin las columnas nuevas no los tiene
+    // (sin titulo/url) o los trae sin ubicación (sin lat/lon/lugar/precision).
+    type Ejemplo = {
+      titulo: string;
+      texto: string | null;
+      url: string | null;
+      fecha: string;
+      ubicacion?: { lat: number; lon: number; lugar: string | null; precision: string } | null;
+    };
+    type Fila = Omit<Ejemplo, "ubicacion"> & {
+      comuna: string;
+      tipo: string;
+      fuente: string;
+      lat?: number | null;
+      lon?: number | null;
+      lugar?: string | null;
+      precision?: string | null;
+    };
+    const ejemplos = new Map<string, Ejemplo[]>();
+    const consulta = (geo: string) =>
+      this.db
+        .prepare(
+          `SELECT comuna, tipo, fuente, titulo, texto, url, substr(fecha, 1, 16) AS fecha${geo}
+           FROM hechos WHERE substr(fecha, 1, 10) >= ? ${filtro} AND titulo IS NOT NULL
+           GROUP BY item_id, comuna, tipo ORDER BY fecha DESC LIMIT 600`,
+        )
+        .bind(desde, ...(comuna ? [`%${normalizar(comuna)}%`] : []))
+        .all<Fila>();
+    let filas: Fila[] = [];
+    try {
+      filas = (await consulta(", lat, lon, lugar, precision")).results;
+    } catch {
+      try {
+        filas = (await consulta("")).results;
+      } catch {
+        // sin columnas titulo/url todavía
+      }
+    }
+    for (const f of filas) {
+      const clave = `${f.comuna}|${f.tipo}|${f.fuente}`;
+      const lista = ejemplos.get(clave) ?? [];
+      if (lista.length < nEjemplos) {
+        lista.push({
+          titulo: f.titulo,
+          texto: f.texto && f.texto.length > 250 ? `${f.texto.slice(0, 249)}…` : f.texto,
+          url: f.url,
+          fecha: f.fecha,
+          ubicacion:
+            f.lat != null && f.lon != null
+              ? { lat: f.lat, lon: f.lon, lugar: f.lugar ?? null, precision: f.precision ?? "comuna" }
+              : null,
+        });
+      }
+      ejemplos.set(clave, lista);
+    }
+    const porComuna = new Map<string, { hechos: number; menciones: number }>();
+    for (const r of results) {
+      const t = porComuna.get(r.comuna) ?? { hechos: 0, menciones: 0 };
+      t.hechos += r.hechos_distintos;
+      t.menciones += r.menciones;
+      porComuna.set(r.comuna, t);
+    }
+    const totales = [...porComuna.values()];
+    return {
+      grupos_totales: results.length,
+      hechos_totales: totales.reduce((a, t) => a + t.hechos, 0),
+      menciones_totales: totales.reduce((a, t) => a + t.menciones, 0),
+      por_comuna: [...porComuna.entries()]
+        .sort((a, b) => b[1].hechos - a[1].hechos)
+        .slice(0, 15)
+        .map(([nombre, t]) => ({ comuna: nombre, hechos: t.hechos, menciones: t.menciones })),
+      hechos: results
+        .slice(0, limite)
+        .map((r) => ({ ...r, ejemplos: ejemplos.get(`${r.comuna}|${r.tipo}|${r.fuente}`) ?? [] })),
+    };
   }
 
   async delitos(): Promise<string[]> {

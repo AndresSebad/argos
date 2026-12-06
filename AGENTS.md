@@ -55,6 +55,7 @@ Implicaciones al diseñar cualquier funcionalidad:
 | `backend/orchestrator/` | API FastAPI y fuentes de datos (`app/sources/`) |
 | [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común (mock con datos simulados). Tiene su propio `AGENTS.md` |
 | [docs/product/](docs/product/README.md) | Definición de producto y decisiones abiertas |
+| [Issues](https://github.com/AndresSebad/hack-infra-future-26/issues/13) | Tareas en GitHub Issues: la épica #13 agrupa las de la fase Durante |
 | `docs/architecture/` | Diagramas D2 (`make diagrams`) |
 
 Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
@@ -70,9 +71,14 @@ Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
 - **Privacidad (Ley 21.719)** ([07](docs/product/07-legal-y-privacidad.md)): el foco es
   territorial. Nada de reconocimiento facial ni perfiles de personas. No mostrar RUT,
   teléfonos ni nombres de privados. Cada dato muestra su fuente.
+- **Datos de la demo:** lo que se puede conseguir (público) va real y con fuente. Solo se inventa
+  lo que únicamente tendría la municipalidad, verosímil, coherente con lo público y marcado como
+  simulado ([05](docs/product/05-flujo-demo.md)).
 - **Auth:** el MCP hoy es público porque los datos son públicos y agregados. Antes de exponer
   datos de municipios o de otra fuerza, agregar OAuth.
 - **Decisiones abiertas:** lo marcado **[POR DEFINIR]** está en
   [08-decisiones-abiertas.md](docs/product/08-decisiones-abiertas.md). No lo resuelvas por tu
   cuenta en el código; pregunta o deja la opción configurable.
+- **Mapas:** Mapbox siempre en estilo **monocromo** (Standard con `theme: "monochrome"`, ver
+  `backend/mcp/ui/lib/estilo.ts`). El color queda solo para nuestros datos.
 - **Idioma:** documentación, nombres de tools y textos para el usuario en español.

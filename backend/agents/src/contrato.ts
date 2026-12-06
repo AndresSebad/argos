@@ -189,7 +189,7 @@ export type Puerta = "llamada" | "monitoreo";
 export interface Senal {
   id: string;
   puerta: Puerta;
-  /** Fuente: "llamada", "x", "fiscalia", "transporte"... De treg solo se usa X (D24). */
+  /** Fuente: "llamada", "x", "fiscalia", "transporte"... De treg solo se usa X (D27). */
   fuente: string;
   url: string | null;
   /** Extracto del texto. Sin RUT, teléfonos ni nombres de privados. */
@@ -908,7 +908,7 @@ export interface EstadoEspecialista {
 // ─── Ingesta ─────────────────────────────────────────────────────────────────
 
 /**
- * Ronda de la ingesta (docs/architecture/orquestador.md, flujo 2). De treg solo X (D24).
+ * Ronda de la ingesta (docs/architecture/orquestador.md, flujo 2). De treg solo X (D27).
  * - ciudad: Fiscalía RSS, Transporte Informa y búsqueda por delito en X, cada 5 min.
  * - local: cuentas de X del municipio y de su seguridad municipal, cada 60 min.
  * - dirigida: lo que pide un especialista, en X.

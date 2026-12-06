@@ -1,5 +1,5 @@
 // Qué se consulta en cada ronda de la ingesta. Dueño: ingesta. Puro.
-// Diseño: docs/architecture/orquestador.md, flujo 2. De treg solo X (D24).
+// Diseño: docs/architecture/orquestador.md, flujo 2. De treg solo X (D27).
 //
 // - ciudad: términos de delito unidos con OR, sin lugar, más Fiscalía y Transporte Informa.
 // - local: las cuentas de X del municipio y de su seguridad municipal, por comuna.

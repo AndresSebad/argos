@@ -18,6 +18,10 @@ ROUTES = {
     "latercera.com/arc/outboundfeeds/rss": "prensa_latercera.xml",
     "adnradio.cl/arc/outboundfeeds/rss": "prensa_adn.xml",
     "cooperativa.cl/noticias/site/tax/port/all/rss": "prensa_cooperativa.xml",
+    "lacuarta.com/arc/outboundfeeds/rss": "prensa_lacuarta.xml",
+    "publimetro.cl/arc/outboundfeeds/rss": "prensa_publimetro.xml",
+    "lanacion.cl/feed": "prensa_lanacion.xml",
+    "news.google.com/rss/search": "google_news.xml",
     "transporteinforma.cl/noticias/cortes": "transporte_article.html",
     "transporteinforma.cl/noticias/ultimo": "missing.html",
     "transporteinforma.cl/noticias/": "transporte.html",
@@ -205,7 +209,14 @@ def test_communes_are_normalized():
 
 def test_prensa_reads_every_outlet_and_survives_one_down():
     items = _search("prensa", limit=100)
-    assert {item.metadata["medio"] for item in items} == {"La Tercera", "ADN Radio", "Cooperativa"}
+    assert {item.metadata["medio"] for item in items} == {
+        "La Tercera",
+        "ADN Radio",
+        "Cooperativa",
+        "La Cuarta",
+        "Publimetro",
+        "La Nación",
+    }
     assert _search("prensa", query="Curacaví")
 
     def handler(request):
@@ -213,3 +224,56 @@ def test_prensa_reads_every_outlet_and_survives_one_down():
 
     rest = _search("prensa", handler=handler, limit=100)
     assert rest and "ADN Radio" not in {item.metadata["medio"] for item in rest}
+
+
+def test_google_news_needs_query_or_commune():
+    # Sin búsqueda no llama a la red (y nunca busca por RUT, nombre o patente)
+    assert _search("google_news", handler=lambda r: httpx.Response(500)) == []
+
+    async def by_name():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: 1 / 0)) as client:
+            source = build_sources(client)["google_news"]
+            return await source.search(SourceInput(name="Juan Pérez", rut="12345678-5"))
+
+    assert asyncio.run(by_name()) == []
+
+
+def test_google_news_builds_query_and_parses_items():
+    urls = []
+
+    def handler(request):
+        urls.append(str(request.url))
+        return _saved(request)
+
+    items = _search(
+        "google_news", handler=handler, commune="Vitacura", query="(robo OR asalto)", limit=100
+    )
+    assert items
+    assert "%22Vitacura%22" in urls[0] and "when%3A30d" in urls[0]
+    for item in items:
+        assert item.source == "google_news"
+        assert item.published_at.tzinfo
+        assert item.metadata["query_commune"] == "Vitacura"
+        # El medio va aparte, no pegado al titular
+        assert not item.title.endswith(f" - {item.metadata['medio']}")
+
+
+def test_google_news_keeps_only_chilean_outlets():
+    from app.sources.google_news import is_chilean
+
+    assert is_chilean("https://www.biobiochile.cl")
+    assert is_chilean("https://www.latercera.com")
+    assert not is_chilean("https://www.elheraldo.hn")
+    assert not is_chilean("https://www.infobae.com")
+    assert not is_chilean("")
+
+
+def test_google_news_window_follows_since():
+    from datetime import UTC, datetime, timedelta
+
+    from app.sources.google_news import build_query
+
+    recent = SourceInput(query="robo", since=datetime.now(UTC) - timedelta(hours=4, minutes=30))
+    assert build_query(recent).startswith("when:5h ")
+    old = SourceInput(query="robo", since=datetime.now(UTC) - timedelta(days=90))
+    assert build_query(old).startswith("when:30d ")

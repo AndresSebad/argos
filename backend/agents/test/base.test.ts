@@ -94,7 +94,7 @@ describe("LLM", () => {
 });
 
 describe("hack-api", () => {
-  it("de treg solo usa X (D24)", () => {
+  it("de treg solo usa X (D27)", () => {
     expect(redesHabilitadas(undefined)).toEqual(["x"]);
     expect(redesHabilitadas(["facebook", "tiktok"])).toEqual(["x"]);
     expect(redesHabilitadas(["x", "instagram"])).toEqual(["x"]);

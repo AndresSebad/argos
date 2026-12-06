@@ -1,0 +1,21 @@
+/* Solo lo propio de la tarjeta del caso; lo común está en lib/tema.css. */
+.cuadro { width: 9px; height: 9px; border-radius: 2px; background: var(--fuerza); display: inline-block; }
+.trazo { width: 14px; height: 0; border-top: 3px solid var(--red); display: inline-block; }
+.trazo.prevista { border-top: 2px dashed var(--red); }
+
+.unidad {
+  font: 600 9px/1 var(--mono); color: var(--b0); background: var(--fuerza);
+  padding: 2px 4px; border-radius: 3px; cursor: pointer;
+  box-shadow: 0 0 0 1.5px var(--b0);
+}
+.unidad.ocupada { opacity: 0.4; }
+.avistamiento {
+  font: 600 9.5px/1 var(--mono); color: var(--tx); background: var(--b2);
+  padding: 3px 5px; border-radius: 4px; border: 1px solid var(--bd2); cursor: pointer;
+}
+.avistamiento.ultimo { border-color: var(--red); color: var(--red); }
+.auto {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--b0); border: 3px solid var(--red);
+  box-shadow: 0 0 0 5px rgb(231 106 110 / 0.25);
+}

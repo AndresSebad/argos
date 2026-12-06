@@ -10,6 +10,7 @@
     "APP_ENV": "production",
     "HTTP_TIMEOUT": "40",
     "SEVERITY_MODEL": "none",
+    "MATCH_MODEL": "llm",
     "BASIN_SQL_BUCKET": "hack-ingest",
     "BASIN_SQL_TABLE": "default.incidents"
   },
@@ -37,6 +38,7 @@
         "APP_ENV": "preview",
         "HTTP_TIMEOUT": "40",
         "SEVERITY_MODEL": "none",
+        "MATCH_MODEL": "llm",
         "BASIN_SQL_BUCKET": "hack-ingest-preview",
         "BASIN_SQL_TABLE": "default.incidents"
       },

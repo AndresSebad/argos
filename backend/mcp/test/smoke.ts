@@ -40,7 +40,7 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 19, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 20, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 // Las únicas que cambian algo: la alerta simulada, la decisión del operador y el replay de demo.
 const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay"]);
@@ -48,12 +48,19 @@ check(
   tools.every((t: any) => t.title && t.annotations?.readOnlyHint === !ESCRITURA.has(t.name)),
   `todas con title; solo ${[...ESCRITURA].join(", ")} no son de solo lectura`,
 );
-const replayTool = tools.find((t: any) => t.name === "replay_incidente");
-check(replayTool?._meta?.ui?.resourceUri === "ui://leystop/incidentes.html", "replay_incidente abre el mapa de incidentes");
-const mapa = tools.find((t: any) => t.name === "mostrar_mapa");
-check(mapa?._meta?.ui?.resourceUri === "ui://leystop/mapa.html", "mostrar_mapa apunta al recurso UI");
+// Las URI de los paneles llevan una huella del HTML (ui://leystop/mapa-<huella>.html).
+const uriDe = (nombre: string) => tools.find((t: any) => t.name === nombre)?._meta?.ui?.resourceUri as string | undefined;
+const URI_MAPA = uriDe("mostrar_mapa");
+const URI_INCIDENTES = uriDe("mostrar_incidentes");
+check(/^ui:\/\/leystop\/mapa-[0-9a-f]{8}\.html$/.test(URI_MAPA ?? ""), `mostrar_mapa apunta al recurso UI (${URI_MAPA})`);
+check(/^ui:\/\/leystop\/incidentes-[0-9a-f]{8}\.html$/.test(URI_INCIDENTES ?? ""), `mostrar_incidentes apunta al recurso UI (${URI_INCIDENTES})`);
+const URI_CASO = uriDe("replay_incidente");
+check(uriDe("ver_ciudad") === URI_INCIDENTES, "ver_ciudad abre la tarjeta de incidentes");
+check(/^ui:\/\/leystop\/caso-[0-9a-f]{8}\.html$/.test(URI_CASO ?? ""), `replay_incidente abre la tarjeta del caso (${URI_CASO})`);
+const { resources } = await rpc("resources/list");
+check([URI_MAPA, URI_INCIDENTES, URI_CASO].every((u) => resources.some((r: any) => r.uri === u)), "resources/list publica las mismas URI");
 
-const recurso = await rpc("resources/read", { uri: "ui://leystop/mapa.html" });
+const recurso = await rpc("resources/read", { uri: URI_MAPA });
 const html = recurso.contents[0];
 check(html.mimeType === "text/html;profile=mcp-app" && html.text.startsWith("<!doctype html>"), `recurso UI: ${html.text.length} bytes`);
 check(/content="pk\./.test(html.text), "el recurso trae el token de Mapbox");
@@ -92,12 +99,23 @@ check(porCoords.foco.cercanos === enVivo.foco.cercanos && !porCoords.cifras_real
 const noExiste = await llamar("mostrar_incidentes", { lugar: "Calle Inventada Falsa con Otra Que No Existe" });
 check(noExiste.isError && /No encontré/.test(noExiste.content[0].text), `lugar inexistente: "${noExiste.content[0].text.slice(0, 60)}…"`);
 
+const ciudad = (await llamar("ver_ciudad")).structuredContent;
+const sumaCiudad = Object.values(ciudad?.por_gravedad ?? {}).reduce((a: number, b: any) => a + b, 0);
+check(
+  ciudad?.modo === "ciudad" && ciudad.simulado && sumaCiudad === ciudad.abiertos && ciudad.mas_graves.length <= 3 && Array.isArray(ciudad.alertas),
+  `ver_ciudad: ${ciudad?.abiertos} abiertos (${JSON.stringify(ciudad?.por_gravedad)}), alertas ${ciudad?.alertas?.map((a: any) => `${a.comuna} ${a.abiertos}`).join(", ") || "ninguna"}, más grave ${ciudad?.mas_graves?.[0]?.tipo}`,
+);
+
 const vivo = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
 check(vivo.simulado === true && vivo.total === vivo.incidentes.length && vivo.total > 0, `mostrar_incidentes: ${vivo.total} incidentes simulados en ${vivo.ventana_minutos} min`);
 const otraVez = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
 check(otraVez.incidentes[0]?.id === vivo.incidentes[0]?.id, "los incidentes simulados son estables entre llamadas");
-const recursoVivo = await rpc("resources/read", { uri: "ui://leystop/incidentes.html" });
+const recursoVivo = await rpc("resources/read", { uri: URI_INCIDENTES });
+const viejo = await rpc("resources/read", { uri: "ui://leystop/incidentes.html" });
+check(viejo.contents?.[0]?.text === recursoVivo.contents[0].text, "la URI anterior (sin huella) sigue sirviendo el panel");
 check(/content="pk\./.test(recursoVivo.contents[0].text), `recurso incidentes: ${recursoVivo.contents[0].text.length} bytes`);
+const recursoCaso = await rpc("resources/read", { uri: URI_CASO });
+check(/content="pk\./.test(recursoCaso.contents[0].text) && recursoCaso.contents[0]._meta?.ui?.csp, `recurso caso: ${recursoCaso.contents[0].text.length} bytes`);
 
 const daño = await llamar("dano_esperado", { comuna: "Las Condes" });
 check(daño.structuredContent?.daño > 0, `dano_esperado: ${daño.structuredContent?.daño} puntos en ${daño.structuredContent?.semanas} semanas`);

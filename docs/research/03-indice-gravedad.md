@@ -1,6 +1,6 @@
 # 03 — Índice de gravedad de delitos (Cambridge Crime Harm Index, adaptado a Chile)
 
-**Estado:** investigación (no es spec vinculante). **Decisión D11 abierta** — recomendación abajo.
+**Estado:** investigación (no es spec vinculante). **D11 se cerró el 2026-12-06 con la escala de 4 niveles (10/6/3/1)** ([08](../product/08-decisiones-abiertas.md)); este índice queda como alternativa.
 **Contexto:** La propuesta de valor usa la pena legal como peso para el mapa "cantidad → daño esperado" ([03-propuesta-de-valor.md](../product/03-propuesta-de-valor.md)); el optimizador ([04-optimizador.md](04-optimizador.md)) ya lo referencia (`w_tipo: portonazo con arma = 5, robo con violencia = 4, hurto = 1, auto sospechoso = 0.5`, **a definir**). Este documento define el método y la tabla.
 
 **Fuentes (lectura 2026-12-06):** [CCHI — Cambridge Centre for Evidence-Based Policing](https://www.cambridge-ebp.co.uk/crime-harm-index) · [Sherman, Neyroud & Neyroud (2016), *Policing* 10(3)](https://academic.oup.com/policing/article/10/3/171/1753592) · [Cambridge Journal of Evidence-Based Policing, 2020](https://link.springer.com/article/10.1007/s41887-020-00043-2) · [CP chileno, BCN](https://www.bcn.cl/leychile/navegar?idNorma=1984) · [Fiscalía Nacional — Robo Violento de Vehículos, 2026](https://www.fiscaliadechile.cl/sites/default/files/documentos/INFORME_ROBO_VIOLENTO_DE_VEHICULOS.pdf) · [Academia Judicial — penas](https://academiajudicial.cl/wp-content/uploads/2024/02/MD61-Determinacion_aplicacion-y-ejecucion-de-penas.pdf).

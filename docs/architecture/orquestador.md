@@ -1,6 +1,6 @@
 # Arquitectura del orquestador
 
-Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada agente es un Durable Object con estado propio, construido con [Cloudflare Agents](https://developers.cloudflare.com/agents/). Los agentes se llaman entre sí por RPC y el front se conecta a ellos por WebSocket.
+Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada agente es un Durable Object con estado propio, construido con [Cloudflare Agents](https://developers.cloudflare.com/agents/). Los agentes se llaman entre sí por RPC. La única interfaz es el servidor MCP (`backend/mcp`): sus tools y sus paneles MCP App leen y escriben en los agentes por un service binding (D25).
 
 ## Piezas
 
@@ -48,8 +48,9 @@ Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada a
                                  │      └── hallazgos ─ EspecialistaAgent × N ── LLM · Jev · búsqueda dirigida (IngestaWorkflow)
                                  │ propuestas
                                CentralAgent × 36 ◄── GPS de unidades
-                                 │ WebSocket (useAgent)
-                               hack-web (sala de situación · vista del caso · bandeja de cada central)
+                                 │ service binding
+                               backend/mcp: tools + paneles MCP App dentro del chat
+                               (sala de situación · vista del caso · bandeja de cada central)
 ```
 
 Los datos van en una sola dirección: **fuentes → ingesta → Señales → vigías y orquestador → incidentes → especialistas**. Es la forma de Palantir: una tubería de datos (Data Connection y pipelines), una ontología común, monitores (Automate) y agentes que actúan sobre los objetos (AIP).
@@ -149,7 +150,7 @@ clasificar ─► lanzar especialistas en paralelo ─► esperar hallazgos ─�
 
 ### 7. Una central decide
 
-1. El operador toca Aprobar o Cambiar en su bandeja.
+1. El operador aprueba o cambia la propuesta desde el panel o pidiéndolo en el chat. Las dos formas llaman a la misma tool del MCP (`decidir_propuesta`), con confirmación explícita.
 2. `CentralAgent` pasa la decisión a `IncidenteAgent.decidir()`. Este la anota y manda el evento `aprobacion_<id>` al workflow (`sendWorkflowEvent`).
 3. La decisión queda en la bitácora con quién, cuándo y sobre qué versión del plan.
 
@@ -158,16 +159,18 @@ clasificar ─► lanzar especialistas en paralelo ─► esperar hallazgos ─�
 1. Una persona cierra el incidente.
 2. Solo lo corroborado pasa a D1 como hecho, para prevención.
 
-### 9. El front
+### 9. La interfaz: el MCP
 
-| Vista | Se conecta a | Qué recibe |
+No hay web aparte. Cada vista es un panel MCP App (`ui://...`) que abre una tool del MCP dentro del chat. El panel pide los eventos nuevos desde el último `seq` cada pocos segundos, a través de una tool del MCP que consulta al agente.
+
+| Panel | Consulta a | Qué recibe |
 |---|---|---|
 | Sala de situación | `useAgent(OrquestadorAgent, "santiago")` | Estado de la ciudad |
 | Vista del caso | `useAgent(IncidenteAgent, id)` con la central como parámetro | El expediente filtrado para esa audiencia |
 | Bandeja de una central | `useAgent(CentralAgent, id)` | Propuestas y unidades |
 | Rebobinar | Bitácora del incidente hasta la hora `t` | Los eventos que había en ese momento |
 
-`hack-web` reenvía `/agents/*` a `hack-agents` con un service binding, igual que hoy hace con `/api/*` y `/mcp`. `hack-mcp` lee y decide por las rutas HTTP `/api/*` de `hack-agents`, también por service binding.
+`backend/mcp` llega a `hack-agents` con un service binding: lee y decide por sus rutas HTTP `/api/*`. Las decisiones entran por tools del MCP, con confirmación explícita del operador.
 
 ## Replay
 
@@ -250,16 +253,16 @@ Estas ideas vienen de los subagentes de exploración. No entran al MVP, pero la 
 | **Bifurcar el caso** | El estado de un incidente es la suma de su bitácora. Una rama es un `IncidenteAgent` nuevo con los eventos hasta `t` y otra decisión. Todo lo que produce lleva `simulada: true`. Sirve para comparar "despachar ahora" con "despachar en 90 s". |
 | **Conflicto entre incidentes** | El jefe de turno compara las unidades que piden los planes abiertos. Si dos planes cuentan con la misma unidad, emite `conflicto.recurso`. |
 | **Ensayo nocturno** | `ReplayRunner` corre los playbooks contra los casos cerrados. Si un cambio de reglas empeora una métrica, guarda el minuto exacto para reproducirlo. |
-| **Central que se reconecta** | El front guarda el último `seq` que recibió. Al volver, pide a la bitácora los eventos desde ese número. |
+| **Central que se reconecta** | El panel guarda el último `seq` que recibió. Al volver, pide a la bitácora los eventos desde ese número. |
 | **Actuadores** (luz, semáforos, parlantes) | Son acciones nuevas en la tabla de autonomía, todas con aprobación humana. Para la demo, solo simuladas. |
 
 ## Por qué esta forma
 
 - **Un Durable Object por incidente y por comuna** escala con la ciudad. Cada incidente tiene un solo dueño de su estado y su bitácora.
-- **Workflows durables** permiten esperar una aprobación sin perder el estado, aunque el front se desconecte.
+- **Workflows durables** permiten esperar una aprobación sin perder el estado, aunque se cierre el chat.
 - **Las fuentes siguen en Python.** `hack-api` no cambia: los agentes la llaman como herramienta.
 - **Una bitácora de eventos por incidente** da gratis el replay, el rebobinado y la auditoría.
 
 ## Lo que falta definir
 
-- Velocidad del replay y formato del escenario. **[POR DEFINIR]** D22.
+- El replay avanza evento a evento, sin reloj; el escenario es un JSON con eventos con hora (D22).

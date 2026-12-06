@@ -1,87 +1,19 @@
-/* Superficie y textos toman las variables del host si llegan (applyHostStyleVariables).
-   Los colores del semáforo se leen desde JS para pintar el mapa. */
+/* Solo lo propio del semáforo; lo común está en lib/tema.css. Los colores se leen desde JS. */
 :root {
-  color-scheme: light;
-  --surface: var(--color-background-primary, #ffffff);
-  --text-primary: var(--color-text-primary, #191919);
-  --text-secondary: var(--color-text-secondary, #6b6b6b);
-  --linea: var(--color-border-tertiary, #e7e5e4);
-  --rojo: #d64541;
-  --amarillo: #e8a913;
-  --verde: #2f9e5b;
-  --sin_datos: #b9b6b0;
-  --borde: #ffffff;
-  --fondo: #f4f3f0;
+  --rojo: #e76a6e;
+  --amarillo: #d1b44a;
+  --verde: #32a467;
+  --sin_datos: #3a414b;
+  --borde: #0f1216;
+  --fondo: #161a1f;
 }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --surface: var(--color-background-primary, #191919);
-  --text-primary: var(--color-text-primary, #efefef);
-  --text-secondary: var(--color-text-secondary, #9c9c9c);
-  --linea: var(--color-border-tertiary, #333333);
-  --rojo: #e5534b;
-  --amarillo: #e3b341;
-  --verde: #3fb36d;
-  --sin_datos: #5c5a56;
-  --borde: #191919;
-  --fondo: #222221;
-}
-
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: var(--surface);
-  color: var(--text-primary);
-  font: 14px/1.4 var(--font-sans, system-ui, -apple-system, sans-serif);
-}
-.raiz { display: grid; gap: 10px; padding: 14px; }
-.cabecera h1 { margin: 0; font-size: 15px; font-weight: 600; }
-.cabecera p { margin: 2px 0 0; }
-.secundario { color: var(--text-secondary); font-size: 12px; }
-
-.lienzo { position: relative; }
-.mapa {
-  height: 440px;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--linea);
-}
-
-.leyenda {
-  position: absolute;
-  left: 10px;
-  bottom: 28px;
-  margin: 0;
-  padding: 8px 10px;
-  list-style: none;
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
-  background: var(--surface);
-  border: 1px solid var(--linea);
-  border-radius: 8px;
-}
-.leyenda li { display: flex; align-items: center; gap: 6px; }
-.punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .punto.rojo { background: var(--rojo); }
 .punto.amarillo { background: var(--amarillo); }
 .punto.verde { background: var(--verde); }
 .punto.sin_datos { background: var(--sin_datos); }
-
 .detalle {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  display: grid;
-  gap: 2px;
-  padding: 8px 10px;
-  font-size: 12px;
-  background: var(--surface);
-  border: 1px solid var(--linea);
-  border-radius: 8px;
-  pointer-events: none;
+  position: absolute; right: 8px; top: 8px; display: grid; gap: 1px; padding: 6px 8px;
+  font-size: 11.5px; color: var(--tx2); pointer-events: none;
+  background: rgb(15 18 22 / 0.9); border: 1px solid var(--bd); border-radius: 6px;
 }
-
-.detalle[hidden] { display: none; }
-
-.pie { display: grid; gap: 2px; }
+.detalle strong { color: var(--tx); }

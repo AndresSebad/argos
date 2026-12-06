@@ -32,6 +32,9 @@ def test_declared_commune_and_coordinates(config):
 
 
 def test_search_limits_crime_types(config):
+    for search in config.searches:
+        if search.id == "rm-violentos":
+            search.crime_types = ["homicidio", "disparos", "robo-vehiculo", "robo-violento"]
     item = wrap(make_item("fiscalia", "Robo en casa en Cerrillos"))
     assert match_item(item, config, ["rm-violentos"]) == []
     assert match_item(item, config, ["rm-propiedad-vial"])[0].crime_type_id == "robo-domicilio"
@@ -113,3 +116,32 @@ def test_build_classifier():
     assert build_classifier("rules", FakeAi()).name == "rules"
     assert build_classifier("jev", None).name == "rules"
     assert build_classifier("clef-flash", FakeAi()).version == "@cf/cloudflare/clef-flash"
+
+
+def test_homonyms_are_not_the_commune(config):
+    from app.pipeline.matcher import communes_for
+    from app.pipeline.models import IngestItem
+
+    def ids(title):
+        item = IngestItem(
+            item_id="x", run_id="r", ingested_at=NOW, content_hash="h", item=make_item("p", title)
+        )
+        return {c.id for c in communes_for(item, config.communes)}
+
+    assert ids("Fatal atropello en San Pedro de la Paz") == set()
+    assert ids("Balacera en San Pedro deja dos heridos") == {"san-pedro"}
+    assert ids("Balacera en discoteca de Santiago de Chile") == set()
+    # El nombre sigue contando si además aparece solo
+    assert ids("Desde San Pedro de la Paz a San Pedro: robo de auto") == {"san-pedro"}
+
+
+def test_foreign_places_are_not_matched(config):
+    from tests.conftest import make_item
+
+    ingest = lambda t: IngestItem(
+        item_id=t, run_id="r", ingested_at=NOW, content_hash="h", item=make_item("x", t)
+    )
+    panama = ingest("Docente asesinada a balazos en Santiago, provincia de Veraguas")
+    chile = ingest("Balacera en Santiago deja un herido en el centro")
+    assert match_item(panama, config, ["rm-violentos"]) == []
+    assert match_item(chile, config, ["rm-violentos"]) != []
