@@ -13,6 +13,10 @@
 // { puerta: "llamada" } a la Queue SENALES. El copiloto no atiende ni contesta la llamada.
 //
 // El front se conecta con useAgent({ agent: "CentralAgent", name: centralId }).
+//
+// Mundo vivo (#37, src/mundo): sus móviles simulados están siempre en ronda por su sector. No
+// se guardan posiciones: unidades() las calcula a la hora actual. En el storage del DO quedan
+// solo los eventos (misión confirmada, liberación); una alarma avisa cada cambio de fase.
 
 import { Agent, callable } from "agents";
 import { Presupuesto } from "../clientes/llm";
@@ -60,7 +64,16 @@ import { armarSugerencia, listaParaSenal } from "../copiloto/preguntas";
 import { datosVacios, extraerPorReglas } from "../copiloto/reglas";
 import type { Env } from "../env";
 import { nuevoId } from "../ids";
+import { armarMoviles, unidadDeMovil } from "../mundo/flota";
+import { asentar, asignarMision, liberar, proximoCambio, type Movil } from "../mundo/rondas";
 import { incidente, orquestador } from "../stubs";
+import { cargarGrafo } from "../tactico/tiempos";
+
+/** Lo que se guarda de cada móvil: la ronda se vuelve a armar desde la flota. */
+type EventosMovil = Pick<Movil, "ronda_desde_ms" | "desfase_m" | "mision">;
+const CLAVE_MUNDO = "mundo:moviles";
+/** Acciones que, confirmadas, sacan al móvil de su ronda hacia el destino. */
+const ACCIONES_DESPACHO = new Set<Propuesta["accion"]>(["unidad.despachar", "ruta.cortar"]);
 
 /**
  * Memoria del copiloto para una llamada: presupuesto del LLM y Señales emitidas.
@@ -88,6 +101,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
   };
 
   private memorias = new Map<string, MemoriaCopiloto>();
+  private moviles: Movil[] | null = null;
   private decidiendo = new Set<string>();
 
   async onStart(): Promise<void> {
@@ -150,6 +164,9 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     const aplicado = aplicarDecision(this.state, r.decision);
     this.guardar({ bandeja: aplicado.bandeja, unidades: aplicado.unidades, decisiones: aplicado.decisiones });
     if (aplicado.unidad) await this.avisarUnidad(aplicado.unidad);
+    if (propuesta?.unidad && r.decision.resultado === "confirmada" && ACCIONES_DESPACHO.has(propuesta.accion)) {
+      await this.despacharMovil(propuesta.unidad, propuesta.destino, propuesta.incidente_id, propuesta.id);
+    }
     return r.decision;
   }
 
@@ -235,10 +252,85 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     if (cerrados.length) this.guardar({ incidentes: this.state.incidentes.filter((id) => !cerrados.includes(id)) });
   }
 
-  /** Unidades de esta central con su último GPS. */
+  /** Unidades de esta central con su último GPS, más sus móviles en ronda a la hora actual. */
   @callable({ description: "Unidades de la central" })
   async unidades(): Promise<Unidad[]> {
-    return this.state.unidades;
+    const moviles = await this.cargarMoviles();
+    const ahora = Date.now();
+    const ids = new Set(moviles.map((m) => m.unidad_id));
+    const enRonda = moviles.map((m) => unidadDeMovil(m, ahora)).filter((u): u is Unidad => u !== null);
+    return [...this.state.unidades.filter((u) => !ids.has(u.id)), ...enRonda];
+  }
+
+  // ─── Mundo vivo ──────────────────────────────────────────────────────────
+
+  private async cargarMoviles(): Promise<Movil[]> {
+    if (this.moviles) return this.moviles;
+    const base = armarMoviles(await cargarGrafo(this.env), this.name);
+    const guardados = (await this.ctx.storage.get<Record<string, EventosMovil>>(CLAVE_MUNDO)) ?? {};
+    this.moviles = base.map((m) => ({ ...m, ...(guardados[m.unidad_id] ?? {}) }));
+    return this.moviles;
+  }
+
+  private async guardarMoviles(moviles: Movil[]): Promise<void> {
+    this.moviles = moviles;
+    const eventos: Record<string, EventosMovil> = {};
+    for (const m of moviles) eventos[m.unidad_id] = { ronda_desde_ms: m.ronda_desde_ms, desfase_m: m.desfase_m, mision: m.mision };
+    await this.ctx.storage.put(CLAVE_MUNDO, eventos);
+    await this.agendarMundo();
+  }
+
+  /** Agenda la próxima alarma: el primer cambio de fase de cualquier móvil. */
+  private async agendarMundo(): Promise<void> {
+    const ahora = Date.now();
+    const horas = (this.moviles ?? []).map((m) => proximoCambio(m, ahora)).filter((h): h is number => h !== null);
+    if (!horas.length) return;
+    // Una alarma por hora de cambio (dedup por payload): una más temprana no pisa a otra.
+    const hora = Math.min(...horas) + 1000;
+    await this.schedule(new Date(hora), "avanzarMundo", { hora }, { idempotent: true });
+  }
+
+  /** Callback de la alarma: avisa el nuevo estado de los móviles con misión y agenda el siguiente. */
+  async avanzarMundo(): Promise<void> {
+    const ahora = Date.now();
+    const antes = await this.cargarMoviles();
+    const conMision = antes.filter((m) => m.mision);
+    await this.guardarMoviles(antes.map((m) => asentar(m, ahora)));
+    const avisadas = conMision.map((m) => unidadDeMovil(m, ahora)).filter((u): u is Unidad => u !== null);
+    for (const u of avisadas) await this.avisarUnidad(u);
+    if (avisadas.length) await this.avisarIncidentes(avisadas, this.state.incidentes);
+  }
+
+  /**
+   * Saca un móvil de su ronda hacia `destino` por calles: atiende y vuelve a su ronda.
+   * Solo tras la confirmación del operador (decidirPropuesta o una orden suya explícita).
+   * Devuelve la unidad actualizada, o null si no es un móvil de esta central.
+   */
+  @callable({ description: "Mover un móvil en ronda a un punto (solo con la confirmación del operador)" })
+  async despacharMovil(unidadId: string, destino: { lat: number; lon: number }, incidenteId: string | null = null, propuestaId: string | null = null): Promise<Unidad | null> {
+    const moviles = await this.cargarMoviles();
+    const m = moviles.find((x) => x.unidad_id === unidadId);
+    if (!m) return null;
+    const ahora = Date.now();
+    const nuevo = asignarMision(await cargarGrafo(this.env), m, ahora, { destino, incidente_id: incidenteId, propuesta_id: propuestaId });
+    await this.guardarMoviles(moviles.map((x) => (x === m ? nuevo : x)));
+    const u = unidadDeMovil(nuevo, ahora);
+    if (u) await this.avisarUnidad(u);
+    return u;
+  }
+
+  /** El operador libera un móvil: vuelve a su ronda desde donde está. */
+  @callable({ description: "Liberar un móvil: vuelve a su ronda" })
+  async liberarMovil(unidadId: string): Promise<Unidad | null> {
+    const moviles = await this.cargarMoviles();
+    const m = moviles.find((x) => x.unidad_id === unidadId);
+    if (!m) return null;
+    const ahora = Date.now();
+    const nuevo = liberar(await cargarGrafo(this.env), m, ahora);
+    await this.guardarMoviles(moviles.map((x) => (x === m ? nuevo : x)));
+    const u = unidadDeMovil(nuevo, ahora);
+    if (u) await this.avisarUnidad(u);
+    return u;
   }
 
   // ─── Incidentes compartidos, avisos y alertas ────────────────────────────
@@ -253,7 +345,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     if (incidentes.length === this.state.incidentes.length) return;
     this.guardar({ incidentes });
     // Agendado (no en línea): el incidente está esperando esta llamada.
-    if (this.state.unidades.length) {
+    if (this.state.unidades.length || (await this.cargarMoviles()).length) {
       try {
         await this.schedule(0, "anotarUnidadesEn", { incidente_id: incidenteId });
       } catch (e) {
@@ -264,7 +356,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
 
   /** Callback agendado: la posición actual de cada unidad entra a la bitácora del incidente. */
   async anotarUnidadesEn(encargo: { incidente_id: string }): Promise<void> {
-    await this.avisarIncidentes(this.state.unidades, [encargo.incidente_id]);
+    await this.avisarIncidentes(await this.unidades(), [encargo.incidente_id]);
   }
 
   /** Recibe un aviso automático (informar, no ordenar), con la marca "no confirmado". */

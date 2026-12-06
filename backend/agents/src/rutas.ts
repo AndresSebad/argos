@@ -16,6 +16,8 @@
 //   GET  /api/centrales/:id/unidades               unidades de esa central con su GPS
 //   GET  /api/centrales/:id/llamada                llamada en curso o la última (copiloto)
 //   POST /api/centrales/:id/propuestas/:pid/decision   DatosDecision → Decision
+//   POST /api/centrales/:id/moviles/:uid/despacho  { lat, lon, operador, incidente_id? } → Unidad (mundo vivo)
+//   POST /api/centrales/:id/moviles/:uid/liberar   { operador } → Unidad: vuelve a su ronda
 //   GET  /api/replay                               EstadoReplay
 //   POST /api/replay/iniciar                       { escenario, velocidad? } → EstadoReplay
 //   POST /api/replay/pausar | /api/replay/reanudar → EstadoReplay
@@ -50,6 +52,18 @@ const decisionSchema = z
     message: "Si cambias la propuesta, di qué cambió y por qué",
     path: ["cambio"],
   });
+
+/**
+ * Orden explícita del operador sobre un móvil en ronda (#37). `operador` es obligatorio: el
+ * agente propone, la persona decide.
+ */
+const despachoSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  operador: z.string().trim().min(1),
+  incidente_id: z.string().min(1).nullable().optional(),
+});
+const liberarSchema = z.object({ operador: z.string().trim().min(1) });
 
 /** IDs de central válidos: así no se crean Durable Objects con cualquier nombre. */
 const CENTRAL_VALIDA = /^(general|carabineros|pdi|samu|municipal-\d{5})$/;
@@ -124,6 +138,25 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       } catch (error) {
         throw errorDecision(error);
       }
+    }
+
+    const movil = ruta.match(/^\/api\/centrales\/([\w-]+)\/moviles\/([\w-]+)\/(despacho|liberar)$/);
+    if (post && movil) {
+      const stub = await central(env, centralValida(movil[1]));
+      const cuerpo = await leerJson(request);
+      let unidad;
+      if (movil[3] === "despacho") {
+        const datos = despachoSchema.safeParse(cuerpo);
+        if (!datos.success) return json({ error: "Cuerpo no válido", detalle: datos.error.issues }, 400);
+        const { lat, lon, incidente_id } = datos.data;
+        unidad = await stub.despacharMovil(movil[2], { lat, lon }, incidente_id ?? null, null);
+      } else {
+        const datos = liberarSchema.safeParse(cuerpo);
+        if (!datos.success) return json({ error: "Cuerpo no válido", detalle: datos.error.issues }, 400);
+        unidad = await stub.liberarMovil(movil[2]);
+      }
+      if (!unidad) throw new ErrorHttp(404, `${movil[2]} no es un móvil en ronda de ${movil[1]}`);
+      return json(unidad);
     }
 
     // ─── Replay ─────────────────────────────────────────────────────────────
