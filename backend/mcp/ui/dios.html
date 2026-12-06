@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Modo dios</title>
+    <!-- El servidor reemplaza el valor al servir la página (MAPBOX_TOKEN en wrangler.jsonc), igual
+         que en los paneles. -->
+    <meta name="mapbox-token" content="__MAPBOX_TOKEN__" />
+    <!-- Mapbox GL desde su CDN, fijado en 3.25.0 como los paneles. El script en línea guarda el
+         código del worker por si el navegador no permite workers blob: (ver lib/mapbox.ts). -->
+    <script>
+      (function () {
+        var original = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = function (objeto) {
+          if (objeto instanceof Blob && objeto.type === "text/javascript" && !window.__mapboxWorker) window.__mapboxWorker = objeto;
+          return original(objeto);
+        };
+      })();
+    </script>
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.25.0/mapbox-gl.js"></script>
+    <link rel="stylesheet" href="./lib/tema.css" />
+    <link rel="stylesheet" href="./dios.css" />
+  </head>
+  <body>
+    <!-- Modo dios (#39): la verdad del criminal (ruta sorteada y posición) para verificar el
+         ensayo. Solo para el equipo: no es un panel del MCP y nunca va a la pantalla del operador. -->
+    <main class="dios">
+      <header class="titulo">
+        <span class="en-vivo" aria-hidden="true"></span>
+        <h1>Modo dios · solo para el equipo</h1>
+        <span id="hora" class="hora"></span>
+        <span class="simulado" title="Mundo vivo de la demo: todo es simulado">Simulado</span>
+      </header>
+      <p class="aviso">No mostrar en la pantalla del operador. Esto es la verdad del ensayo, no lo que ven las centrales.</p>
+
+      <form id="acceso" class="acceso">
+        <label for="clave">Clave</label>
+        <input id="clave" name="clave" type="password" autocomplete="off" spellcheck="false" required />
+        <button type="submit">Entrar</button>
+        <span id="error" class="error" role="alert"></span>
+      </form>
+
+      <section id="vista" class="vista" hidden>
+        <div class="lienzo">
+          <div id="mapa" class="mapa" role="img" aria-label="Mapa con la ruta real del criminal y las patrullas"></div>
+          <ul class="leyenda">
+            <li><span class="trazo activo"></span>Ruta real (activo)</li>
+            <li><span class="trazo atrapado"></span>Atrapado</li>
+            <li><span class="trazo escapado"></span>Escapado</li>
+            <li><span class="punto auto"></span>Auto ahora</li>
+            <li><span class="punto senal"></span>Último punto de las señales</li>
+          </ul>
+        </div>
+        <aside class="lado">
+          <p id="estado" class="estado">Cargando…</p>
+          <ol id="crimenes" class="crimenes"></ol>
+          <p id="patrullas" class="fuente"></p>
+          <button id="salir" class="salir" type="button">Salir</button>
+        </aside>
+      </section>
+    </main>
+    <script type="module" src="./dios.ts"></script>
+  </body>
+</html>
