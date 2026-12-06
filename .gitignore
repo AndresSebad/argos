@@ -127,3 +127,6 @@ backend/collectors/leystop/.venv-workers/
 
 # MCP server de búsqueda (contiene la API key de Brave — no commitear)
 .mcp.json
+
+# Worktrees locales de agentes de Claude Code
+.claude/worktrees/
