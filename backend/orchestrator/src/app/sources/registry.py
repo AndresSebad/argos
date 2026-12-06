@@ -10,6 +10,7 @@ from app.sources.base import DataSource, SourceInput, SourceOutput
 from app.sources.cmf import CmfSource
 from app.sources.csirt import CsirtSource
 from app.sources.fiscalia import FiscaliaSource
+from app.sources.google_news import GoogleNewsSource
 from app.sources.prensa import PrensaSource
 from app.sources.transporte import TransporteSource
 
@@ -19,6 +20,8 @@ def build_sources(client: httpx.AsyncClient) -> dict[str, DataSource]:
         "cmf": CmfSource(client),
         "csirt": CsirtSource(client),
         "fiscalia": FiscaliaSource(client),
+        # Buscador: solo responde con `query` o `commune`
+        "google_news": GoogleNewsSource(client),
         "prensa": PrensaSource(client),
         "transporte_informa": TransporteSource(client),
         # Sin consulta automática: devuelve el enlace para verificar a mano

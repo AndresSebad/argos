@@ -9,6 +9,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(_PROJECT_ROOT / ".env")
 
 SEVERITY_MODELS = {"none", "rules", "jev", "clef", "clef-flash"}
+MATCH_MODELS = {"rules", "llm"}
 
 
 def _require(name: str) -> str:
@@ -39,6 +40,15 @@ class Settings:
         if self.severity_model not in SEVERITY_MODELS:
             raise RuntimeError(f"SEVERITY_MODEL must be one of {sorted(SEVERITY_MODELS)}")
 
+        # rules: comuna y delito por palabras clave. llm: además un LLM confirma cada candidato
+        self.match_model: str = _optional("MATCH_MODEL", "rules").lower()
+        if self.match_model not in MATCH_MODELS:
+            raise RuntimeError(f"MATCH_MODEL must be one of {sorted(MATCH_MODELS)}")
+        # API de chat compatible con OpenAI: Mistral por defecto, Inkling cambiando URL y modelo
+        self.llm_base_url: str = _optional("LLM_BASE_URL", "https://api.mistral.ai/v1")
+        self.llm_model: str = _optional("LLM_MODEL", "mistral-small-latest")
+        self.llm_api_key: str = _optional("LLM_API_KEY")
+
         self.admin_token: str = _optional("INGEST_ADMIN_TOKEN")
 
         # treg.to (opcional): habilita X, TikTok, Instagram y Facebook como fuentes `query`
@@ -61,6 +71,11 @@ class Settings:
     @property
     def is_local(self) -> bool:
         return self.app_env.lower() in {"local", "test"}
+
+    @property
+    def llm_enabled(self) -> bool:
+        """MATCH_MODEL=llm sin LLM_API_KEY se queda en reglas (no rompe el deploy)."""
+        return self.match_model == "llm" and bool(self.llm_api_key)
 
     @property
     def treg_enabled(self) -> bool:

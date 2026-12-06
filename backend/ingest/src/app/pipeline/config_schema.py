@@ -12,6 +12,9 @@ class Commune(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9-]+$")
     name: str
     aliases: list[str] = Field(default_factory=list)
+    # Frases que contienen el nombre pero no son la comuna ("San Pedro de la Paz", "Santiago de
+    # Chile"): se quitan del texto antes de buscar el nombre
+    exclude: list[str] = Field(default_factory=list)
     lat: float | None = None
     lon: float | None = None
     radius_km: float = 5.0
@@ -26,8 +29,15 @@ class CrimeType(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9-]+$")
     name: str
     keywords: list[str] = Field(min_length=1)
+    # Términos para buscadores (Google News, redes). Pocos y de una palabra: Google corta las
+    # consultas de más de ~12 términos. Vacío = se usan `keywords`. `keywords` sigue siendo lo que etiqueta
+    search_terms: list[str] = Field(default_factory=list)
     category: Category = "otro"
     base_severity: int = Field(ge=1, le=5)
+
+    @property
+    def query_terms(self) -> list[str]:
+        return self.search_terms or self.keywords
 
 
 class Search(BaseModel):
@@ -44,7 +54,7 @@ class SourcePolicy(BaseModel):
     # feed: la fuente trae lo último publicado y se filtra en memoria (una descarga por corrida)
     # query: la fuente tiene buscador; se consulta por lotes de combinaciones
     mode: Literal["feed", "query"] = "feed"
-    max_queries_per_run: int = Field(default=10, ge=1, le=40)
+    max_queries_per_run: int = Field(default=10, ge=1, le=150)
     combos_per_query: int = Field(default=8, ge=1)
     lookback_hours: int = Field(default=48, ge=1)
     limit: int = Field(default=200, ge=1, le=1000)

@@ -53,19 +53,39 @@ def due_searches(
 
 
 def _combos(config: SearchConfig, searches: list[Search]) -> list[Combo]:
-    """Combinaciones únicas, primero las comunas de mayor prioridad."""
+    """Combinaciones únicas, primero las comunas de mayor prioridad y agrupadas por comuna."""
+    order = {c.id: n for n, c in enumerate(config.communes)}
+    priority = {c.id: c.priority for c in config.communes}
     seen: set[tuple[str, str]] = set()
-    combos: list[tuple[int, Combo]] = []
+    combos: list[Combo] = []
     for search in searches:
         for commune in config.communes_of(search):
             for crime in config.crime_types_of(search):
                 if (commune.id, crime.id) in seen:
                     continue
                 seen.add((commune.id, crime.id))
-                combo = Combo(search_id=search.id, commune_id=commune.id, crime_type_id=crime.id)
-                combos.append((commune.priority, combo))
-    combos.sort(key=lambda pair: pair[0])
-    return [combo for _, combo in combos]
+                combos.append(
+                    Combo(search_id=search.id, commune_id=commune.id, crime_type_id=crime.id)
+                )
+    # Orden estable: dentro de una comuna se mantiene el orden de búsquedas y delitos
+    combos.sort(key=lambda c: (priority[c.commune_id], order[c.commune_id]))
+    return combos
+
+
+def _batches(combos: list[Combo], size: int) -> list[list[Combo]]:
+    """Lotes de hasta `size` combinaciones que nunca mezclan comunas.
+
+    Así cada consulta lleva una sola comuna y las palabras clave de sus delitos con OR, que es
+    como mejor responden los buscadores (Google News, redes).
+    """
+    batches: list[list[Combo]] = []
+    for combo in combos:
+        last = batches[-1] if batches else None
+        if last and len(last) < size and last[0].commune_id == combo.commune_id:
+            last.append(combo)
+        else:
+            batches.append([combo])
+    return batches
 
 
 def build_plan(
@@ -93,24 +113,23 @@ def build_plan(
         if policy.mode == "feed":
             tasks.append(Task(kind="feed", source=source, search_ids=[s.id for s in searches]))
             continue
-        combos = _combos(config, searches)
-        budget = policy.max_queries_per_run * policy.combos_per_query
-        if len(combos) > budget:
+        batches = _batches(_combos(config, searches), policy.combos_per_query)
+        budget = policy.max_queries_per_run
+        if len(batches) > budget:
             # Rota: cada corrida parte donde quedó la anterior, así todas se cubren
-            start = rotation.get(source, 0) % len(combos)
-            ordered = combos[start:] + combos[:start]
-            skipped[source] = len(combos) - budget
-            rotation[source] = (start + budget) % len(combos)
-            combos = ordered[:budget]
+            start = rotation.get(source, 0) % len(batches)
+            ordered = batches[start:] + batches[:start]
+            skipped[source] = sum(len(b) for b in ordered[budget:])
+            rotation[source] = (start + budget) % len(batches)
+            batches = ordered[:budget]
         else:
             rotation[source] = 0
-        for index in range(0, len(combos), policy.combos_per_query):
-            batch = combos[index : index + policy.combos_per_query]
+        for index, batch in enumerate(batches):
             tasks.append(
                 Task(
                     kind="query",
                     source=source,
-                    index=index // policy.combos_per_query,
+                    index=index,
                     search_ids=sorted({c.search_id for c in batch}),
                     combos=batch,
                 )
@@ -127,7 +146,7 @@ def build_query(config: SearchConfig, combos: list[Combo]) -> str:
     """Consulta para fuentes con buscador: (palabras clave) (comunas), unidas con OR."""
     crimes: dict[str, CrimeType] = {c.id: c for c in config.crime_types}
     communes = {c.id: c for c in config.communes}
-    keywords = sorted({k for combo in combos for k in crimes[combo.crime_type_id].keywords})
+    keywords = sorted({k for combo in combos for k in crimes[combo.crime_type_id].query_terms})
     places = sorted({communes[combo.commune_id].name for combo in combos})
 
     def group(terms: list[str]) -> str:
@@ -137,18 +156,22 @@ def build_query(config: SearchConfig, combos: list[Combo]) -> str:
     return f"{group(keywords)} {group(places)}"
 
 
+def _or(terms: list[str]) -> str:
+    quoted = [f'"{t}"' if " " in t else t for t in dict.fromkeys(terms)]
+    return quoted[0] if len(quoted) == 1 else "(" + " OR ".join(quoted) + ")"
+
+
 def query_input(config: SearchConfig, task: Task) -> SourceInput:
     """SourceInput para una fuente con buscador.
 
-    Con una sola combinación (lo normal en redes sociales) va `query` con las palabras clave
-    unidas con OR y `commune` aparte: las fuentes sociales agregan la comuna al texto.
-    Con varias, todo va en `query` con build_query.
+    Si el lote es de una sola comuna (lo normal: los lotes no mezclan comunas) va `query` con
+    las palabras clave de sus delitos unidas con OR y `commune` aparte: las fuentes agregan la
+    comuna al texto. Con varias comunas, todo va en `query` con build_query.
     """
-    if len(task.combos) == 1:
-        combo = task.combos[0]
-        crime = next(c for c in config.crime_types if c.id == combo.crime_type_id)
-        commune = next(c for c in config.communes if c.id == combo.commune_id)
-        terms = [f'"{k}"' if " " in k else k for k in crime.keywords]
-        query = terms[0] if len(terms) == 1 else "(" + " OR ".join(terms) + ")"
-        return SourceInput(query=query, commune=commune.name)
+    communes = {combo.commune_id for combo in task.combos}
+    if len(communes) == 1:
+        crimes = {c.id: c for c in config.crime_types}
+        commune = next(c for c in config.communes if c.id in communes)
+        keywords = [k for combo in task.combos for k in crimes[combo.crime_type_id].query_terms]
+        return SourceInput(query=_or(keywords), commune=commune.name)
     return SourceInput(query=build_query(config, task.combos))

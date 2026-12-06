@@ -46,9 +46,15 @@ def communes_for(item: IngestItem, communes: list[Commune]) -> list[Commune]:
         ]
         if hits:
             return hits
-    # 3. Nombre o alias en el texto
+    # 3. Nombre o alias en el texto, sin las frases homónimas de la comuna
     text = normalize(" ".join(filter(None, [source.title, source.content, source.address])))
-    return [c for c in communes if any(_contains(text, n) for n in c.names)]
+    return [c for c in communes if any(_contains(_without(text, c.exclude), n) for n in c.names)]
+
+
+def _without(text: str, phrases: list[str]) -> str:
+    for phrase in phrases:
+        text = re.sub(rf"(?<!\w){re.escape(normalize(phrase))}(?!\w)", " ", text)
+    return text
 
 
 def crime_types_for(item: IngestItem, crime_types: list[CrimeType]) -> list[CrimeType]:
@@ -57,26 +63,37 @@ def crime_types_for(item: IngestItem, crime_types: list[CrimeType]) -> list[Crim
     return [c for c in crime_types if any(_contains(text, k) for k in c.keywords)]
 
 
-def match_item(item: IngestItem, config: SearchConfig, search_ids: list[str]) -> list[Match]:
+def matches_for(
+    item_id: str,
+    commune_ids: list[str],
+    crime_ids: list[str],
+    config: SearchConfig,
+    search_ids: list[str],
+) -> list[Match]:
     """Pares comuna × delito que pide alguna de las búsquedas que trajeron este ítem."""
     wanted = [s for s in config.searches if s.id in search_ids]
-    communes = communes_for(item, config.communes)
-    crimes = crime_types_for(item, config.crime_types)
     matches: dict[tuple[str, str], Match] = {}
     for search in wanted:
         allowed_communes = {c.id for c in config.communes_of(search)}
         allowed_crimes = {c.id for c in config.crime_types_of(search)}
-        for commune in communes:
-            for crime in crimes:
-                key = (commune.id, crime.id)
-                if key in matches or commune.id not in allowed_communes:
+        for commune_id in commune_ids:
+            for crime_id in crime_ids:
+                key = (commune_id, crime_id)
+                if key in matches or commune_id not in allowed_communes:
                     continue
-                if crime.id not in allowed_crimes:
+                if crime_id not in allowed_crimes:
                     continue
                 matches[key] = Match(
-                    item_id=item.item_id,
+                    item_id=item_id,
                     search_id=search.id,
-                    commune_id=commune.id,
-                    crime_type_id=crime.id,
+                    commune_id=commune_id,
+                    crime_type_id=crime_id,
                 )
     return list(matches.values())
+
+
+def match_item(item: IngestItem, config: SearchConfig, search_ids: list[str]) -> list[Match]:
+    """Pares comuna × delito según las reglas (nombres y palabras clave)."""
+    communes = [c.id for c in communes_for(item, config.communes)]
+    crimes = [c.id for c in crime_types_for(item, config.crime_types)]
+    return matches_for(item.item_id, communes, crimes, config, search_ids)

@@ -113,3 +113,20 @@ def test_build_classifier():
     assert build_classifier("rules", FakeAi()).name == "rules"
     assert build_classifier("jev", None).name == "rules"
     assert build_classifier("clef-flash", FakeAi()).version == "@cf/cloudflare/clef-flash"
+
+
+def test_homonyms_are_not_the_commune(config):
+    from app.pipeline.matcher import communes_for
+    from app.pipeline.models import IngestItem
+
+    def ids(title):
+        item = IngestItem(
+            item_id="x", run_id="r", ingested_at=NOW, content_hash="h", item=make_item("p", title)
+        )
+        return {c.id for c in communes_for(item, config.communes)}
+
+    assert ids("Fatal atropello en San Pedro de la Paz") == set()
+    assert ids("Balacera en San Pedro deja dos heridos") == {"san-pedro"}
+    assert ids("Balacera en discoteca de Santiago de Chile") == set()
+    # El nombre sigue contando si además aparece solo
+    assert ids("Desde San Pedro de la Paz a San Pedro: robo de auto") == {"san-pedro"}

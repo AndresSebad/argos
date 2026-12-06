@@ -11,7 +11,7 @@ SOURCES = ["cmf", "csirt", "fiscalia", "prensa", "transporte_informa"]
 
 
 def test_seed_is_valid(config):
-    config.check_sources({*SOURCES, "x", "tiktok", "instagram", "facebook"})
+    config.check_sources({*SOURCES, "google_news", "x", "tiktok", "instagram", "facebook"})
     assert {c.id for c in config.communes} >= {"las-condes", "cerrillos"}
 
 
@@ -41,12 +41,16 @@ def test_searches_respect_frequency(config):
         searches={
             "rm-propiedad-vial": SearchState(last_run_at=NOW),
             "rm-redes-violentos": SearchState(last_run_at=NOW),
+            "rm-prensa": SearchState(last_run_at=NOW),
         }
     )
     plan = build_plan(config, state, SOURCES, NOW + timedelta(minutes=15))
-    assert plan.due_search_ids == ["rm-violentos"]
+    # d23-prensa (cada 15 min) nunca corrió y rm-violentos ya tocaba
+    assert plan.due_search_ids == ["d23-prensa", "rm-violentos"]
     forced = build_plan(config, state, SOURCES, NOW + timedelta(minutes=15), force=True)
     assert set(forced.due_search_ids) == {
+        "d23-prensa",
+        "rm-prensa",
         "rm-violentos",
         "rm-propiedad-vial",
         "rm-redes-violentos",
@@ -61,13 +65,13 @@ def test_query_sources_are_batched_and_rotated(config):
         search.sources = ["fiscalia"]
     plan = build_plan(config, PlanState(), ["fiscalia"], NOW)
     queries = [t for t in plan.tasks if t.kind == "query"]
-    # 52 comunas x 8 delitos = 416 combinaciones; presupuesto 2 x 3 = 6
+    # 52 comunas x 8 delitos = 416 combinaciones en lotes de 3 sin mezclar comunas (3+3+2)
     assert len(queries) == 2
     assert sum(len(t.combos) for t in queries) == 6
     assert plan.skipped_combos["fiscalia"] == 410
-    # Primero las comunas de prioridad 1
+    # Primero las comunas de prioridad 1 (D23)
     first = {c.commune_id for t in queries for c in t.combos}
-    assert first <= {"santiago", "las-condes", "cerrillos"}
+    assert first <= {"las-condes", "vitacura", "lo-barnechea", "providencia"}
 
     following = build_plan(config, PlanState(rotation=plan.rotation), ["fiscalia"], NOW)
     seen = {(c.commune_id, c.crime_type_id) for t in queries for c in t.combos}
@@ -102,3 +106,28 @@ def test_disabled_social_search_costs_nothing(config):
     config.searches[-1].enabled = False
     plan = build_plan(config, PlanState(), [*SOURCES, "x"], NOW)
     assert not [t for t in plan.tasks if t.source == "x"]
+
+
+def test_query_batches_never_mix_communes(config):
+    plan = build_plan(config, PlanState(), ["google_news"], NOW, force=True)
+    queries = [t for t in plan.tasks if t.source == "google_news"]
+    # 52 comunas x 8 delitos en lotes de 4: dos consultas por comuna, todas en una corrida
+    assert len(queries) == 104
+    assert "google_news" not in plan.skipped_combos
+    assert all(len({c.commune_id for c in t.combos}) == 1 for t in queries)
+    assert {c.commune_id for t in queries[:8] for c in t.combos} == {
+        "las-condes",
+        "vitacura",
+        "lo-barnechea",
+        "providencia",
+    }
+
+
+def test_single_commune_batch_queries_keywords_and_commune(config):
+    plan = build_plan(config, PlanState(), ["google_news"], NOW, force=True)
+    task = next(t for t in plan.tasks if t.source == "google_news")
+    data = query_input(config, task)
+    assert data.commune in {"Las Condes", "Vitacura", "Lo Barnechea", "Providencia"}
+    assert data.query.startswith("(") and "homicidio OR" in data.query
+    # Usa los términos cortos de búsqueda, no todas las palabras clave
+    assert "femicidio" in data.query and "asesinada" not in data.query

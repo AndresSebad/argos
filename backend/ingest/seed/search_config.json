@@ -11,7 +11,21 @@
       "lat": -33.4489,
       "lon": -70.6693,
       "radius_km": 3,
-      "priority": 1
+      "priority": 2,
+      "exclude": [
+        "Santiago de Chile",
+        "Región Metropolitana de Santiago",
+        "Gran Santiago",
+        "Santiago del Estero",
+        "Santiago de Compostela",
+        "Santiago de Cali",
+        "Santiago de Cuba",
+        "Santiago de los Caballeros",
+        "Santiago de Querétaro",
+        "Santiago Bernabéu",
+        "hacia Santiago",
+        "a Santiago"
+      ]
     },
     {
       "id": "providencia",
@@ -20,7 +34,11 @@
       "lat": -33.4314,
       "lon": -70.6093,
       "radius_km": 3,
-      "priority": 2
+      "priority": 1,
+      "exclude": [
+        "La Providencia",
+        "Divina Providencia"
+      ]
     },
     {
       "id": "las-condes",
@@ -38,7 +56,7 @@
       "lat": -33.495,
       "lon": -70.716,
       "radius_km": 4,
-      "priority": 1
+      "priority": 2
     },
     {
       "id": "estacion-central",
@@ -69,7 +87,10 @@
       "lat": -33.5227,
       "lon": -70.598,
       "radius_km": 5,
-      "priority": 2
+      "priority": 2,
+      "exclude": [
+        "La Florida de"
+      ]
     },
     {
       "id": "puente-alto",
@@ -136,7 +157,10 @@
       "name": "El Bosque",
       "aliases": [],
       "radius_km": 3,
-      "priority": 3
+      "priority": 3,
+      "exclude": [
+        "El Bosque de"
+      ]
     },
     {
       "id": "el-monte",
@@ -157,7 +181,13 @@
       "name": "Independencia",
       "aliases": [],
       "radius_km": 3,
-      "priority": 3
+      "priority": 3,
+      "exclude": [
+        "Día de la Independencia",
+        "Fiestas de la Independencia",
+        "independencia de",
+        "su independencia"
+      ]
     },
     {
       "id": "isla-de-maipo",
@@ -192,7 +222,12 @@
       "name": "La Reina",
       "aliases": [],
       "radius_km": 3,
-      "priority": 3
+      "priority": 3,
+      "exclude": [
+        "la reina de",
+        "reina Isabel",
+        "reina Letizia"
+      ]
     },
     {
       "id": "lampa",
@@ -206,7 +241,7 @@
       "name": "Lo Barnechea",
       "aliases": [],
       "radius_km": 3,
-      "priority": 3
+      "priority": 1
     },
     {
       "id": "lo-espejo",
@@ -346,14 +381,26 @@
       "name": "San Miguel",
       "aliases": [],
       "radius_km": 3,
-      "priority": 3
+      "priority": 3,
+      "exclude": [
+        "San Miguel de Allende",
+        "San Miguel de Tucumán"
+      ]
     },
     {
       "id": "san-pedro",
       "name": "San Pedro",
       "aliases": [],
       "radius_km": 3,
-      "priority": 3
+      "priority": 3,
+      "exclude": [
+        "San Pedro de la Paz",
+        "San Pedro de Atacama",
+        "San Pedro Sula",
+        "San Pedro Garza García",
+        "San Pedro Cholula",
+        "San Pedro de Macorís"
+      ]
     },
     {
       "id": "san-ramon",
@@ -383,7 +430,7 @@
       "name": "Vitacura",
       "aliases": [],
       "radius_km": 3,
-      "priority": 3
+      "priority": 1
     },
     {
       "id": "nunoa",
@@ -404,10 +451,20 @@
         "femicidio",
         "homicidios",
         "asesinada",
-        "asesinados"
+        "asesinados",
+        "femicidios",
+        "homicida",
+        "sin vida",
+        "cadaver",
+        "cuerpo sin vida"
       ],
       "category": "violento",
-      "base_severity": 5
+      "base_severity": 5,
+      "search_terms": [
+        "homicidio",
+        "asesinado",
+        "femicidio"
+      ]
     },
     {
       "id": "disparos",
@@ -421,10 +478,23 @@
         "baleada",
         "baleados",
         "disparo",
-        "tiroteo"
+        "tiroteo",
+        "herido a bala",
+        "herida a bala",
+        "heridos a bala",
+        "balazo",
+        "balazos",
+        "baleo",
+        "tiros",
+        "disparos al aire"
       ],
       "category": "violento",
-      "base_severity": 5
+      "base_severity": 5,
+      "search_terms": [
+        "balacera",
+        "baleado",
+        "disparos"
+      ]
     },
     {
       "id": "robo-vehiculo",
@@ -437,10 +507,22 @@
         "portonazos",
         "encerronas",
         "robo de vehiculos",
-        "auto robado"
+        "auto robado",
+        "robo de camioneta",
+        "camioneta robada",
+        "vehiculo robado",
+        "robo de moto",
+        "auto con encargo",
+        "vehiculo con encargo",
+        "robo de vehiculo motorizado"
       ],
       "category": "violento",
-      "base_severity": 4
+      "base_severity": 4,
+      "search_terms": [
+        "portonazo",
+        "encerrona",
+        "robado"
+      ]
     },
     {
       "id": "robo-violento",
@@ -455,10 +537,30 @@
         "asaltos",
         "asaltado",
         "asaltada",
-        "turbazos"
+        "turbazos",
+        "robo violento",
+        "asaltan",
+        "asaltaron",
+        "encañonado",
+        "encañonada",
+        "encañonaron",
+        "apuñalado",
+        "apuñalada",
+        "apuñalo",
+        "arma blanca",
+        "lanzazo",
+        "secuestro",
+        "secuestrado",
+        "secuestrada",
+        "robo con violencia o intimidacion"
       ],
       "category": "violento",
-      "base_severity": 4
+      "base_severity": 4,
+      "search_terms": [
+        "asalto",
+        "turbazo",
+        "apuñalado"
+      ]
     },
     {
       "id": "robo-domicilio",
@@ -469,10 +571,23 @@
         "escalamiento",
         "robo en lugar habitado",
         "robo en vivienda",
-        "robos en domicilios"
+        "robos en domicilios",
+        "robo a domicilio",
+        "robo a vivienda",
+        "robo a casa",
+        "robo en departamento",
+        "entraron a robar",
+        "robo con escalamiento",
+        "robo de vivienda",
+        "turbazo a vivienda"
       ],
       "category": "propiedad",
-      "base_severity": 3
+      "base_severity": 3,
+      "search_terms": [
+        "robo",
+        "escalamiento",
+        "delincuentes"
+      ]
     },
     {
       "id": "robo-comercio",
@@ -483,10 +598,28 @@
         "robo en supermercado",
         "robo a locales",
         "saqueos",
-        "robo en farmacia"
+        "robo en farmacia",
+        "minimarket",
+        "robo a minimarket",
+        "alunizaje",
+        "alunizajes",
+        "robo a tienda",
+        "robo en tienda",
+        "robo a servicentro",
+        "robo a joyeria",
+        "robo a farmacia",
+        "robo a banco",
+        "robo de cajero",
+        "mecheras",
+        "mecheros"
       ],
       "category": "propiedad",
-      "base_severity": 3
+      "base_severity": 3,
+      "search_terms": [
+        "minimarket",
+        "alunizaje",
+        "saqueo"
+      ]
     },
     {
       "id": "accidente-vial",
@@ -499,10 +632,21 @@
         "accidente de transito",
         "choques",
         "atropellado",
-        "atropellada"
+        "atropellada",
+        "accidente vehicular",
+        "atropellan",
+        "atropellos",
+        "colisiono",
+        "colisionan",
+        "choque multiple"
       ],
       "category": "vial",
-      "base_severity": 3
+      "base_severity": 3,
+      "search_terms": [
+        "choque",
+        "atropello",
+        "colisión"
+      ]
     },
     {
       "id": "desorden",
@@ -514,13 +658,54 @@
         "riña",
         "rina",
         "barricadas",
-        "desorden"
+        "desorden",
+        "disturbios",
+        "enfrentamiento",
+        "enfrentamientos",
+        "incendio intencional",
+        "quema de"
       ],
       "category": "orden_publico",
-      "base_severity": 2
+      "base_severity": 2,
+      "search_terms": [
+        "barricadas",
+        "riña",
+        "disturbios"
+      ]
     }
   ],
   "searches": [
+    {
+      "id": "d23-prensa",
+      "communes": [
+        "las-condes",
+        "lo-barnechea",
+        "providencia",
+        "vitacura"
+      ],
+      "crime_types": [
+        "*"
+      ],
+      "sources": [
+        "google_news"
+      ],
+      "every_minutes": 15,
+      "enabled": true
+    },
+    {
+      "id": "rm-prensa",
+      "communes": [
+        "*"
+      ],
+      "crime_types": [
+        "*"
+      ],
+      "sources": [
+        "google_news"
+      ],
+      "every_minutes": 60,
+      "enabled": true
+    },
     {
       "id": "rm-violentos",
       "communes": [
@@ -622,6 +807,13 @@
       "mode": "feed",
       "lookback_hours": 168,
       "limit": 300
+    },
+    "google_news": {
+      "mode": "query",
+      "max_queries_per_run": 120,
+      "combos_per_query": 4,
+      "lookback_hours": 720,
+      "limit": 100
     }
   }
 }
