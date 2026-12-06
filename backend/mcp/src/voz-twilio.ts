@@ -50,6 +50,7 @@ export const FUENTE_TWILIO = "Llamada a la central (Twilio)" as const;
 const IDIOMA_STT = "es-CL";
 const IDIOMA_VOZ = "es-MX";
 const MAX_INTENTOS = 2;
+const SALUDO_BUZON = /\b(FORWARDED TO VOICE ?MAIL|RECORD YOUR MESSAGE|AT THE TONE|BUZON DE VOZ|DEJE SU MENSAJE|DESPUES DEL TONO|NO ESTA DISPONIBLE)\b/;
 const PISTAS = [
   "portonazo", "encerrona", "turbazo", "motochorro", "lanzazo", "asalto", "robo", "balacera",
   "Kennedy", "Manquehue", "Apoquindo", "Tobalaba", "Vitacura", "Las Condes", "Providencia",
@@ -297,10 +298,15 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
   const paso = url.pathname === "/voz/entrante" ? "entrante" : url.pathname.slice("/voz/twilio/".length);
   const id = `LLA-${callSid}`;
 
-  if (paso === "entrante") return preguntar("que");
+  if (paso === "entrante") {
+    const contestadoPor = params.AnsweredBy;
+    if (contestadoPor?.startsWith("machine_") || contestadoPor === "fax") return twiml("<Hangup/>");
+    return preguntar("que");
+  }
 
   if (paso === "que") {
     if (!dicho) return preguntar("que", {}, intento + 1);
+    if (SALUDO_BUZON.test(normalizar(dicho))) return twiml("<Hangup/>");
     return preguntar("donde", { que: dicho.slice(0, 400) });
   }
 
@@ -438,6 +444,7 @@ export async function llamarDenunciante(
       From: desde,
       Url: `${urlPublica.replace(/\/$/, "")}/voz/entrante`,
       Method: "POST",
+      MachineDetection: "Enable",
     }).toString(),
   });
   const cuerpo = (await r.json().catch(() => ({}))) as { sid?: string; status?: string; message?: string; code?: number };

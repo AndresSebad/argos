@@ -223,6 +223,7 @@ describe("llamada saliente (llamar_denunciante)", () => {
     assert.equal(cuerpo.get("To"), "+56911112222");
     assert.equal(cuerpo.get("From"), "+15550001111");
     assert.equal(cuerpo.get("Url"), "https://hack-mcp.test/voz/entrante");
+    assert.equal(cuerpo.get("MachineDetection"), "Enable");
     assert.equal(new Headers(llamada.init!.headers).get("authorization"), `Basic ${btoa(`AC123:${TOKEN}`)}`);
   });
 
@@ -241,12 +242,43 @@ describe("llamada saliente (llamar_denunciante)", () => {
   });
 
   test("al contestar, la lista blanca se revisa con el número llamado (To)", async () => {
-    const saliente = { Direction: "outbound-api", From: "+15550001111", To: NUESTRO };
-    const xml = await (await manejarTwilio(await twilio("/voz/entrante", saliente), env, deps())).text();
-    assert.match(xml, /<Gather/);
+    for (const AnsweredBy of ["human", "unknown"]) {
+      const saliente = { Direction: "outbound-api", From: "+15550001111", To: NUESTRO, AnsweredBy };
+      const xml = await (await manejarTwilio(await twilio("/voz/entrante", saliente), env, deps())).text();
+      assert.match(xml, /<Gather/);
+    }
     const ajeno = { Direction: "outbound-api", From: NUESTRO, To: "+56900000000" };
     const xml2 = await (await manejarTwilio(await twilio("/voz/entrante", ajeno), env, deps())).text();
     assert.match(xml2, /no está autorizado/);
+  });
+
+  test("corta sin preguntar si Twilio detecta una contestadora o fax", async () => {
+    for (const AnsweredBy of ["machine_start", "machine_end_beep", "fax"]) {
+      const d = deps();
+      const saliente = { Direction: "outbound-api", From: "+15550001111", To: NUESTRO, AnsweredBy };
+      const xml = await (await manejarTwilio(await twilio("/voz/entrante", saliente), env, d)).text();
+      assert.match(xml, /<Response><Hangup\/><\/Response>/);
+      assert.equal(d.almacen.datos.size, 0);
+    }
+  });
+
+  test("corta si la respuesta a qué pasó es un saludo de buzón", async () => {
+    for (const SpeechResult of [
+      "Your call has been forwarded to voice mail. At the tone, please record your message.",
+      "Forwarded to voicemail.",
+      "Please record your message.",
+      "At the tone.",
+      "Buzón de voz.",
+      "Deje su mensaje.",
+      "Después del tono.",
+      "No está disponible.",
+    ]) {
+      const d = deps();
+      const saliente = { Direction: "outbound-api", From: "+15550001111", To: NUESTRO, SpeechResult };
+      const xml = await (await manejarTwilio(await twilio("/voz/twilio/que", saliente), env, d)).text();
+      assert.match(xml, /<Response><Hangup\/><\/Response>/, SpeechResult);
+      assert.equal(d.almacen.datos.size, 0);
+    }
   });
 });
 
