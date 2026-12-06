@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="744" viewBox="0 0 1200 744"
+     font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="sistema-title sistema-desc">
+  <title id="sistema-title">Argos · Arquitectura del sistema</title>
+  <desc id="sistema-desc">El conector MCP y la sala web acceden a los agentes de Argos, que comparten datos públicos y un motor táctico.</desc>
+  <defs>
+    <style>
+      text { fill: #f6f7f9; font-weight: 400; }
+      .title { font-size: 44px; font-weight: 500; }
+      .heading { font-size: 26px; font-weight: 500; }
+      .name { font-size: 22px; font-weight: 500; }
+      .body { font-size: 18px; fill: #abb3bf; }
+      .label { font-size: 16px; letter-spacing: 1.2px; fill: #abb3bf; }
+      .edge text { font-size: 16px; fill: #4c90f0; text-anchor: middle; }
+      .box { fill: #000; stroke: #fff; stroke-opacity: .6; stroke-width: 1; }
+      .rule { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: .5; }
+      .flow { fill: none; stroke: #4c90f0; stroke-width: 1; marker-end: url(#sistema-arrow); }
+    </style>
+    <marker id="sistema-arrow" viewBox="0 0 7 8" refX="6" refY="4" markerWidth="7" markerHeight="8" orient="auto">
+      <path d="M0 0 L7 4 0 8" fill="#4c90f0"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="744" fill="#000"/>
+  <rect x="16" y="16" width="1168" height="712" class="box"/>
+  <text x="52" y="75" class="title">Arquitectura del sistema</text>
+  <text x="1148" y="72" text-anchor="end" class="label">ARGOS / CLOUDFLARE</text>
+  <path d="M52 104H1148" class="rule"/>
+
+  <text x="52" y="137" class="label">ACCESO</text>
+  <text x="388" y="137" class="label">SERVIDOR</text>
+  <text x="724" y="137" class="label">COORDINACIÓN</text>
+
+  <g class="flow">
+    <path d="M308 208H386"/>
+    <path d="M308 323H346V245H386"/>
+    <path d="M624 245H722"/>
+    <path d="M506 302V405"/>
+    <path d="M724 374H678V455H626"/>
+    <path d="M308 446H386"/>
+    <path d="M308 510H386"/>
+    <path d="M308 574H386"/>
+    <path d="M624 668H722"/>
+  </g>
+
+  <rect x="52" y="156" width="256" height="104" class="box"/>
+  <text x="70" y="198" class="heading">Claude / ChatGPT</text>
+  <text x="70" y="229" class="body">Conector MCP</text>
+
+  <rect x="52" y="279" width="256" height="104" class="box"/>
+  <text x="70" y="310" class="heading">hack-web</text>
+  <text x="70" y="333" class="body">Next.js · Cloudflare Access</text>
+  <text x="70" y="359" class="body">/agents/ hacia hack-agents</text>
+
+  <rect x="388" y="156" width="236" height="146" class="box"/>
+  <text x="406" y="198" class="heading">hack-mcp</text>
+  <text x="406" y="228" class="body">Worker · tools MCP</text>
+  <text x="406" y="252" class="body">Paneles MCP Apps</text>
+  <text x="406" y="276" class="body">Voz y WhatsApp</text>
+
+  <rect x="724" y="156" width="424" height="282" class="box"/>
+  <text x="744" y="195" class="heading">hack-agents</text>
+  <text x="1128" y="195" text-anchor="end" class="body">Worker</text>
+  <path d="M744 210H1128 M744 358H1128 M934 249V337" class="rule"/>
+  <text x="744" y="238" class="label">DURABLE OBJECTS</text>
+  <text x="744" y="270" class="body">Orquestador</text>
+  <text x="744" y="291" class="body">Incidente</text>
+  <text x="744" y="312" class="body">Central por fuerza</text>
+  <text x="744" y="333" class="body">Vigía por comuna</text>
+  <text x="952" y="270" class="body">Mundo vivo</text>
+  <text x="952" y="291" class="body">Especialistas</text>
+  <text x="952" y="312" class="body">Replay</text>
+  <text x="744" y="389" class="name">Workflows</text>
+  <text x="744" y="416" class="body">Playbooks e ingesta</text>
+  <text x="952" y="389" class="name">Queue</text>
+  <text x="952" y="416" class="body">Cola de señales</text>
+
+  <rect x="52" y="406" width="256" height="195" class="box"/>
+  <text x="70" y="441" class="name">Ley STOP</text>
+  <text x="70" y="464" class="body">Recolector de Carabineros</text>
+  <text x="70" y="505" class="name">hack-ingest</text>
+  <text x="70" y="528" class="body">Workflow de prensa y redes</text>
+  <text x="70" y="569" class="name">hack-sosafe</text>
+  <text x="70" y="592" class="body">Reportes · cron en preview</text>
+  <path d="M70 475H290 M70 539H290" class="rule"/>
+
+  <rect x="388" y="406" width="236" height="132" class="box"/>
+  <text x="406" y="441" class="name">D1 · leystop</text>
+  <text x="406" y="466" class="body">Estadísticas semanales</text>
+  <text x="406" y="491" class="body">Hechos de prensa y redes</text>
+  <text x="406" y="515" class="body">Casos corroborados</text>
+
+  <rect x="388" y="550" width="236" height="51" class="box"/>
+  <text x="406" y="582" class="name">D1 · sosafe</text>
+  <text x="609" y="581" text-anchor="end" class="body">MCP y web</text>
+
+  <rect x="724" y="480" width="424" height="121" class="box"/>
+  <text x="744" y="514" class="name">Modelos</text>
+  <text x="744" y="544" class="body">Inkling · extracción y análisis en agentes</text>
+  <text x="744" y="567" class="body">Jev · clasificación en Workers AI</text>
+  <text x="744" y="590" class="body">LLM de voz · Mistral por defecto en MCP</text>
+  <path d="M936 438V478" class="flow"/>
+
+  <rect x="52" y="634" width="572" height="69" class="box"/>
+  <text x="70" y="662" class="name">Motor táctico compartido</text>
+  <text x="70" y="687" class="body">backend/shared · rutas, zona e intercepción en MCP y agentes</text>
+
+  <rect x="724" y="634" width="424" height="69" class="box"/>
+  <text x="744" y="662" class="name">Mapbox Directions</text>
+  <text x="744" y="687" class="body">Rutas por calles · fixtures para replay</text>
+
+  <g class="edge">
+    <text x="348" y="200">/mcp</text>
+    <text x="346" y="343">/mcp</text>
+    <text x="674" y="220">service<tspan x="674" dy="17">binding</tspan></text>
+    <rect x="471" y="330" width="70" height="22" fill="#000"/>
+    <text x="506" y="346">consulta</text>
+    <text x="676" y="476">lee / guarda</text>
+    <text x="348" y="438">sync</text>
+    <text x="348" y="502">hechos</text>
+    <text x="348" y="566">reportes</text>
+    <text x="975" y="465">modelos</text>
+    <text x="674" y="658">rutas</text>
+  </g>
+</svg>

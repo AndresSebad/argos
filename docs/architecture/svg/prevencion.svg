@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="717" viewBox="0 0 1200 717"
+     font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="prevencion-title prevencion-desc">
+  <title id="prevencion-title">Argos · Prevención por turno</title>
+  <desc id="prevencion-desc">Los datos de Carabineros y los casos cerrados corroborados alimentan el plan; prensa, redes y SoSafe aportan contexto al mapa.</desc>
+  <defs>
+    <style>
+      text { fill: #f6f7f9; font-weight: 400; }
+      .title { font-size: 44px; font-weight: 500; }
+      .name { font-size: 24px; font-weight: 500; }
+      .body { font-size: 18px; fill: #abb3bf; }
+      .label { font-size: 16px; letter-spacing: 1.2px; fill: #abb3bf; }
+      .edge { font-size: 16px; text-anchor: middle; }
+      .box { fill: #000; stroke: #fff; stroke-opacity: .6; stroke-width: 1; }
+      .rule { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: .5; }
+      .flow { fill: none; stroke-width: 1; }
+      .blue { fill: #4c90f0; }
+      .green { fill: #32a467; }
+    </style>
+    <marker id="prevencion-blue" viewBox="0 0 7 8" refX="6" refY="4" markerWidth="7" markerHeight="8" orient="auto">
+      <path d="M0 0 L7 4 0 8" fill="#4c90f0"/>
+    </marker>
+    <marker id="prevencion-green" viewBox="0 0 7 8" refX="6" refY="4" markerWidth="7" markerHeight="8" orient="auto">
+      <path d="M0 0 L7 4 0 8" fill="#32a467"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="717" fill="#000"/>
+  <rect x="16" y="16" width="1168" height="685" class="box"/>
+  <text x="52" y="75" class="title">Prevención por turno</text>
+  <text x="1148" y="72" text-anchor="end" class="label">ARGOS / ANTES</text>
+  <path d="M52 104H1148" class="rule"/>
+
+  <path d="M216 242V308" class="flow" stroke="#32a467" marker-end="url(#prevencion-green)"/>
+  <g class="flow" stroke="#4c90f0" marker-end="url(#prevencion-blue)">
+    <path d="M600 242V272H908V308"/>
+    <path d="M1059 242V308"/>
+    <path d="M380 370H434"/>
+    <path d="M600 430V484"/>
+    <path d="M764 542H818"/>
+  </g>
+  <path d="M984 602V653H64V432" class="flow" stroke="#32a467" marker-end="url(#prevencion-green)"/>
+
+  <text x="52" y="137" class="label">FUENTES CON PERÍODO Y ORIGEN</text>
+
+  <rect x="52" y="154" width="328" height="88" class="box"/>
+  <rect x="52" y="154" width="3" height="88" fill="#32a467"/>
+  <text x="70" y="190" class="name">Carabineros · Ley STOP</text>
+  <text x="70" y="218" class="body">Casos por delito, comuna y semana</text>
+
+  <rect x="436" y="154" width="328" height="88" class="box"/>
+  <text x="454" y="190" class="name">Prensa y redes</text>
+  <text x="454" y="218" class="body">Hechos clasificados en D1</text>
+
+  <rect x="820" y="154" width="328" height="88" class="box"/>
+  <text x="838" y="190" class="name">SoSafe</text>
+  <text x="838" y="218" class="body">Reportes vecinales recientes</text>
+
+  <rect x="52" y="310" width="328" height="120" class="box"/>
+  <text x="70" y="347" class="name">Daño esperado</text>
+  <text x="70" y="377" class="body">Pondera los casos por gravedad.</text>
+  <text x="70" y="405" class="body">Usa comunas o sectores.</text>
+
+  <rect x="436" y="310" width="328" height="120" class="box"/>
+  <text x="454" y="347" class="name">Plan de despliegue</text>
+  <text x="454" y="377" class="body">Propone personas por zona.</text>
+  <text x="454" y="405" class="body">Compara con el reparto por cantidad.</text>
+
+  <rect x="820" y="310" width="328" height="120" class="box"/>
+  <text x="838" y="347" class="name">Contexto del mapa</text>
+  <text x="838" y="377" class="body">Muestra hechos y reportes recientes</text>
+  <text x="838" y="405" class="body">con su fuente y ubicación.</text>
+
+  <rect x="436" y="486" width="328" height="116" class="box"/>
+  <text x="454" y="523" class="name">Rondas de la flota</text>
+  <text x="454" y="553" class="body">El mundo vivo usa un plan guardado</text>
+  <text x="454" y="579" class="body">para ubicar las rondas por sector.</text>
+
+  <rect x="820" y="486" width="328" height="116" class="box"/>
+  <text x="838" y="523" class="name">Cierre del incidente</text>
+  <text x="838" y="553" class="body">El operador cierra el caso.</text>
+  <text x="838" y="579" class="body">Si lo corrobora, se guarda en D1.</text>
+
+  <g class="edge">
+    <text x="244" y="280" class="green">casos</text>
+    <text x="744" y="263" class="blue">hechos</text>
+    <text x="1099" y="280" class="blue">reportes</text>
+    <text x="408" y="361" class="blue">daño</text>
+    <text x="669" y="465" class="blue">plan guardado</text>
+    <text x="792" y="532" class="blue">caso</text>
+    <text x="600" y="642" class="green">Los hechos corroborados aportan un término aparte al próximo plan.</text>
+  </g>
+
+  <text x="85" y="477" class="body">Ley STOP informa por comuna.</text>
+  <text x="85" y="505" class="body">El director puede aportar casos</text>
+  <text x="85" y="531" class="body">por sector. El plan también estima</text>
+  <text x="85" y="557" class="body">casos por unidad vecinal.</text>
+</svg>
