@@ -1,40 +1,42 @@
 // ReplayRunner: inyecta un escenario guardado. Nombre = NOMBRE_REPLAY ("demo").
 // Dueño: replay. Lógica pura en src/replay/** (validación, carga, línea de tiempo y hora).
 //
+// D22 (cerrada): sin reloj, sin velocidad y sin schedule. El caso avanza evento a evento:
+// avanzar(hasta?) inyecta todos los pasos pendientes hasta esa hora del escenario ("HH:MM:SS"),
+// o el siguiente evento si no viene hora. Desde el chat, el modelo llama a la tool con la hora
+// del evento; en el panel, un botón. estado() dice el último evento inyectado y el siguiente.
+//
 // Lee el escenario (data/escenarios o R2 en CONFIG.replay.prefijo_escenarios) y lo inyecta por
-// las MISMAS entradas que en vivo, con un factor de velocidad (POR DEFINIR D22):
+// las MISMAS entradas que en vivo:
 // - "senal"    → Queue SENALES ({ origen: "replay" })
 // - "llamada"  → CentralAgent.iniciarLlamada / agregarTranscripcion / terminarLlamada
 // - "gps"      → CentralAgent.actualizarUnidad
 // - "decision" → CentralAgent.decidirPropuesta (la propuesta SIMULADA pendiente con ese rol)
 // Con MODO "vivo" no corre, salvo CONFIG.replay.permitir_en_vivo: no debe tocar lo real.
-// iniciar, pausar y reanudar van en fila (una cadena de promesas): dos clics no cruzan corridas.
-// Así la demo recorre el pipeline real. Con MODO "replay", Jev, el LLM, hack-api y ElevenLabs
-// responden desde la caché por hash (src/clientes/cache.ts): sin red y siempre igual.
-// Usa this.schedule() para cada paso: sobrevive a que el DO se duerma.
+// iniciar y avanzar van en fila (una cadena de promesas): dos clics no cruzan corridas.
+// Con MODO "replay", Jev, el LLM, hack-api y ElevenLabs responden desde la caché por hash
+// (src/clientes/cache.ts): sin red y siempre igual.
 
 import { Agent, callable } from "agents";
 import { CONFIG } from "../config";
-import type { DatosDecision, Escenario, EstadoReplay } from "../contrato";
+import type { AvanceReplay, DatosDecision, Escenario, EstadoReplay, EventoReplay } from "../contrato";
 import type { Env } from "../env";
 import { cargarEscenario } from "../replay/cargar";
 import {
   conCorrida,
   ESPERA_REINTENTO_MS,
+  eventoReplay,
   expandir,
+  finDelAvance,
   horaSimulada,
   INTERNO_INICIAL,
-  pasoVigente,
   replayBloqueado,
-  retrasoMs,
+  segundoDeHora,
   senalDeCorrida,
   trasDecisionFallida,
-  trasInyectar,
   unidadEnHora,
-  velocidadValida,
   type AccionReplay,
   type Interno,
-  type PayloadPaso,
 } from "../replay/linea";
 import { COMUNAS_ETAPA } from "../config";
 import { CENTRAL_CARABINEROS, CENTRAL_GENERAL, CENTRAL_PDI, idCentralMunicipal } from "../ids";
@@ -52,27 +54,46 @@ interface Guion {
 /** Resultado de inyectar una acción. */
 type Resultado = "hecho" | "reintentar";
 
+const dormir = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
 export class ReplayRunner extends Agent<Env, EstadoReplay> {
   initialState: EstadoReplay = {
     escenario: null,
     estado: "detenido",
-    velocidad: 1,
     paso: 0,
     total_pasos: 0,
     t: null,
+    ultimo: null,
+    siguiente: null,
     iniciado_en: null,
   };
 
   /**
-   * Carga el escenario y empieza a inyectarlo. `velocidad` por defecto CONFIG.replay.velocidad
-   * (POR DEFINIR D22). Si ya corre otro, lo detiene y empieza de nuevo.
+   * Carga el escenario y deja el caso listo en su hora de inicio, con las unidades en su lugar.
+   * No inyecta ningún evento: eso lo hace avanzar(). Si ya había otro, empieza de nuevo.
    */
   @callable({ description: "Iniciar un escenario de replay" })
-  async iniciar(escenario: string, velocidad?: number): Promise<EstadoReplay> {
-    return this.enFila(() => this.iniciarEnFila(escenario, velocidad));
+  async iniciar(escenario: string): Promise<EstadoReplay> {
+    return this.enFila(() => this.iniciarEnFila(escenario));
   }
 
-  /** Cola en memoria: iniciar, pausar y reanudar se hacen de a uno. */
+  /**
+   * Avanza el caso: inyecta los eventos pendientes hasta `hasta` ("HH:MM:SS" del escenario) o,
+   * sin hora, el siguiente evento. No retrocede. No despacha nada: las decisiones del guion
+   * solo confirman propuestas simuladas.
+   */
+  @callable({ description: "Avanzar el replay al siguiente evento o hasta una hora" })
+  async avanzar(hasta?: string): Promise<AvanceReplay> {
+    return this.enFila(() => this.avanzarEnFila(hasta));
+  }
+
+  /** Estado del replay: escenario, paso, hora simulada, último evento y el siguiente. */
+  @callable({ description: "Estado del replay" })
+  async estado(): Promise<EstadoReplay> {
+    return this.state;
+  }
+
+  /** Cola en memoria: iniciar y avanzar se hacen de a uno. */
   private cadena: Promise<unknown> = Promise.resolve();
 
   private enFila<T>(tarea: () => Promise<T>): Promise<T> {
@@ -81,18 +102,17 @@ export class ReplayRunner extends Agent<Env, EstadoReplay> {
     return turno;
   }
 
-  private async iniciarEnFila(escenario: string, velocidad?: number): Promise<EstadoReplay> {
+  private async iniciarEnFila(escenario: string): Promise<EstadoReplay> {
     const bloqueo = replayBloqueado(this.env.MODO, CONFIG.replay.permitir_en_vivo);
     if (bloqueo) throw new Error(bloqueo);
     const datos: Escenario = await cargarEscenario(this.env, escenario);
     const anterior = await this.leerInterno();
-    await this.cancelarPendiente(anterior);
+    await this.cancelarSchedulesViejos();
 
-    // La corrida nueva se guarda antes de cualquier espera larga: los pasos de la corrida
-    // anterior que aún estén corriendo quedan viejos (pasoVigente) desde ya.
-    const interno: Interno = { corrida: anterior.corrida + 1, segundo: 0, schedule: null, intentos: 0 };
+    // La corrida nueva cambia los IDs de señales y llamadas: no chocan con la anterior.
+    const interno: Interno = { corrida: anterior.corrida + 1 };
     await this.guardarInterno(interno);
-    this.setState({ ...this.state, estado: "detenido", paso: 0 });
+    this.setState({ ...this.initialState });
 
     // Una corrida nueva usa las mismas horas simuladas: lo simulado de antes se borra.
     await this.reiniciarSimulados(datos);
@@ -111,15 +131,76 @@ export class ReplayRunner extends Agent<Env, EstadoReplay> {
 
     this.setState({
       escenario: datos.id,
-      estado: "corriendo",
-      velocidad: velocidadValida(velocidad, CONFIG.replay.velocidad),
+      estado: guion.acciones.length > 0 ? "en_curso" : "terminado",
       paso: 0,
       total_pasos: guion.acciones.length,
       t: datos.inicio,
+      ultimo: null,
+      siguiente: eventoReplay(guion.acciones, 0, guion.inicio),
       iniciado_en: new Date().toISOString(),
     });
-    await this.programar(guion, interno);
     return this.state;
+  }
+
+  private async avanzarEnFila(hasta?: string): Promise<AvanceReplay> {
+    const guion = await this.leerGuion();
+    if (this.state.estado === "detenido" || !guion) {
+      throw new Error("No hay replay iniciado: primero inicia un escenario");
+    }
+    const notas: string[] = [];
+    const inyectados: EventoReplay[] = [];
+    if (this.state.estado === "terminado") {
+      notas.push("El escenario ya terminó: no quedan eventos");
+      return { ...this.state, inyectados, notas };
+    }
+
+    let objetivo: number | null = null;
+    const texto = hasta?.trim();
+    if (texto) {
+      objetivo = segundoDeHora(guion.inicio, texto);
+      if (objetivo === null) throw new Error(`Hora no válida: "${texto}". Usa HH:MM:SS, por ejemplo 21:06:30`);
+    }
+
+    const desde = this.state.paso;
+    const fin = finDelAvance(guion.acciones, desde, objetivo);
+    if (fin === desde) {
+      const actual = guion.acciones[desde - 1]?.segundo ?? 0;
+      notas.push(
+        objetivo !== null && objetivo < actual
+          ? "Esa hora ya pasó: el replay no retrocede. Para ver el caso a esa hora, rebobina el incidente."
+          : `No hay eventos hasta ${texto}. El siguiente es a las ${this.state.siguiente?.hora ?? "?"}`,
+      );
+      return { ...this.state, inyectados, notas };
+    }
+
+    const { corrida } = await this.leerInterno();
+    for (let paso = desde; paso < fin; paso++) {
+      const accion = guion.acciones[paso];
+      const t = horaSimulada(guion.inicio, accion.segundo);
+      try {
+        const resultado = await this.inyectarConReintentos(accion, t, corrida);
+        if (resultado === "reintentar") {
+          notas.push(`La decisión de ${accion.tipo === "decision" ? accion.central : "?"} no encontró su propuesta: se salta`);
+        }
+      } catch (e) {
+        // Un paso que falla no detiene la demo: se registra y se sigue.
+        console.error(`ReplayRunner: falló el paso ${paso} (${accion.tipo})`, e);
+        notas.push(`Falló el paso ${paso} (${accion.tipo}); el replay sigue`);
+      }
+      const evento = eventoReplay(guion.acciones, paso, guion.inicio);
+      if (evento) inyectados.push(evento);
+      const siguiente = eventoReplay(guion.acciones, paso + 1, guion.inicio);
+      this.setState({
+        ...this.state,
+        estado: siguiente ? "en_curso" : "terminado",
+        paso: paso + 1,
+        t,
+        ultimo: evento,
+        siguiente,
+      });
+    }
+    if (fin >= guion.acciones.length) notas.push("Fin del escenario");
+    return { ...this.state, inyectados, notas };
   }
 
   /** Borra lo simulado en el orquestador, los vigías y las centrales. Un fallo no detiene. */
@@ -149,96 +230,19 @@ export class ReplayRunner extends Agent<Env, EstadoReplay> {
     }
   }
 
-  /** Pausa el replay. reanudar() sigue desde el mismo paso. */
-  @callable({ description: "Pausar el replay" })
-  async pausar(): Promise<EstadoReplay> {
-    return this.enFila(() => this.pausarEnFila());
-  }
-
-  private async pausarEnFila(): Promise<EstadoReplay> {
-    if (this.state.estado !== "corriendo") return this.state;
-    const interno = await this.leerInterno();
-    await this.cancelarPendiente(interno);
-    await this.guardarInterno({ ...interno, schedule: null });
-    this.setState({ ...this.state, estado: "pausado" });
-    return this.state;
-  }
-
-  /** Sigue un replay pausado. */
-  @callable({ description: "Reanudar el replay" })
-  async reanudar(): Promise<EstadoReplay> {
-    return this.enFila(() => this.reanudarEnFila());
-  }
-
-  private async reanudarEnFila(): Promise<EstadoReplay> {
-    if (this.state.estado !== "pausado") return this.state;
-    const guion = await this.leerGuion();
-    if (!guion) {
-      this.setState({ ...this.state, estado: "detenido" });
-      return this.state;
-    }
-    this.setState({ ...this.state, estado: "corriendo" });
-    await this.programar(guion, await this.leerInterno());
-    return this.state;
-  }
-
-  /** Estado del replay: escenario, paso, hora simulada y velocidad. */
-  @callable({ description: "Estado del replay" })
-  async estado(): Promise<EstadoReplay> {
-    return this.state;
-  }
+  // ─── Inyección por las mismas entradas que en vivo ─────────────────────────
 
   /**
-   * Callback de this.schedule(): inyecta la acción `payload.paso`. No es @callable.
-   * Un schedule viejo (otra corrida, o de antes de pausar) se ignora.
+   * Inyecta una acción. Una decisión puede llegar antes que su propuesta (el playbook la está
+   * armando): se reintenta unas veces con una espera corta. Si no llega, se salta.
    */
-  async ejecutarPaso(payload: PayloadPaso): Promise<void> {
-    const interno = await this.leerInterno();
-    if (!pasoVigente(payload, this.state, interno)) return;
-    const guion = await this.leerGuion();
-    const accion = guion?.acciones[payload.paso];
-    if (!guion || !accion) {
-      this.setState({ ...this.state, estado: "terminado" });
-      return;
+  private async inyectarConReintentos(accion: AccionReplay, t: string, corrida: number): Promise<Resultado> {
+    for (let intentos = 0; ; intentos++) {
+      const r = await this.inyectar(accion, t, corrida);
+      if (r === "hecho" || trasDecisionFallida(intentos) === "saltar") return r;
+      await dormir(ESPERA_REINTENTO_MS);
     }
-
-    const t = horaSimulada(guion.inicio, accion.segundo);
-    let resultado: Resultado = "hecho";
-    try {
-      resultado = await this.inyectar(accion, t, interno.corrida);
-    } catch (e) {
-      // Un paso que falla no detiene la demo: se registra y se sigue.
-      console.error(`ReplayRunner: falló el paso ${payload.paso} (${accion.tipo})`, e);
-    }
-
-    // Mientras se inyectaba pudo pausarse o empezar otra corrida.
-    const despues = await this.leerInterno();
-    const que = trasInyectar(payload, this.state, despues, resultado === "hecho");
-    if (que === "ignorar") return;
-    if (que === "avanzar_sin_programar") {
-      // El paso ya se hizo: reanudar sigue con el próximo y no lo repite.
-      await this.guardarInterno({ ...despues, segundo: accion.segundo, intentos: 0, schedule: null });
-      this.setState({ ...this.state, paso: payload.paso + 1, t });
-      return;
-    }
-
-    if (resultado === "reintentar" && trasDecisionFallida(despues.intentos) === "reintentar") {
-      const siguiente = { ...despues, intentos: despues.intentos + 1 };
-      const s = await this.schedule(new Date(Date.now() + ESPERA_REINTENTO_MS), "ejecutarPaso", payload);
-      await this.guardarInterno({ ...siguiente, schedule: s.id });
-      return;
-    }
-    if (resultado === "reintentar") {
-      console.warn(`ReplayRunner: la decisión del paso ${payload.paso} no encontró su propuesta; se salta`);
-    }
-
-    const avanzado: Interno = { ...despues, segundo: accion.segundo, intentos: 0, schedule: null };
-    await this.guardarInterno(avanzado);
-    this.setState({ ...this.state, paso: payload.paso + 1, t });
-    await this.programar(guion, avanzado);
   }
-
-  // ─── Inyección por las mismas entradas que en vivo ─────────────────────────
 
   private async inyectar(accion: AccionReplay, t: string, corrida: number): Promise<Resultado> {
     switch (accion.tipo) {
@@ -277,34 +281,20 @@ export class ReplayRunner extends Agent<Env, EstadoReplay> {
     }
   }
 
-  // ─── Programación y storage ────────────────────────────────────────────────
+  // ─── Storage ───────────────────────────────────────────────────────────────
 
-  /** Programa la acción `state.paso`. Si no quedan, marca el replay como terminado. */
-  private async programar(guion: Guion, interno: Interno): Promise<void> {
-    const paso = this.state.paso;
-    const accion = guion.acciones[paso];
-    if (!accion) {
-      await this.guardarInterno({ ...interno, schedule: null });
-      this.setState({ ...this.state, estado: "terminado" });
-      return;
-    }
-    const espera = retrasoMs(interno.segundo, accion.segundo, this.state.velocidad);
-    const payload: PayloadPaso = { corrida: interno.corrida, paso };
-    const s = await this.schedule(new Date(Date.now() + espera), "ejecutarPaso", payload);
-    await this.guardarInterno({ ...interno, schedule: s.id });
-  }
-
-  private async cancelarPendiente(interno: Interno): Promise<void> {
-    if (!interno.schedule) return;
+  /** El replay ya no usa schedule (D22). Borra los que dejó una versión anterior. */
+  private async cancelarSchedulesViejos(): Promise<void> {
     try {
-      await this.cancelSchedule(interno.schedule);
-    } catch {
-      // Si ya corrió, no hay nada que cancelar. pasoVigente() descarta lo viejo igual.
+      for (const s of await this.listSchedules()) await this.cancelSchedule(s.id);
+    } catch (e) {
+      console.error("ReplayRunner: no se pudieron borrar schedules viejos", e);
     }
   }
 
   private async leerInterno(): Promise<Interno> {
-    return (await this.ctx.storage.get<Interno>(CLAVE_INTERNO)) ?? INTERNO_INICIAL;
+    const guardado = await this.ctx.storage.get<Interno>(CLAVE_INTERNO);
+    return { corrida: guardado?.corrida ?? INTERNO_INICIAL.corrida };
   }
 
   private async guardarInterno(interno: Interno): Promise<void> {

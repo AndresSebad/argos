@@ -35,8 +35,9 @@ import {
   sumasPorSenal,
   validarCierre,
   validarDecision,
+  vencidasEnEscenario,
 } from "../src/incidente/reglas";
-import { audienciaDeUri, eventoVisible, resumenDe, vistaPara } from "../src/incidente/vistas";
+import { audienciaDeUri, eventoVisible, resumenDe, rutasParaUnion, vistaPara } from "../src/incidente/vistas";
 
 const INC = "inc_prueba";
 const T0 = "2026-12-06T21:00:00-03:00";
@@ -430,9 +431,57 @@ describe("vistas por audiencia", () => {
     expect(r.unidades_pedidas).toEqual(["m-13132-1"]);
     expect(resumenDe(EXPEDIENTE_VACIO)).toBeNull();
   });
+
+  it("D18: el resumen lleva las rutas probables con su hora de partida", () => {
+    const r = resumenDe(reducir(casoCompleto()))!;
+    // Sin zona, el auto parte a la hora en que se calculó la predicción.
+    expect(r.rutas_probables).toEqual([
+      { id: "r1", polilinea: plan().prediccion.rutas[0].polilinea, probabilidad: 0.3, desde: min(2), duracion_s: null },
+      { id: "r2", polilinea: plan().prediccion.rutas[1].polilinea, probabilidad: 0.6, desde: min(2), duracion_s: null },
+    ]);
+    const zona = { incidente_id: INC, ultimo_avistamiento: { lat: -33.4, lon: -70.57, hora: min(1), senal_id: "s1" }, velocidad_estimada: 40, isocronas: [], simulada: true };
+    const conDuracion = { ...plan().prediccion, rutas: [{ ...plan().prediccion.rutas[0], duracion_s: 240 }] };
+    expect(rutasParaUnion({ prediccion: conDuracion, zona })).toEqual([
+      expect.objectContaining({ id: "r1", desde: min(1), duracion_s: 240 }),
+    ]);
+    expect(rutasParaUnion({ prediccion: null, zona })).toEqual([]);
+  });
+
+  it("D16: la confianza del incidente sube con cada fuente independiente", () => {
+    const exp = reducir(casoCompleto());
+    // s1 (0,9) y s2 (0,9), fuentes distintas: 1 − 0,1 × 0,1.
+    expect(exp.incidente!.confianza).toBeCloseTo(0.99);
+    const solo = crearIncidente(datosAbrir([senal("s1", { clasificacion: null, confianza: 0.9 })]), T0);
+    expect(solo.confianza).toBeCloseTo(0.9);
+    const eco = crearIncidente(datosAbrir([senal("a"), senal("b", { fuente_raiz: "a" })]), T0);
+    expect(eco.confianza).toBeCloseTo(0.9);
+  });
 });
 
 // ─── Reglas ──────────────────────────────────────────────────────────────────
+
+describe("D22: plazos en la hora del escenario", () => {
+  const exp = {
+    propuestas: [
+      propuesta("vence", { vence_en: min(6) }),
+      propuesta("a_tiempo", { vence_en: min(9) }),
+      propuesta("real", { vence_en: min(6), simulada: false }),
+      propuesta("decidida", { vence_en: min(6), estado: "confirmada" }),
+      propuesta("aviso", { vence_en: min(6), accion: "aviso.enviar" }),
+      propuesta("sin_plazo", { vence_en: null }),
+    ],
+  };
+
+  it("vence solo las simuladas pendientes cuyo plazo pasó en la hora del escenario", () => {
+    expect(vencidasEnEscenario(exp, min(5)).map((p) => p.id)).toEqual([]);
+    expect(vencidasEnEscenario(exp, min(6)).map((p) => p.id)).toEqual(["vence"]);
+    expect(vencidasEnEscenario(exp, min(10)).map((p) => p.id)).toEqual(["vence", "a_tiempo"]);
+  });
+
+  it("una hora no válida no vence nada", () => {
+    expect(vencidasEnEscenario(exp, "ayer")).toEqual([]);
+  });
+});
 
 describe("reglas: quién se suma", () => {
   const inc = (): Incidente => reducir(casoCompleto()).incidente!;

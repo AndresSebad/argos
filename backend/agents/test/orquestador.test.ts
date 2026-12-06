@@ -11,7 +11,7 @@ import { distanciaAPolilinea, distanciaM, hashCorto } from "../src/orquestador/g
 import { claveConflicto, detectarConflictos, detectarSeries, incidenteParaBanda } from "../src/orquestador/jefe";
 import { PARAMETROS_ORQUESTADOR } from "../src/orquestador/parametros";
 import { decidirSenal, esDescartable, probabilidadGrupo, separarSimulado, type DepsRecepcion } from "../src/orquestador/recepcion";
-import { compararVehiculos, evaluarUnion, familiaColor, razonUnion, tiposCompatibles } from "../src/orquestador/union";
+import { compararVehiculos, evaluarUnion, familiaColor, puntoEnRuta, razonUnion, tiposCompatibles } from "../src/orquestador/union";
 
 // ─── Datos de prueba ─────────────────────────────────────────────────────────
 
@@ -193,17 +193,78 @@ describe("regla de unión", () => {
     expect(evaluarUnion(rojo, resumen({ id: "i" })).veredicto).toBe("no_unir");
   });
 
-  it("la distancia se mide también contra la ruta probable", () => {
-    const lejosDelPunto = senal({ id: "s", lat: -33.4005, lon: -70.62 });
-    const conRuta = resumen({
-      id: "i",
-      ruta_probable: [
-        [KENNEDY.lon, KENNEDY.lat],
-        [-70.63, -33.4005],
-      ],
-    });
-    expect(evaluarUnion(lejosDelPunto, resumen({ id: "i" })).distancia).toBe("lejos");
-    expect(evaluarUnion(lejosDelPunto, conRuta).distancia).toBe("ok");
+  it("D18: ventana de 20 min desde la última señal", () => {
+    expect(evaluarUnion(senal({ id: "s", ocurrio_en: min(20) }), resumen({ id: "i" })).ventana_ok).toBe(true);
+    expect(evaluarUnion(senal({ id: "s", ocurrio_en: min(21) }), resumen({ id: "i" })).veredicto).toBe("no_unir");
+  });
+
+  it("D18: sin rutas, mide al último punto con 3σ = 1,2 km", () => {
+    // 0,01° de latitud ≈ 1112 m; 0,0115° ≈ 1279 m.
+    const cerca = evaluarUnion(senal({ id: "s", lat: KENNEDY.lat - 0.01 }), resumen({ id: "i" }));
+    expect(cerca).toMatchObject({ distancia: "ok", ruta: null });
+    const lejos = evaluarUnion(senal({ id: "s", lat: KENNEDY.lat - 0.0115 }), resumen({ id: "i" }));
+    expect(lejos.distancia).toBe("lejos");
+  });
+
+  // Ruta al poniente por Kennedy: 3,7 km en 300 s (45 km/h ≈ 12,4 m/s).
+  const poniente = {
+    id: "R1",
+    polilinea: [
+      [KENNEDY.lon, KENNEDY.lat],
+      [-70.6072, KENNEDY.lat],
+    ],
+    probabilidad: 0.7,
+    desde: T0,
+    duracion_s: 300,
+  };
+  // Ruta al norte por Manquehue: 2,2 km en 180 s.
+  const norte = {
+    id: "R2",
+    polilinea: [
+      [KENNEDY.lon, KENNEDY.lat],
+      [KENNEDY.lon, -33.3805],
+    ],
+    probabilidad: 0.3,
+    desde: T0,
+    duracion_s: 180,
+  };
+
+  it("D18: mide a la posición del auto en la ruta A ESA HORA, no a la ruta entera", () => {
+    const conRutas = resumen({ id: "i", rutas_probables: [poniente, norte] });
+    // A los 4 min el auto va a ~2,9 km al poniente. Un post ahí se une a R1.
+    const enRuta = senal({ id: "s", lat: KENNEDY.lat, lon: -70.5985, ocurrio_en: min(4) });
+    expect(evaluarUnion(enRuta, conRutas)).toMatchObject({ distancia: "ok", ruta: "R1" });
+    // El mismo punto al minuto 0,5: el auto apenas salió (a ~370 m). Queda a más de 1,2 km.
+    const temprano = senal({ id: "s", lat: KENNEDY.lat, lon: -70.5985, ocurrio_en: min(0.5) });
+    expect(evaluarUnion(temprano, conRutas).distancia).toBe("lejos");
+  });
+
+  it("D18: distingue una señal al sur de una huida al norte", () => {
+    const conRutas = resumen({ id: "i", rutas_probables: [norte] });
+    // A los 3 min el auto está al final de R2 (~2,2 km al norte). Un post 1 km al sur del origen no se une.
+    const sur = senal({ id: "s", lat: KENNEDY.lat - 0.009, lon: KENNEDY.lon, ocurrio_en: min(3) });
+    expect(evaluarUnion(sur, conRutas).veredicto).toBe("no_unir");
+    // Sin rutas, el mismo post sí quedaba cerca del último punto.
+    expect(evaluarUnion(sur, resumen({ id: "i" })).distancia).toBe("ok");
+  });
+
+  it("D18: una ruta sin duración usa la velocidad de la config", () => {
+    const sinDuracion = { ...poniente, duracion_s: null };
+    // 45 km/h × 4 min = 3 km.
+    const q = puntoEnRuta(sinDuracion, Date.parse(min(4)), 45)!;
+    expect(distanciaM(q, KENNEDY)).toBeCloseTo(3000, -1);
+    // Antes de partir, el primer punto; después del final, el último.
+    expect(puntoEnRuta(sinDuracion, Date.parse(min(-2)), 45)).toEqual({ lat: KENNEDY.lat, lon: KENNEDY.lon });
+    const fin = puntoEnRuta(poniente, Date.parse(min(30)), 45)!;
+    expect(fin.lon).toBeCloseTo(-70.6072, 6);
+  });
+
+  it("D18: la razón dice contra qué ruta se midió", () => {
+    const conRutas = resumen({ id: "i", rutas_probables: [poniente] });
+    const e = evaluarUnion(senal({ id: "s", lat: KENNEDY.lat, lon: -70.5985, ocurrio_en: min(4) }), conRutas);
+    const razon = razonUnion(e, "regla", null);
+    expect(razon.ruta).toBe("R1");
+    expect(razon.texto).toContain("R1 a esa hora");
   });
 
   it("sin coordenadas la regla no decide (dudoso)", () => {
@@ -214,6 +275,17 @@ describe("regla de unión", () => {
 });
 
 // ─── Camino de una señal ─────────────────────────────────────────────────────
+
+describe("D18: rutas en el índice", () => {
+  it("upsertResumen conserva las rutas si el resumen nuevo no las trae", () => {
+    const rutas = [{ id: "R1", polilinea: [[KENNEDY.lon, KENNEDY.lat], [-70.6, KENNEDY.lat]], probabilidad: 1, desde: T0, duracion_s: 120 }];
+    const indice = upsertResumen([], resumen({ id: "i", rutas_probables: rutas }));
+    const nuevo = upsertResumen(indice, resumen({ id: "i", version: 2 }));
+    expect(nuevo[0].rutas_probables).toEqual(rutas);
+    const otras = upsertResumen(indice, resumen({ id: "i", version: 3, rutas_probables: [] }));
+    expect(otras[0].rutas_probables).toEqual([]);
+  });
+});
 
 describe("decidirSenal", () => {
   const indice = [resumen({ id: "inc_1" })];

@@ -40,6 +40,7 @@ export function upsertResumen(indice: readonly ResumenIncidente[], r: ResumenInc
         ...r,
         lat: r.lat ?? previo.lat,
         lon: r.lon ?? previo.lon,
+        rutas_probables: r.rutas_probables ?? previo.rutas_probables,
         ultima_senal_en: mayorFecha(previo.ultima_senal_en, r.ultima_senal_en),
       }
     : r;
@@ -66,6 +67,8 @@ export function resumenDesdeIncidente(
     lat: senal?.lat ?? inc.huida?.lat ?? previo?.lat ?? null,
     lon: senal?.lon ?? inc.huida?.lon ?? previo?.lon ?? null,
     ruta_probable: inc.ruta_probable,
+    // El Incidente no trae las rutas con su hora: se conservan las del índice (D18).
+    ...(previo?.rutas_probables ? { rutas_probables: previo.rutas_probables } : {}),
     ultima_senal_en: previo ? mayorFecha(previo.ultima_senal_en, horaUltima) : horaUltima,
     centrales: inc.centrales.map((c) => c.central),
     unidades_pedidas: previo?.unidades_pedidas ?? [...new Set(inc.centrales.flatMap((c) => c.unidades))],

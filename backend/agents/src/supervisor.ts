@@ -6,7 +6,8 @@
 // | investigacion.*, incidente.actualizar          | ejecutar                                   |
 // | aviso.enviar, central.sumar                    | ejecutar_no_confirmado si el incidente     |
 // |                                                | viene de una llamada o tiene >= 2 fuentes  |
-// |                                                | independientes; si no, aprobacion          |
+// |                                                | independientes Y Jev >= 0,8 (D16); si no,  |
+// |                                                | aprobacion (señal o revisión humana)       |
 // | unidad.despachar, ruta.cortar, incidente.cerrar| aprobacion de la central dueña             |
 // | Cualquier acción fuera del incidente del agente| bloquear (quien llama la registra)         |
 //
@@ -20,8 +21,12 @@
 // - aviso.enviar, central.sumar sin respaldo: la central de origen del incidente (la primera
 //   municipal sumada); si no hay ninguna, el destino.
 //
-// Los umbrales de Jev por nivel (D16) no entran aquí: los aplica quien arma la acción.
+// Umbrales de Jev por nivel (D16, src/autonomia.ts), sobre Incidente.confianza:
+// - >= 0,8: el aviso o la suma sale solo, "no confirmado" (si hay respaldo).
+// - entre 0,5 y 0,8: queda como señal; no avisa solo, decide una persona.
+// - bajo 0,5 o sin dato: revisión humana.
 
+import { nivelJev, textoNivel, textoP } from "./autonomia";
 import { CONFIG } from "./config";
 import type { Accion, CentralId, ContextoSupervisor, VeredictoSupervisor } from "./contrato";
 
@@ -61,18 +66,27 @@ export function evaluarAccion(accion: Accion, contexto: ContextoSupervisor): Ver
     case "central.sumar": {
       const respaldo =
         incidente.origen === "llamada" || incidente.fuentes_independientes >= CONFIG.autonomia.fuentes_para_aviso;
-      if (respaldo) {
+      const p = incidente.confianza ?? null;
+      const nivel = nivelJev(p);
+      const jev = textoNivel(nivel, p);
+      if (respaldo && nivel === "automatico") {
         return {
           resultado: "ejecutar_no_confirmado",
-          motivo: "Avisar es informar: el incidente viene de una llamada o tiene fuentes independientes",
+          motivo: `Avisar es informar: ${incidente.origen === "llamada" ? "viene de una llamada" : "tiene fuentes independientes"}. ${jev}`,
           central_aprueba: null,
+          nivel_jev: nivel,
         };
       }
       const destino = accion.tipo === "aviso.enviar" ? accion.destino : accion.central;
+      const motivo =
+        nivel === "automatico"
+          ? `Sin llamada ni fuentes independientes suficientes (Jev ${textoP(p ?? 0)}). Decide una persona`
+          : `${respaldo ? "" : "Sin llamada ni fuentes independientes suficientes. "}${jev}. Decide una persona`;
       return {
         resultado: "aprobacion",
-        motivo: "Sin llamada ni fuentes independientes suficientes: decide una persona",
+        motivo,
         central_aprueba: centralDeOrigen(incidente) ?? destino,
+        nivel_jev: nivel,
       };
     }
     case "unidad.despachar":

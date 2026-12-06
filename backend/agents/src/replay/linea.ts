@@ -1,16 +1,18 @@
 // Línea de tiempo del replay. Dueño: replay. Todo es puro y se prueba sin red.
 //
 // Un escenario tiene pasos de cuatro tipos (senal, llamada, gps, decision). La llamada se
-// abre en varias acciones: iniciar, un segmento de transcripción por vez y terminar. El
-// ReplayRunner recorre esta lista de acciones en orden, una por vez, con this.schedule().
+// abre en varias acciones: iniciar, un segmento de transcripción por vez y terminar.
+// D22 (cerrada): no hay reloj ni velocidad. El ReplayRunner recorre esta lista cuando alguien
+// llama a avanzar(hasta?): hasta esa hora del escenario o hasta el siguiente evento (todas las
+// acciones del mismo segundo).
 
 import { CONFIG } from "../config";
-import type { CentralId, DatosDecision, Escenario, RolUnidad, Senal, Unidad } from "../contrato";
+import type { CentralId, DatosDecision, Escenario, EventoReplay, RolUnidad, Senal, Unidad } from "../contrato";
 
-/** Segundos después del último segmento en que se termina la llamada. Provisional (D22). */
+/** Segundos después del último segmento en que se termina la llamada. */
 export const CIERRE_LLAMADA_S = CONFIG.replay.cierre_llamada_s;
 
-/** Si la propuesta todavía no llega a la bandeja, se reintenta la decisión. Provisional (D22). */
+/** Si la propuesta todavía no llega a la bandeja, se reintenta la decisión. */
 export const REINTENTOS_DECISION = CONFIG.replay.reintentos_decision;
 /** Espera real entre reintentos de una decisión, en milisegundos. */
 export const ESPERA_REINTENTO_MS = CONFIG.replay.espera_reintento_ms;
@@ -91,16 +93,82 @@ export function horaSimulada(inicio: string, segundo: number): string {
   return `${local}${textoDesfase(desfase)}`;
 }
 
-/** Milisegundos reales entre dos acciones, según la velocidad (1 = tiempo real). */
-export function retrasoMs(desde: number, hasta: number, velocidad: number): number {
-  const v = velocidad > 0 ? velocidad : 1;
-  return Math.max(0, Math.round(((hasta - desde) * 1000) / v));
+/** Hora "HH:MM:SS" del segundo `segundo` del escenario, con la zona de `inicio`. */
+export function horaCorta(inicio: string, segundo: number): string {
+  return horaSimulada(inicio, segundo).slice(11, 19);
 }
 
-/** Velocidad válida: la pedida si es un número positivo; si no, la de la config. */
-export function velocidadValida(pedida: unknown, porDefecto: number): number {
-  if (typeof pedida === "number" && Number.isFinite(pedida) && pedida > 0) return Math.min(pedida, 1000);
-  return porDefecto;
+/**
+ * Segundo del escenario que corresponde a una hora "HH:MM:SS" o "HH:MM" (en la zona del
+ * inicio), o a una hora ISO completa. Una hora de reloj anterior al inicio es del día
+ * siguiente (el escenario cruza la medianoche). Null si el texto no es una hora válida.
+ */
+export function segundoDeHora(inicio: string, hora: string): number | null {
+  const texto = hora.trim();
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(texto);
+  if (m) {
+    const [h, mi, se] = [Number(m[1]), Number(m[2]), Number(m[3] ?? "0")];
+    if (h > 23 || mi > 59 || se > 59) return null;
+    const delInicio = horaCorta(inicio, 0).split(":").map(Number);
+    const relojInicio = delInicio[0] * 3600 + delInicio[1] * 60 + delInicio[2];
+    const reloj = h * 3600 + mi * 60 + se;
+    return reloj >= relojInicio ? reloj - relojInicio : reloj + 86_400 - relojInicio;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(texto)) return null;
+  const ms = Date.parse(texto);
+  const ms0 = Date.parse(inicio);
+  if (!Number.isFinite(ms) || !Number.isFinite(ms0)) return null;
+  return (ms - ms0) / 1000;
+}
+
+// ─── Avance evento a evento ──────────────────────────────────────────────────
+
+export type { EventoReplay };
+
+const NOMBRE_ROL: Record<RolUnidad, string> = {
+  seguir: "seguir",
+  observar: "observar",
+  interceptar: "interceptar",
+  cubrir: "cubrir",
+};
+
+/** Frase corta de una acción. Sin nombres ni datos personales: el escenario es simulado. */
+export function textoAccion(a: AccionReplay): string {
+  switch (a.tipo) {
+    case "senal":
+      return `Señal simulada de ${a.senal.fuente}${a.senal.comuna ? ` en la comuna ${a.senal.comuna}` : ""}: ${a.senal.extracto.slice(0, 140)}`;
+    case "llamada.iniciar":
+      return `Entra una llamada simulada a ${a.central}`;
+    case "llamada.texto":
+      return `Llamada a ${a.central}: «${a.texto}»`;
+    case "llamada.terminar":
+      return `Termina la llamada a ${a.central}`;
+    case "gps":
+      return `GPS simulado de ${a.unidad.id} (${a.unidad.central}): ${a.unidad.estado}`;
+    case "decision":
+      return `Operador de ${a.central} decide la propuesta para ${NOMBRE_ROL[a.rol]}: ${a.decision.resultado}`;
+  }
+}
+
+/** El evento del replay de la acción `paso`, o null si no existe. */
+export function eventoReplay(acciones: readonly AccionReplay[], paso: number, inicio: string): EventoReplay | null {
+  const a = acciones[paso];
+  if (!a) return null;
+  return { paso, hora: horaCorta(inicio, a.segundo), t: horaSimulada(inicio, a.segundo), tipo: a.tipo, texto: textoAccion(a) };
+}
+
+/**
+ * Hasta qué acción avanzar (índice exclusivo) desde `desde`.
+ * - Sin hora (`hastaSegundo` null): el siguiente evento, con todas las acciones de su segundo.
+ * - Con hora: todas las acciones pendientes con segundo <= esa hora. Si la hora ya pasó, no
+ *   avanza: el replay no retrocede.
+ */
+export function finDelAvance(acciones: readonly AccionReplay[], desde: number, hastaSegundo: number | null): number {
+  if (desde >= acciones.length) return acciones.length;
+  let fin = desde;
+  const limite = hastaSegundo ?? acciones[desde].segundo;
+  while (fin < acciones.length && acciones[fin].segundo <= limite) fin += 1;
+  return fin;
 }
 
 // ─── Corridas ────────────────────────────────────────────────────────────────
@@ -132,39 +200,15 @@ export function unidadEnHora(unidad: Unidad, t: string): Unidad {
 
 // ─── Máquina de estados ──────────────────────────────────────────────────────
 
-export type EstadoCorrida = "detenido" | "corriendo" | "pausado" | "terminado";
+export type EstadoCorrida = "detenido" | "en_curso" | "terminado";
 
 /** Lo que el runner guarda además de EstadoReplay (en el storage del DO). */
 export interface Interno {
+  /** Número de corrida: cambia los IDs de señales y llamadas (conCorrida). */
   corrida: number;
-  /** Segundo simulado de la última acción inyectada. */
-  segundo: number;
-  /** ID del schedule pendiente, para cancelarlo al pausar. */
-  schedule: string | null;
-  /** Reintentos hechos de la acción actual (solo decisiones). */
-  intentos: number;
 }
 
-export const INTERNO_INICIAL: Interno = { corrida: 0, segundo: 0, schedule: null, intentos: 0 };
-
-/** Payload del schedule de un paso. */
-export interface PayloadPaso {
-  corrida: number;
-  paso: number;
-}
-
-/**
- * true si un schedule sigue vigente: misma corrida, mismo paso y el replay corriendo.
- * Un schedule viejo (de una corrida anterior o de antes de pausar) se ignora.
- */
-export function pasoVigente(
-  payload: PayloadPaso | undefined,
-  estado: { estado: EstadoCorrida; paso: number },
-  interno: Pick<Interno, "corrida">,
-): boolean {
-  if (!payload) return false;
-  return estado.estado === "corriendo" && payload.corrida === interno.corrida && payload.paso === estado.paso;
-}
+export const INTERNO_INICIAL: Interno = { corrida: 0 };
 
 /** Motivo para no correr el replay, o null si se puede. Con MODO "vivo" solo si la config lo permite. */
 export function replayBloqueado(modo: string, permitirEnVivo: boolean): string | null {
@@ -172,25 +216,6 @@ export function replayBloqueado(modo: string, permitirEnVivo: boolean): string |
     return 'El replay no corre con MODO "vivo": reinicia lo simulado en todas las centrales y decide propuestas con un operador de guion (CONFIG.replay.permitir_en_vivo)';
   }
   return null;
-}
-
-/**
- * Qué hacer después de inyectar un paso:
- * - "seguir": el replay sigue corriendo en ese paso; se avanza y se programa el siguiente.
- * - "avanzar_sin_programar": se pausó mientras se inyectaba y el paso ya se hizo. Se avanza
- *   (reanudar no lo repite), pero no se programa el siguiente.
- * - "ignorar": otra corrida, otro paso, o el paso no se hizo y quedó pausado (reanudar lo repite).
- */
-export function trasInyectar(
-  payload: PayloadPaso,
-  estado: { estado: EstadoCorrida; paso: number },
-  interno: Pick<Interno, "corrida">,
-  hecho: boolean,
-): "seguir" | "avanzar_sin_programar" | "ignorar" {
-  if (payload.corrida !== interno.corrida || payload.paso !== estado.paso) return "ignorar";
-  if (estado.estado === "corriendo") return "seguir";
-  if (estado.estado === "pausado" && hecho) return "avanzar_sin_programar";
-  return "ignorar";
 }
 
 /** Qué hacer cuando una decisión no encuentra su propuesta en la bandeja. */

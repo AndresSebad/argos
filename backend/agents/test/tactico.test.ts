@@ -1,21 +1,27 @@
-// Pruebas del plan táctico (src/tactico). Caso: portonazo con arma en Av. Kennedy con Manquehue
-// (Las Condes) y huida al poniente y luego al norte, hacia Vitacura. Todo simulado, sin red: usa
-// la red y la matriz empaquetadas en data/matriz.
+// Pruebas del plan táctico (motor compartido en backend/shared/tactico, por el adaptador
+// src/tactico). Caso: portonazo con arma en Av. Kennedy con Manquehue (Las Condes) y huida al
+// poniente y luego al norte, hacia Vitacura. Todo simulado, sin red: usa la red troncal y las
+// rutas de Mapbox grabadas como fixtures (D20).
 
 import { describe, expect, it } from "vitest";
 import type { Coordenada, DireccionHuida, Expediente, Incidente, PlanTurno, Senal, Unidad } from "../src/contrato";
 import {
   cargarGrafo,
+  clienteRutas,
   comunaDe,
+  contextoRutas,
+  distanciaALinea,
+  distanciaM,
   duracionMs,
+  FUENTE_RUTAS,
   grafoEmpaquetado,
-  grafoSinMatriz,
+  grafoSinRutas,
   hashCorto,
   planTactico,
   puntoDeCruce,
+  rumbo,
   tramosPorComuna,
 } from "../src/tactico";
-import { distanciaALinea, distanciaM, rumbo } from "../src/tactico/geo";
 
 // ─── Caso ────────────────────────────────────────────────────────────────────
 
@@ -183,35 +189,61 @@ describe("geometría y comunas", () => {
 // ─── Red y tiempos (D20) ─────────────────────────────────────────────────────
 
 describe("red y tiempos de viaje", () => {
-  it("usa la matriz OSRM empaquetada y cita la fuente", () => {
+  it("usa las rutas de Mapbox grabadas y cita la fuente", () => {
     const g = grafoEmpaquetado();
     expect(g.nodos.size).toBeGreaterThan(20);
-    expect(g.fuente_tiempos).toContain("OSRM");
-    expect(g.fuente_tiempos).toContain("POR DEFINIR D20");
+    expect(g.fuente_tiempos).toContain(FUENTE_RUTAS);
+    expect(g.proveedor).toBe("fixtures");
+    expect(g.conteo.linea_recta).toBe(0);
+    expect(g.conteo.con_ruta).toBe(g.conteo.total);
     for (const t of g.tramos) {
       expect(t.t_unidad_s).toBeGreaterThan(0);
       expect(t.distancia_m).toBeGreaterThan(0);
+      expect(t.linea_recta).toBe(false);
     }
   });
 
-  it("sin matriz usa el respaldo haversine × tortuosidad", () => {
-    const g = grafoSinMatriz();
-    expect(g.fuente_tiempos).toContain("sin matriz");
+  it("sin rutas usa la línea recta como último recurso y lo dice en los supuestos", () => {
+    const g = grafoSinRutas();
+    expect(g.fuente_tiempos).toContain("línea recta");
     const r = planTactico(expediente([S_LLAMADA]), UNIDADES, null, DESPUES_LLAMADA, { grafo: g });
     expect(r.prediccion.rutas.length).toBeGreaterThan(0);
-    expect(r.fuente_tiempos).toContain("sin matriz");
+    expect(r.supuestos.proveedor_rutas).toBe("linea_recta");
+    expect(r.supuestos.tramos_linea_recta).toBe(g.conteo.total);
+    expect(r.supuestos.avisos.join(" ")).toContain("último recurso");
+    expect(r.origen_datos.calles).toBe("simulado");
   });
 
-  it("en replay no toca R2; en vivo usa la matriz de R2 si es válida", async () => {
-    const sinR2 = {
-      get: async () => {
-        throw new Error("no debe llamarse");
-      },
-    } as unknown as R2Bucket;
-    expect(await cargarGrafo({ MODO: "replay", ARCHIVO: sinR2 })).toBe(grafoEmpaquetado());
+  it("en replay usa fixtures aunque pidan Mapbox, sin red", async () => {
+    const cliente = clienteRutas({ MODO: "replay", RUTAS_PROVEEDOR: "mapbox", MAPBOX_TOKEN: "pk.prueba" });
+    expect(cliente.proveedor).toBe("fixtures");
+    const g = await cargarGrafo({ MODO: "replay" });
+    expect(g.proveedor).toBe("fixtures");
+    expect(g.conteo.linea_recta).toBe(0);
+    expect(await cargarGrafo({ MODO: "replay" })).toBe(g);
+  });
 
-    const invalida = { get: async () => ({ json: async () => ({ hola: 1 }) }) } as unknown as R2Bucket;
-    expect(await cargarGrafo({ MODO: "vivo", ARCHIVO: invalida })).toBe(grafoEmpaquetado());
+  it("las ETAs de las unidades salen de la matriz grabada", async () => {
+    // Las posiciones iniciales del escenario las-condes-vitacura están grabadas.
+    const escenario = [
+      unidad("lc-m12", "seguridad_municipal", "municipal-13114", LAS_CONDES, [-70.5685, -33.401]),
+      unidad("cb-p1", "carabineros", "carabineros", null, [-70.575, -33.41]),
+    ];
+    const { grafo, etas } = await contextoRutas({ MODO: "replay" }, escenario);
+    expect(etas?.con_matriz).toBe(2);
+    expect(etas?.porUnidad.get("cb-p1")?.size).toBe(grafo.nodos.size);
+    const r = planTactico(expediente([S_LLAMADA]), escenario, null, DESPUES_LLAMADA, { grafo, etas });
+    expect(r.supuestos.etas_con_matriz).toBe(2);
+    expect(r.supuestos.fuente_rutas).toContain(FUENTE_RUTAS);
+  });
+
+  it("cada salida trae los supuestos D19 y D26 y dice qué es real y qué simulado", () => {
+    const r = planTactico(expediente([S_LLAMADA]), UNIDADES, null, DESPUES_LLAMADA);
+    expect(r.supuestos.pesos).toEqual({ escape: 1, direccion: 1.5, historial: 0.5 });
+    expect(r.supuestos.sigma_m).toBe(400);
+    expect(r.supuestos.radio_candidatas_m).toBe(6000);
+    expect(r.supuestos.sumar_central).toEqual({ prob_min: 0.3, minutos_al_limite: 3, carabineros_si_arma: true });
+    expect(r.origen_datos).toEqual({ calles: "real", limites_comunales: "real", unidades: "simulado", avistamientos: "simulado" });
   });
 });
 

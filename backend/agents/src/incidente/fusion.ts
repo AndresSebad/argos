@@ -9,6 +9,7 @@
 // - huida: la más reciente manda (los campos nuevos pisan a los viejos).
 // - comuna_actual: la de la señal más reciente que trae comuna.
 
+import { confianzaIncidente } from "../autonomia";
 import { CONFIG } from "../config";
 import type {
   CampoIncidente,
@@ -39,7 +40,7 @@ const APORTE_VACIO: Aporte = { tipo: null, gravedad: null, arma: null, vehiculo:
 
 /**
  * Arma según una señal. El dato extraído por el LLM manda. Si no hay, se usa Jev:
- * P(arma) >= CONFIG.autonomia.aviso_arma (POR DEFINIR D16) cuenta como "sí".
+ * P(arma) >= CONFIG.autonomia.aviso_arma (D16: 0,8) cuenta como "sí".
  * Una P baja no prueba que no haya arma: queda null.
  */
 export function armaDeSenal(senal: Senal): boolean | null {
@@ -169,6 +170,7 @@ export function crearIncidente(datos: DatosAbrirIncidente, t: string): Incidente
   };
   for (const s of datos.senales) inc = fusionarSenal(inc, s);
   inc.fuentes_independientes = contarFuentes(inc.senales, datos.senales);
+  inc.confianza = confianzaIncidente(inc.senales, datos.senales);
   return inc;
 }
 

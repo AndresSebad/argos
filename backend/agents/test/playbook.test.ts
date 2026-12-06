@@ -76,7 +76,9 @@ function senal(id: string, extra: Partial<Senal> = {}): Senal {
   };
 }
 
-function expediente(opciones: { arma?: boolean; tipo?: TipoPlaybook; centrales?: string[]; origen?: "llamada" | "monitoreo"; fuentes?: number } = {}): Expediente {
+function expediente(
+  opciones: { arma?: boolean; tipo?: TipoPlaybook; centrales?: string[]; origen?: "llamada" | "monitoreo"; fuentes?: number; confianza?: number } = {},
+): Expediente {
   const s = senal("sen_a");
   if (opciones.arma) s.datos!.arma = true;
   return {
@@ -104,6 +106,8 @@ function expediente(opciones: { arma?: boolean; tipo?: TipoPlaybook; centrales?:
       })),
       origen: opciones.origen ?? "llamada",
       fuentes_independientes: opciones.fuentes ?? 1,
+      // Jev del incidente (D16): una llamada da 0,9.
+      confianza: opciones.confianza ?? 0.9,
       abierto_en: T0,
       actualizado_en: T0,
       cerrado_en: null,
@@ -229,6 +233,12 @@ describe("avisos automáticos", () => {
       incidente: expediente({ origen: "monitoreo", fuentes: 1 }).incidente,
     });
     expect(unaFuente.resultado).toBe("aprobacion");
+  });
+
+  it("D16: con Jev entre 0,5 y 0,8 el aviso no sale solo, aunque venga de una llamada", async () => {
+    const [aviso] = await avisosDelPlaybook(PLAYBOOKS.disparos, expediente({ tipo: "disparos" }), COMUNAS_ETAPA, ctx);
+    const v = evaluarAccion(accionDe(aviso), { incidente_del_agente: "inc_prueba", incidente: expediente({ confianza: 0.6 }).incidente });
+    expect(v).toMatchObject({ resultado: "aprobacion", nivel_jev: "senal" });
   });
 });
 

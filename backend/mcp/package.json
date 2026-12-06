@@ -8,7 +8,8 @@
     "deploy": "bun run build:ui && wrangler deploy",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui && tsc --noEmit -p test/host",
     "host": "vite --config test/host/vite.config.ts",
-    "smoke": "bun test/smoke.ts"
+    "smoke": "bun test/smoke.ts",
+    "rutas:grabar": "bun scripts/grabar-durante.ts"
   },
   "dependencies": {
     "@mapbox/vector-tile": "2.0.5",

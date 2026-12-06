@@ -15,7 +15,15 @@ function sumada(central: string): CentralSumada {
 }
 
 function contexto(
-  opciones: { origen?: Puerta; fuentes?: number; estado?: "abierto" | "cerrado"; centrales?: string[]; delAgente?: string | null; id?: string } = {},
+  opciones: {
+    origen?: Puerta;
+    fuentes?: number;
+    estado?: "abierto" | "cerrado";
+    centrales?: string[];
+    delAgente?: string | null;
+    id?: string;
+    confianza?: number | null;
+  } = {},
 ): ContextoSupervisor {
   return {
     incidente_del_agente: opciones.delAgente === undefined ? INC : opciones.delAgente,
@@ -25,6 +33,8 @@ function contexto(
       origen: opciones.origen ?? "monitoreo",
       fuentes_independientes: opciones.fuentes ?? 1,
       centrales: (opciones.centrales ?? ["carabineros", "municipal-13114"]).map(sumada),
+      // Por defecto Jev alto (D16): las pruebas de respaldo no dependen del umbral.
+      ...(opciones.confianza === null ? {} : { confianza: opciones.confianza ?? 0.9 }),
     },
   };
 }
@@ -67,6 +77,48 @@ describe("supervisor: tabla de autonomía", () => {
     for (const a of [acciones.aviso, acciones.sumar]) {
       const v = evaluarAccion(a, contexto({ fuentes: 1 }));
       expect(v).toMatchObject({ resultado: "aprobacion", central_aprueba: "municipal-13114" });
+    }
+  });
+
+  it("D16: con respaldo y Jev >= 0,8, avisa y suma solo, no confirmado", () => {
+    for (const a of [acciones.aviso, acciones.sumar]) {
+      for (const p of [0.8, 0.95, 1]) {
+        const v = evaluarAccion(a, contexto({ origen: "llamada", confianza: p }));
+        expect(v).toMatchObject({ resultado: "ejecutar_no_confirmado", central_aprueba: null, nivel_jev: "automatico" });
+      }
+    }
+  });
+
+  it("D16: entre 0,5 y 0,8 queda como señal y no avisa solo, aunque venga de una llamada", () => {
+    for (const a of [acciones.aviso, acciones.sumar]) {
+      for (const p of [0.5, 0.65, 0.79]) {
+        const v = evaluarAccion(a, contexto({ origen: "llamada", fuentes: 3, confianza: p }));
+        expect(v).toMatchObject({ resultado: "aprobacion", central_aprueba: "municipal-13114", nivel_jev: "senal" });
+        expect(v.motivo).toContain("no avisa solo");
+      }
+    }
+  });
+
+  it("D16: bajo 0,5 o sin dato de Jev, revisión humana", () => {
+    for (const a of [acciones.aviso, acciones.sumar]) {
+      for (const p of [0, 0.3, 0.49, null]) {
+        const v = evaluarAccion(a, contexto({ origen: "llamada", confianza: p }));
+        expect(v).toMatchObject({ resultado: "aprobacion", central_aprueba: "municipal-13114", nivel_jev: "revision_humana" });
+        expect(v.motivo).toContain("revisión humana");
+      }
+    }
+  });
+
+  it("D16: Jev alto sin llamada ni 2 fuentes tampoco avisa solo", () => {
+    const v = evaluarAccion(acciones.aviso, contexto({ fuentes: 1, confianza: 0.95 }));
+    expect(v).toMatchObject({ resultado: "aprobacion", nivel_jev: "automatico" });
+    expect(v.motivo).toContain("Sin llamada");
+  });
+
+  it("D16: mover, cortar y cerrar esperan a la central aunque Jev sea 1", () => {
+    const ctx = contexto({ origen: "llamada", fuentes: 3, confianza: 1 });
+    for (const a of [acciones.despachar, acciones.cortar, acciones.cerrar]) {
+      expect(evaluarAccion(a, ctx).resultado).toBe("aprobacion");
     }
   });
 

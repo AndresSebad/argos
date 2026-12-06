@@ -11,7 +11,9 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "noUncheckedIndexedAccess": false,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    // Las pruebas de ../shared no tienen node_modules propio: usan el vitest de aquí.
+    "paths": { "vitest": ["./node_modules/vitest"] }
   },
-  "include": ["src", "data/**/*.ts", "data/**/*.json", "test", "scripts", "vitest.config.ts"]
+  "include": ["src", "data/**/*.ts", "data/**/*.json", "test", "scripts", "vitest.config.ts", "../shared"]
 }

@@ -5,7 +5,7 @@
 // propuestas sobre sus unidades y los mensajes escritos para ella. La vista general (mando
 // metropolitano) ve todo y no confirma nada.
 
-import type { Audiencia, EventoCualquiera, Expediente, ResumenIncidente, VistaIncidente } from "../contrato";
+import type { Audiencia, EventoCualquiera, Expediente, ResumenIncidente, RutaEnResumen, VistaIncidente } from "../contrato";
 import { CENTRAL_GENERAL } from "../ids";
 
 /** El expediente como lo ve una audiencia. */
@@ -43,6 +43,25 @@ export function audienciaDeUri(uri: string | null | undefined): Audiencia {
   } catch {
     return CENTRAL_GENERAL;
   }
+}
+
+/**
+ * Rutas probables del último plan para la regla de unión (D18). El auto parte del último
+ * avistamiento de la zona de búsqueda; sin zona, a la hora en que se calculó la predicción.
+ */
+export function rutasParaUnion(exp: Pick<Expediente, "prediccion" | "zona">): RutaEnResumen[] {
+  const p = exp.prediccion;
+  if (!p) return [];
+  const desde = exp.zona?.ultimo_avistamiento.hora ?? p.calculada_en;
+  return p.rutas
+    .filter((r) => r.polilinea.length > 0)
+    .map((r) => ({
+      id: r.id,
+      polilinea: r.polilinea,
+      probabilidad: r.probabilidad,
+      desde,
+      duracion_s: r.duracion_s ?? null,
+    }));
 }
 
 /** Fila del índice del orquestador. Null si el incidente aún no se abrió. */
@@ -85,6 +104,7 @@ export function resumenDe(exp: Expediente): ResumenIncidente | null {
     lat,
     lon,
     ruta_probable: inc.ruta_probable,
+    rutas_probables: rutasParaUnion(exp),
     ultima_senal_en: ultimaSenal,
     centrales: inc.centrales.map((c) => c.central),
     unidades_pedidas: [...new Set(unidades)],

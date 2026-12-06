@@ -40,10 +40,10 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 20, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 21, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 // Las únicas que cambian algo: la alerta simulada, la decisión del operador y el replay de demo.
-const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay"]);
+const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay"]);
 check(
   tools.every((t: any) => t.title && t.annotations?.readOnlyHint === !ESCRITURA.has(t.name)),
   `todas con title; solo ${[...ESCRITURA].join(", ")} no son de solo lectura`,
@@ -189,8 +189,16 @@ if (sala.isError) {
 } else {
   const sc = sala.structuredContent;
   check(sc.fuente?.nombre?.includes("hack-agents") && sc.simulado && sc.periodo, `estado_ciudad: ${sc.conteo.incidentes_activos} incidentes, ${sc.conteo.alertas_vigia} alertas (${sc.simulado.texto})`);
-  const rep = await llamar("iniciar_replay", { velocidad: 10 });
+  const rep = await llamar("iniciar_replay");
   check(rep.isError ? /hack-agents/.test(rep.content[0].text) : rep.structuredContent?.simulado?.simulado === true, `iniciar_replay: ${rep.isError ? rep.content[0].text.slice(0, 80) : rep.structuredContent.replay.estado}`);
+  // D22: sin reloj. Avanza al siguiente evento y luego hasta una hora.
+  const av = await llamar("avanzar_replay");
+  check(
+    av.isError ? /hack-agents/.test(av.content[0].text) : av.structuredContent?.inyectados?.length > 0 && av.structuredContent?.simulado?.simulado === true,
+    `avanzar_replay: ${av.isError ? av.content[0].text.slice(0, 80) : `${av.structuredContent.inyectados.length} eventos, siguiente ${av.structuredContent.siguiente?.hora ?? "fin"}`}`,
+  );
+  const malaHora = await llamar("avanzar_replay", { hasta: "ayer" });
+  check(malaHora.isError, "avanzar_replay rechaza una hora que no es HH:MM:SS");
   const bandeja = await llamar("bandeja_central", { central: "sc-vitacura" });
   check(bandeja.isError ? /hack-agents/.test(bandeja.content[0].text) : bandeja.structuredContent?.central?.id === "municipal-13132", `bandeja_central Vitacura: ${bandeja.isError ? bandeja.content[0].text.slice(0, 80) : `${bandeja.structuredContent.total} pendientes`}`);
   if (sc.incidentes_activos.length) {

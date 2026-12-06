@@ -33,13 +33,10 @@ export const LIMITES_AGENTES =
   "las cifras de Ley STOP: son otra fuente y otra ventana.";
 
 /**
- * Escenario de demo que arranca iniciar_replay. POR DEFINIR D22: el formato y los nombres de
- * los escenarios los fija el replay de hack-agents; aquí solo se elige el id por defecto.
+ * Escenario de demo que arranca iniciar_replay. D22: el formato y los nombres de los escenarios
+ * los fija el replay de hack-agents; aquí solo se elige el id por defecto.
  */
 export const ESCENARIO_DEMO = "las-condes-vitacura";
-
-/** Velocidad máxima que acepta iniciar_replay (factor sobre tiempo real). */
-export const VELOCIDAD_MAX = 20;
 
 // ─── Comunas y centrales ─────────────────────────────────────────────────────
 

@@ -276,14 +276,32 @@ export interface Evento {
   payload: unknown;
 }
 
+/** Un evento del replay: hora "HH:MM:SS" del escenario, tipo y una frase corta. */
+export interface EventoReplay {
+  paso: number;
+  hora: string;
+  t: string;
+  tipo: string;
+  texto: string;
+}
+
+/** D22: el replay no tiene reloj ni velocidad. Avanza evento a evento. */
 export interface EstadoReplay {
   escenario: string | null;
-  estado: "detenido" | "corriendo" | "pausado" | "terminado";
-  velocidad: number;
+  estado: "detenido" | "en_curso" | "terminado";
   paso: number;
   total_pasos: number;
+  /** Hora simulada del último evento inyectado. */
   t: string | null;
+  ultimo: EventoReplay | null;
+  siguiente: EventoReplay | null;
   iniciado_en: string | null;
+}
+
+/** Respuesta de POST /api/replay/avanzar. */
+export interface AvanceReplay extends EstadoReplay {
+  inyectados: EventoReplay[];
+  notas: string[];
 }
 
 // ─── Errores ─────────────────────────────────────────────────────────────────
@@ -347,9 +365,14 @@ export class ClienteAgentes {
     );
   }
 
-  /** POST /api/replay/iniciar → EstadoReplay. */
-  iniciarReplay(escenario: string, velocidad?: number): Promise<EstadoReplay> {
-    return this.pedir("POST", "/api/replay/iniciar", velocidad == null ? { escenario } : { escenario, velocidad });
+  /** POST /api/replay/iniciar → EstadoReplay. Deja el caso en su hora de inicio. */
+  iniciarReplay(escenario: string): Promise<EstadoReplay> {
+    return this.pedir("POST", "/api/replay/iniciar", { escenario });
+  }
+
+  /** POST /api/replay/avanzar → AvanceReplay. Sin hora: el siguiente evento. */
+  avanzarReplay(hasta?: string): Promise<AvanceReplay> {
+    return this.pedir("POST", "/api/replay/avanzar", hasta ? { hasta } : {});
   }
 
   private async pedir<T>(metodo: "GET" | "POST", ruta: string, cuerpo?: unknown): Promise<T> {

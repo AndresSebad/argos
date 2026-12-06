@@ -17,7 +17,7 @@ muestra dentro del chat.
 
 ## Tools
 
-Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`, `decidir_propuesta` e `iniciar_replay`.
+Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`, `decidir_propuesta`, `iniciar_replay` y `avanzar_replay`.
 Cada panel es un recurso `ui://leystop/<panel>-<huella>.html`; `bun run build:ui` compila uno por uno.
 La huella cambia con el HTML: así Claude y ChatGPT, que guardan el panel por URI, piden la versión
 nueva después de cada deploy sin reconectar el conector.
@@ -55,7 +55,8 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `ver_incidente` | Expediente de un incidente compartido para una central: datos con procedencia, señales, centrales sumadas, propuestas, decisiones y bitácora. Con `hasta` rebobina |
 | `bandeja_central` | Propuestas pendientes de una central (Carabineros, PDI o la seguridad municipal de una comuna) |
 | `decidir_propuesta` | Aprobar o cambiar UNA propuesta. Exige `confirmado_por_operador: true` y la central dueña; la vista general no decide |
-| `iniciar_replay` | Arranca el replay de demo Las Condes → Vitacura en hack-agents. Todo lo que genera es simulado |
+| `iniciar_replay` | Carga el replay de demo Las Condes → Vitacura en hack-agents y deja el caso en su hora de inicio. Todo lo que genera es simulado |
+| `avanzar_replay` | Avanza el caso de demo al siguiente evento o, con `hasta` ("HH:MM:SS"), hasta esa hora. Sin reloj ni velocidad (D22). No retrocede y no despacha nada |
 
 Los nombres de tools son solo ASCII (`dano_esperado`, sin ñ): Claude y ChatGPT exigen
 `^[a-zA-Z0-9_-]{1,64}$`. La escala de gravedad está validada (D11). El modelo de cobertura sigue
@@ -78,14 +79,18 @@ no la entrega a otras centrales. Para que otra central la reciba hace falta pers
 
 ### Palantir Santiago (hack-agents)
 
-Las cinco tools de arriba hablan con `hack-agents` (backend/agents) por el service binding
+Las seis tools de arriba (`estado_ciudad` a `avanzar_replay`) hablan con `hack-agents` (backend/agents) por el service binding
 `AGENTS` (`hack-agents` en producción, `hack-agents-preview` en preview). El cliente está en
 `src/agentes_cliente.ts` y la lógica pura (resolver centrales, privacidad, forma de la salida)
 en `src/sala.ts`.
 
 - **Rutas que usa:** `GET /api/ciudad`, `GET /api/incidentes`, `GET /api/incidentes/:id?central=X&t=ISO`,
   `GET /api/incidentes/:id/eventos?desde=N&central=X`, `GET /api/centrales/:id/bandeja`,
-  `POST /api/centrales/:id/propuestas/:pid/decision` y `POST /api/replay/iniciar`.
+  `POST /api/centrales/:id/propuestas/:pid/decision`, `POST /api/replay/iniciar` y
+  `POST /api/replay/avanzar` (`{ hasta? }`).
+- **Replay sin reloj (D22):** `iniciar_replay` carga el escenario; cada `avanzar_replay` inyecta
+  el siguiente evento o todos hasta `hasta`. El ritmo lo da la conversación. Cada respuesta trae
+  `inyectados` (hora y frase de cada evento), `ultimo`, `siguiente` y `notas`.
 - **Sin hack-agents** (dev local sin el Worker, o una ruta que aún no existe), las tools
   responden un error claro y las demás siguen funcionando. Para probar en local, levanta
   primero `make agents-dev` (:8790) y luego `make mcp-dev`. `wrangler dev` conecta el binding

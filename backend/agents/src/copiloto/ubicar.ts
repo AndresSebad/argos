@@ -1,7 +1,7 @@
 // Ubica el lugar que dice una llamada: texto → [lon, lat]. Puro: sin red ni bindings.
 //
 // 1. Perfil de zona (src/perfiles): un cruce, una dirección o un lugar con un solo punto.
-// 2. Puntos clave de la red troncal (src/tactico/troncal.ts): "Kennedy con Manquehue".
+// 2. Puntos clave de la red troncal (backend/shared/tactico/troncal.ts): "Kennedy con Manquehue".
 //    Sirve para los cruces a desnivel, que en OSM no comparten un nodo.
 // Solo acepta un punto dentro de la comuna esperada (la de la central), si hay una.
 // El LLM no decide coordenadas: solo entrega el texto del lugar.
@@ -9,8 +9,7 @@
 import type { CodigoComuna, Coordenada } from "../contrato";
 import { reconocedorEmpaquetado } from "../perfiles";
 import { claveVia, normalizar } from "../perfiles/normalizar";
-import { comunaDe } from "../tactico/comunas";
-import { NODOS_TRONCAL, type NodoTroncal } from "../tactico/troncal";
+import { comunaDe, NODOS_TRONCAL, type NodoTroncal } from "../tactico";
 
 export interface Ubicacion {
   coord: Coordenada;

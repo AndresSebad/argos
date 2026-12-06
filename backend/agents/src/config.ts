@@ -3,7 +3,7 @@
 // No los fijes en la lógica: léelos de aquí, para cambiarlos en un solo lugar.
 
 import type { CentralId, CodigoComuna, Comuna, RolUnidad, RondaProgramada, TipoFuerza, TipoIncidente, TipoPlaybook } from "./contrato";
-import type { TipoVia } from "./tactico/troncal";
+import type { TipoVia } from "./tactico";
 
 /** Todas las comunas del Gran Santiago (34). El diseño sirve para todas. */
 export const COMUNAS_SANTIAGO: readonly Comuna[] = [
@@ -66,28 +66,46 @@ export const NOMBRE_ORQUESTADOR = "santiago";
 export const CONFIG = {
   /** Regla de unión de una señal con un incidente abierto. */
   union: {
-    /** POR DEFINIR D18: minutos desde la última señal del incidente. */
-    ventana_min: 30,
-    /** POR DEFINIR D18: distancia máxima a la ruta probable o al último punto, en metros. */
-    distancia_m: 3000,
-    /** POR DEFINIR D16: si la regla no decide, Jev une cuando P(mismo hecho) >= este valor. */
+    /** D18 (cerrada): minutos máximos desde la última señal del incidente. */
+    ventana_min: 20,
+    /**
+     * D18 (cerrada): distancia máxima, en metros, al punto donde estaría el auto en alguna ruta
+     * probable a la hora de la señal. Es 3σ, con σ = 400 m (D26). Sin rutas, se mide al último
+     * punto conocido con el mismo umbral.
+     */
+    distancia_m: 3 * 400,
+    /**
+     * Velocidad del auto en km/h para ubicarlo en una ruta que no trae su duración. Es la misma
+     * velocidad supuesta del plan táctico (CONFIG.tactico.velocidad_auto_kmh).
+     */
+    velocidad_ruta_kmh: 45,
+    /** Provisional: si la regla no decide, Jev une cuando P(mismo hecho) >= este valor. */
     jev_mismo_hecho: 0.6,
   },
 
-  /** Umbrales de Jev por nivel de autonomía. */
+  /**
+   * Umbrales de Jev por nivel de autonomía (D16, cerrada). Con la P de Jev del incidente:
+   * - >= aviso_automatico: el sistema avisa y suma centrales solo, marcado "no confirmado"
+   *   (además exige una llamada o 2 fuentes independientes, doc 12);
+   * - entre preguntar_operador y aviso_automatico: queda como señal y no avisa solo;
+   * - bajo preguntar_operador: revisión humana.
+   * Mover, cortar o cerrar siempre espera a la central (src/supervisor.ts).
+   */
   autonomia: {
-    /** POR DEFINIR D16: P(hecho delictual) mínima para guardar un ítem como señal. */
+    /** Provisional: P(hecho delictual) mínima para guardar un ítem como señal (ingesta). */
     hecho_delictual: 0.5,
-    /** POR DEFINIR D16: P mínima para abrir un incidente con 2 fuentes independientes. */
+    /** Provisional: P mínima para abrir un incidente con 2 fuentes independientes. */
     abrir_incidente: 0.7,
-    /** POR DEFINIR D16: P(arma) mínima para avisar a Carabineros sin pedir permiso. */
+    /** D16: P mínima para avisar y sumar centrales sin pedir permiso ("no confirmado"). */
+    aviso_automatico: 0.8,
+    /** D16: P(arma) mínima para que el arma cuente: suma a Carabineros y le avisa. */
     aviso_arma: 0.8,
     /**
-     * POR DEFINIR D16: P(hecho delictual) mínima para preguntarle al operador por una señal
-     * suelta que no alcanza para actuar (alerta "señal sin incidente" del vigía a la central de
-     * la comuna). Bajo esta P, la señal solo espera otra fuente y no molesta a nadie.
+     * D16: bajo esta P, revisión humana. El supervisor deja cada aviso y cada suma a una persona.
+     * El vigía tampoco le pregunta al operador por una señal suelta bajo esta P: la señal espera
+     * otra fuente.
      */
-    preguntar_operador: 0.4,
+    preguntar_operador: 0.5,
     /** Fuentes independientes que permiten avisos automáticos sin llamada (doc 12, cerrado). */
     fuentes_para_aviso: 2,
   },
@@ -178,7 +196,11 @@ export const CONFIG = {
     intervalo_min_s: 15,
   },
 
-  /** Playbook (PlaybookWorkflow). Tiempos reales, no simulados. Valores provisionales. */
+  /**
+   * Playbook (PlaybookWorkflow). Valores provisionales. Estas esperas son tiempo real también
+   * en un incidente simulado: en replay los especialistas responden al momento (respaldo
+   * determinista), así que la revisión de hallazgos no frena la demo.
+   */
   playbook: {
     /** Cuánto espera el playbook los primeros hallazgos antes del primer plan, en segundos. */
     espera_hallazgos_s: 90,
@@ -208,7 +230,11 @@ export const CONFIG = {
     max_caracteres_extracto: 600,
   },
 
-  /** Aprobaciones de una persona (waitForApproval). Valor provisional, sin decisión registrada. */
+  /**
+   * Aprobaciones de una persona (waitForApproval). Valor provisional, sin decisión registrada.
+   * En un incidente simulado el plazo cuenta en la hora del escenario (D22): ver
+   * CONFIG.replay.plazo_real_simulado.
+   */
   aprobacion: {
     /** Plazo para decidir una propuesta. Al vencer se propone escalar a Carabineros. */
     plazo: "3 minutes" as const,
@@ -340,16 +366,26 @@ export const CONFIG = {
 
   /** Replay. */
   replay: {
-    /** POR DEFINIR D22: factor de velocidad (1 = tiempo real). */
-    velocidad: 5,
-    /** POR DEFINIR D22: prefijo de los escenarios en R2. */
+    /**
+     * D22 (cerrada): el replay no tiene reloj ni velocidad. Avanza evento a evento con
+     * ReplayRunner.avanzar(hasta?). Prefijo de los escenarios en R2.
+     */
     prefijo_escenarios: "escenarios/",
     /** Segundos simulados entre el último segmento de una llamada y su cierre. */
     cierre_llamada_s: 10,
-    /** Si la propuesta todavía no llega a la bandeja, la decisión se reintenta. */
-    reintentos_decision: 10,
+    /**
+     * Si la propuesta todavía no llega a la bandeja (el playbook la está armando), avanzar()
+     * reintenta la decisión. Después la salta y lo dice.
+     */
+    reintentos_decision: 12,
     /** Espera real entre reintentos de una decisión, en milisegundos. */
-    espera_reintento_ms: 3000,
+    espera_reintento_ms: 1500,
+    /**
+     * Plazo real de una aprobación en un incidente simulado. El plazo que cuenta es el del
+     * escenario (Propuesta.vence_en): IncidenteAgent la vence cuando la hora del escenario lo
+     * pasa. Este es solo el tope real del waitForEvent del playbook.
+     */
+    plazo_real_simulado: "24 hours" as const,
     /**
      * Correr el replay con MODO "vivo". Apagado: la demo reinicia lo simulado en todas las
      * centrales y decide propuestas con un operador de guion, así que no se mezcla con lo real.

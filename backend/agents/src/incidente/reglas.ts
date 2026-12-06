@@ -202,6 +202,25 @@ export function evaluarPropuesta(
   return veredicto;
 }
 
+/**
+ * Propuestas simuladas cuyo plazo venció en la hora del escenario (`t`). El replay no tiene
+ * reloj (D22): el plazo de aprobación cuenta en tiempo del escenario, no en tiempo real. Solo
+ * las pendientes que esperan a una persona.
+ */
+export function vencidasEnEscenario(exp: Pick<Expediente, "propuestas">, t: string): Propuesta[] {
+  const ahora = Date.parse(t);
+  if (!Number.isFinite(ahora)) return [];
+  return exp.propuestas.filter(
+    (p) =>
+      p.simulada &&
+      p.estado === "pendiente" &&
+      p.accion !== "aviso.enviar" &&
+      p.vence_en !== null &&
+      Number.isFinite(Date.parse(p.vence_en)) &&
+      Date.parse(p.vence_en) <= ahora,
+  );
+}
+
 /** La propuesta con el estado y la autonomía que le dio el supervisor. */
 export function propuestaSegunVeredicto(p: Propuesta, v: VeredictoSupervisor): Propuesta {
   const estado: Propuesta["estado"] =

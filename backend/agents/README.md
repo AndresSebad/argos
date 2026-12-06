@@ -23,8 +23,17 @@ Diseño: [arquitectura del orquestador](../../docs/architecture/orquestador.md) 
 - **Todas las comunas.** No escribas las 4 comunas de la etapa 1 en la lógica: léelas de
   `COMUNAS_ETAPA` en `src/config.ts`. Solo las centrales de la etapa se suman a un incidente
   (`centralActiva`).
-- **[POR DEFINIR].** Los valores abiertos (D15, D16, D18, D19, D20, D22) y los provisionales
-  están en `src/config.ts` (`CONFIG`), con el comentario `POR DEFINIR Dnn` donde aplica.
+- **[POR DEFINIR].** Los valores abiertos y los provisionales están en `src/config.ts`
+  (`CONFIG`), con el comentario `POR DEFINIR Dnn` donde aplica. Las decisiones cerradas también
+  viven ahí, configurables: D16 (`CONFIG.autonomia`), D18 (`CONFIG.union`) y D22
+  (`CONFIG.replay`).
+- **Autonomía (D16).** Con la P de Jev del incidente (`Incidente.confianza`, que combina sus
+  fuentes independientes): desde 0,8 el sistema avisa y suma centrales solo, "no confirmado"
+  (además exige una llamada o 2 fuentes); entre 0,5 y 0,8 queda como señal y no avisa solo;
+  bajo 0,5, revisión humana. Lo aplica `src/supervisor.ts` con `src/autonomia.ts`.
+- **Regla de unión (D18).** Una señal se une si llega a 20 min o menos de la última, queda a
+  3σ (1,2 km) o menos del punto donde estaría el auto en alguna ruta probable a esa hora (sin
+  rutas, del último punto) y el tipo y el vehículo son compatibles (`src/orquestador/union.ts`).
 - **Lógica pura y clases delgadas.** La lógica va en módulos puros (`src/<pieza>/**`) con
   pruebas en vitest. Las clases Agent y Workflow solo llaman a esa lógica.
 - **Simulado a la vista.** Todo lo simulado lleva `simulada: true`.
@@ -85,7 +94,8 @@ En replay no hacen falta para la demo: `cerrar()` crea `hechos_cerrados` si no e
 8. Las señales de X se unen, el auto cruza a Vitacura y el plan se rehace.
 9. La bitácora rebobina a una hora `t`.
 
-Variables: `AGENTS_URL`, `E2E_VELOCIDAD` (por defecto 10), `E2E_REPORTE`.
+La prueba avanza el escenario evento a evento (`POST /api/replay/avanzar`), y una vez con
+`hasta`, como lo haría el chat. Variables: `AGENTS_URL`, `E2E_REPORTE`.
 
 ## Modo replay y modo vivo
 
@@ -94,7 +104,27 @@ Variables: `AGENTS_URL`, `E2E_VELOCIDAD` (por defecto 10), `E2E_REPORTE`.
 | Entradas | `ReplayRunner` inyecta el escenario por las mismas entradas: Queue, copiloto, GPS y decisiones | Llamadas reales, rondas de ingesta por cron, GPS |
 | Jev, LLM, hack-api, ElevenLabs | Caché por hash (`data/cache` empaquetada, luego R2). Sin caché: respaldo determinista | Llaman al servicio y guardan la respuesta en R2 (`cache/`) |
 | Crons | No hacen nada | Ronda ciudad cada 5 min, local cada 60 |
-| Matriz de tiempos y perfiles | Empaquetados en el Worker | Matriz desde R2 (`matriz/tiempos.json`), con la empaquetada de respaldo |
+| Rutas por calle (D20) y perfiles | Fixtures de Mapbox empaquetadas (`../shared/tactico/fixtures/rutas`), sin red | Según `RUTAS_PROVEEDOR`: `fixtures` (por defecto) o `mapbox` con `MAPBOX_TOKEN` |
+
+**Rutas por calle (D20).** El motor táctico vive en `../shared/tactico` y lo usan igual
+hack-agents y hack-mcp. Los tiempos y trazados salen de Mapbox (Directions y Matrix) por el
+cliente de rutas, con cada respuesta grabada como fixture. En replay siempre se leen las
+fixtures. Para grabar lo que pide el escenario (con red): `bun run rutas:grabar`.
+
+**Sin reloj (D22).** El replay no tiene velocidad ni schedule: el caso avanza solo cuando
+alguien llama a `avanzar(hasta?)` (la tool `avanzar_replay` del MCP o un botón del panel). Sin
+hora, inyecta el siguiente evento (todas las acciones de ese segundo); con hora, todo lo
+pendiente hasta ahí. No retrocede: para ver una hora pasada se rebobina el incidente (`?t=`).
+Una decisión del guion que llega antes que su propuesta se reintenta unos segundos y, si no
+llega, se salta con una nota. En un incidente simulado, el plazo de aprobación cuenta en la
+hora del escenario: `IncidenteAgent` vence la propuesta cuando un evento llega después de su
+`vence_en`.
+
+**Escenario.** Un JSON por escenario (`data/escenarios/`), validado con zod
+(`src/replay/esquema.ts`). Cada paso tiene `segundo` y, opcional, `hora` "HH:MM:SS" (debe
+calzar). La llamada trae su transcripción por trozos, cada uno con hora opcional. `verdad`
+(opcional) es la ruta que toma el auto de verdad (polilínea y un segundo por punto): solo para
+tests y para mover el auto en el panel; el motor nunca la lee.
 
 Al iniciar un replay, `ReplayRunner` borra lo simulado de la corrida anterior: archiva los
 incidentes simulados (termina su playbook), y limpia el índice del orquestador, las bandejas,
@@ -136,9 +166,9 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `GET /api/centrales/:id/unidades` | Unidades de la central con su GPS |
 | `GET /api/centrales/:id/llamada` | Llamada en curso o la última (copiloto) |
 | `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado, operador, cambio?, t? }` → `Decision`. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
-| `GET /api/replay` | Estado del replay |
-| `POST /api/replay/iniciar` | `{ escenario, velocidad? }`. 400 si el escenario no existe |
-| `POST /api/replay/pausar`, `POST /api/replay/reanudar` | Pausa y sigue desde el mismo paso |
+| `GET /api/replay` | Estado del replay: último evento inyectado y el siguiente |
+| `POST /api/replay/iniciar` | `{ escenario }`. Carga el escenario en su hora de inicio, sin inyectar nada. 400 si no existe |
+| `POST /api/replay/avanzar` | `{ hasta? }` ("HH:MM:SS"). Inyecta el siguiente evento o todos hasta esa hora. Devuelve `inyectados`, `ultimo`, `siguiente` y `notas`. 400 si la hora no es válida, 409 sin replay iniciado |
 | `POST /api/llamada/token` | `{ central }`: token de un solo uso de ElevenLabs Scribe |
 
 ## Mapa de archivos
@@ -157,7 +187,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/agentes/incidente.ts`, `src/incidente/**`, `src/supervisor.ts` | Expediente con bitácora y supervisor |
 | `src/workflows/playbook.ts`, `src/playbooks/**` | Playbook por tipo de incidente |
 | `src/agentes/especialista.ts`, `src/especialistas/**` | Especialistas (LLM con salida JSON y reglas de respaldo) |
-| `src/tactico/**`, `data/matriz/**`, `scripts/matriz.ts` | Plan táctico (rutas, zona, intercepción) y matriz de tiempos |
+| `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con hack-mcp (rutas, zona, intercepción, D19, D20, D26) |
 | `src/agentes/central.ts`, `src/copiloto/**` | Central y copiloto de voz |
 | `src/agentes/replay.ts`, `src/replay/**`, `data/escenarios/**`, `data/cache/**`, `scripts/grabar-cache.ts` | Replay y caché empaquetada |
 | `migrations/**` | Tablas propias en D1 |
@@ -177,9 +207,13 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 ## Límites conocidos
 
 - **Workflows y Queues en local.** Corren en miniflare con `wrangler dev --local`. La Queue
-  entrega en lotes de hasta 2 s (`max_batch_timeout`): en un replay rápido una señal llega unos
-  segundos simulados tarde. Los plazos del playbook (aprobación 3 min, revisión de hallazgos
-  5 s) son tiempo real, no simulado.
+  entrega en lotes de hasta 2 s (`max_batch_timeout`): una señal del replay llega al
+  orquestador unos segundos reales después de `avanzar`. En un incidente simulado, el plazo de
+  aprobación cuenta en la hora del escenario; la revisión de hallazgos (cada 5 s, hasta 90 s)
+  sigue en tiempo real, pero en replay los especialistas responden al momento.
+- **Escenario `las-condes-vitacura`.** Los avistamientos de las 21:09:00 y 21:09:20 quedan a
+  1,1 km por calle: la `verdad` los cumple, pero ese tramo va a una velocidad irreal. Se
+  ajusta al rehacer el escenario (#15).
 - **Workers AI en local.** `bun run dev` no tiene `env.AI` (Jev): en replay no hace falta. Para
   Jev en vivo, `bun run dev:remoto` con login de Cloudflare.
 - **Caché del replay.** Cubre la extracción del copiloto (LLM) y la clasificación de apertura

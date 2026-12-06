@@ -3,8 +3,11 @@
 //   bun run dev                 # en otra terminal: wrangler dev --local en :8790
 //   bun run e2e                 # corre el escenario "las-condes-vitacura" y deja un reporte
 //
-// Variables: AGENTS_URL (por defecto http://localhost:8790), E2E_VELOCIDAD (por defecto 10),
-// E2E_REPORTE (por defecto .wrangler/e2e/reporte.md).
+// Variables: AGENTS_URL (por defecto http://localhost:8790), E2E_REPORTE (por defecto
+// .wrangler/e2e/reporte.md).
+//
+// D22: el replay no tiene reloj ni velocidad. La prueba avanza el escenario evento a evento con
+// POST /api/replay/avanzar (y una vez con `hasta`), como lo haría el chat.
 //
 // Qué revisa, paso por paso y con evidencia de las rutas HTTP:
 //  1. La llamada entra al copiloto y emite una Señal { puerta: "llamada" } con lugar ubicado.
@@ -16,14 +19,14 @@
 //  7. Una central que no es dueña no puede decidir. La dueña aprueba y el workflow avanza.
 //  8. El replay sigue: el auto cruza a Vitacura (limite.cruzado) y se vuelve a planificar.
 //  9. La bitácora rebobina a una hora t.
-// Para el paso 7 pausa el replay, decide por HTTP como lo haría una central y lo reanuda.
+// Para el paso 7 deja de avanzar tras la llamada, decide por HTTP como lo haría una central y
+// sigue avanzando.
 // El avance del workflow se lee de la API local de wrangler (/cdn-cgi/local/explorer).
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 const BASE = (process.env.AGENTS_URL ?? "http://localhost:8790").replace(/\/+$/, "");
-const VELOCIDAD = Number(process.env.E2E_VELOCIDAD ?? "10");
 const ESCENARIO = "las-condes-vitacura";
 const INICIO = "2026-12-05T21:04:00-03:00";
 const REPORTE = resolve(process.env.E2E_REPORTE ?? ".wrangler/e2e/reporte.md");
@@ -114,8 +117,47 @@ async function bitacora(inc: string): Promise<Evento[]> {
   return get<Evento[]>(`/api/incidentes/${inc}/eventos?desde=0`);
 }
 
-async function estadoReplay(): Promise<{ estado: string; paso: number; t: string | null; total_pasos: number }> {
+interface EventoReplay {
+  paso: number;
+  hora: string;
+  t: string;
+  tipo: string;
+  texto: string;
+}
+interface EstadoReplay {
+  estado: string;
+  paso: number;
+  t: string | null;
+  total_pasos: number;
+  ultimo: EventoReplay | null;
+  siguiente: EventoReplay | null;
+}
+interface AvanceReplay extends EstadoReplay {
+  inyectados: EventoReplay[];
+  notas: string[];
+}
+
+async function estadoReplay(): Promise<EstadoReplay> {
   return get(`/api/replay`);
+}
+
+/** Un avance del replay: el siguiente evento o, con `hasta`, todo hasta esa hora. */
+async function avanzar(hasta?: string): Promise<AvanceReplay> {
+  const r = await pedir<AvanceReplay>("POST", "/api/replay/avanzar", hasta ? { hasta } : {});
+  if (r.estado !== 200) throw new Error(`POST /api/replay/avanzar → ${r.estado}: ${JSON.stringify(r.datos).slice(0, 200)}`);
+  return r.datos;
+}
+
+/** Avanza evento a evento mientras el siguiente sea a `hastaMs` o antes. Devuelve los avances. */
+async function avanzarEventoAEvento(hastaMs: number): Promise<AvanceReplay[]> {
+  const avances: AvanceReplay[] = [];
+  let estado: EstadoReplay = await estadoReplay();
+  while (estado.siguiente && Date.parse(estado.siguiente.t) <= hastaMs) {
+    const a = await avanzar();
+    avances.push(a);
+    estado = a;
+  }
+  return avances;
 }
 
 /** Pasos del workflow del playbook, desde la API local de wrangler. Null si no está disponible. */
@@ -138,31 +180,31 @@ async function main(): Promise<void> {
   registrar("hack-agents responde en modo replay", salud.ok && salud.modo === "replay", [`GET /health → ${JSON.stringify(salud)}`]);
 
   // Arranque: el replay borra lo simulado de la corrida anterior.
-  const arranque = await pedir<{ estado: string; total_pasos: number }>("POST", "/api/replay/iniciar", {
-    escenario: ESCENARIO,
-    velocidad: VELOCIDAD,
-  });
-  registrar("El replay arranca", arranque.estado === 200 && arranque.datos.estado === "corriendo", [
-    `POST /api/replay/iniciar → ${arranque.estado} ${JSON.stringify(arranque.datos)}`,
-  ]);
   const malo = await pedir<{ error: string }>("POST", "/api/replay/iniciar", { escenario: "no-existe" });
   registrar("Un escenario que no existe responde 400", malo.estado === 400, [`→ ${malo.estado} ${malo.datos.error?.slice(0, 80)}`]);
-
-  // Se pausa después de la llamada (segundo 38) y antes del primer post de X (segundo 150).
-  const pausa = await esperar(
-    "el fin de la llamada en el replay",
-    async () => {
-      const r = await estadoReplay();
-      return r.t && Date.parse(r.t) >= Date.parse(INICIO) + 45_000 ? r : null;
-    },
-    60_000,
-    100,
+  const arranque = await pedir<EstadoReplay>("POST", "/api/replay/iniciar", { escenario: ESCENARIO });
+  registrar(
+    "El replay se carga sin reloj, en su hora de inicio y sin inyectar nada",
+    arranque.estado === 200 && arranque.datos.estado === "en_curso" && arranque.datos.paso === 0 && arranque.datos.siguiente?.hora === "21:04:00",
+    [`POST /api/replay/iniciar → ${arranque.estado} ${JSON.stringify(arranque.datos).slice(0, 300)}`],
   );
-  await pedir("POST", "/api/replay/pausar");
-  const pausado = await estadoReplay();
-  registrar("El replay se pausa tras la llamada", pausado.estado === "pausado", [
-    `paso ${pausado.paso}/${pausado.total_pasos}, hora simulada ${pausado.t ? hora(pausado.t) : "?"} (se vio ${pausa.t ? hora(pausa.t) : "?"})`,
+  const horaMala = await pedir<{ error: string }>("POST", "/api/replay/avanzar", { hasta: "ayer" });
+  registrar("Una hora no válida responde 400 y no avanza", horaMala.estado === 400 && (await estadoReplay()).paso === 0, [
+    `→ ${horaMala.estado} ${horaMala.datos.error?.slice(0, 80)}`,
   ]);
+
+  // Evento a evento hasta el fin de la llamada y el primer GPS (segundo 45), antes de la
+  // decisión del guion (segundo 75) y del primer post de X (segundo 150).
+  const avances = await avanzarEventoAEvento(Date.parse(INICIO) + 45_000);
+  const pausado = await estadoReplay();
+  registrar(
+    "El replay avanza evento a evento hasta el fin de la llamada",
+    avances.length >= 6 && avances.every((a) => a.inyectados.length >= 1) && pausado.ultimo?.hora === "21:04:45" && pausado.siguiente?.hora === "21:05:15",
+    [
+      ...avances.map((a) => `avanzar → ${a.inyectados.map((e) => `${e.hora} ${e.tipo}`).join(", ")}`),
+      `paso ${pausado.paso}/${pausado.total_pasos}, último ${pausado.ultimo?.hora}, siguiente ${pausado.siguiente?.hora} (${pausado.siguiente?.tipo})`,
+    ],
+  );
 
   // 1. Llamada y Señal del copiloto.
   const llamada = await get<{ id: string; senal_id: string | null; terminada_en: string | null; sugerencia: { datos: Record<string, any>; origen: string } | null }>(
@@ -326,17 +368,18 @@ async function main(): Promise<void> {
     evidenciaDecision,
   );
 
-  // 8. Reanudar: X sigue al auto, cruza a Vitacura y se vuelve a planificar.
-  await pedir("POST", "/api/replay/reanudar");
-  const fin = await esperar(
-    "el fin del replay",
-    async () => {
-      const r = await estadoReplay();
-      return r.estado === "terminado" ? r : null;
-    },
-    Math.ceil((480 / VELOCIDAD) * 1000) + 60_000,
-    500,
-  );
+  // 8. Seguir avanzando: X sigue al auto, cruza a Vitacura y se vuelve a planificar. Primero
+  // con una hora (como el chat: "avanza hasta las 21:06:30") y después evento a evento.
+  const conHora = await avanzar("21:06:30");
+  const resto: AvanceReplay[] = [];
+  let estadoFin: EstadoReplay = conHora;
+  while (estadoFin.estado !== "terminado") {
+    const a = await avanzar();
+    resto.push(a);
+    estadoFin = a;
+  }
+  const fin = await estadoReplay();
+  const trasFin = await avanzar();
   await dormir(3000);
   eventos = await bitacora(inc);
   const cruce = eventos.find((e) => e.tipo === "limite.cruzado");
@@ -346,9 +389,12 @@ async function main(): Promise<void> {
   const decisiones = eventos.filter((e) => e.tipo === "decision.tomada");
   registrar(
     "8. Las señales de X se unen, el auto cruza a Vitacura y el plan se rehace",
-    !!cruce && planes.length >= 2 && unidas.length >= 2,
+    !!cruce && planes.length >= 2 && unidas.length >= 2 && fin.estado === "terminado" && trasFin.inyectados.length === 0,
     [
       `replay ${fin.estado} en la hora simulada ${fin.t ? hora(fin.t) : "?"}`,
+      `avanzar hasta 21:06:30 → ${conHora.inyectados.map((e) => `${e.hora} ${e.tipo}`).join(", ")}`,
+      `luego ${resto.length} avances evento a evento; notas: ${[...conHora.notas, ...resto.flatMap((a) => a.notas)].join(" | ") || "ninguna"}`,
+      `avanzar después del fin → ${trasFin.inyectados.length} eventos, "${trasFin.notas.join(" ")}"`,
       `señales de X unidas: ${unidas.map((e) => `${e.payload.senal.id} (${e.payload.razon?.decidio}: ${e.payload.razon?.texto ?? "?"})`).join("; ")}`,
       `limite.cruzado: ${cruce ? `${cruce.payload.desde} → ${cruce.payload.hacia} a las ${hora(cruce.t)}` : "no"}`,
       `planes: ${planes.length}; propuestas reemplazadas por un plan nuevo: ${vencidas.length}; decisiones: ${decisiones.length}`,
@@ -391,7 +437,7 @@ function escribirReporte(inc: string | null, ms: number): void {
     ``,
     `- Fecha: ${new Date().toISOString()}`,
     `- Servidor: ${BASE} (MODO replay, sin red externa)`,
-    `- Escenario: ${ESCENARIO}, velocidad ${VELOCIDAD}`,
+    `- Escenario: ${ESCENARIO}, avance evento a evento (D22: sin reloj)`,
     `- Incidente: ${inc ?? "ninguno"}`,
     `- Duración: ${Math.round(ms / 1000)} s`,
     `- Resultado: ${ok ? "todo OK" : `${resultados.filter((r) => !r.ok).length} pasos fallan`}`,

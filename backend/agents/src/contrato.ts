@@ -272,6 +272,11 @@ export interface Incidente {
   origen: Puerta;
   /** Cuántas `fuente_raiz` distintas tiene. */
   fuentes_independientes: number;
+  /**
+   * P de Jev de que el hecho es real: combina sus fuentes independientes (src/autonomia.ts).
+   * Decide el nivel de autonomía (D16). Sin dato, el supervisor pide revisión humana.
+   */
+  confianza?: number;
   abierto_en: string;
   actualizado_en: string;
   cerrado_en: string | null;
@@ -295,6 +300,11 @@ export interface ResumenIncidente {
   lat: number | null;
   lon: number | null;
   ruta_probable: Polilinea | null;
+  /**
+   * Rutas probables del último plan, con la hora en que el auto parte. La regla de unión (D18)
+   * ubica al auto en cada una a la hora de la señal. Vacío o ausente: aún no hay plan.
+   */
+  rutas_probables?: RutaEnResumen[];
   /** Hora de la última señal unida. La ventana de la regla de unión cuenta desde aquí. */
   ultima_senal_en: string;
   centrales: CentralId[];
@@ -303,6 +313,17 @@ export interface ResumenIncidente {
   origen: Puerta;
   fuentes_independientes: number;
   simulada: boolean;
+}
+
+/** Una ruta probable en el índice del orquestador (lo que necesita la regla de unión). */
+export interface RutaEnResumen {
+  id: string;
+  polilinea: Polilinea;
+  probabilidad: number;
+  /** Hora en que el auto está en el primer punto (el último avistamiento del plan). */
+  desde: string;
+  /** Segundos del auto hasta el último punto. Null: se usa CONFIG.union.velocidad_ruta_kmh. */
+  duracion_s: number | null;
 }
 
 /** Por qué una señal se unió a un incidente. Visible en el incidente. */
@@ -314,6 +335,11 @@ export interface RazonUnion {
   vehiculo_ok: boolean | null;
   minutos: number | null;
   distancia_m: number | null;
+  /**
+   * Contra qué se midió la distancia (D18): el ID de la ruta probable donde estaría el auto a
+   * la hora de la señal, o null si se midió al último punto. Ausente en razones antiguas.
+   */
+  ruta?: string | null;
   /** Quién decidió: la regla o Jev como desempate. */
   decidio: "regla" | "jev";
   /** Noul "la señal describe el mismo hecho que el incidente". Null si no se preguntó. */
@@ -411,6 +437,11 @@ export interface RutaProbable {
   id: string;
   polilinea: Polilinea;
   probabilidad: number;
+  /**
+   * Segundos del auto desde el primer punto hasta el último. Opcional: si falta, la regla de
+   * unión (D18) ubica al auto con CONFIG.union.velocidad_ruta_kmh.
+   */
+  duracion_s?: number;
   /** IDs de las señales que respaldan esta ruta (Jev decide cuál respalda cada señal). */
   senales: string[];
 }
@@ -799,6 +830,8 @@ export interface VeredictoSupervisor {
   motivo: string;
   /** Central que debe aprobar, si resultado = "aprobacion". */
   central_aprueba: CentralId | null;
+  /** Nivel de autonomía según Jev (D16). Solo en avisos y sumas de centrales. */
+  nivel_jev?: "automatico" | "senal" | "revision_humana";
 }
 
 /** Lo que el supervisor necesita saber del incidente y del agente que actúa. */
@@ -806,7 +839,7 @@ export interface ContextoSupervisor {
   /** Incidente del agente que pide la acción. Null si el agente no tiene incidente. */
   incidente_del_agente: string | null;
   /** Estado del incidente sobre el que actúa la acción. Null si no existe. */
-  incidente: Pick<Incidente, "id" | "estado" | "origen" | "fuentes_independientes" | "centrales"> | null;
+  incidente: Pick<Incidente, "id" | "estado" | "origen" | "fuentes_independientes" | "centrales" | "confianza"> | null;
 }
 
 // ─── Central y copiloto ──────────────────────────────────────────────────────
@@ -945,21 +978,41 @@ export interface ResultadoIngesta {
 
 /**
  * Un paso de un escenario de replay. Entra por las mismas puertas que en vivo.
- * POR DEFINIR D22: formato del escenario. Este es el provisional.
+ * D22 (cerrada): sin reloj ni velocidad; el caso avanza evento a evento. `segundo` cuenta desde
+ * `Escenario.inicio`. `hora` ("HH:MM:SS") es opcional y, si viene, debe calzar con `segundo`.
  */
 export type PasoEscenario =
-  | { tipo: "senal"; segundo: number; senal: Senal }
+  | { tipo: "senal"; segundo: number; hora?: string; senal: Senal }
   | {
       tipo: "llamada";
       segundo: number;
+      hora?: string;
       central: CentralId;
-      /** Segmentos en orden, con su segundo relativo al inicio de la llamada. */
-      segmentos: { segundo: number; texto: string }[];
+      /**
+       * La transcripción por trozos, en orden. `segundo` es relativo al inicio de la llamada;
+       * `hora` ("HH:MM:SS") es opcional y, si viene, debe calzar.
+       */
+      segmentos: { segundo: number; hora?: string; texto: string }[];
       /** Clave del audio en R2, si hay. */
       audio: string | null;
     }
-  | { tipo: "gps"; segundo: number; unidad: Unidad }
-  | { tipo: "decision"; segundo: number; central: CentralId; propuesta_rol: RolUnidad; decision: DatosDecision };
+  | { tipo: "gps"; segundo: number; hora?: string; unidad: Unidad }
+  | { tipo: "decision"; segundo: number; hora?: string; central: CentralId; propuesta_rol: RolUnidad; decision: DatosDecision };
+
+/**
+ * La ruta que el auto toma de verdad en un escenario simulado. Solo para tests y para mover el
+ * auto en el panel: el motor táctico NUNCA la lee.
+ */
+export interface VerdadEscenario {
+  /** Frase corta: por dónde va el auto. */
+  descripcion: string;
+  /** Trazado real por calles, [lon, lat]. */
+  polilinea: Polilinea;
+  /** Segundo del escenario en que el auto pasa por cada punto de la polilínea (creciente). */
+  segundos: number[];
+  /** De dónde sale el trazado (por ejemplo "© Mapbox, © OpenStreetMap"). */
+  fuente: string;
+}
 
 /** Un escenario guardado en R2 (CONFIG.replay.prefijo_escenarios) o en data/escenarios. */
 export interface Escenario {
@@ -971,18 +1024,46 @@ export interface Escenario {
   /** Unidades al empezar (todas simuladas). */
   unidades: Unidad[];
   pasos: PasoEscenario[];
+  /** La ruta real del auto. Opcional. El motor nunca la lee. */
+  verdad?: VerdadEscenario;
 }
 
+/** Un evento del replay como lo ve el chat (src/replay/linea.ts → eventoReplay). */
+export interface EventoReplay {
+  /** Índice de la acción en la línea de tiempo. */
+  paso: number;
+  /** "HH:MM:SS" en la zona del escenario. */
+  hora: string;
+  /** Hora ISO simulada. */
+  t: string;
+  tipo: "senal" | "llamada.iniciar" | "llamada.texto" | "llamada.terminar" | "gps" | "decision";
+  texto: string;
+}
+
+/**
+ * Estado del replay (D22, cerrada): sin reloj ni velocidad. El caso avanza evento a evento con
+ * avanzar(hasta?). "en_curso": cargado y esperando el próximo avance.
+ */
 export interface EstadoReplay {
   escenario: string | null;
-  estado: "detenido" | "corriendo" | "pausado" | "terminado";
-  velocidad: number;
+  estado: "detenido" | "en_curso" | "terminado";
   /** Índice del próximo paso a inyectar. */
   paso: number;
   total_pasos: number;
-  /** Hora simulada actual. */
+  /** Hora simulada del último evento inyectado (al iniciar, la del inicio del escenario). */
   t: string | null;
+  /** Último evento inyectado. Null si todavía no se avanza. */
+  ultimo: EventoReplay | null;
+  /** Próximo evento. Null si el escenario terminó. */
+  siguiente: EventoReplay | null;
   iniciado_en: string | null;
+}
+
+/** Lo que devuelve avanzar(): el estado y lo que se inyectó en este avance. */
+export interface AvanceReplay extends EstadoReplay {
+  inyectados: EventoReplay[];
+  /** Avisos del avance: hora pasada, decisión saltada, fin del escenario. */
+  notas: string[];
 }
 
 // ─── Validación en los bordes (Queue, HTTP) ──────────────────────────────────

@@ -12,17 +12,18 @@ import { escenarioSchema, validarEscenario } from "../src/replay/esquema";
 import {
   CIERRE_LLAMADA_S,
   conCorrida,
+  eventoReplay,
   expandir,
+  finDelAvance,
+  horaCorta,
   horaSimulada,
-  pasoVigente,
-  retrasoMs,
+  segundoDeHora,
   senalDeCorrida,
   replayBloqueado,
+  textoAccion,
   trasDecisionFallida,
-  trasInyectar,
-  velocidadValida,
 } from "../src/replay/linea";
-import { comunaDe } from "../src/tactico/comunas";
+import { comunaDe } from "../src/tactico";
 
 const ESCENARIOS: Escenario[] = Object.values(ESCENARIOS_EMPAQUETADOS).map(validarEscenario);
 const CODIGOS_SANTIAGO = new Set(COMUNAS_SANTIAGO.map((c) => c.codigo));
@@ -166,19 +167,21 @@ describe("línea de tiempo", () => {
     expect(horaSimulada("2026-12-06T00:00:00Z", 61)).toBe("2026-12-06T00:01:01Z");
   });
 
-  it("divide la espera por la velocidad", () => {
-    expect(retrasoMs(0, 60, 1)).toBe(60_000);
-    expect(retrasoMs(0, 60, 5)).toBe(12_000);
-    expect(retrasoMs(90, 60, 5)).toBe(0);
-    expect(retrasoMs(0, 10, 0)).toBe(10_000);
+  it("escribe la hora corta HH:MM:SS en la zona del inicio", () => {
+    expect(horaCorta("2026-12-05T21:04:00-03:00", 0)).toBe("21:04:00");
+    expect(horaCorta("2026-12-05T21:04:00-03:00", 150)).toBe("21:06:30");
+    expect(horaCorta("2026-12-05T23:59:30-03:00", 45)).toBe("00:00:15");
   });
 
-  it("acepta solo velocidades positivas", () => {
-    expect(velocidadValida(10, 5)).toBe(10);
-    expect(velocidadValida(0, 5)).toBe(5);
-    expect(velocidadValida(-1, 5)).toBe(5);
-    expect(velocidadValida("10", 5)).toBe(5);
-    expect(velocidadValida(Number.NaN, 5)).toBe(5);
+  it("D22: pasa una hora HH:MM:SS a segundo del escenario", () => {
+    const inicio = "2026-12-05T21:04:00-03:00";
+    expect(segundoDeHora(inicio, "21:04:00")).toBe(0);
+    expect(segundoDeHora(inicio, "21:06:30")).toBe(150);
+    expect(segundoDeHora(inicio, " 21:09 ")).toBe(300);
+    expect(segundoDeHora(inicio, "2026-12-05T21:05:00-03:00")).toBe(60);
+    // Cruza la medianoche: 00:00:15 es del día siguiente.
+    expect(segundoDeHora("2026-12-05T23:59:30-03:00", "00:00:15")).toBe(45);
+    for (const mala of ["", "ayer", "25:00:00", "21:61", "21:04:99", "9"]) expect(segundoDeHora(inicio, mala), mala).toBeNull();
   });
 
   it("cambia los IDs por corrida sin tocar textos ni horas", () => {
@@ -193,19 +196,123 @@ describe("línea de tiempo", () => {
     expect(s.id).toMatch(/^[a-z0-9_-]+$/);
   });
 
-  it("ignora un schedule de otra corrida, de otro paso o sin correr", () => {
-    const estado = { estado: "corriendo" as const, paso: 3 };
-    expect(pasoVigente({ corrida: 2, paso: 3 }, estado, { corrida: 2 })).toBe(true);
-    expect(pasoVigente({ corrida: 1, paso: 3 }, estado, { corrida: 2 })).toBe(false);
-    expect(pasoVigente({ corrida: 2, paso: 2 }, estado, { corrida: 2 })).toBe(false);
-    expect(pasoVigente({ corrida: 2, paso: 3 }, { ...estado, estado: "pausado" }, { corrida: 2 })).toBe(false);
-    expect(pasoVigente(undefined, estado, { corrida: 2 })).toBe(false);
-  });
-
   it("reintenta una decisión sin propuesta y después la salta", () => {
     expect(trasDecisionFallida(0, 2)).toBe("reintentar");
     expect(trasDecisionFallida(1, 2)).toBe("reintentar");
     expect(trasDecisionFallida(2, 2)).toBe("saltar");
+  });
+});
+
+describe("D22: avanzar evento a evento", () => {
+  const e = ESCENARIOS.find((x) => x.id === ESCENARIO_PRINCIPAL)!;
+  const acciones = expandir(e);
+
+  it("sin hora avanza el siguiente evento, con todas las acciones de su segundo", () => {
+    // El segundo 0 tiene "llamada.iniciar" y el primer trozo de la transcripción.
+    const fin = finDelAvance(acciones, 0, null);
+    expect(acciones.slice(0, fin).map((a) => a.tipo)).toEqual(["llamada.iniciar", "llamada.texto"]);
+    expect(acciones[fin].segundo).toBeGreaterThan(0);
+    // El siguiente es un solo trozo de la llamada.
+    expect(finDelAvance(acciones, fin, null)).toBe(fin + 1);
+  });
+
+  it("con hora avanza todo lo pendiente hasta esa hora, sin pasarla", () => {
+    const hasta = segundoDeHora(e.inicio, "21:06:30")!;
+    const fin = finDelAvance(acciones, 0, hasta);
+    expect(acciones.slice(0, fin).every((a) => a.segundo <= hasta)).toBe(true);
+    expect(acciones[fin].segundo).toBeGreaterThan(hasta);
+    expect(acciones[fin - 1]).toMatchObject({ tipo: "senal", segundo: 150 });
+  });
+
+  it("no retrocede: una hora pasada no avanza", () => {
+    const fin = finDelAvance(acciones, 0, segundoDeHora(e.inicio, "21:06:30")!);
+    expect(finDelAvance(acciones, fin, 0)).toBe(fin);
+    expect(finDelAvance(acciones, acciones.length, null)).toBe(acciones.length);
+  });
+
+  it("recorre el escenario entero evento a evento, siempre igual", () => {
+    const recorrer = () => {
+      const pasos: number[] = [];
+      for (let paso = 0; paso < acciones.length; paso = finDelAvance(acciones, paso, null)) pasos.push(paso);
+      return pasos;
+    };
+    const una = recorrer();
+    expect(una).toEqual(recorrer());
+    expect(new Set(una.map((p) => acciones[p].segundo)).size).toBe(una.length);
+  });
+
+  it("describe cada evento con su hora y una frase corta", () => {
+    const ev = eventoReplay(acciones, 0, e.inicio)!;
+    expect(ev).toMatchObject({ paso: 0, hora: "21:04:00", t: "2026-12-05T21:04:00-03:00", tipo: "llamada.iniciar" });
+    expect(eventoReplay(acciones, acciones.length, e.inicio)).toBeNull();
+    for (const a of acciones) expect(textoAccion(a).length).toBeGreaterThan(0);
+    const senal = acciones.find((a) => a.tipo === "senal")!;
+    expect(textoAccion(senal)).toContain("simulada");
+  });
+});
+
+describe("D22: formato del escenario", () => {
+  const principal = ESCENARIOS_EMPAQUETADOS[ESCENARIO_PRINCIPAL] as Escenario;
+
+  it("acepta la hora HH:MM:SS de cada paso y de cada trozo de la llamada si calza", () => {
+    const e = validarEscenario(principal);
+    for (const p of e.pasos) {
+      if (p.hora) expect(p.hora).toBe(horaCorta(e.inicio, p.segundo));
+      if (p.tipo === "llamada") for (const s of p.segmentos) if (s.hora) expect(s.hora).toBe(horaCorta(e.inicio, p.segundo + s.segundo));
+    }
+  });
+
+  it("rechaza una hora que no calza con el segundo", () => {
+    const pasos = principal.pasos.map((p, i) => (i === 1 ? { ...p, hora: "21:00:00" } : p));
+    expect(() => validarEscenario({ ...principal, pasos })).toThrow(/no calza/);
+    const llamada = principal.pasos[0];
+    if (llamada.tipo !== "llamada") throw new Error("el primer paso es la llamada");
+    const segmentos = llamada.segmentos.map((s, i) => (i === 1 ? { ...s, hora: "21:04:01" } : s));
+    expect(() => validarEscenario({ ...principal, pasos: [{ ...llamada, segmentos }, ...principal.pasos.slice(1)] })).toThrow(/no calza/);
+  });
+
+  it("valida la verdad: un segundo por punto, en orden", () => {
+    const verdad = principal.verdad!;
+    expect(() => validarEscenario({ ...principal, verdad: { ...verdad, segundos: verdad.segundos.slice(1) } })).toThrow(/Un segundo por cada punto/);
+    const desordenados = [...verdad.segundos].reverse();
+    expect(() => validarEscenario({ ...principal, verdad: { ...verdad, segundos: desordenados } })).toThrow(/creciente/);
+    const { verdad: _sin, ...sinVerdad } = principal;
+    expect(() => validarEscenario(sinVerdad)).not.toThrow();
+  });
+});
+
+describe("verdad del escenario principal", () => {
+  const e = ESCENARIOS.find((x) => x.id === ESCENARIO_PRINCIPAL)!;
+  const v = e.verdad!;
+  const RAD = Math.PI / 180;
+  const metros = (a: number[], b: { lat: number; lon: number }) =>
+    Math.hypot((a[0] - b.lon) * RAD * 6_371_000 * Math.cos(b.lat * RAD), (a[1] - b.lat) * RAD * 6_371_000);
+  /** Punto de la verdad en el segundo `s` (interpolado). */
+  const enSegundo = (s: number): number[] => {
+    const i = v.segundos.findIndex((x) => x >= s);
+    if (i <= 0) return v.polilinea[Math.max(0, i)];
+    const f = (s - v.segundos[i - 1]) / (v.segundos[i] - v.segundos[i - 1] || 1);
+    const [a, b] = [v.polilinea[i - 1], v.polilinea[i]];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  };
+
+  it("existe, dice su fuente y empieza en el portonazo", () => {
+    expect(v.fuente).toContain("OpenStreetMap");
+    expect(v.segundos[0]).toBe(0);
+    expect(v.polilinea.length).toBeGreaterThan(5);
+  });
+
+  it("pasa por cada avistamiento a su hora (a menos de 300 m)", () => {
+    for (const p of e.pasos) {
+      if (p.tipo !== "senal" || p.senal.lat === null || p.senal.lon === null || p.senal.fuente_raiz !== p.senal.id) continue;
+      const s = (Date.parse(p.senal.ocurrio_en ?? p.senal.recibida_en) - Date.parse(e.inicio)) / 1000;
+      expect(metros(enSegundo(s), { lat: p.senal.lat, lon: p.senal.lon }), p.senal.id).toBeLessThan(300);
+    }
+  });
+
+  it("cruza de Las Condes a Vitacura", () => {
+    expect(comunaDe(v.polilinea[0] as [number, number])).toBe("13114");
+    expect(v.polilinea.some((c) => comunaDe(c as [number, number]) === "13132")).toBe(true);
   });
 });
 
@@ -307,13 +414,4 @@ describe("replay seguro", () => {
     expect(replayBloqueado("replay", false)).toBeNull();
   });
 
-  it("pausar mientras se inyecta avanza el paso hecho sin programar el siguiente", () => {
-    const payload = { corrida: 2, paso: 4 };
-    expect(trasInyectar(payload, { estado: "corriendo", paso: 4 }, { corrida: 2 }, true)).toBe("seguir");
-    expect(trasInyectar(payload, { estado: "pausado", paso: 4 }, { corrida: 2 }, true)).toBe("avanzar_sin_programar");
-    // Una decisión que no encontró su propuesta: reanudar la vuelve a intentar.
-    expect(trasInyectar(payload, { estado: "pausado", paso: 4 }, { corrida: 2 }, false)).toBe("ignorar");
-    expect(trasInyectar(payload, { estado: "corriendo", paso: 4 }, { corrida: 3 }, true)).toBe("ignorar");
-    expect(trasInyectar(payload, { estado: "corriendo", paso: 5 }, { corrida: 2 }, true)).toBe("ignorar");
-  });
 });

@@ -55,7 +55,7 @@ const NOMBRE_TIPO: Record<TipoIncidente, string> = {
 
 /**
  * Registro del vigía para una señal. Una señal de monitoreo con P(hecho delictual) bajo
- * `preguntarOperador` (CONFIG.autonomia.preguntar_operador, POR DEFINIR D16) queda "baja": cuenta
+ * `preguntarOperador` (CONFIG.autonomia.preguntar_operador, D16: 0,5) queda "baja": cuenta
  * para las reglas de concentración, pero nunca genera la pregunta "señal sin incidente".
  */
 export function registroDesdeSenal(

@@ -19,6 +19,7 @@ import type {
   Senal,
   TramoSinCobertura,
 } from "../contrato";
+import { confianzaIncidente } from "../autonomia";
 import { eventosHasta } from "../eventos";
 import { aporteDeHallazgo, contarFuentes, fusionarAporte, fusionarSenal } from "./fusion";
 
@@ -76,7 +77,11 @@ function aplicarCuerpo(exp: Expediente, e: EventoCualquiera): Expediente {
       const razones_union = { ...exp.razones_union, [senal.id]: razon };
       const incidente = cambiarIncidente(exp.incidente, e.t, (inc) => {
         const fundido = fusionarSenal(inc, senal);
-        return { ...fundido, fuentes_independientes: contarFuentes(fundido.senales, senales) };
+        return {
+          ...fundido,
+          fuentes_independientes: contarFuentes(fundido.senales, senales),
+          confianza: confianzaIncidente(fundido.senales, senales),
+        };
       });
       return { ...exp, senales, razones_union, incidente };
     }

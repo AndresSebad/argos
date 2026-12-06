@@ -98,8 +98,10 @@ describe("ruta", () => {
   });
 });
 
-describe("proponer", () => {
-  const p = proponer(PORTONAZO);
+// proponer ahora es async: los tiempos salen del motor táctico compartido (backend/shared/tactico)
+// con el cliente de rutas. Sin cliente usa las fixtures grabadas de Mapbox: corre sin red.
+describe("proponer", async () => {
+  const p = await proponer(PORTONAZO);
 
   test("detecta el cruce a Vitacura con hora estimada", () => {
     assert.equal(p.cruce?.comuna, "VITACURA");
@@ -129,16 +131,61 @@ describe("proponer", () => {
     assert.deepEqual(p.centrales.map((c) => c.id).sort(), ["carabineros", "sc-las-condes", "sc-vitacura"]);
   });
 
-  test("el arma sube la gravedad a alta como mínimo", () => {
-    assert.ok(proponer({ ...PORTONAZO, categoria: "HURTOS" }).incidente.gravedad >= 6);
+  test("el arma sube la gravedad a alta como mínimo", async () => {
+    assert.ok((await proponer({ ...PORTONAZO, categoria: "HURTOS" })).incidente.gravedad >= 6);
   });
 
-  test("sin huida no hay ruta ni cruce, y la unidad acude al lugar", () => {
-    const q = proponer({ ...PORTONAZO, huida: undefined, arma: "no", categoria: "HURTOS" });
+  test("sin huida no hay ruta ni cruce, y la unidad acude al lugar", async () => {
+    const q = await proponer({ ...PORTONAZO, huida: undefined, arma: "no", categoria: "HURTOS" });
     assert.equal(q.ruta.length, 0);
     assert.equal(q.cruce, null);
     assert.equal(q.acciones[0].accion, "acudir");
     assert.ok(!q.centrales.some((c) => c.id === "carabineros"));
+  });
+});
+
+describe("proponer con el motor compartido (#21)", async () => {
+  const p = await proponer(PORTONAZO);
+
+  test("tiempos por calle de Mapbox leídos de fixtures, sin red ni avisos de respaldo", () => {
+    assert.equal(p.supuestos.proveedor_rutas, "fixtures");
+    assert.equal(p.supuestos.fuente_tiempos, "© Mapbox, © OpenStreetMap");
+    assert.equal(p.supuestos.tramos_con_ruta, p.supuestos.tramos_total);
+    assert.equal(p.supuestos.intercepcion?.etas_con_matriz, p.supuestos.intercepcion?.etas_total);
+    assert.ok(p.linea.length > p.ruta.length, "la línea sigue las calles");
+    assert.equal(p.origen_datos.unidades, "simulado");
+  });
+
+  test("cada acción con unidad trae rol, punto, ETA de la unidad, ETA del vehículo y margen", () => {
+    for (const a of p.acciones.filter((x) => x.unidad && x.accion !== "acudir")) {
+      assert.ok(a.rol, a.unidad);
+      assert.ok(a.punto, a.unidad);
+      assert.equal(a.margen_s, a.eta_vehiculo_s! - a.eta_unidad_s!);
+      assert.ok(a.margen_s! > 0, `${a.unidad} llega antes`);
+    }
+  });
+
+  test("con arma ninguna unidad municipal corta la ruta", () => {
+    const municipales = p.acciones.filter((a) => a.unidad && !a.unidad.startsWith("CB-"));
+    assert.ok(municipales.length > 0);
+    assert.ok(municipales.every((a) => a.accion !== "cortar_ruta" && a.rol !== "interceptar"));
+  });
+
+  test("puntos cada ~300 m más cruces y márgenes solo positivos", () => {
+    const i = p.intercepcion!;
+    assert.ok(i.puntos.length >= 6);
+    assert.ok(i.puntos.some((x) => x.tipo === "cruce"));
+    assert.ok(i.margenes.every((m) => m.margen_s > 0));
+  });
+
+  test("D19: el cruce a Vitacura queda a más de 3 min, la central se propone sin sumarse sola", () => {
+    const sumar = p.acciones.find((a) => a.accion === "sumar_central")!;
+    assert.match(sumar.motivo, /D19/);
+    assert.ok(p.intercepcion!.centrales_a_sumar.some((c) => c.central === "carabineros"));
+  });
+
+  test("es determinista", async () => {
+    assert.equal(JSON.stringify(await proponer(PORTONAZO)), JSON.stringify(p));
   });
 });
 

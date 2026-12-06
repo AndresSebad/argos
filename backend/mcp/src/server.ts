@@ -28,7 +28,8 @@ import {
 } from "./prevencion";
 import { comunasConUnidades, FUENTE_UV, REPARTO_NOTA, zonasDeUnidadesVecinales } from "./sectores";
 import { TIPOS_RECURSO, unidadesPorTurno, type Fuerza, type TipoRecurso } from "./recursos";
-import { armarAlertas, proponer, resolverLugar, SUPUESTOS_NOTA } from "./durante";
+import { armarAlertas, proponer, resolverLugar } from "./durante";
+import { clienteRutasMcp } from "./motor_tactico";
 import { CORREDORES, ESCENARIO } from "./escenario";
 import { estadoReplay, HORAS_REPLAY } from "./replay";
 import { alertasPorComuna, contarPorGravedad, FUENTE_SIMULADA, incidentesSimulados, masGraves } from "./simulado";
@@ -39,7 +40,6 @@ import {
   FUENTE_AGENTES,
   LIMITES_AGENTES,
   type NombresComunas,
-  VELOCIDAD_MAX,
   elegirIncidente,
   exigirCentralQueDecide,
   exigirConfirmacion,
@@ -59,6 +59,8 @@ export interface Env {
   MAPBOX_TOKEN?: string;
   /** hack-agents (orquestador, incidentes, centrales, replay) por service binding. Opcional en dev. */
   AGENTS?: Fetcher;
+  /** D20: proveedor de rutas del motor táctico ("mapbox" o "fixtures"). Sin valor: fixtures, sin red. */
+  RUTAS_PROVEEDOR?: string;
 }
 
 // La URI lleva una huella del HTML: los hosts (Claude, ChatGPT) guardan el recurso por URI, así
@@ -148,10 +150,13 @@ Detalle de Ley STOP (Carabineros):
   quién hace qué. Muestra la propuesta y espera que el operador la confirme. Nunca llames a
   enviar_alerta sin que el operador lo haya aprobado en este chat. El escenario es simulado.
 - Palantir Santiago (estado_ciudad, ver_incidente, bandeja_central, decidir_propuesta,
-  iniciar_replay) habla con el orquestador: incidentes COMPARTIDOS entre centrales (todas ven el
-  mismo expediente; no hay traspaso). Di siempre qué es simulado (campo simulado) y cita la
-  fuente y la hora. decidir_propuesta solo con la aprobación explícita del operador en este chat
-  y desde la central dueña de la unidad; la vista general no confirma nada.`;
+  iniciar_replay, avanzar_replay) habla con el orquestador: incidentes COMPARTIDOS entre
+  centrales (todas ven el mismo expediente; no hay traspaso). Di siempre qué es simulado (campo
+  simulado) y cita la fuente y la hora. decidir_propuesta solo con la aprobación explícita del
+  operador en este chat y desde la central dueña de la unidad; la vista general no confirma nada.
+- El replay de demo no tiene reloj: iniciar_replay deja el caso en su hora de inicio y
+  avanzar_replay lo lleva al siguiente evento o a una hora "HH:MM:SS". El caso solo avanza
+  cuando lo pides.`;
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -840,14 +845,14 @@ export function crearServidor(env: Env): McpServer {
       }) => {
         const categoria = args.categoria ? await datos.resolverDelito(args.categoria) : undefined;
         resolverLugar(args.lugar); // falla temprano con las opciones si no lo ubica
-        const propuesta = proponer({ ...args, categoria });
+        const propuesta = await proponer({ ...args, categoria }, { cliente: clienteRutasMcp(env) });
         return {
           ...propuesta,
           requiere_confirmacion: true,
           siguiente_paso:
             "Muestra la propuesta al operador. Si la aprueba, llama a enviar_alerta con " +
             "confirmado_por_operador = true y las centrales indicadas.",
-          supuestos: SUPUESTOS_NOTA,
+          supuestos: propuesta.supuestos,
           gravedad_nota: GRAVEDAD_NOTA,
           rutas_conocidas: propuesta.ruta_conocida ? undefined : CORREDORES.map((c) => c.nombre),
           fuente: ESCENARIO.fuente,
@@ -1287,19 +1292,13 @@ function registrarPalantir(server: McpServer, datos: Datos, agentes: ClienteAgen
     {
       title: "Iniciar replay de demo",
       description:
-        "Arranca el replay de demo: un portonazo en Las Condes que huye a Vitacura. Inyecta señales, " +
-        "una llamada, GPS de unidades y decisiones por las mismas puertas que en vivo, más rápido " +
-        "que el tiempo real. Todo lo que genera es SIMULADO. Después usa estado_ciudad y " +
-        "ver_incidente para seguirlo. OJO: reinicia la demo para TODAS las centrales (archiva los " +
-        "incidentes simulados anteriores y borra lo simulado de bandejas y vigías). Úsala solo si " +
-        "el usuario pide la demo. Con hack-agents en modo vivo responde un error y no corre.",
+        "Carga el replay de demo: un portonazo en Las Condes que huye a Vitacura. Deja el caso en su " +
+        "hora de inicio, con las unidades en su lugar, y no inyecta eventos todavía: el replay no " +
+        "tiene reloj. Para avanzar usa avanzar_replay. Todo lo que genera es SIMULADO. OJO: " +
+        "reinicia la demo para TODAS las centrales (archiva los incidentes simulados anteriores y " +
+        "borra lo simulado de bandejas y vigías). Úsala solo si el usuario pide la demo. Con " +
+        "hack-agents en modo vivo responde un error y no corre.",
       inputSchema: {
-        velocidad: z
-          .number()
-          .positive()
-          .max(VELOCIDAD_MAX)
-          .optional()
-          .describe("Factor sobre el tiempo real (1 = tiempo real). Sin esto, el valor por defecto de hack-agents."),
         escenario: z
           .string()
           .min(1)
@@ -1309,15 +1308,57 @@ function registrarPalantir(server: McpServer, datos: Datos, agentes: ClienteAgen
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    seguro(async (args: { velocidad?: number; escenario?: string }) => {
+    seguro(async (args: { escenario?: string }) => {
       const escenario = args.escenario?.trim() || ESCENARIO_DEMO;
-      const estado = await agentes.iniciarReplay(escenario, args.velocidad);
+      const estado = await agentes.iniciarReplay(escenario);
       return {
         ...resumirReplay(estado),
+        siguiente: estado.siguiente,
         periodo: { texto: `hora simulada ${estado.t ?? "por iniciar"}`, t_simulada: estado.t, iniciado_en: estado.iniciado_en },
         siguiente_paso:
-          "Espera unos segundos y llama a estado_ciudad; luego ver_incidente con el incidente que aparezca. " +
-          "Las propuestas llegan a bandeja_central de cada central.",
+          `Llama a avanzar_replay para el siguiente evento${estado.siguiente ? ` (${estado.siguiente.hora})` : ""}, ` +
+          "o con `hasta` para ir a una hora. Después, estado_ciudad y ver_incidente.",
+        limites: LIMITES_AGENTES,
+        fuente: FUENTE_AGENTES,
+      };
+    }),
+  );
+
+  server.registerTool(
+    "avanzar_replay",
+    {
+      title: "Avanzar replay de demo",
+      description:
+        "Avanza el caso de demo al siguiente evento o, con `hasta`, hasta esa hora del escenario. " +
+        "Inyecta los eventos simulados pendientes (llamada, señales, GPS, decisiones del guion) por " +
+        "las mismas puertas que en vivo. No retrocede: para ver una hora pasada usa ver_incidente " +
+        "con `hasta`. No despacha nada real: todo es SIMULADO. Llama primero a iniciar_replay.",
+      inputSchema: {
+        hasta: z
+          .string()
+          .trim()
+          .regex(/^\d{1,2}:\d{2}(:\d{2})?$/, "Hora HH:MM:SS")
+          .optional()
+          .describe('Hora del escenario, "HH:MM:SS" (ej. "21:06:30"). Sin esto, el siguiente evento.'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    seguro(async (args: { hasta?: string }) => {
+      const avance = await agentes.avanzarReplay(args.hasta?.trim() || undefined);
+      const { inyectados, notas, ...estado } = avance;
+      return {
+        ...resumirReplay(estado),
+        inyectados,
+        notas,
+        ultimo: estado.ultimo,
+        siguiente: estado.siguiente,
+        periodo: {
+          texto: `hora simulada ${estado.ultimo?.hora ?? estado.t ?? "por iniciar"}`,
+          t_simulada: estado.t,
+        },
+        siguiente_paso: estado.siguiente
+          ? `El siguiente evento es a las ${estado.siguiente.hora}. Para ver el caso, ver_incidente; las propuestas llegan a bandeja_central.`
+          : "El escenario terminó. Revisa el caso con ver_incidente.",
         limites: LIMITES_AGENTES,
         fuente: FUENTE_AGENTES,
       };

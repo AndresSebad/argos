@@ -16,9 +16,9 @@
 //   GET  /api/centrales/:id/unidades               unidades de esa central con su GPS
 //   GET  /api/centrales/:id/llamada                llamada en curso o la última (copiloto)
 //   POST /api/centrales/:id/propuestas/:pid/decision   DatosDecision → Decision
-//   GET  /api/replay                               EstadoReplay
-//   POST /api/replay/iniciar                       { escenario, velocidad? } → EstadoReplay
-//   POST /api/replay/pausar | /api/replay/reanudar → EstadoReplay
+//   GET  /api/replay                               EstadoReplay (último evento y el siguiente)
+//   POST /api/replay/iniciar                       { escenario } → EstadoReplay
+//   POST /api/replay/avanzar                       { hasta? "HH:MM:SS" } → AvanceReplay (D22: sin reloj)
 //   POST /api/llamada/token                        { central } → TokenRealtime de ElevenLabs
 
 import { routeAgentRequest } from "agents";
@@ -32,7 +32,11 @@ import { central, incidente, orquestador, replay } from "./stubs";
 
 const iniciarReplaySchema = z.object({
   escenario: z.string().min(1),
-  velocidad: z.number().positive().optional(),
+});
+
+/** D22: hasta qué hora avanzar ("HH:MM:SS" del escenario). Sin hora: el siguiente evento. */
+const avanzarReplaySchema = z.object({
+  hasta: z.string().trim().min(1).max(40).optional(),
 });
 
 const tokenLlamadaSchema = z.object({ central: z.string().min(1) });
@@ -132,7 +136,7 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       const datos = iniciarReplaySchema.safeParse(await leerJson(request));
       if (!datos.success) return json({ error: "Cuerpo no válido", detalle: datos.error.issues }, 400);
       try {
-        return json(await (await replay(env)).iniciar(datos.data.escenario, datos.data.velocidad));
+        return json(await (await replay(env)).iniciar(datos.data.escenario));
       } catch (error) {
         const mensaje = textoError(error);
         if (/No existe el escenario|ID de escenario no válido/.test(mensaje)) throw new ErrorHttp(400, mensaje);
@@ -140,8 +144,18 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
         throw error;
       }
     }
-    if (post && ruta === "/api/replay/pausar") return json(await (await replay(env)).pausar());
-    if (post && ruta === "/api/replay/reanudar") return json(await (await replay(env)).reanudar());
+    if (post && ruta === "/api/replay/avanzar") {
+      const datos = avanzarReplaySchema.safeParse((await leerJson(request)) ?? {});
+      if (!datos.success) return json({ error: "Cuerpo no válido", detalle: datos.error.issues }, 400);
+      try {
+        return json(await (await replay(env)).avanzar(datos.data.hasta));
+      } catch (error) {
+        const mensaje = textoError(error);
+        if (/Hora no válida/.test(mensaje)) throw new ErrorHttp(400, mensaje);
+        if (/No hay replay iniciado/.test(mensaje)) throw new ErrorHttp(409, mensaje);
+        throw error;
+      }
+    }
 
     // ─── Llamada ────────────────────────────────────────────────────────────
     if (post && ruta === "/api/llamada/token") {

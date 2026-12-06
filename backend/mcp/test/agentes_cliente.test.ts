@@ -33,7 +33,9 @@ describe("ClienteAgentes", () => {
     await c.eventos("inc_1", 0, "general");
     await c.bandeja("carabineros");
     await c.decidir("carabineros", "pro_1", { resultado: "confirmada", operador: "op", cambio: null });
-    await c.iniciarReplay("las-condes-vitacura", 5);
+    await c.iniciarReplay("las-condes-vitacura");
+    await c.avanzarReplay("21:06:30");
+    await c.avanzarReplay();
     assert.deepEqual(
       pedidos.map((p) => `${p.metodo} ${p.ruta}`),
       [
@@ -44,10 +46,14 @@ describe("ClienteAgentes", () => {
         "GET /api/centrales/carabineros/bandeja",
         "POST /api/centrales/carabineros/propuestas/pro_1/decision",
         "POST /api/replay/iniciar",
+        "POST /api/replay/avanzar",
+        "POST /api/replay/avanzar",
       ],
     );
     assert.deepEqual(pedidos[5].cuerpo, { resultado: "confirmada", operador: "op", cambio: null });
-    assert.deepEqual(pedidos[6].cuerpo, { escenario: "las-condes-vitacura", velocidad: 5 });
+    assert.deepEqual(pedidos[6].cuerpo, { escenario: "las-condes-vitacura" });
+    assert.deepEqual(pedidos[7].cuerpo, { hasta: "21:06:30" });
+    assert.deepEqual(pedidos[8].cuerpo, {});
   });
 
   test("devuelve el JSON tal cual", async () => {

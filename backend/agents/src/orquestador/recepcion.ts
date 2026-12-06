@@ -11,6 +11,7 @@
 //
 // Jev entra por `deps.mismoHecho`: así este módulo es puro y se prueba sin red.
 
+import { confianzaGrupo, pJev } from "../autonomia";
 import { CONFIG } from "../config";
 import type { RazonUnion, ResumenIncidente, Senal } from "../contrato";
 import { buscarEco, horaSenal, msSenal, type Eco, type RegistroSenal } from "./eco";
@@ -66,7 +67,7 @@ export type UmbralesRecepcion = typeof UMBRALES_RECEPCION;
 
 /** P(hecho delictual) de una señal: lo que dijo Jev en la ingesta o su confianza. */
 export function pDelito(s: Senal): number {
-  return s.clasificacion?.es_delito ?? s.confianza;
+  return pJev(s);
 }
 
 /** Una señal de monitoreo bajo el umbral de hecho delictual se descarta. Una llamada nunca. */
@@ -76,11 +77,7 @@ export function esDescartable(s: Senal, umbral = UMBRALES_RECEPCION.hecho_delict
 
 /** P de que al menos una de las señales sea verdad (fuentes independientes). */
 export function probabilidadGrupo(senales: readonly Senal[]): number {
-  const porRaiz = new Map<string, number>();
-  for (const s of senales) porRaiz.set(s.fuente_raiz, Math.max(porRaiz.get(s.fuente_raiz) ?? 0, pDelito(s)));
-  let ningunaVerdad = 1;
-  for (const p of porRaiz.values()) ningunaVerdad *= 1 - Math.max(0, Math.min(1, p));
-  return 1 - ningunaVerdad;
+  return confianzaGrupo(senales);
 }
 
 /** Cuántas fuentes raíz distintas hay. */

@@ -86,14 +86,24 @@
     "MODO": "replay",
     // Endpoint OpenAI-compatible de Inkling 2 Mini (Thinking Machines). Confirmar URL y modelo.
     "LLM_BASE_URL": "",
-    "LLM_MODEL": "inkling-2-mini"
+    "LLM_MODEL": "inkling-2-mini",
+    // D20: rutas por calle. "fixtures" (por defecto, sin red) o "mapbox". En replay siempre fixtures.
+    "RUTAS_PROVEEDOR": "fixtures",
+    // Token público (pk.) de Mapbox, el mismo de hack-mcp. Solo para RUTAS_PROVEEDOR=mapbox.
+    "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
   },
 
   "env": {
     "preview": {
       "name": "hack-agents-preview",
       "workers_dev": false,
-      "vars": { "MODO": "replay", "LLM_BASE_URL": "", "LLM_MODEL": "inkling-2-mini" },
+      "vars": {
+        "MODO": "replay",
+        "LLM_BASE_URL": "",
+        "LLM_MODEL": "inkling-2-mini",
+        "RUTAS_PROVEEDOR": "fixtures",
+        "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
+      },
       "durable_objects": {
         "bindings": [
           { "name": "OrquestadorAgent", "class_name": "OrquestadorAgent" },

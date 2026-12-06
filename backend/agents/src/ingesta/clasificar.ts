@@ -142,7 +142,7 @@ export async function clasificarItem(env: EnvJev, item: SalidaFuente, t: string)
   return interpretarClasificacion(respuesta, origen);
 }
 
-/** ¿El ítem pasa el filtro de Jev? (POR DEFINIR D16: CONFIG.autonomia.hecho_delictual). */
+/** ¿El ítem pasa el filtro de Jev? (provisional: CONFIG.autonomia.hecho_delictual). */
 export function esHechoDelictual(c: ClasificacionJev): boolean {
   return c.es_delito >= CONFIG.autonomia.hecho_delictual;
 }

@@ -42,6 +42,37 @@ export function distanciaAPolilinea(p: Punto, linea: Polilinea): number {
   return minimo;
 }
 
+/** Largo de una polilínea [lon, lat] en metros. */
+export function largoPolilinea(linea: Polilinea): number {
+  let total = 0;
+  for (let i = 1; i < linea.length; i++) {
+    total += distanciaM({ lon: linea[i - 1][0], lat: linea[i - 1][1] }, { lon: linea[i][0], lat: linea[i][1] });
+  }
+  return total;
+}
+
+/**
+ * Punto a `metros` del inicio de la polilínea, siguiendo su trazado. Se acota al inicio y al
+ * final. Null si la polilínea está vacía.
+ */
+export function puntoALoLargo(linea: Polilinea, metros: number): Punto | null {
+  if (linea.length === 0) return null;
+  const punto = (c: number[]): Punto => ({ lon: c[0], lat: c[1] });
+  if (linea.length === 1 || metros <= 0) return punto(linea[0]);
+  let recorrido = 0;
+  for (let i = 1; i < linea.length; i++) {
+    const a = punto(linea[i - 1]);
+    const b = punto(linea[i]);
+    const tramo = distanciaM(a, b);
+    if (tramo > 0 && recorrido + tramo >= metros) {
+      const f = (metros - recorrido) / tramo;
+      return { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f };
+    }
+    recorrido += tramo;
+  }
+  return punto(linea[linea.length - 1]);
+}
+
 /**
  * Sector de una grilla de `tamanoM` metros. Sirve mientras los perfiles de zona no entreguen
  * sectores. Null si no hay coordenadas.

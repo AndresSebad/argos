@@ -74,6 +74,7 @@ import {
   textoAvisoArma,
   validarCierre,
   validarDecision,
+  vencidasEnEscenario,
   type DatosCierre,
   type ResultadoPropuesta,
   type SumaSugerida,
@@ -103,6 +104,8 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   initialState: Expediente = EXPEDIENTE_VACIO;
 
   private tablasListas = false;
+  /** Propuestas simuladas cuyo vencimiento ya se avisó al playbook (hora del escenario). */
+  private vencidasAvisadas = new Set<string>();
   /** Último resumen enviado al orquestador, para no repetirlo. */
   private ultimoResumen: string | null = null;
 
@@ -598,7 +601,37 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       VALUES (${seq}, ${evento.id}, ${evento.t}, ${evento.tipo}, ${JSON.stringify(evento)})`;
     this.setState(aplicarEvento(this.state, evento));
     this.difundir(evento);
+    if (this.state.incidente?.simulada) {
+      this.revisarPlazosSimulados(evento.t).catch((err) =>
+        console.error(`incidente ${this.name}: no se pudieron revisar los plazos simulados`, err),
+      );
+    }
     return { evento, nuevo: true };
+  }
+
+  /**
+   * D22: el replay no tiene reloj. En un incidente simulado, el plazo de cada aprobación
+   * cuenta en la hora del escenario: cuando un evento llega con una hora posterior a
+   * `vence_en`, se avisa al playbook que la propuesta venció (metadata.vencida). El playbook
+   * la registra como aprobacion.vencida y propone escalar, igual que con el plazo real.
+   */
+  private async revisarPlazosSimulados(t: string): Promise<void> {
+    const playbook = this.state.incidente?.playbook_id;
+    if (!playbook) return;
+    for (const p of vencidasEnEscenario(this.state, t)) {
+      if (this.vencidasAvisadas.has(p.id)) continue;
+      this.vencidasAvisadas.add(p.id);
+      const payload: ApprovalEventPayload = {
+        approved: false,
+        reason: `Venció el plazo para decidir (hora del escenario ${p.vence_en})`,
+        metadata: { vencida: true },
+      };
+      try {
+        await this.sendWorkflowEvent("PLAYBOOK", playbook, { type: eventoAprobacion(p.id), payload });
+      } catch (err) {
+        console.error(`incidente ${this.name}: no se pudo avisar el vencimiento de ${p.id}`, err);
+      }
+    }
   }
 
   /**
@@ -692,7 +725,8 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
 
   /**
    * Suma que propone el sistema: pasa por el supervisor. Si falta respaldo (sin llamada ni 2
-   * fuentes), no suma: avisa a la central que aprueba para que decida una persona.
+   * fuentes) o Jev da menos de 0,8 (D16), no suma: avisa a la central que aprueba para que
+   * decida una persona.
    */
   private async sumarAutomatico(suma: SumaSugerida, t: string): Promise<void> {
     const inc = this.incidenteActual();
@@ -711,7 +745,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
     } else if (veredicto.resultado === "aprobacion" && veredicto.central_aprueba && veredicto.central_aprueba !== suma.central) {
       await this.enviarAviso(
         veredicto.central_aprueba,
-        `Sugerencia: sumar a ${suma.central}. ${suma.motivo}. Falta respaldo (llamada o 2 fuentes): decide una persona.`,
+        `Sugerencia: sumar a ${suma.central}. ${suma.motivo}. ${veredicto.motivo}.`,
         veredicto.motivo,
         false,
         t,

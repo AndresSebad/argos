@@ -3,7 +3,7 @@
 //
 // Hace (sin LLM: reglas + Jev):
 // 1. Eco de fuente: una copia del mismo relato cuenta como la misma fuente.
-// 2. Regla de unión contra el índice de incidentes abiertos (CONFIG.union, POR DEFINIR D18).
+// 2. Regla de unión contra el índice de incidentes abiertos (CONFIG.union, D18: 20 min y 1,2 km de la ruta probable a esa hora).
 //    Si la regla no decide, Jev desempata (noul "mismo hecho").
 // 3. Si se une: IncidenteAgent.agregarSenal(). Si es nueva: con una llamada o con 2 fuentes
 //    independientes abre un IncidenteAgent (Jev decide tipo y prioridad). Si no, espera.

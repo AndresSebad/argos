@@ -11,7 +11,8 @@
     "types": "wrangler types --include-runtime false",
     "e2e": "bun scripts/e2e.ts",
     "dev:remoto": "wrangler dev --port 8790",
-    "db:local": "wrangler d1 migrations apply leystop --local"
+    "db:local": "wrangler d1 migrations apply leystop --local",
+    "rutas:grabar": "bun ../shared/scripts/grabar-rutas.ts"
   },
   "dependencies": {
     "agents": "^0.35.0",

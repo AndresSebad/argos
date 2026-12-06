@@ -49,7 +49,7 @@ import {
   type CentralASumar,
 } from "../playbooks/politica";
 import { central, especialista } from "../stubs";
-import { cargarGrafo } from "../tactico";
+import { contextoRutas } from "../tactico";
 
 /**
  * Parámetros que pasa IncidenteAgent a runWorkflow. El SDK les suma sus campos internos
@@ -89,6 +89,8 @@ type ResultadoEspera = "confirmada" | "cambiada" | "vencida";
 interface PayloadAprobacion {
   approved: boolean;
   reason?: string;
+  /** IncidenteAgent la marca así cuando vence el plazo en la hora del escenario (simulado). */
+  metadata?: { vencida?: boolean };
 }
 
 /** Lo que deja el paso de plan de un ciclo. Serializable (lo guarda Workflows). */
@@ -177,12 +179,14 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
       let propuestas: Propuesta[] = [];
       const sumar: CentralASumar[] = [];
       if (def.plan !== "ninguno") {
+        const unidades = await this.unidades(e);
         const r = armarPlan({
           expediente: e,
-          unidades: await this.unidades(e),
+          unidades,
           ahora,
           tipo_plan: def.plan,
-          grafo: await cargarGrafo(this.env),
+          // D20: rutas de Mapbox o fixtures (en replay, siempre fixtures).
+          ...(await contextoRutas(this.env, unidades)),
         });
         if (r) {
           // Una unidad que ya confirmó ese rol en este incidente sigue en lo suyo: el plan nuevo
@@ -365,13 +369,17 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
   /**
    * Espera la decisión de la central dueña: el evento eventoAprobacion(id) que manda
    * IncidenteAgent.decidir() con { approved, reason, metadata }. Ver el comentario del archivo.
+   * En un incidente simulado el plazo cuenta en la hora del escenario (el replay no tiene
+   * reloj, D22): IncidenteAgent manda el evento con metadata.vencida cuando la hora del
+   * escenario pasa `vence_en`. El timeout real es solo un tope.
    */
   private async esperarDecision(step: AgentWorkflowStep, p: Propuesta): Promise<ResultadoEspera> {
     try {
       const evento = await step.waitForEvent<PayloadAprobacion>(`aprobacion-${p.id}`, {
         type: eventoAprobacion(p.id),
-        timeout: CONFIG.aprobacion.plazo,
+        timeout: p.simulada ? CONFIG.replay.plazo_real_simulado : CONFIG.aprobacion.plazo,
       });
+      if (evento.payload.metadata?.vencida === true) return "vencida";
       return evento.payload.approved ? "confirmada" : "cambiada";
     } catch {
       return "vencida";

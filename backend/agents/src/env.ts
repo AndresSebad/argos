@@ -45,6 +45,10 @@ export interface Env {
   MODO: Modo;
   LLM_BASE_URL: string;
   LLM_MODEL: string;
+  /** D20: "fixtures" (por defecto, sin red) o "mapbox". En replay siempre fixtures. */
+  RUTAS_PROVEEDOR?: string;
+  /** Token público de Mapbox (pk.) para RUTAS_PROVEEDOR=mapbox. */
+  MAPBOX_TOKEN?: string;
 
   // Secretos (opcionales: en replay no hacen falta)
   LLM_API_KEY?: string;

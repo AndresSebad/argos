@@ -15,7 +15,7 @@ Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada a
 | `CentralAgent` | La central de una fuerza. También tiene el copiloto de las llamadas que atiende | 1 por comuna + Carabineros + vista general | Unidades con GPS, bandeja de propuestas, decisiones, llamada en curso |
 | `PlaybookWorkflow` | El playbook de un incidente, durable | 1 por incidente | Pasos hechos y aprobaciones pendientes |
 | `hack-api` | La API actual en Python | 1 | Las fuentes (`app/sources/`) como herramientas |
-| `ReplayRunner` | Inyecta un escenario guardado | 1 | Escenario y velocidad |
+| `ReplayRunner` | Inyecta un escenario guardado | 1 | Escenario, último evento y el siguiente |
 
 **Servicios externos:**
 
@@ -174,7 +174,7 @@ No hay web aparte. Cada vista es un panel MCP App (`ui://...`) que abre una tool
 
 ## Replay
 
-`ReplayRunner` lee un escenario empaquetado o de R2 (señales, audio, GPS, con su hora) y lo inyecta **por las mismas entradas** (Queue, copiloto, GPS) con un factor de velocidad. Así la demo recorre el pipeline real.
+`ReplayRunner` lee un escenario empaquetado o de R2 (señales, audio, GPS, con su hora) y lo inyecta **por las mismas entradas** (Queue, copiloto, GPS). No tiene reloj ni velocidad (D22): avanza evento a evento cuando alguien llama a `avanzar(hasta?)`, desde el chat o con un botón. Así la demo recorre el pipeline real al ritmo de la conversación.
 
 En modo replay, las respuestas de Jev y del LLM se toman de una caché por hash de entrada, así que el resultado es siempre el mismo. Lo que no está en la caché usa un respaldo determinista.
 

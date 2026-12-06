@@ -1,17 +1,19 @@
 // Regla de unión de una señal con un incidente abierto (doc 12, "Regla de unión"). Puro.
 //
-// Una señal se une si cumple TODO:
-// - está dentro de la ventana de tiempo desde la última señal del incidente (D18);
-// - está a una distancia compatible con la ruta probable o el último punto (D18);
+// Una señal se une si cumple TODO (D18, cerrada; valores en CONFIG.union):
+// - llega a 20 min o menos de la última señal del incidente;
+// - queda a 3σ (1,2 km) o menos de alguna ruta probable A ESA HORA: el punto donde estaría el
+//   auto en esa ruta a la hora de la señal. Si el incidente aún no tiene rutas, se mide al
+//   último punto conocido con el mismo umbral;
 // - el tipo de hecho es compatible;
 // - si la señal describe un vehículo, la descripción coincide.
 // Si falta un dato para decidir (sin coordenadas, vehículo sin comparar), la regla no decide
 // ("dudoso") y Jev desempata con "¿la señal describe el mismo hecho que el incidente?".
 
 import { CONFIG } from "../config";
-import type { RazonUnion, ResumenIncidente, Senal, TipoIncidente, Vehiculo } from "../contrato";
+import type { Punto, RazonUnion, ResumenIncidente, RutaEnResumen, Senal, TipoIncidente, Vehiculo } from "../contrato";
 import { msSenal } from "./eco";
-import { distanciaAPolilinea, distanciaM } from "./geo";
+import { distanciaM, largoPolilinea, puntoALoLargo } from "./geo";
 import { PARAMETROS_ORQUESTADOR } from "./parametros";
 
 export type EstadoVehiculo = "coincide" | "no_coincide" | "sin_dato";
@@ -29,6 +31,8 @@ export interface EvaluacionUnion {
   senal_con_vehiculo: boolean;
   minutos: number | null;
   distancia_m: number | null;
+  /** ID de la ruta contra la que se midió la distancia; null si fue el último punto. */
+  ruta: string | null;
   misma_comuna: boolean;
   mismo_tipo: boolean;
   /** P(mismo hecho) según las reglas. Es el respaldo si Jev no responde. */
@@ -38,14 +42,60 @@ export interface EvaluacionUnion {
 export interface ParametrosUnion {
   ventana_min: number;
   distancia_m: number;
+  /** Velocidad del auto en una ruta sin duración, en km/h. */
+  velocidad_ruta_kmh: number;
   tipos_compatibles: readonly (readonly [TipoIncidente, TipoIncidente])[];
 }
 
 export const PARAMETROS_UNION: ParametrosUnion = {
   ventana_min: CONFIG.union.ventana_min,
   distancia_m: CONFIG.union.distancia_m,
+  velocidad_ruta_kmh: CONFIG.union.velocidad_ruta_kmh,
   tipos_compatibles: PARAMETROS_ORQUESTADOR.tipos_compatibles,
 };
+
+// ─── Distancia a esa hora ────────────────────────────────────────────────────
+
+/**
+ * Dónde estaría el auto en la ruta a la hora `tMs`: avanza desde el primer punto a ritmo
+ * constante (duración de la ruta o, sin ella, `velocidadKmh`). Antes de partir, el primer
+ * punto; después del final, el último. Null si la ruta no tiene puntos o su hora no es válida.
+ */
+export function puntoEnRuta(ruta: RutaEnResumen, tMs: number, velocidadKmh: number): Punto | null {
+  const desde = Date.parse(ruta.desde);
+  if (!Number.isFinite(desde) || ruta.polilinea.length === 0) return null;
+  const segundos = Math.max(0, (tMs - desde) / 1000);
+  const largo = largoPolilinea(ruta.polilinea);
+  const metros =
+    ruta.duracion_s != null && ruta.duracion_s > 0
+      ? largo * Math.min(1, segundos / ruta.duracion_s)
+      : Math.min(largo, (segundos * velocidadKmh * 1000) / 3600);
+  return puntoALoLargo(ruta.polilinea, metros);
+}
+
+/**
+ * Distancia de la señal al incidente (D18). Con rutas: la menor distancia al punto donde
+ * estaría el auto en cada ruta a la hora de la señal. Sin rutas: al último punto conocido.
+ * Null si falta un punto para medir.
+ */
+export function distanciaUnion(
+  p: Punto,
+  tMs: number,
+  inc: Pick<ResumenIncidente, "lat" | "lon" | "rutas_probables">,
+  parametros: Pick<ParametrosUnion, "velocidad_ruta_kmh"> = PARAMETROS_UNION,
+): { metros: number; ruta: string | null } | null {
+  const rutas = inc.rutas_probables ?? [];
+  let mejor: { metros: number; ruta: string | null } | null = null;
+  for (const r of [...rutas].sort((a, b) => a.id.localeCompare(b.id))) {
+    const q = puntoEnRuta(r, tMs, parametros.velocidad_ruta_kmh);
+    if (!q) continue;
+    const metros = distanciaM(p, q);
+    if (!mejor || metros < mejor.metros) mejor = { metros, ruta: r.id };
+  }
+  if (mejor) return mejor;
+  if (inc.lat !== null && inc.lon !== null) return { metros: distanciaM(p, { lat: inc.lat, lon: inc.lon }), ruta: null };
+  return null;
+}
 
 // ─── Tipo ────────────────────────────────────────────────────────────────────
 
@@ -180,14 +230,16 @@ export function evaluarUnion(
   const tipo_ok = tiposCompatibles(tipoSenal, inc.tipo, parametros.tipos_compatibles);
   const mismo_tipo = tipoSenal !== null && tipoSenal === inc.tipo;
 
-  // Distancia: a la ruta probable o al último punto, la menor.
+  // Distancia (D18): a la posición del auto en alguna ruta probable a la hora de la señal, o
+  // al último punto si aún no hay rutas.
   let distancia_m: number | null = null;
+  let ruta: string | null = null;
   if (senal.lat !== null && senal.lon !== null) {
-    const p = { lat: senal.lat, lon: senal.lon };
-    const candidatas: number[] = [];
-    if (inc.lat !== null && inc.lon !== null) candidatas.push(distanciaM(p, { lat: inc.lat, lon: inc.lon }));
-    if (inc.ruta_probable && inc.ruta_probable.length > 0) candidatas.push(distanciaAPolilinea(p, inc.ruta_probable));
-    if (candidatas.length > 0) distancia_m = Math.round(Math.min(...candidatas));
+    const d = distanciaUnion({ lat: senal.lat, lon: senal.lon }, msSenal(senal), inc, parametros);
+    if (d) {
+      distancia_m = Math.round(d.metros);
+      ruta = d.ruta;
+    }
   }
   const distancia: EstadoDistancia =
     distancia_m === null ? "sin_dato" : distancia_m <= parametros.distancia_m ? "ok" : "lejos";
@@ -223,6 +275,7 @@ export function evaluarUnion(
     senal_con_vehiculo,
     minutos: minutos === null ? null : Math.round(minutos * 10) / 10,
     distancia_m,
+    ruta,
     misma_comuna,
     mismo_tipo,
     p_reglas: Math.round(acotar(p) * 100) / 100,
@@ -254,7 +307,9 @@ export function candidatosUnion(
 export function razonUnion(e: EvaluacionUnion, decidio: "regla" | "jev", jev_p: number | null): RazonUnion {
   const partes: string[] = [];
   partes.push(e.minutos === null ? "sin hora comparable" : `${Math.abs(Math.round(e.minutos))} min desde la última señal`);
-  if (e.distancia_m !== null) partes.push(`a ${e.distancia_m} m de la ruta o del último punto`);
+  if (e.distancia_m !== null) {
+    partes.push(e.ruta ? `a ${e.distancia_m} m de donde estaría el auto en ${e.ruta} a esa hora` : `a ${e.distancia_m} m del último punto`);
+  }
   else partes.push(e.misma_comuna ? "sin coordenadas, misma comuna" : "sin coordenadas");
   partes.push(e.mismo_tipo ? "mismo tipo de hecho" : "tipo compatible");
   if (e.senal_con_vehiculo) partes.push(e.vehiculo === "coincide" ? "el vehículo coincide" : "vehículo sin comparar");
@@ -269,6 +324,7 @@ export function razonUnion(e: EvaluacionUnion, decidio: "regla" | "jev", jev_p: 
     vehiculo_ok: e.senal_con_vehiculo ? e.vehiculo === "coincide" : null,
     minutos: e.minutos,
     distancia_m: e.distancia_m,
+    ruta: e.ruta,
     decidio,
     jev_p,
     texto: `${quien}: ${partes.join(", ")}.`,
