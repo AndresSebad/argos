@@ -56,6 +56,7 @@ Implicaciones al diseñar cualquier funcionalidad:
 | [backend/shared/](backend/shared/README.md) | Motor táctico único (rutas, zona, intercepción) y cliente de rutas (Mapbox con fixtures). Lo importan el MCP y hack-agents |
 | [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP, Python) que exporta a D1 |
 | `backend/orchestrator/` | API FastAPI y fuentes de datos (`app/sources/`) |
+| [backend/ingest/](backend/ingest/README.md) | Job `hack-ingest` (Workflow Python): prensa y redes → hechos con comuna y gravedad, en D1 y Parquet en R2 |
 | [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común (mock con datos simulados). Tiene su propio `AGENTS.md` |
 | [docs/product/](docs/product/README.md) | Definición de producto y decisiones abiertas |
 | [Issues](https://github.com/AndresSebad/hack-infra-future-26/issues/13) | Tareas en GitHub Issues: la épica #13 agrupa las de la fase Durante |
