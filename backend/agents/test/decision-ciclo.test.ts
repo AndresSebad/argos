@@ -52,6 +52,18 @@ describe("avisosAlDecidir", () => {
     expect(avisosAlDecidir(general, rechazo, propuestaLC)).toEqual([]);
   });
 
+  it("el texto de la web («Cambio: …») no repite «Cambio:» en el aviso", () => {
+    const web = decision({ resultado: "cambiada", cambio: "Cambio: lc-r2 en vez de lc-r1. Llega en 1 min." });
+    const [a] = avisosAlDecidir(general, web, propuestaLC);
+    expect(a.texto).toMatch(/cambió la propuesta \(.+\): lc-r2 en vez de lc-r1\. Llega en 1 min\.$/);
+    expect(a.texto).not.toMatch(/Cambio:/);
+  });
+
+  it("confirmar una propuesta que ya es un aviso no arma otro aviso", () => {
+    const aviso = { ...propuestaLC, accion: "aviso.enviar" as const, unidad: null, rol: "observar" as const };
+    expect(avisosAlDecidir(general, decision(), aviso)).toEqual([]);
+  });
+
   it("no avisa a la vista general ni a la central que decidió", () => {
     const soloLC = { incidente: { ...general.incidente!, centrales: [{ ...general.incidente!.centrales[0] }] } };
     expect(avisosAlDecidir(soloLC, decision(), propuestaLC)).toEqual([]);
