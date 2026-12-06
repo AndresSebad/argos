@@ -4,7 +4,7 @@
 
 import type { Nivel, ReporteSosafe } from "./tipos.ts";
 
-export const FUENTE_SOSAFE = "SoSafe (reportes ciudadanos, no verificados)";
+export const FUENTE_SOSAFE = "SoSafe";
 
 /** Tipos de seguridad que entran a la capa, con su nivel en la escala de Argos. */
 export const TIPOS_SOSAFE: Readonly<Record<string, Nivel>> = {

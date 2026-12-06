@@ -171,7 +171,7 @@ const PREGUNTAS: Record<Paso, string> = {
   que: "Hola, te habla Argos, el servicio de seguridad por comuna. Cuéntame qué pasó.",
   donde: "¿Dónde ocurrió? Dime una esquina, por ejemplo Kennedy con Manquehue, y la comuna si la sabes.",
   comuna: "Hay varias esquinas con ese nombre. ¿En qué comuna fue?",
-  detalles: "¿Hacia dónde huyeron, en qué vehículo, sin decir la patente, y viste algún arma?",
+  detalles: "¿Hacia dónde huyeron, en qué vehículo, con la patente si la viste, y viste algún arma?",
 };
 
 function rutaPaso(paso: Paso, extra: Record<string, string> = {}, intento = 0): string {

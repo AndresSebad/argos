@@ -29,4 +29,16 @@ describe("robo de auto en huida", () => {
   it("sin huida no cambia", () => {
     expect(corregirRoboEnHuida(base, [senal({ vehiculo: { marca_modelo: null, color: null, patente: null, descripcion: "auto" } })]).tipo).toBe("robo_sin_urgencia");
   });
+  it("una llamada «me acaban de robar el auto» sin huida pasa a robo de vehículo", () => {
+    const s = { ...senal(null), puerta: "llamada", extracto: "robo de vehículo. en Universidad de los Andes. Suzuki Swift blanco. Hola Me acaban de robar el auto que era un Suzuki Swift blanco" } as Senal;
+    expect(corregirRoboEnHuida(base, [s]).tipo).toBe("robo_vehiculo");
+  });
+  it("«no me robaron el auto» no cambia la clasificación", () => {
+    const s = { ...senal(null), puerta: "llamada", extracto: "no me robaron el auto, solo rompieron el vidrio" } as Senal;
+    expect(corregirRoboEnHuida(base, [s]).tipo).toBe("robo_sin_urgencia");
+  });
+  it("un robo de auto antiguo que llega por monitoreo no cambia", () => {
+    const s = { ...senal(null), puerta: "monitoreo", extracto: "la semana pasada le robaron el auto a un vecino" } as Senal;
+    expect(corregirRoboEnHuida(base, [s]).tipo).toBe("robo_sin_urgencia");
+  });
 });

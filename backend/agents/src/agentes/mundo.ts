@@ -38,7 +38,7 @@ import type { Env } from "../env";
 import { ACTORES } from "../eventos";
 import { idDeterminista } from "../ids";
 import { MARCA_CERCANA, plazoAprobacionS, proponerMasCercana } from "../mundo/cercana";
-import { planFinal } from "../mundo/final";
+import { misionesEjecutadas, planFinal } from "../mundo/final";
 import { FLOTA } from "../mundo/flota";
 import { proponerReobjetivo } from "../mundo/reobjetivo";
 import { armarTablero, type RegistroLlamada } from "../mundo/tablero";
@@ -347,9 +347,9 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       // Pueden atrapar las unidades despachadas a cortar o seguir. Las que solo observan (la
       // municipal ante un arma) lo ven y dan la señal, pero no lo detienen.
       const conMision = new Set(
-        (exp?.propuestas ?? [])
-          .filter((p: Propuesta) => p.estado === "confirmada" && p.unidad && p.rol !== "observar")
-          .map((p) => p.unidad as string),
+        misionesEjecutadas(exp?.propuestas ?? [], exp?.decisiones ?? [])
+          .filter((mision) => mision.rol !== "observar")
+          .map((mision) => mision.unidad),
       );
       const rev = revisarCriminal({
         huida: reg.criminal.huida,
@@ -380,7 +380,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
         const captora = rev.final?.resultado === "atrapado" ? unidades.find((u) => u.id === (rev.final as { unidad: string }).unidad) : undefined;
         reg.final.punto = captora ? { lat: captora.lat, lon: captora.lon } : lugarDe(reg);
         if (rev.final && reg.incidente_id && !cerrado) {
-          const plan = planFinal(rev.final, exp?.propuestas ?? []);
+          const plan = planFinal(rev.final, exp?.propuestas ?? [], exp?.decisiones ?? []);
           reg.final.en_escena = plan.en_escena.map((u) => u.unidad);
           try {
             const h = await hallazgoFinal({ crimen_id: id, incidente_id: reg.incidente_id, final: rev.final, evidencia: reg.senales, t, en_escena: reg.final.en_escena });

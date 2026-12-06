@@ -9,15 +9,14 @@
 // es una Señal nueva con la misma `fuente_raiz` (el ID del crimen), así el orquestador la une
 // sin regla ni Jev (src/orquestador/recepcion.ts, paso 1b). Una versión vieja o repetida se ignora.
 //
-// Todo es simulado (la demo no recibe denuncias reales). Sin patente, RUT, teléfono ni nombres.
+// Todo es simulado (la demo no recibe denuncias reales). Conserva patente, RUT, teléfono y nombres si la persona los dice.
 
 import { z } from "zod";
 import type { CrimenLlamada } from "../../../mcp/src/voz-contrato";
 import { COMUNAS_SANTIAGO, CONFIG } from "../config";
 import type { CodigoComuna, DatosExtraidos, Senal } from "../contrato";
-import { plegar, sanear, extraerPorReglas } from "../copiloto/reglas";
+import { plegar, extraerPorReglas } from "../copiloto/reglas";
 import { ubicarLugar } from "../copiloto/ubicar";
-import { limpiarTexto } from "../especialistas/privacidad";
 import { idDeterminista } from "../ids";
 import { comunaDe } from "../tactico";
 
@@ -83,10 +82,10 @@ export function idSenalCrimen(crimenId: string, version: number): Promise<string
   return idDeterminista("sen", `voz:${crimenId}:${version}`);
 }
 
-/** Los textos del crimen, saneados, en el orden en que los dijo la persona. */
+/** Los textos del crimen, sin borrar datos, en el orden en que los dijo la persona. */
 function textosDe(c: CrimenLlamada): string[] {
   return [c.tipo, `en ${c.lugar.texto}`, c.huida ? `huyen ${c.huida}` : "", c.vehiculo ?? "", c.descripcion ?? ""]
-    .map((t) => sanear(t).trim())
+    .map((t) => t.normalize("NFC").trim())
     .filter(Boolean);
 }
 
@@ -94,8 +93,7 @@ function textosDe(c: CrimenLlamada): string[] {
 export function datosDeCrimen(c: CrimenLlamada): DatosExtraidos {
   const d = extraerPorReglas(textosDe(c));
   const arma = c.arma === "si" ? true : c.arma === "no" ? false : d.arma;
-  const vehiculo = d.vehiculo ? { ...d.vehiculo, patente: null } : null;
-  return { ...d, arma, vehiculo, ocupantes: c.personas ?? d.ocupantes, lugar: c.lugar.texto };
+  return { ...d, arma, ocupantes: c.personas ?? d.ocupantes, lugar: c.lugar.texto };
 }
 
 /**
@@ -115,8 +113,8 @@ export async function senalDeCrimen(c: CrimenLlamada): Promise<Senal> {
     lon = u ? u.coord[0] : null;
   }
   const comuna = comunaDicha ?? (lat !== null && lon !== null ? comunaDe([lon, lat]) : null);
-  // La descripción es texto libre: se limpian nombres con contexto y teléfonos antes de guardarla.
-  const extracto = limpiarTexto(sanear(textosDe(c).join(". "))).replace(/\s+/g, " ").trim();
+  // Conserva patente, nombres y teléfonos: sirven para identificar el delito.
+  const extracto = textosDe(c).join(". ").replace(/\s+/g, " ").trim();
   const max = CONFIG.copiloto.max_caracteres_extracto;
   return {
     id: await idSenalCrimen(c.id, c.version),

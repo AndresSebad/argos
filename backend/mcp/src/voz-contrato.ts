@@ -21,10 +21,10 @@ export const EntradaLlamada = z.object({
   lugar: texto(200).min(1).describe('Dónde, como lo dijo la persona: "Kennedy con Manquehue".'),
   comuna: texto(60).nullish().describe("Comuna si la persona la dijo."),
   huida: texto(200).nullish().describe('Hacia dónde huyeron: "por Kennedy hacia el poniente".'),
-  vehiculo: texto(120).nullish().describe('Vehículo sin patente: "sedán gris".'),
+  vehiculo: texto(120).nullish().describe('Vehículo, con la patente si la dijo: "sedán gris BBCL12".'),
   personas: z.coerce.number().int().min(1).max(20).nullish(),
   arma: z.enum(["si", "no", "no_se_sabe"]).default("no_se_sabe"),
-  descripcion: texto(400).nullish().describe("Resumen breve de lo que pasó, sin nombres ni teléfonos."),
+  descripcion: texto(400).nullish().describe("Resumen breve de lo que pasó."),
 });
 export type EntradaLlamada = z.infer<typeof EntradaLlamada>;
 

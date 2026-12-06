@@ -57,11 +57,11 @@ errores de transcripción ("pórtico" o "portón" en un robo de auto suele ser "
 - comuna: una comuna EXACTA de la lista donde ocurrió. Puedes deducirla de un hito o calle muy
   conocidos. null si no se puede saber.
 - huida: hacia dónde huyeron ("por Kennedy hacia el poniente"), o null.
-- vehiculo: vehículo de los autores SIN patente ("sedán gris"), o null.
+- vehiculo: vehículo de los autores, con la patente si la dijo ("sedán gris BBCL12"), o null.
 - personas: cuántos autores, o null.
 - arma: "si", "no" o "no_se_sabe".
 
-No inventes nada que la persona no haya dicho. No incluyas nombres, RUT, teléfonos ni patentes.
+No inventes nada que la persona no haya dicho.
 Responde solo JSON: {"tipo":..., "categoria":..., "lugar":..., "comuna":..., "huida":...,
 "vehiculo":..., "personas":..., "arma":...}`;
 

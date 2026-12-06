@@ -331,7 +331,9 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       if (veredicto.resultado === "aprobacion" || veredicto.resultado === "ejecutar_con_veto") {
         const destino = veredicto.central_aprueba ?? p.central;
         await this.sumarInterno(destino, "Tiene una propuesta sobre sus unidades", true, t);
-        await this.llamarCentral(destino, (c) => c.recibirPropuesta(final));
+        await this.llamarCentral(destino, async (c) => {
+          if (this.state.incidente?.estado === "abierto") await c.recibirPropuesta(final);
+        });
         // D32: en el reloj real (lo real y el mundo vivo) la ventana cierra sola aunque nadie la
         // espere (la patrulla más cercana y el re-objetivo no pasan por el playbook). En replay
         // (otro reloj) cierra con la hora del escenario (revisarPlazosSimulados y el playbook).
@@ -413,6 +415,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
    * segundo no hace nada (ejecutarAutomatico es idempotente).
    */
   async cerrarVentana(datos: { propuesta_id: string }): Promise<void> {
+    if (this.state.incidente?.estado !== "abierto") return;
     const p = this.state.propuestas.find((x) => x.id === datos.propuesta_id);
     if (!p || p.estado !== "pendiente" || p.autonomia !== "veto") return;
     await this.ejecutarAutomatico(p);
@@ -426,6 +429,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
    * la propuesta (o ya se ejecutó), no hace nada: un solo camino de decisión.
    */
   async ejecutarAutomatico(propuesta: Propuesta): Promise<void> {
+    if (this.state.incidente?.estado !== "abierto") return;
     const p = this.state.propuestas.find((x) => x.id === propuesta.id) ?? propuesta;
     if (p.estado !== "pendiente" || this.state.decisiones.some((d) => d.propuesta_id === p.id)) return;
     // La hora es el fin de la ventana (en la hora del escenario si es simulado).
@@ -450,9 +454,10 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
     if (ejecutada) await this.llamarCentral(p.central, (c) => c.recibirPropuesta(ejecutada));
     const sale = ejecucionAlDecidir(p, decision);
     if (sale) {
-      await this.llamarCentral(p.central, (c) =>
-        c.despacharMovil(sale.unidad, sale.mision.destino, p.incidente_id ?? null, p.id, sale.mision.quedarse === true),
-      );
+      await this.llamarCentral(p.central, async (c) => {
+        if (this.state.incidente?.estado !== "abierto") return;
+        await c.despacharMovil(sale.unidad, sale.mision.destino, p.incidente_id ?? null, p.id, sale.mision.quedarse === true);
+      });
     }
     await this.notificarOrquestador();
   }
@@ -519,6 +524,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       throw new Error(v.motivo);
     }
 
+    const propuestas = this.state.propuestas;
     this.anotar({
       tipo: "incidente.cerrado",
       payload: { incidente_id: inc.id, operador: datos.operador, motivo: datos.motivo, corroborado: datos.corroborado },
@@ -536,7 +542,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       }
     }
     await this.notificarOrquestador();
-    await this.detenerTrabajo("Incidente cerrado");
+    await this.detenerTrabajo("Incidente cerrado", propuestas);
     return this.incidenteActual();
   }
 
@@ -550,6 +556,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   async cerrarPorLlegada(datos: { unidad_id: string; central: CentralId; llego_en: string }): Promise<Incidente | null> {
     const inc = this.state.incidente;
     if (!inc || inc.estado === "cerrado" || !CONFIG.autonomia.cerrar_al_llegar_patrulla) return inc;
+    const propuestas = this.state.propuestas;
     this.anotar({
       tipo: "incidente.cerrado",
       payload: {
@@ -562,7 +569,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       t: datos.llego_en,
     });
     await this.notificarOrquestador();
-    await this.detenerTrabajo("Llegó la patrulla");
+    await this.detenerTrabajo("Llegó la patrulla", propuestas);
     return this.incidenteActual();
   }
 
@@ -575,19 +582,23 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
     const inc = this.state.incidente;
     if (!inc || !inc.simulada || inc.estado === "cerrado") return inc;
     const t = this.ahora();
+    const propuestas = this.state.propuestas;
     this.anotar({
       tipo: "incidente.cerrado",
       payload: { incidente_id: inc.id, operador: "replay", motivo, corroborado: false },
       actor: ACTORES.replay,
       t,
     });
-    await this.detenerTrabajo("Replay reiniciado");
+    await this.detenerTrabajo("Replay reiniciado", propuestas);
     return this.incidenteActual();
   }
 
-  /** Detiene a los especialistas que trabajan y termina el playbook. */
-  private async detenerTrabajo(motivo: string): Promise<void> {
+  /** Actualiza las bandejas, detiene a los especialistas y termina el playbook. */
+  private async detenerTrabajo(motivo: string, propuestasAlCerrar: readonly Propuesta[]): Promise<void> {
     const inc = this.incidenteActual();
+    for (const pendiente of propuestasAlCerrar.filter((p) => p.estado === "pendiente")) {
+      await this.llamarCentral(pendiente.central, (c) => c.recibirPropuesta({ ...pendiente, estado: "vencida" }));
+    }
     for (const esp of this.state.especialistas.filter((e) => e.estado === "trabajando")) {
       try {
         await (await especialista(this.env, inc.id, esp.rol)).detener(motivo);

@@ -251,6 +251,9 @@ export async function clasificarApertura(
  * robos sin autor presente ni huida. Puro.
  */
 const VEHICULO = /\b(auto|camioneta|vehiculo|carro|moto)\b/;
+const ROBO_DE_AUTO = PALABRAS_TIPO.find(([t]) => t === "robo_vehiculo")![1];
+const RECIENTE = /\b(acaban de|acaba de|recien|ahora mismo|hace un (momento|rato|minuto))\b/;
+const NEGACION_ROBO = /\bno (me |le |nos |les )?(robaron|robo|se llevaron)\b/;
 const HUIDA = /\b(huyeron|huyo|escaparon|arrancaron|se fueron|se van|van (hacia|direccion|para|rumbo)|iban hacia|direccion (al|a|hacia))\b/;
 
 export function corregirRoboEnHuida(
@@ -261,7 +264,14 @@ export function corregirRoboEnHuida(
   const enHuida = senales.some(
     (s) => (s.datos?.vehiculo || VEHICULO.test(sinTildes(s.extracto))) && (s.datos?.huida || HUIDA.test(sinTildes(s.extracto))),
   );
-  if (!enHuida) return c;
+  // Una llamada que dice que le robaron el auto, o que acaba de pasar, es un robo de auto en curso
+  // aunque no diga hacia dónde huyeron: la huida se calcula desde el lugar (D29).
+  const robadoAhora = senales.some((s) => {
+    const t = sinTildes(s.extracto);
+    if (NEGACION_ROBO.test(t) || !ROBO_DE_AUTO.test(t)) return false;
+    return s.puerta === "llamada" || RECIENTE.test(t);
+  });
+  if (!enHuida && !robadoAhora) return c;
   const gravedad = Math.max(c.gravedad, GRAVEDAD_BASE.robo_vehiculo) as Gravedad;
   return { ...c, tipo: "robo_vehiculo", gravedad, prioridad: prioridadDe("robo_vehiculo", gravedad) };
 }
