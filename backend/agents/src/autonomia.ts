@@ -72,3 +72,78 @@ export function confianzaIncidente(
   const propias = new Set(ids);
   return confianzaGrupo(senales.filter((s) => propias.has(s.id)));
 }
+
+// ─── Mundo vivo (#37, #42, #43) ─────────────────────────────────────────────
+//
+// Qué hacen solos los móviles simulados y qué espera al operador. Es dato: lo leen la doc
+// (docs/product/12-orquestador.md, "Mundo vivo") y test/autonomia.test.ts, que prueba cada fila
+// contra el código que la cumple.
+//
+// | Acción                                  | Quién decide | Dónde se cumple                                |
+// | Patrullar su sector (ronda)             | solo         | src/mundo/rondas.ts (posicionMovil)            |
+// | Volver a la ronda tras atender          | solo         | rondas.ts (vuelta), final.ts (planFinal)       |
+// | La interceptora se queda en la escena   | solo         | final.ts (planFinal), quedarseEnEscena         |
+// | Liberar a la interceptora               | operador     | CentralAgent.liberarMovil (liberar)            |
+// | Despachar a un punto                    | operador     | cercana.ts y el playbook proponen; despacho.ts |
+// | Re-objetivo (punto nuevo por otra ruta) | operador     | reobjetivo.ts propone; despacho.ts             |
+
+/** Quién decide una acción del mundo vivo: el sistema solo o el operador de la central dueña. */
+export type QuienDecide = "solo" | "operador";
+
+export type AccionMundo =
+  | "ronda"
+  | "volver_tras_atender"
+  | "quedarse_en_escena"
+  | "liberar_interceptora"
+  | "despachar"
+  | "reobjetivo";
+
+export interface FilaAutonomiaMundo {
+  accion: AccionMundo;
+  quien: QuienDecide;
+  /** Qué pasa, en palabras del operador. */
+  texto: string;
+  /** Dónde lo cumple el código. */
+  codigo: string;
+}
+
+export const AUTONOMIA_MUNDO: readonly FilaAutonomiaMundo[] = [
+  { accion: "ronda", quien: "solo", texto: "Patrullar su sector en ronda", codigo: "src/mundo/rondas.ts (posicionMovil)" },
+  {
+    accion: "volver_tras_atender",
+    quien: "solo",
+    texto: "Volver a la ronda tras atender, o tras el final si no queda en la escena (con aviso en la bitácora)",
+    codigo: "src/mundo/rondas.ts (vuelta, liberarAutomatico), src/mundo/final.ts",
+  },
+  {
+    accion: "quedarse_en_escena",
+    quien: "solo",
+    texto: "La interceptora (o la que capturó) se queda en la escena",
+    codigo: "src/mundo/final.ts (planFinal), src/mundo/rondas.ts (quedarseEnEscena)",
+  },
+  {
+    accion: "liberar_interceptora",
+    quien: "operador",
+    texto: "Liberar a la interceptora para que vuelva a su ronda",
+    codigo: "CentralAgent.liberarMovil (src/mundo/rondas.ts, liberar)",
+  },
+  {
+    accion: "despachar",
+    quien: "operador",
+    texto: "Despachar un móvil a un punto o a cortar una ruta",
+    codigo: "src/mundo/cercana.ts y el playbook proponen; src/mundo/despacho.ts mueve al confirmar",
+  },
+  {
+    accion: "reobjetivo",
+    quien: "operador",
+    texto: "Re-objetivo: mandar la unidad a un punto nuevo porque cambió la ruta más probable",
+    codigo: "src/mundo/reobjetivo.ts propone; src/mundo/despacho.ts mueve al confirmar",
+  },
+];
+
+/** Quién decide una acción del mundo vivo. */
+export function quienDecideMundo(accion: AccionMundo): QuienDecide {
+  const fila = AUTONOMIA_MUNDO.find((f) => f.accion === accion);
+  if (!fila) throw new Error(`Acción del mundo vivo sin fila de autonomía: ${accion}`);
+  return fila.quien;
+}

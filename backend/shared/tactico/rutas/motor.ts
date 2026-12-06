@@ -790,10 +790,24 @@ function quienDice(s: SenalRutas): string {
   return "La señal";
 }
 
-/** Eco de otra señal: eco_de, fuente_raiz distinta de la propia o el mismo texto ya aplicado. */
-function ecoDe(s: SenalRutas, historial: CambioRutas[], huella: string | null): string | null {
+/** Fuentes que observan por sí mismas (una patrulla, una cámara): no repiten a otra señal. */
+const OBSERVACION_DIRECTA = new Set(["terreno", "unidad", "patrulla", "radio", "camara", "cámara", "camaras"]);
+
+/**
+ * Raíz que marca un eco. En una observación directa, `fuente_raiz` solo agrupa la señal con su
+ * incidente (el mundo vivo usa el id del crimen): no la vuelve un repost. Ahí cuenta solo `eco_de`.
+ */
+export function raizDeEco(s: Pick<SenalRutas, "id" | "fuente" | "puerta" | "fuente_raiz" | "eco_de">): string | null {
   if (s.eco_de && s.eco_de !== s.id) return s.eco_de;
-  if (s.fuente_raiz && s.fuente_raiz !== s.id) return s.fuente_raiz;
+  const f = (s.fuente ?? s.puerta ?? "").toLowerCase();
+  if (s.fuente_raiz && s.fuente_raiz !== s.id && !OBSERVACION_DIRECTA.has(f)) return s.fuente_raiz;
+  return null;
+}
+
+/** Eco de otra señal: eco_de, fuente_raiz distinta de la propia (salvo observación directa) o el mismo texto ya aplicado. */
+function ecoDe(s: SenalRutas, historial: CambioRutas[], huella: string | null): string | null {
+  const raiz = raizDeEco(s);
+  if (raiz) return raiz;
   if (huella) {
     const igual = historial.find((c) => c.huella === huella && c.senal_id !== s.id && c.estado === "aplicada");
     if (igual) return igual.senal_id;

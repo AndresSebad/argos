@@ -12,13 +12,17 @@
 //   bitácora del incidente. Tras el final el auto desaparece (#42): la interceptora queda en la
 //   escena hasta que el operador la libera y las demás vuelven solas con aviso
 //   (src/mundo/final.ts).
+// - Re-objetivo (#43): si una señal nueva cambia la primera ruta del plan, propone a cada unidad
+//   con misión el punto nuevo que calculó el motor (src/mundo/reobjetivo.ts). Mira solo el
+//   expediente, nunca la ruta sorteada (D30). La unidad sigue al punto viejo hasta que el
+//   operador confirma.
 // - estado(): lo público. dios(): la verdad, solo con X-Modo-Dios (src/rutas.ts).
 //
 // Sin crimen no pasa nada: nada abre incidentes solo.
 
 import { Agent, type Connection } from "agents";
 import { CONFIG } from "../config";
-import type { Expediente, Propuesta, ResumenIncidente, Senal, Unidad } from "../contrato";
+import type { Coordenada, Expediente, Propuesta, ResumenIncidente, Senal, Unidad } from "../contrato";
 import {
   autoEnMundo,
   revisarCriminal,
@@ -30,9 +34,12 @@ import {
 } from "../criminal/criminal";
 import { estadoPublico, hallazgoFinal, hallazgoVuelta, senalTerreno, type EstadoMundo, type FinalPublico } from "../criminal/vistas";
 import type { Env } from "../env";
+import { ACTORES } from "../eventos";
+import { idDeterminista } from "../ids";
 import { MARCA_CERCANA, plazoAprobacionS, proponerMasCercana } from "../mundo/cercana";
 import { planFinal } from "../mundo/final";
 import { FLOTA } from "../mundo/flota";
+import { proponerReobjetivo } from "../mundo/reobjetivo";
 import { central, incidente, orquestador } from "../stubs";
 import { clienteRutas, parametrosDeConfig, rutasProbables } from "../tactico";
 import { senalDeCrimen, turnoCrimen, type CrimenLlamada, type TurnoCrimen } from "../voz/crimen";
@@ -52,6 +59,13 @@ interface RegistroCrimen {
   /** El final y las unidades que quedaron en la escena. Tras él, el auto ya no existe. */
   final: (FinalCriminal & { t: string; en_escena?: string[] }) | null;
   cercana: { propuesta_id: string; unidad: string; eta_s: number } | null;
+  /**
+   * Final de la primera ruta del plan en la última revisión (#43). Sale del expediente (lo que
+   * ve el sistema), no de la huida sorteada.
+   */
+  ruta_vista?: Coordenada | null;
+  /** Re-objetivos propuestos (#43). */
+  reobjetivos?: string[];
 }
 
 export interface ResultadoCrimen {
@@ -233,6 +247,45 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
     }
   }
 
+  /**
+   * Re-objetivo (#43): con el plan del expediente (nunca con reg.criminal), si cambió la primera
+   * ruta, propone el punto nuevo del motor a cada unidad con misión. La propuesta espera al
+   * operador; la pendiente que reemplaza vence.
+   */
+  private async revisarReobjetivo(reg: RegistroCrimen, exp: Expediente, unidades: Unidad[], t: string): Promise<void> {
+    const inc = exp.incidente;
+    if (!inc || inc.estado !== "abierto" || !reg.incidente_id) return;
+    try {
+      const r = await proponerReobjetivo({
+        incidente: { id: inc.id, simulada: inc.simulada },
+        plan: exp.plan,
+        propuestas: exp.propuestas,
+        decisiones: exp.decisiones,
+        unidades,
+        ruta_vista: reg.ruta_vista ?? null,
+        ahora: t,
+        plazo_s: plazoAprobacionS(),
+      });
+      reg.ruta_vista = r.ruta_vista;
+      if (!r.propuestas.length) return;
+      const stub = await incidente(this.env, reg.incidente_id);
+      for (const p of r.reemplazadas) {
+        await stub.registrarEvento({
+          tipo: "aprobacion.vencida",
+          payload: { propuesta_id: p.id, central: p.central, propuesta_escalar: null },
+          actor: ACTORES.tactico,
+          incidente_id: inc.id,
+          t,
+          id: await idDeterminista("evt", `reobjetivo-reemplazado:${p.id}`),
+        });
+      }
+      await stub.proponer(r.propuestas);
+      reg.reobjetivos = [...(reg.reobjetivos ?? []), ...r.propuestas.map((p) => p.id)];
+    } catch (e) {
+      console.error(`MundoAgent: no se pudo revisar el re-objetivo de ${reg.crimen.id}`, e);
+    }
+  }
+
   // ─── Criminal (#39) ──────────────────────────────────────────────────────
 
   /** Agenda la próxima revisión si hay criminales activos y no hay una ya agendada. */
@@ -305,6 +358,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
         if (exp && !exp.propuestas.some((p) => p.motivo.startsWith(MARCA_CERCANA) && (p.estado === "pendiente" || p.estado === "confirmada" || p.estado === "cambiada"))) {
           await this.revisarCercana(reg);
         }
+        if (exp) await this.revisarReobjetivo(reg, exp, unidades, t);
       }
       await this.escribir(reg);
     }
@@ -372,6 +426,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       version: r.version,
       incidente_id: r.incidente_id,
       cercana: r.cercana,
+      reobjetivos: r.reobjetivos ?? [],
       final: r.final,
       cerca: r.cerca,
       huida: r.criminal?.huida ?? null,

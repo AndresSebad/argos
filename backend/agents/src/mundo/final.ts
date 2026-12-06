@@ -6,7 +6,8 @@
 // - Escapado: todas vuelven solas, con aviso. No hay escena que cuidar.
 //
 // Nada aquí manda una unidad a un punto nuevo. Un re-objetivo (el auto cambia de ruta en un
-// cruce) es una propuesta que espera al operador (#43), nunca un movimiento automático.
+// cruce) es una propuesta que espera al operador (#43, src/mundo/reobjetivo.ts), nunca un
+// movimiento automático.
 
 import type { CentralId, Propuesta } from "../contrato";
 import type { FinalCriminal } from "../criminal/criminal";

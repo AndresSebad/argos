@@ -18,9 +18,10 @@ import { conParametros, PARAMETROS, type CambiosParametros, type Parametros } fr
 import type { Grafo } from "./red";
 import { crearClienteRutas, FUENTE_RUTAS, type ClienteRutas } from "./rutas/cliente";
 import {
-  actualizarCon,
+  actualizar,
   aRutaProbable,
   normalizarProbabilidades,
+  raizDeEco,
   posicionEnRuta,
   rutaJSON,
   rutasProbables,
@@ -227,13 +228,13 @@ function senalesParaActualizar(senales: SenalPlan[], incidente: IncidenteMotor, 
     }));
 }
 
-/** Fuentes de un avistamiento firme: re-ancla las rutas en vez de solo moverlas. */
+/** Fuentes de un avistamiento firme: re-ancla las rutas si no calza con ninguna (a más de 3σ). */
 const FUENTES_ANCLA = new Set(["llamada", "telefono", "terreno", "unidad", "patrulla", "radio", "camara", "cámara", "camaras"]);
 
 /** Un avistamiento firme con lugar, hora y confianza suficiente (la de la zona, #20). */
 function esAncla(s: SenalRutas): boolean {
   const f = (s.fuente ?? s.puerta ?? "").toLowerCase();
-  const eco = (s.fuente_raiz && s.fuente_raiz !== s.id) || (s.eco_de && s.eco_de !== s.id);
+  const eco = raizDeEco(s) !== null;
   return (
     !eco &&
     (FUENTES_ANCLA.has(f) || s.puerta === "llamada") &&
@@ -307,7 +308,8 @@ export async function planTactico(
   const avisos: string[] = [];
 
   // 1. Rutas probables desde el origen (#18) y actualización con cada señal unida (#19). Un
-  //    avistamiento firme (otra llamada, terreno, cámara) con lugar y hora re-ancla las rutas.
+  //    avistamiento firme (otra llamada, terreno, cámara) con lugar y hora re-ancla las rutas
+  //    solo si no es compatible con ninguna.
   const opcionesRutas = {
     cliente,
     grafo: opciones.grafo,
@@ -318,23 +320,30 @@ export async function planTactico(
   let base = await rutasProbables(entrada, opcionesRutas);
   const origen = vistos[0];
   const posteriores = ordenPorHora(senalesParaActualizar(senales, incidente, origen.senal_id));
-  const iAncla = posteriores.map(esAncla).lastIndexOf(true);
-  let previos: CambioRutas[] = [];
-  let restantes = posteriores;
-  if (iAncla >= 0) {
-    const a = posteriores[iAncla];
-    previos = actualizarCon(base.rutas, posteriores.slice(0, iAncla), { parametros: opciones.parametros }).historial;
-    const s = senales.find((x) => x.id === a.id);
+  // Cada señal, en orden de hora, mueve las probabilidades (actualizar). Un avistamiento firme
+  // compatible con alguna ruta (a ≤ 3σ) también solo las mueve: con confianza alta, concentra
+  // la probabilidad en la ruta que pasa por ahí. Re-ancla solo si no calza con ninguna ruta (o
+  // no hay rutas): el auto tomó un camino que el motor no predijo.
+  let act: { rutas: RutaHuida[]; historial: CambioRutas[] } = { rutas: base.rutas, historial: [] };
+  for (const senal of posteriores) {
+    const r = actualizar(act.rutas, senal, { parametros: opciones.parametros, historial: act.historial });
+    const reAnclar = esAncla(senal) && (r.cambio.estado === "no_compatible" || !act.rutas.length);
+    if (!reAnclar) {
+      act = { rutas: r.rutas, historial: r.historial };
+      continue;
+    }
+    const s = senales.find((x) => x.id === senal.id);
     const dir = s?.datos?.huida?.direccion ?? null;
     base = await rutasProbables(
-      { id: incidente.id, origen: { lat: a.lat!, lon: a.lon! }, hora: a.ocurrio_en!, direccion: dir, senal_id: a.id, simulada },
+      { id: incidente.id, origen: { lat: senal.lat!, lon: senal.lon! }, hora: senal.ocurrio_en!, direccion: dir, senal_id: senal.id, simulada },
       opcionesRutas,
     );
-    restantes = posteriores.slice(iAncla + 1);
-    notas.push(`Rutas re-ancladas en la señal ${a.id} (${a.fuente ?? a.puerta ?? "avistamiento"}): parten desde ese punto y hora.`);
+    act = { rutas: base.rutas, historial: act.historial };
+    notas.push(
+      `Rutas re-ancladas en la señal ${senal.id} (${senal.fuente ?? senal.puerta ?? "avistamiento"}): no calza con ninguna ruta, parten desde ese punto y hora.`,
+    );
   }
   avisos.push(...base.supuestos.avisos);
-  const act = actualizarCon(base.rutas, restantes, { parametros: opciones.parametros, historial: previos });
   const rutas = aplicarRespaldo(act.rutas, opciones.respaldo, p).sort(
     (a, b) => b.probabilidad_exacta - a.probabilidad_exacta || (a.id < b.id ? -1 : 1),
   );

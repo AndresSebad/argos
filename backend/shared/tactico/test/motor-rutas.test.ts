@@ -51,22 +51,10 @@ const llamada = (direccion: DireccionHuida | null = "poniente"): IncidenteRutas 
 });
 
 /**
- * Señal agregada solo en esta prueba: el escenario no trae un avistamiento en terreno. La unidad
- * de Vitacura que sigue al auto lo ve entrar a Kennedy por Costanera Sur, 430 m más allá del
- * último punto de `verdad` (Av. Vitacura al surponiente), a la velocidad media del auto.
+ * El avistamiento en terreno del escenario (simulado): un móvil ve el auto entrar a Kennedy por
+ * Costanera Sur a las 21:10:45, al final de `verdad`.
  */
-const TERRENO: SenalRutas = {
-  id: "sen_prueba_terreno",
-  puerta: "monitoreo",
-  fuente: "unidad",
-  lat: -33.40791,
-  lon: -70.59825,
-  ocurrio_en: "2026-12-05T21:10:45-03:00",
-  recibida_en: "2026-12-05T21:10:45-03:00",
-  confianza: 0.95,
-  fuente_raiz: "sen_prueba_terreno",
-  extracto: "Vi-m04: auto gris entra a Kennedy por Costanera Sur.",
-};
+const TERRENO: SenalRutas = senal("sen_demo_lcv_t1");
 
 /** Qué tanto calza una ruta con el trazado real (F1 de las dos fracciones a ≤ 60 m). */
 function calce(linea: Coordenada[]): number {
@@ -253,6 +241,18 @@ describe("actualizar (#19)", () => {
     expect(tras3.rutas).toEqual(tras1.rutas);
     const marcada = actualizar(tras1.rutas, { ...TERRENO, id: "sen_eco", eco_de: TERRENO.id }, { historial: tras1.historial });
     expect(marcada.cambio.estado).toBe("eco");
+  });
+
+  it("un avistamiento en terreno con la raíz del crimen no es eco (mundo vivo)", async () => {
+    const inicio = await rutasProbables(llamada());
+    // El mundo vivo pone el id del crimen como fuente_raiz para unir la señal al incidente.
+    const terreno = { ...TERRENO, id: "sen_mundo_t1", fuente_raiz: "LLA-conv_prueba" };
+    const tras = actualizar(inicio.rutas, terreno);
+    expect(tras.cambio.estado).not.toBe("eco");
+    expect(tras.rutas).not.toEqual(inicio.rutas);
+    // Un post con la misma raíz sí es eco.
+    const post = actualizar(inicio.rutas, { ...senal("sen_demo_lcv_x1"), fuente_raiz: "LLA-conv_prueba" });
+    expect(post.cambio.estado).toBe("eco");
   });
 
   it("una señal a más de 3σ de todas las rutas no cambia nada y queda como no compatible", async () => {

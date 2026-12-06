@@ -64,6 +64,7 @@ import { armarSugerencia, listaParaSenal } from "../copiloto/preguntas";
 import { datosVacios, extraerPorReglas } from "../copiloto/reglas";
 import type { Env } from "../env";
 import { nuevoId } from "../ids";
+import { misionAlDecidir } from "../mundo/despacho";
 import { armarMoviles, unidadDeMovil } from "../mundo/flota";
 import { asentar, asignarMision, liberar, liberarAutomatico, proximoCambio, quedarseEnEscena, type Movil } from "../mundo/rondas";
 import { incidente, orquestador } from "../stubs";
@@ -72,8 +73,6 @@ import { cargarGrafo } from "../tactico";
 /** Lo que se guarda de cada móvil: la ronda se vuelve a armar desde la flota. */
 type EventosMovil = Pick<Movil, "ronda_desde_ms" | "desfase_m" | "mision">;
 const CLAVE_MUNDO = "mundo:moviles";
-/** Acciones que, confirmadas, sacan al móvil de su ronda hacia el destino. */
-const ACCIONES_DESPACHO = new Set<Propuesta["accion"]>(["unidad.despachar", "ruta.cortar"]);
 
 /**
  * Memoria del copiloto para una llamada: presupuesto del LLM y Señales emitidas.
@@ -164,9 +163,11 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     const aplicado = aplicarDecision(this.state, r.decision);
     this.guardar({ bandeja: aplicado.bandeja, unidades: aplicado.unidades, decisiones: aplicado.decisiones });
     if (aplicado.unidad) await this.avisarUnidad(aplicado.unidad);
-    if (propuesta?.unidad && r.decision.resultado === "confirmada" && ACCIONES_DESPACHO.has(propuesta.accion)) {
-      // La interceptora queda en la escena: solo el operador la libera (#42).
-      await this.despacharMovil(propuesta.unidad, propuesta.destino, propuesta.incidente_id, propuesta.id, propuesta.rol === "interceptar");
+    // Solo una confirmación mueve el móvil: un despacho, un corte o un re-objetivo (#43) lo
+    // mandan al destino de la propuesta. La interceptora queda en la escena (#42).
+    const mision = propuesta ? misionAlDecidir(propuesta, r.decision.resultado) : null;
+    if (propuesta?.unidad && mision) {
+      await this.despacharMovil(propuesta.unidad, mision.destino, mision.incidente_id ?? null, mision.propuesta_id ?? null, mision.quedarse === true);
     }
     return r.decision;
   }

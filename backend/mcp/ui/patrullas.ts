@@ -6,6 +6,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import { ESTILO_MAPBOX, configBase } from "./lib/estilo";
 import { $, aplicarFuentes, capital, crearApp, linea, textoDeError, token } from "./lib/tarjeta";
+import { dibujarSalidas, prepararInterruptorSalidas } from "./lib/interruptor-salidas";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -84,6 +85,8 @@ function crearMapa() {
   mapa.on("style.load", () => {
     estiloListo = true;
     dibujarComunas();
+    // Salidas candidatas (#17): apagadas hasta que el operador use el interruptor.
+    if (mapa) dibujarSalidas(mapa);
     dibujarMarcadores();
   });
 }
@@ -208,6 +211,7 @@ app.addEventListener("toolresult", (resultado) => {
 });
 app.addEventListener("hostcontextchanged", aplicarFuentes);
 
+prepararInterruptorSalidas();
 await prepararMapbox();
 await app.connect();
 aplicarFuentes(app.getHostContext());
