@@ -540,6 +540,32 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   }
 
   /**
+   * Cierre del sistema: llegó al lugar la patrulla que se mandó a resolver (asignar_patrulla) y
+   * CONFIG.autonomia.cerrar_al_llegar_patrulla está encendido. Anota incidente.cerrado con actor
+   * agente (en la bitácora queda que lo cerró el sistema y por qué), no corroborado (no va a
+   * hechos_cerrados: eso lo dice una persona), avisa al orquestador y detiene el trabajo.
+   * Sin incidente o ya cerrado: no hace nada.
+   */
+  async cerrarPorLlegada(datos: { unidad_id: string; central: CentralId; llego_en: string }): Promise<Incidente | null> {
+    const inc = this.state.incidente;
+    if (!inc || inc.estado === "cerrado" || !CONFIG.autonomia.cerrar_al_llegar_patrulla) return inc;
+    this.anotar({
+      tipo: "incidente.cerrado",
+      payload: {
+        incidente_id: inc.id,
+        operador: "sistema",
+        motivo: `Llegó ${datos.unidad_id} al lugar: incidente resuelto`,
+        corroborado: false,
+      },
+      actor: actorAgente("tactico", "solo", datos.central),
+      t: datos.llego_en,
+    });
+    await this.notificarOrquestador();
+    await this.detenerTrabajo("Llegó la patrulla");
+    return this.incidenteActual();
+  }
+
+  /**
    * Archiva un incidente SIMULADO cuando el replay empieza de nuevo: anota incidente.cerrado
    * (operador "replay", no corroborado: no va a hechos_cerrados), detiene a los especialistas y
    * termina el playbook. Un incidente real no se toca: se cierra solo con cerrar().

@@ -50,7 +50,12 @@ export async function llamadasPorIncidente(agentes: ClienteAgentes): Promise<Map
 }
 
 /** Resumen de una unidad para el chat: sin datos personales, con su fuente. */
-export function resumenUnidad(u: Unidad, nombreCentral: (id: CentralId) => string, llamadas: LlamadasPorIncidente = new Map()) {
+export function resumenUnidad(
+  u: Unidad,
+  nombreCentral: (id: CentralId) => string,
+  llamadas: LlamadasPorIncidente = new Map(),
+  conRonda = false,
+) {
   const m = u.mision;
   return {
     id: u.id,
@@ -77,6 +82,8 @@ export function resumenUnidad(u: Unidad, nombreCentral: (id: CentralId) => strin
             llega_en: m.llega_en,
           }
         : null,
+    // El circuito de la ronda, solo si se pide (lo dibuja el panel; al modelo no le sirve).
+    ...(conRonda && u.ronda?.length ? { ronda: u.ronda } : {}),
   };
 }
 
@@ -88,12 +95,13 @@ export async function unidadesDelMundo(
   centrales: readonly CentralId[],
   nombreCentral: (id: CentralId) => string,
   llamadas?: LlamadasPorIncidente,
+  conRonda = false,
 ): Promise<{ unidades: ResumenUnidad[]; actualizado_en: string }> {
   const [listas, mapa] = await Promise.all([
     Promise.all(centrales.map((c) => agentes.unidadesDe(c))),
     llamadas ?? llamadasPorIncidente(agentes),
   ]);
-  const unidades = listas.flat().map((u) => resumenUnidad(u, nombreCentral, mapa));
+  const unidades = listas.flat().map((u) => resumenUnidad(u, nombreCentral, mapa, conRonda));
   const actualizado = unidades.map((u) => u.actualizada_en).sort().at(-1) ?? new Date().toISOString();
   return { unidades, actualizado_en: actualizado };
 }

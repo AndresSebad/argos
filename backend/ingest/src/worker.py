@@ -85,4 +85,13 @@ class IngestWorkflow(WorkflowEntrypoint):
         return await run_ingest(cloudflare_platform(self.env), CloudflareStep(step), params, run_id)
 
 
-Default = asgi.entrypoint(app)
+class Default(asgi.entrypoint(app)):
+    """La API (fetch) y el Cron Trigger de wrangler.jsonc (cada 15 min), que crea una instancia.
+
+    El Workflow decide qué búsquedas tocan (`every_minutes` de cada una en la config): con el cron
+    cada 15 min corren las de 15 (prensa de D23, `rm-violentos` con X reciente) y cada hora las de
+    60 (incluida la búsqueda de pago en X).
+    """
+
+    async def scheduled(self, *_args):
+        await BindingWorkflowLauncher(self.env.INGEST_WORKFLOW).create({"trigger": "cron"})

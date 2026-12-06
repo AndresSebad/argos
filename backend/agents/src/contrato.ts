@@ -397,6 +397,8 @@ export interface Unidad {
   mundo_vivo?: boolean;
   /** Misión en curso (yendo o atendiendo). Solo los móviles del mundo vivo; sin misión, ausente o null. */
   mision?: MisionUnidad | null;
+  /** Circuito de su ronda por calles (simplificado). Solo los móviles del mundo vivo. */
+  ronda?: Polilinea;
 }
 
 /** Final del caso para el panel (#13). */

@@ -85,7 +85,7 @@ import {
 } from "../mundo/rondas";
 import { incidente, orquestador } from "../stubs";
 import { cargarGrafo, clienteRutas, parametrosMotor } from "../tactico";
-import type { Coordenada } from "../contrato";
+import type { CentralId, Coordenada } from "../contrato";
 
 /** Lo que se guarda de cada móvil: la ronda se vuelve a armar desde la flota. */
 type EventosMovil = Pick<Movil, "ronda_desde_ms" | "desfase_m" | "mision">;
@@ -344,6 +344,15 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
       }
     }
     if (!nuevas.length) return;
+    // El incidente del orquestador de esa llamada se cierra solo (CONFIG.autonomia.cerrar_al_llegar_patrulla).
+    for (const l of nuevas) {
+      if (!l.incidente_id.startsWith("inc_")) continue; // misión a una llamada o a SoSafe sin incidente abierto
+      try {
+        await (await incidente(this.env, l.incidente_id)).cerrarPorLlegada({ unidad_id: l.unidad_id, central: this.name as CentralId, llego_en: l.llego_en });
+      } catch (err) {
+        console.error(`central ${this.name}: no se pudo cerrar ${l.incidente_id} al llegar ${l.unidad_id}`, err);
+      }
+    }
     const todas = [...Object.values(actuales), ...nuevas]
       .sort((a, b) => b.llego_en.localeCompare(a.llego_en))
       .slice(0, MAX_LLEGADAS);

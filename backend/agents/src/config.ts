@@ -120,6 +120,13 @@ export const CONFIG = {
     } as Record<string, "automatico_con_veto" | "aprobacion">,
     /** D32: segundos de la ventana de veto. Sin veto, el sistema ejecuta la acción. */
     veto_s: 15,
+    /**
+     * Cuando llega la patrulla mandada con asignar_patrulla (misión que resuelve), el sistema
+     * cierra solo el incidente del orquestador de esa llamada y la patrulla sigue su ronda. Pedido
+     * del equipo (2026-12-06); cambia D32 en «cerrar sigue siendo del operador». false: vuelve a
+     * esperar al operador.
+     */
+    cerrar_al_llegar_patrulla: true,
   },
 
   /** Cuándo se suma una central vecina al incidente. */

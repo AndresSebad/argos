@@ -159,7 +159,9 @@ export function reporteEnMapa(fila: FilaSosafe, cerca?: { lng: number; lat: numb
     ...punto,
     reportado_en,
     reportado_por: "SoSafe (reporte de un vecino)",
-    estado: "en_atencion" as const,
+    // "cerrado" cuando llegó la patrulla que se le mandó (lo marca el servidor, con `resuelto`).
+    estado: "en_atencion" as "en_atencion" | "cerrado",
+    resuelto: undefined as { unidad: string; central: string; en: string } | undefined,
     titulo: limpiarTexto(fila.description) || null,
     fotos: fotosSosafe(fila.media),
     ...(cerca ? { distancia_m: Math.round(distanciaM(punto, cerca)) } : {}),

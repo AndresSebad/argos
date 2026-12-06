@@ -44,6 +44,9 @@ export const esHecho = (i: Pick<Incidente, "origen">) => i.origen === "prensa";
 /** Reporte ciudadano de SoSafe (sin verificar): marcador cuadrado, ícono de app en las listas. */
 export const esSosafe = (i: Pick<Incidente, "origen">) => i.origen === "sosafe";
 
+/** Lo que una patrulla puede ir a atender: las llamadas y los reportes de SoSafe. */
+export const esAtendible = (i: Pick<Incidente, "reportado_por" | "origen">) => esLlamada(i) || esSosafe(i);
+
 const fechaCorta = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export const ESTADOS = { nuevo: "Nuevo", en_atencion: "En atención", cerrado: "Cerrado" } as const;
@@ -235,9 +238,19 @@ export function iconoDe(i: Pick<Incidente, "reportado_por" | "origen">): HTMLSpa
   return esLlamada(i) ? icono("llamada") : esHecho(i) ? icono("prensa") : esSosafe(i) ? icono("app") : null;
 }
 
-/** El popup y, en las llamadas, un hueco al final para que cada tarjeta agregue lo suyo (la patrulla asignada). */
+/**
+ * El popup y, en las llamadas y los reportes de SoSafe, un hueco al final para que cada tarjeta
+ * agregue lo suyo (la patrulla asignada).
+ */
 function popupConLugar(i: Incidente): { popup: mapboxgl.Popup; extra: HTMLElement | null } {
   const p = popupBase(i);
+  if (esSosafe(i)) {
+    const extra = document.createElement("div");
+    extra.className = "popup-extra";
+    extra.hidden = true;
+    contenidoDe.get(p)?.append(extra);
+    return { popup: p, extra };
+  }
   if (!esLlamada(i)) return { popup: p, extra: null };
   const sosafe = document.createElement("div");
   sosafe.className = "popup-sosafe";
