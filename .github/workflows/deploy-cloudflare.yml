@@ -63,8 +63,9 @@ jobs:
       - name: Test and lint
         run: |
           cp backend/orchestrator/.env.example backend/orchestrator/.env
+          cp backend/ingest/.env.example backend/ingest/.env
           make test lint
-          rm backend/orchestrator/.env
+          rm backend/orchestrator/.env backend/ingest/.env
 
       - name: Deploy
         run: |
@@ -72,4 +73,23 @@ jobs:
             make deploy
           else
             make deploy-preview
+          fi
+
+      # hack-ingest se despliega solo cuando su stream de Basin ya existe
+      # (make ingest-infra y el id copiado en backend/ingest/wrangler.jsonc)
+      - name: Deploy ingest
+        run: |
+          # Cada entorno tiene su propio marcador: solo importa el del que se despliega
+          MARCADOR='REEMPLAZAR_POR_ID_DEL_STREAM_PREVIEW'
+          if [[ "${{ inputs.environment }}" == "production" ]]; then
+            MARCADOR='REEMPLAZAR_POR_ID_DEL_STREAM"'
+          fi
+          if grep -q "$MARCADOR" backend/ingest/wrangler.jsonc; then
+            echo "::warning::hack-ingest no se desplegó: falta el id del stream en backend/ingest/wrangler.jsonc"
+            exit 0
+          fi
+          if [[ "${{ inputs.environment }}" == "production" ]]; then
+            make ingest-deploy
+          else
+            make ingest-deploy-preview
           fi

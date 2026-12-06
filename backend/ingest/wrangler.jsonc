@@ -1,0 +1,54 @@
+{
+  // Job de ingesta. Sin URL pública: se lanza con `wrangler workflows trigger` o por service binding.
+  "name": "hack-ingest",
+  "main": "src/worker.py",
+  "compatibility_date": "2026-12-04",
+  "compatibility_flags": ["python_workers", "python_workflows"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "APP_ENV": "production",
+    "HTTP_TIMEOUT": "40",
+    "SEVERITY_MODEL": "rules",
+    "BASIN_SQL_BUCKET": "hack-ingest",
+    "BASIN_SQL_TABLE": "ingest.incidents"
+  },
+  "workflows": [
+    {
+      "name": "ingest-workflow",
+      "binding": "INGEST_WORKFLOW",
+      "class_name": "IngestWorkflow"
+      // Por ahora solo manual. Para correrlo solo cada 15 min, agrega:
+      // "schedules": ["*/15 * * * *"]
+    }
+  ],
+  "r2_buckets": [{ "binding": "INGEST_BUCKET", "bucket_name": "hack-ingest" }],
+  // "stream" es el id que devuelve `wrangler basin pipelines setup` (ver infra/setup.sh)
+  "pipelines": [{ "binding": "INCIDENTS_STREAM", "stream": "REEMPLAZAR_POR_ID_DEL_STREAM" }],
+  "ai": { "binding": "AI" },
+  "env": {
+    "preview": {
+      "name": "hack-ingest-preview",
+      "vars": {
+        "APP_ENV": "preview",
+        "HTTP_TIMEOUT": "40",
+        "SEVERITY_MODEL": "rules",
+        "BASIN_SQL_BUCKET": "hack-ingest-preview",
+        "BASIN_SQL_TABLE": "default.incidents"
+      },
+      "workflows": [
+        {
+          "name": "ingest-workflow-preview",
+          "binding": "INGEST_WORKFLOW",
+          "class_name": "IngestWorkflow"
+          // "schedules": ["0 * * * *"]
+        }
+      ],
+      "r2_buckets": [{ "binding": "INGEST_BUCKET", "bucket_name": "hack-ingest-preview" }],
+      "pipelines": [
+        { "binding": "INCIDENTS_STREAM", "stream": "522788624c6f43919731b80225aab8ce" }
+      ],
+      "ai": { "binding": "AI" }
+    }
+  }
+}

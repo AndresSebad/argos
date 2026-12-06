@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from leystop.catalog import Catalogo
+from leystop.delitos import filas_delito
 from leystop.store import RawStore
 
 logger = logging.getLogger("leystop")
@@ -71,32 +72,6 @@ def _sql_type(value: Any) -> str:
     return "TEXT"
 
 
-_CAMPOS_DELITO = (
-    "ultima_semana",
-    "ultima_semana_anterior",
-    "ultimos_28_dias",
-    "ultimos_28_dias_anterior",
-    "anno_a_la_fecha",
-    "anno_a_la_fecha_anterior",
-    "umbral",
-)
-
-
-def _filas_delito(data: dict[str, Any]) -> list[tuple[Any, ...]]:
-    """Una fila por delito desde `registros`; si no viene, cae a `casos_umbrales`."""
-    registros = data.get("registros")
-    if isinstance(registros, list) and registros:
-        return [
-            (r["nombre"], *(r.get(c) for c in _CAMPOS_DELITO))
-            for r in registros
-            if isinstance(r, dict) and r.get("nombre")
-        ]
-    umbrales = data.get("casos_umbrales")
-    if isinstance(umbrales, dict):
-        return [(d, None, None, None, None, None, None, v) for d, v in umbrales.items()]
-    return []
-
-
 def build_db(catalogo: Catalogo, store: RawStore, salida: Path) -> dict[str, int]:
     salida.parent.mkdir(parents=True, exist_ok=True)
     tmp = salida.with_suffix(".tmp")
@@ -149,10 +124,10 @@ def build_db(catalogo: Catalogo, store: RawStore, salida: Path) -> dict[str, int
             conn.execute(
                 f"INSERT INTO estadistica ({nombres}) VALUES ({marcas})", list(valores.values())
             )
-            filas_delito = _filas_delito(data)
+            delitos = filas_delito(data)
             conn.executemany(
                 "INSERT INTO estadistica_delito VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [(reg.semana_id, reg.nivel, reg.unidad_id, *f) for f in filas_delito],
+                [(reg.semana_id, reg.nivel, reg.unidad_id, *f) for f in delitos],
             )
             filas += 1
 

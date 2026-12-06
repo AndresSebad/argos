@@ -1,0 +1,91 @@
+import asyncio
+import json
+from datetime import timedelta
+
+from app.classifiers.rules import RulesClassifier
+from app.pipeline.models import IncidentRow
+from app.pipeline.workflow import IngestRun
+from app.platform.local import InlineStep, MemoryObjectStore, StoreIncidentSink
+from app.repositories.r2_store import IngestStore
+from tests.conftest import NOW, FakeSource, make_item
+
+
+def setup(config, sources):
+    memory = MemoryObjectStore()
+    store = IngestStore(memory)
+    asyncio.run(store.put_config(config))
+    sink = StoreIncidentSink(memory)
+    return memory, store, sink
+
+
+def run(store, sink, sources, run_id="run-1", now=NOW, params=None):
+    step = InlineStep()
+    result = asyncio.run(
+        IngestRun(
+            step,
+            store,
+            sink,
+            RulesClassifier(now=now),
+            run_id=run_id,
+            params=params or {"trigger": "cron"},
+            sources_factory=lambda client: sources,
+            now=lambda: now,
+        ).run()
+    )
+    return result, step
+
+
+def test_full_run_publishes_rows_and_dedupes(config):
+    fiscalia = FakeSource(
+        [
+            make_item("fiscalia", "Portonazo en Las Condes", "Encerrona y robo de auto"),
+            make_item("fiscalia", "Balacera en Cerrillos deja heridos"),
+            make_item("fiscalia", "Fiscalía publica cuenta pública"),
+        ]
+    )
+    sources = {
+        "fiscalia": fiscalia,
+        "transporte_informa": FakeSource([make_item("transporte_informa", "Choque en Maipú")]),
+        "cmf": FakeSource([], fail=True),
+        "csirt": FakeSource([]),
+    }
+    memory, store, sink = setup(config, sources)
+
+    summary, step = run(store, sink, sources)
+    assert summary["status"] == "partial"
+    assert summary["failed_sources"] == ["cmf"]
+    assert summary["items_new"] == 4
+    assert summary["items_matched"] == 3
+    rows = [IncidentRow.model_validate(r) for r in sink.rows]
+    assert {(r.commune_id, r.crime_type_id) for r in rows} == {
+        ("las-condes", "robo-vehiculo"),
+        ("cerrillos", "disparos"),
+        ("maipu", "accidente-vial"),
+    }
+    assert {r.severity for r in rows if r.commune_id == "cerrillos"} == {5}
+    assert summary["rows_published"] == len(rows) == 3
+    assert "fetch:fiscalia" in step.names and "publish" in step.names
+    assert any(k.startswith("unmatched/") for k in memory.objects)
+    assert any(k.startswith("raw/fiscalia/2026/12/05/") for k in memory.objects)
+    assert "state/lock.json" not in memory.objects
+    cursors = json.loads(memory.objects["state/cursors.json"])
+    assert cursors["cmf"]["last_error"] == "fuente caída"
+
+    # Segunda corrida 20 min después: nada nuevo que publicar; la búsqueda de 60 min no toca
+    summary2, _ = run(store, sink, sources, run_id="run-2", now=NOW + timedelta(minutes=20))
+    assert summary2["items_new"] == 0
+    assert len(sink.rows) == 3
+    runs = asyncio.run(store.list_runs(10))
+    assert [r.run_id for r in runs] == ["run-2", "run-1"]
+
+
+def test_skips_without_config_or_with_lock(config):
+    memory = MemoryObjectStore()
+    store, sink = IngestStore(memory), StoreIncidentSink(memory)
+    summary, _ = run(store, sink, {})
+    assert summary["status"] == "skipped"
+
+    asyncio.run(store.put_config(config))
+    assert asyncio.run(store.acquire_lock("otra", NOW))
+    summary, _ = run(store, sink, {"fiscalia": FakeSource([])})
+    assert summary["status"] == "skipped" and "lock" in summary["reason"]

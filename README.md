@@ -46,6 +46,7 @@ Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagram
 │   ├── src/worker.py           # entrada del Python Worker
 │   ├── tests/
 │   └── wrangler.jsonc
+├── backend/ingest/             # job de ingesta y gravedad (Workflow + R2/Parquet)
 ├── docs/architecture/          # diagramas D2
 ├── Makefile
 └── hack-infra-future.code-workspace
@@ -82,6 +83,12 @@ Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contr
 - `occurred_at` queda vacío: la hora de publicación no es la del hecho.
 - Se extraen patentes, teléfonos, RUT y @usuarios del texto.
 - Cada llamada tiene un tope de USD 0,05 (`X-Treg-Route-Max-Cost`).
+
+## Servicio de ingesta
+
+`backend/ingest` es un Worker aparte (`hack-ingest`) que, lanzado a mano por ahora, lee las fuentes,
+las cruza con la config de comunas y tipos de delito, asigna gravedad y guarda los incidentes
+como Parquet en R2. Detalle en [backend/ingest/README.md](backend/ingest/README.md).
 
 ## Requisitos
 

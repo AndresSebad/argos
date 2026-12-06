@@ -61,7 +61,7 @@ async def _run(
     except TimeoutError:
         logger.warning("Búsqueda en %s superó %ss", name, SOURCE_TIMEOUT_S)
         return status(ok=False, error="La red no respondió a tiempo", error_code="timeout"), []
-    except Exception:
+    except Exception:  # noqa: BLE001
         # Un mapeo roto en una red no debe tumbar la búsqueda completa
         logger.exception("Error inesperado buscando en %s", name)
         return status(ok=False, error="Error interno en esta red", error_code="internal"), []

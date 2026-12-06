@@ -4,18 +4,23 @@ WEB := frontend/web
 API := backend/orchestrator
 LEYSTOP := backend/collectors/leystop
 MCP := backend/mcp
+INGEST := backend/ingest
 
-.PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview diagrams mcp-dev mcp-db-local mcp-db-remote
+.PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview diagrams \
+	mcp-dev mcp-db-local mcp-db-remote \
+	ingest-sync-sources ingest-dev ingest-test ingest-cf-dev ingest-deploy ingest-deploy-preview \
+	ingest-infra ingest-seed leystop-infra leystop-deploy-preview leystop-run
 
 help: ## Mostrar comandos disponibles
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
-install: ## Instalar dependencias de web y orchestrator
+install: ## Instalar dependencias de web, orchestrator, recolector, MCP e ingest
 	cd $(WEB) && bun install
 	cd $(API) && uv sync
 	cd $(LEYSTOP) && uv sync
 	cd $(MCP) && bun install
+	cd $(INGEST) && uv sync
 
 dev: ## Local: Next (:3000) + Granian (:8080)
 	@echo "Levantando web (:3000) y orchestrator (:8080)... Ctrl+C para detener."
@@ -24,18 +29,21 @@ dev: ## Local: Next (:3000) + Granian (:8080)
 		(cd $(API) && uv run poe dev) & \
 		wait
 
-test: ## Tests del orchestrator y del recolector
+test: ingest-sync-sources ## Tests del orchestrator, recolector e ingest
 	cd $(API) && uv run poe test
 	cd $(LEYSTOP) && uv run poe test
+	cd $(INGEST) && uv run poe test
 
-lint: ## Lint de web, orchestrator, recolector y MCP
+lint: ## Lint de web, orchestrator, recolector, MCP e ingest
 	cd $(WEB) && bun run lint
 	cd $(API) && uv run poe lint
 	cd $(LEYSTOP) && uv run poe lint
 	cd $(MCP) && bun run build:ui && bun run typecheck
+	cd $(INGEST) && uv run poe lint
 
-fmt: ## Formatear el orchestrator
+fmt: ## Formatear orchestrator e ingest
 	cd $(API) && uv run poe fmt
+	cd $(INGEST) && uv run poe fmt
 
 cf-preview: ## Probar los dos Workers en local (:3000)
 	cd $(WEB) && bunx opennextjs-cloudflare build
@@ -70,3 +78,44 @@ mcp-db-local: ## Carga los datos de Ley STOP en la D1 local
 mcp-db-remote: ## Carga los datos de Ley STOP en la D1 de Cloudflare (ENV=preview para preview)
 	cd $(LEYSTOP) && uv run leystop build-db && uv run leystop export-d1
 	cd $(MCP) && bunx wrangler d1 execute $(if $(filter preview,$(ENV)),leystop-preview --env=preview,leystop) --remote --file ../collectors/leystop/data/leystop_d1.sql
+
+# --- Servicio de ingesta (backend/ingest) ---
+
+ingest-sync-sources: ## Copia las fuentes del orchestrator al servicio de ingesta
+	cd $(INGEST) && uv run poe sync-sources
+
+ingest-dev: ingest-sync-sources ## Ingest local con Granian (:8081), datos en .local-data/
+	cd $(INGEST) && uv run poe dev
+
+ingest-test: ingest-sync-sources ## Tests del servicio de ingesta
+	cd $(INGEST) && uv run poe test
+
+ingest-cf-dev: ingest-sync-sources ## Worker hack-ingest en local con Wrangler (:8788)
+	cd $(INGEST) && uv run poe cf-dev
+
+ingest-deploy: ingest-sync-sources ## Desplegar hack-ingest a producción
+	cd $(INGEST) && uv run poe deploy --env=""
+
+ingest-deploy-preview: ingest-sync-sources ## Desplegar hack-ingest a preview
+	cd $(INGEST) && uv run poe deploy --env=preview
+
+ingest-infra: ## Crear bucket, catálogo y pipeline (ENV=production|preview)
+	$(INGEST)/infra/setup.sh $(or $(ENV),production)
+
+ingest-seed: ## Subir la config inicial al bucket R2 (BUCKET=hack-ingest|hack-ingest-preview)
+	cd $(INGEST) && bunx wrangler@4.171.0 r2 object put \
+		"$(or $(BUCKET),hack-ingest)/config/search_config.json" \
+		--file seed/search_config.json --content-type application/json --remote
+
+# --- Recolector Ley STOP en Cloudflare (solo preview por ahora) ---
+
+leystop-infra: ## Crear stream, sink y pipeline de Ley STOP (interactivo)
+	@echo "Bucket hack-ingest-preview, tabla ingest.leystop, esquema infra/leystop.schema.json"
+	cd $(LEYSTOP) && bunx wrangler@4.171.0 basin pipelines setup --name leystop_preview
+
+leystop-deploy-preview: ## Desplegar hack-leystop a preview
+	cd $(LEYSTOP) && uv run poe deploy --env=preview
+
+leystop-run: ## Lanzar el Workflow (PARAMS='{}' para toda la RM)
+	cd $(LEYSTOP) && bunx wrangler@4.171.0 workflows trigger leystop-workflow-preview \
+		'$(or $(PARAMS),{"max_unidades": 3})'

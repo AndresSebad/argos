@@ -1,0 +1,44 @@
+[project]
+name = "ingest"
+version = "0.1.0"
+description = "Job de ingesta: lee fuentes, clasifica gravedad y guarda en R2 (Parquet vía Basin Pipelines)"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "fastapi>=0.115.0",
+    "pydantic>=2.9.0",
+    "python-dotenv>=1.0.1",
+    # Fijado: con 0.29.0 las llamadas HTTPS fallan en el Python Worker
+    "httpx==0.28.1",
+]
+
+[dependency-groups]
+server = [
+    "granian[reload]>=2.8.8",
+]
+dev = [
+    { include-group = "server" },
+    "workers-py",
+    "workers-runtime-sdk",
+    "pytest>=8.3.0",
+    "httpx==0.28.1",
+    "poethepoet>=0.34.0",
+    "ruff>=0.8.0",
+]
+
+[tool.poe.tasks]
+sync-sources = { shell = "for d in sources clients utils; do rm -rf src/app/$d && cp -r ../orchestrator/src/app/$d src/app/$d; done" }
+cf-dev = { cmd = "pywrangler dev --port 8788", env = { npm_config_package = "wrangler@4.171.0" } }
+deploy = { cmd = "pywrangler deploy", env = { npm_config_package = "wrangler@4.171.0" } }
+dev = "granian --interface asgi --host 0.0.0.0 --port 8081 --reload --reload-paths src --working-dir src app.main:app"
+test = "pytest -q"
+lint = "ruff check ."
+fmt = "ruff format ."
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = ["python_modules", ".venv-workers", "src/app/sources", "src/app/clients", "src/app/utils"]

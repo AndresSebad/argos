@@ -122,3 +122,7 @@ backend/collectors/leystop/data/
 .venv-workers/
 python_modules/
 pylock.toml
+
+# Python Worker del recolector
+backend/collectors/leystop/python_modules/
+backend/collectors/leystop/.venv-workers/

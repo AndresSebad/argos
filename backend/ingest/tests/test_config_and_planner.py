@@ -1,0 +1,90 @@
+from datetime import timedelta
+
+import pytest
+from pydantic import ValidationError
+
+from app.pipeline.config_schema import SearchConfig, SourcePolicy
+from app.pipeline.planner import PlanState, SearchState, build_plan, build_query, query_input
+from tests.conftest import NOW
+
+SOURCES = ["cmf", "csirt", "fiscalia", "transporte_informa"]
+
+
+def test_seed_is_valid(config):
+    config.check_sources({*SOURCES, "x", "tiktok", "instagram", "facebook"})
+    assert {c.id for c in config.communes} >= {"las-condes", "cerrillos"}
+
+
+def test_unknown_reference_is_rejected(config):
+    data = config.model_dump()
+    data["searches"][0]["communes"] = ["no-existe"]
+    with pytest.raises(ValidationError, match="comuna desconocida"):
+        SearchConfig.model_validate(data)
+
+
+def test_unknown_source_is_rejected(config):
+    config.searches[0].sources = ["tiktok"]
+    with pytest.raises(ValueError, match="tiktok"):
+        config.check_sources(set(SOURCES))
+
+
+def test_feed_sources_are_fetched_once_regardless_of_communes(config):
+    plan = build_plan(config, PlanState(), SOURCES, NOW)
+    feeds = [t for t in plan.tasks if t.kind == "feed"]
+    assert sorted(t.source for t in feeds) == sorted(SOURCES)
+    fiscalia = next(t for t in feeds if t.source == "fiscalia")
+    assert set(fiscalia.search_ids) == {"rm-violentos", "rm-propiedad-vial"}
+
+
+def test_searches_respect_frequency(config):
+    state = PlanState(searches={"rm-propiedad-vial": SearchState(last_run_at=NOW)})
+    plan = build_plan(config, state, SOURCES, NOW + timedelta(minutes=15))
+    assert plan.due_search_ids == ["rm-violentos"]
+    forced = build_plan(config, state, SOURCES, NOW + timedelta(minutes=15), force=True)
+    assert set(forced.due_search_ids) == {"rm-violentos", "rm-propiedad-vial"}
+
+
+def test_query_sources_are_batched_and_rotated(config):
+    config.sources["fiscalia"] = SourcePolicy(
+        mode="query", max_queries_per_run=2, combos_per_query=3
+    )
+    for search in config.searches:
+        search.sources = ["fiscalia"]
+    plan = build_plan(config, PlanState(), ["fiscalia"], NOW)
+    queries = [t for t in plan.tasks if t.kind == "query"]
+    # 8 comunas x 8 delitos = 64 combinaciones; presupuesto 2 x 3 = 6
+    assert len(queries) == 2
+    assert sum(len(t.combos) for t in queries) == 6
+    assert plan.skipped_combos["fiscalia"] == 58
+    # Primero las comunas de prioridad 1
+    first = {c.commune_id for t in queries for c in t.combos}
+    assert first <= {"santiago", "las-condes", "cerrillos"}
+
+    following = build_plan(config, PlanState(rotation=plan.rotation), ["fiscalia"], NOW)
+    seen = {(c.commune_id, c.crime_type_id) for t in queries for c in t.combos}
+    again = {(c.commune_id, c.crime_type_id) for t in following.tasks for c in t.combos}
+    assert not seen & again
+
+
+def test_build_query(config):
+    config.sources["fiscalia"] = SourcePolicy(mode="query", combos_per_query=2)
+    config.searches[0].sources = ["fiscalia"]
+    combos = build_plan(config, PlanState(), ["fiscalia"], NOW).tasks[0].combos
+    query = build_query(config, combos)
+    assert query.startswith("(") and " OR " in query
+
+
+def test_social_search_is_one_combo_per_call(config):
+    config.searches[-1].enabled = True
+    plan = build_plan(config, PlanState(), ["x"], NOW)
+    queries = [t for t in plan.tasks if t.source == "x"]
+    assert len(queries) == 3  # max_queries_per_run, 6 combinaciones en total
+    assert plan.skipped_combos["x"] == 3
+    data = query_input(config, queries[0])
+    assert data.commune in {"Santiago", "Las Condes", "Cerrillos"}
+    assert data.query.startswith("(") and " OR " in data.query
+
+
+def test_disabled_social_search_costs_nothing(config):
+    plan = build_plan(config, PlanState(), [*SOURCES, "x"], NOW)
+    assert not [t for t in plan.tasks if t.source == "x"]

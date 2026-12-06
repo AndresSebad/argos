@@ -22,6 +22,8 @@ module-name = "leystop"
 [dependency-groups]
 dev = [
     "pytest>=8.3.0",
+    "workers-py",
+    "workers-runtime-sdk",
     "poethepoet>=0.34.0",
     "ruff>=0.8.0",
 ]
@@ -30,6 +32,7 @@ dev = [
 test = "pytest -q"
 lint = "ruff check ."
 fmt = "ruff format ."
+deploy = { cmd = "pywrangler deploy", env = { npm_config_package = "wrangler@4.171.0" } }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -37,3 +40,4 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+extend-exclude = ["python_modules", ".venv-workers"]

@@ -45,6 +45,25 @@ Las corridas se pueden cortar y retomar: lo que ya está en `data/raw/` no se vu
 Código de salida `3`: el WAF bloqueó la IP (ver abajo). Hay que esperar horas antes de
 volver a correr el mismo comando.
 
+## En Cloudflare (Worker `hack-leystop`)
+
+Corre a mano como un Workflow. Baja la semana más reciente de la Región Metropolitana con
+el perfil `propio`, guarda el JSON crudo en el bucket de ingest (`leystop/`) y publica las filas
+por delito en la tabla Iceberg `ingest.leystop`. Ante un CAPTCHA, un 404 u otro error se
+detiene sin reintentar y lo deja en `leystop/runs/{id}/summary.json`.
+
+**Aún no se ha probado en Cloudflare**: no sabemos si el WAF acepta peticiones desde ahí.
+
+```bash
+# desde la raíz del repo
+make leystop-infra            # stream, sink y pipeline (preview); copiar el id en wrangler.jsonc
+make leystop-deploy-preview
+make leystop-run              # prueba chica: 3 unidades
+make leystop-run PARAMS='{}'  # la semana completa de la RM
+```
+
+Parámetros: `semanas` (cuántas de las más recientes, default 1) y `max_unidades`.
+
 ## Tamaño
 
 1 país + 16 regiones + 56 provincias + 346 comunas = 419 unidades × 207 semanas
