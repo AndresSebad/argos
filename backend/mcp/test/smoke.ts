@@ -138,7 +138,7 @@ check(noExiste.isError && /No encontré/.test(noExiste.content[0].text), `lugar 
 const ciudad = (await llamar("ver_ciudad")).structuredContent;
 const sumaCiudad = Object.values(ciudad?.por_gravedad ?? {}).reduce((a: number, b: any) => a + b, 0);
 check(
-  ciudad?.modo === "ciudad" && ciudad.simulado && sumaCiudad === ciudad.abiertos && ciudad.mas_graves.length <= 3 && Array.isArray(ciudad.alertas),
+  ciudad?.modo === "ciudad" && ciudad.simulado === false && ciudad.incidentes.every((i: any) => i.reportado_por === "Llamada a la central") && sumaCiudad === ciudad.abiertos && ciudad.mas_graves.length <= 3 && Array.isArray(ciudad.alertas),
   `ver_ciudad: ${ciudad?.abiertos} abiertos (${JSON.stringify(ciudad?.por_gravedad)}), alertas ${ciudad?.alertas?.map((a: any) => `${a.comuna} ${a.abiertos}`).join(", ") || "ninguna"}, más grave ${ciudad?.mas_graves?.[0]?.tipo}`,
 );
 

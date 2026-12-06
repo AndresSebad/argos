@@ -1,4 +1,4 @@
-// Utilidades geográficas compartidas (escenario de replay e incidentes simulados).
+// Utilidades geográficas compartidas (escenario de replay y llamadas en el mapa).
 
 export interface Punto {
   lng: number;

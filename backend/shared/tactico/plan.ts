@@ -62,6 +62,42 @@ export interface OpcionesPlan {
   parametros?: CambiosParametros;
   /** Hechos del historial (D1) para el término historial de D26. */
   hechos?: HechoHistorial[];
+  /**
+   * Ajuste externo de la distribución de rutas (agente de IA de hack-agents, T28). No elige una
+   * ruta: devuelve la probabilidad por ID de ruta (las que falten conservan la del motor) y una
+   * nota para citar, o null para dejar la del motor. Si falla, queda la del motor. El motor
+   * sigue puro: sin esta opción, la salida es la misma de siempre.
+   */
+  ajustarRutas?: (rutas: RutaHuida[]) => Promise<AjusteRutas | null>;
+}
+
+/** Lo que devuelve `OpcionesPlan.ajustarRutas`. */
+export interface AjusteRutas {
+  probabilidades: Record<string, number>;
+  nota: string;
+}
+
+/** Aplica un ajuste externo sobre la distribución. Ignora IDs desconocidos y valores no válidos. */
+async function aplicarAjusteExterno(
+  rutas: RutaHuida[],
+  ajustar: OpcionesPlan["ajustarRutas"],
+  notas: string[],
+): Promise<RutaHuida[]> {
+  if (!ajustar || rutas.length === 0) return rutas;
+  let ajuste: AjusteRutas | null;
+  try {
+    ajuste = await ajustar(rutas);
+  } catch {
+    return rutas;
+  }
+  if (!ajuste) return rutas;
+  const exactas = rutas.map((r) => {
+    const p = ajuste.probabilidades[r.id];
+    return typeof p === "number" && Number.isFinite(p) && p >= 0 ? p : r.probabilidad_exacta;
+  });
+  if (!(exactas.reduce((s, x) => s + x, 0) > 0)) return rutas;
+  notas.push(ajuste.nota);
+  return normalizarProbabilidades(rutas, exactas);
 }
 
 /** Qué es real y qué es simulado en esta salida. */
@@ -344,7 +380,8 @@ export async function planTactico(
     );
   }
   avisos.push(...base.supuestos.avisos);
-  const rutas = aplicarRespaldo(act.rutas, opciones.respaldo, p).sort(
+  const conRespaldo = aplicarRespaldo(act.rutas, opciones.respaldo, p);
+  const rutas = (await aplicarAjusteExterno(conRespaldo, opciones.ajustarRutas, notas)).sort(
     (a, b) => b.probabilidad_exacta - a.probabilidad_exacta || (a.id < b.id ? -1 : 1),
   );
   if (!rutas.length) notas.push("Sin rutas por calle desde el origen: no hay puntos de intercepción.");

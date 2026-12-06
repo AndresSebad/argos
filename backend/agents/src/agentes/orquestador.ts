@@ -1,7 +1,7 @@
 // OrquestadorAgent: el jefe de turno de todo Santiago. Una sola instancia: "santiago".
 // Dueño: orquestador. Lógica pura en src/orquestador/** (regla de unión, eco, conflictos).
 //
-// Hace (sin LLM: reglas + Jev):
+// Hace (reglas + Jev; el LLM solo narra una unión de Jev, con CONFIG.agentes_ia.union):
 // 1. Eco de fuente: una copia del mismo relato cuenta como la misma fuente.
 // 2. Regla de unión contra el índice de incidentes abiertos (CONFIG.union, D18: 20 min y 1,2 km de la ruta probable a esa hora).
 //    Si la regla no decide, Jev desempata (noul "mismo hecho").
@@ -30,6 +30,7 @@ import type {
   Serie,
   Unidad,
 } from "../contrato";
+import { CONFIG } from "../config";
 import type { Env } from "../env";
 import { ACTORES, actorAgente, crearEvento, type DatosEventoCualquiera } from "../eventos";
 import { idDeterminista } from "../ids";
@@ -38,7 +39,8 @@ import { clasificarApertura, jevMismoHecho } from "../orquestador/clasificar";
 import { msSenal, type AccionRecepcion, type RegistroSenal } from "../orquestador/eco";
 import { claveConflicto, detectarConflictos, detectarSeries, incidenteParaBanda } from "../orquestador/jefe";
 import { PARAMETROS_ORQUESTADOR } from "../orquestador/parametros";
-import { decidirSenal, type PlanRecepcion } from "../orquestador/recepcion";
+import { narrarUnion } from "../orquestador/narrativa";
+import { decidirSenal, type DepsRecepcion, type PlanRecepcion } from "../orquestador/recepcion";
 import { incidente } from "../stubs";
 import { PARAMETROS_VIGIA } from "../vigia/parametros";
 
@@ -113,17 +115,24 @@ export class OrquestadorAgent extends Agent<Env, EstadoCiudad> {
 
     const ahoraMs = msSenal(senal);
     const registros = this.registrosRecientes(ahoraMs);
-    const plan = await decidirSenal(
-      senal,
-      { indice: this.state.incidentes_activos, registros },
-      { mismoHecho: async (s, inc, e) => (await jevMismoHecho(this.env, s, inc, e)).p },
-    );
+    const plan = await decidirSenal(senal, { indice: this.state.incidentes_activos, registros }, this.depsRecepcion());
     const resultado = await this.ejecutarPlan(senal, plan);
 
     this.guardarSenal(senal, resultado.accion, resultado.incidente_id, resultado);
     this.podar(ahoraMs);
     this.revisarJefeDeTurno();
     return resultado;
+  }
+
+  /**
+   * Jev desempata la unión. Con CONFIG.agentes_ia.union, el agente de IA (T30) agrega la
+   * narrativa de esa unión; no cambia el veredicto.
+   */
+  private depsRecepcion(): DepsRecepcion {
+    return {
+      mismoHecho: async (s, inc, e) => (await jevMismoHecho(this.env, s, inc, e)).p,
+      narrar: CONFIG.agentes_ia.union ? (s, inc, _e, razon) => narrarUnion(this.env, s, inc, razon) : undefined,
+    };
   }
 
   private async ejecutarPlan(senal: Senal, plan: PlanRecepcion, reintento = false): Promise<ResultadoRecepcion> {
@@ -148,7 +157,7 @@ export class OrquestadorAgent extends Agent<Env, EstadoCiudad> {
           const otro = await decidirSenal(
             senal,
             { indice: this.state.incidentes_activos, registros: this.registrosRecientes(msSenal(senal)) },
-            { mismoHecho: async (s, i, e) => (await jevMismoHecho(this.env, s, i, e)).p },
+            this.depsRecepcion(),
           );
           return this.ejecutarPlan(senal, otro, true);
         }

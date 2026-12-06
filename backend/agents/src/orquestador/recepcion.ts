@@ -13,7 +13,7 @@
 
 import { confianzaGrupo, pJev } from "../autonomia";
 import { CONFIG } from "../config";
-import type { RazonUnion, ResumenIncidente, Senal } from "../contrato";
+import type { NarrativaIA, RazonUnion, ResumenIncidente, Senal } from "../contrato";
 import { buscarEco, horaSenal, msSenal, type Eco, type RegistroSenal } from "./eco";
 import { PARAMETROS_ORQUESTADOR } from "./parametros";
 import {
@@ -28,6 +28,11 @@ import {
 export interface DepsRecepcion {
   /** P(la señal describe el mismo hecho que el incidente). Jev Noul con respaldo de reglas. */
   mismoHecho(senal: Senal, inc: ResumenIncidente, evaluacion: EvaluacionUnion): Promise<number>;
+  /**
+   * Narrativa del agente de IA (T30) para una unión que decidió Jev. Opcional: sin ella, o si
+   * devuelve null, queda solo la razón de la regla. Nunca cambia el veredicto.
+   */
+  narrar?(senal: Senal, inc: ResumenIncidente, evaluacion: EvaluacionUnion, razon: RazonUnion): Promise<NarrativaIA | null>;
 }
 
 export interface ContextoRecepcion {
@@ -154,6 +159,21 @@ export function separarSimulado(senal: Pick<Senal, "simulada">, ctx: ContextoRec
   };
 }
 
+/** La narrativa es un extra: si el agente falla, la unión sigue con la razón de la regla. */
+async function narrarSinFallar(
+  deps: DepsRecepcion,
+  senal: Senal,
+  inc: ResumenIncidente,
+  e: EvaluacionUnion,
+  razon: RazonUnion,
+): Promise<NarrativaIA | null> {
+  try {
+    return (await deps.narrar?.(senal, inc, e, razon)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // ─── Decisión ────────────────────────────────────────────────────────────────
 
 /** Decide qué hacer con una señal nueva. No escribe nada. */
@@ -206,6 +226,13 @@ export async function decidirSenal(
   }
   if (mejor) {
     const razon = razonUnion(mejor.e, "jev", Math.round(mejor.p * 100) / 100);
+    const elegido = mejor.e.incidente_id;
+    const inc = ctx.indice.find((i) => i.id === elegido);
+    const justificacion = inc && deps.narrar ? await narrarSinFallar(deps, senal, inc, mejor.e, razon) : null;
+    if (justificacion) {
+      mejor.e.justificacion = justificacion;
+      razon.justificacion = justificacion;
+    }
     return { accion: "unida", incidente_id: mejor.e.incidente_id, razon, texto: razon.texto };
   }
 

@@ -37,6 +37,7 @@ import { ACTORES } from "../eventos";
 import { eventoAprobacion, idDeterminista, nombreEspecialista } from "../ids";
 import { especialistasDe, PARAMS_PLAYBOOK, playbookDe, type DefinicionPlaybook } from "../playbooks/definiciones";
 import { redactarMensaje } from "../playbooks/mensajes";
+import { ajusteRutasDelAgente, ajustesAsignacion } from "../playbooks/agentes-ia";
 import { armarPlan } from "../playbooks/plan";
 import {
   ajustarPropuesta,
@@ -188,6 +189,8 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
           tipo_plan: def.plan,
           // D20: fixtures, o Mapbox si falta la fixture (mixto). En replay, siempre fixtures.
           cliente: clienteRutas(this.env),
+          // T28 (CONFIG.agentes_ia.rutas): el agente ajusta la distribución, no elige una ruta.
+          ajustarRutas: CONFIG.agentes_ia.rutas ? ajusteRutasDelAgente(this.env, e) : undefined,
         });
         if (r) {
           // Una unidad que ya confirmó ese rol en este incidente sigue en lo suyo: el plan nuevo
@@ -208,6 +211,11 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
             // No se duplica lo que ya pidió el mundo vivo.
             .filter((p) => !(p.unidad && delMundo.has(p.unidad)))
             .map((p) => conVencimiento(p, ctx));
+          // T31 (CONFIG.agentes_ia.asignacion): los ajustes del agente entran como propuestas
+          // extra con aprobación, por el mismo camino. La heurística no se toca.
+          if (CONFIG.agentes_ia.asignacion && propuestas.length) {
+            propuestas = [...propuestas, ...(await ajustesAsignacion(this.env, propuestas, e))];
+          }
           plan = { ...r.plan, propuestas: propuestas.map((p) => p.id) };
           await this.registrarPlan(plan, ciclo, ahora);
           if (r.limite_cruzado) {

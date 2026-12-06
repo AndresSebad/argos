@@ -9,8 +9,9 @@ Diseño: [arquitectura del orquestador](../../docs/architecture/orquestador.md) 
 
 ## Reglas
 
-- **Jev decide, el LLM escribe.** Solo los especialistas y el copiloto usan el LLM (Inkling 2
-  Mini). La ingesta, los vigías y el orquestador son reglas más Jev.
+- **Jev decide, el LLM escribe.** Los especialistas y el copiloto usan el LLM (Inkling 2 Mini).
+  La ingesta, los vigías y el orquestador deciden con reglas más Jev; los agentes de IA de la
+  capa T27 solo agregan texto o propuestas con aprobación (ver "Capa de agentes de IA").
 - **El sistema propone, una persona decide.** Toda acción pasa por `src/supervisor.ts`.
   Despachar una unidad o cortar una ruta espera la aprobación de la central dueña.
 - **Incidente compartido.** Un incidente, un expediente, visto en vivo por todas las centrales
@@ -150,9 +151,23 @@ El algoritmo decide con reglas y Jev; el agente de IA propone sobre ese conjunto
 con contexto cualitativo. La persona decide siempre.
 
 **Dónde va.** `src/agentes/capa.ts` (`decidir` / `salida`). Los sub-issues la usan: vigía
-(`src/vigia/agente.ts`, T29), unión (`src/orquestador/agente.ts`, T30) y asignación
-(`src/tactico/agente.ts`, T31) — ya implementados; rutas (`src/tactico/agente.ts`, T28) queda
-pendiente.
+(`src/vigia/agente.ts`, T29), unión (`src/orquestador/agente.ts`, T30), asignación y rutas
+(`src/tactico/agente.ts`, T31 y T28).
+
+**En qué flujo entra (T33).** Cada agente tiene su bandera en `CONFIG.agentes_ia`. Apagada, el
+flujo queda igual que sin agente. En el camino caliente usa razonamiento `low` y un tope de
+`timeout_ms` (8 s); después, la regla.
+
+| Agente | Flujo | Cuándo | Qué agrega | Bandera |
+|---|---|---|---|---|
+| Vigía (T29) | `VigiaAgent.emitir` → `src/vigia/opinion.ts` | Alerta nueva con la P de Jev de sus señales entre 0,5 y 0,8 (D16) | `AlertaVigia.segunda_opinion` (`es_hecho`, texto). La alerta sale igual | `vigia: true` |
+| Unión (T30) | `decidirSenal` (`deps.narrar`) → `src/orquestador/narrativa.ts` | La regla no decide y Jev une | `EvaluacionUnion.justificacion` y `RazonUnion.justificacion`. El veredicto y `RazonUnion.texto` no cambian | `union: true` |
+| Asignación (T31) | Paso `plan-N` del playbook → `src/playbooks/agentes-ia.ts` | Cada plan con propuestas | Propuestas extra con aprobación por `IncidenteAgent.proponer` (mismo camino que el plan). Solo unidades y puntos de la asignación | `asignacion: false` |
+| Rutas (T28) | `armarPlan` → `OpcionesPlan.ajustarRutas` del motor compartido | Cada plan | Ajusta la distribución (no elige una ruta) y lo anota en `notas`. Plan, zona, intercepción y D19 usan la distribución completa | `rutas: false` |
+
+Asignación y rutas quedan apagadas para la demo: suman propuestas a la bandeja o cambian el
+plan. Sin respuesta válida (replay sin caché, error o tope), cada flujo sigue con la regla o la
+heurística. Las tools del MCP no leen los campos nuevos.
 
 **Qué hace.** Envuelve `pedirJson` (zod) con presupuesto, caché por hash, fallback determinista
 y `origen` (red/cache/fallback). Cada salida dice `origen`, `simulada` y la justificación
@@ -203,6 +218,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `GET /api/incidentes` | Índice de incidentes abiertos |
 | `GET /api/incidentes/:id?central=X&t=ISO` | Expediente para esa audiencia. Con `t`, rebobinado a esa hora |
 | `GET /api/incidentes/:id/eventos?desde=N&central=X` | Eventos con `seq > N` visibles para esa central |
+| `GET /api/incidentes/:id/caso?central=X&t=ISO` | `VistaCaso`: recorte para dibujar el caso (~15 KB): señales, rutas, zona, puntos, propuestas y unidades. Sin patente ni ruta real |
 | `GET /api/centrales/:id/bandeja` | Propuestas pendientes de la central |
 | `GET /api/centrales/:id/unidades` | Unidades de la central con su GPS, más sus móviles en ronda a la hora actual |
 | `POST /api/centrales/:id/moviles/:uid/despacho` | `{ lat, lon, operador, incidente_id? }`: orden del operador. El móvil sale de su ronda por calles, atiende y vuelve. 404 si no es un móvil de esa central |
@@ -216,6 +232,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `POST /api/llamada/token` | `{ central }`: token de un solo uso de ElevenLabs Scribe |
 | `POST /voz/crimen` | `CrimenLlamada` de hack-mcp (D29) → `ResultadoCrimen`. 400 con `detalle` si no es válido |
 | `GET /api/mundo/estado` | Móviles e incidentes abiertos, sin la ruta del criminal |
+| `GET /api/tablero` | `Tablero`: móviles e incidentes abiertos con la ruta más probable (≤80 puntos), las propuestas pendientes y las llamadas que los abrieron. Sin la verdad del criminal |
 | `GET /api/mundo/dios` | La verdad del criminal. Pide `X-Modo-Dios: <MODO_DIOS_CLAVE>`: 401 con otra clave, 404 sin la var |
 
 ## Mapa de archivos
@@ -229,7 +246,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/clientes/**` | Caché por hash, Jev, LLM, hack-api y ElevenLabs |
 | `src/workflows/ingesta.ts`, `src/cron.ts`, `src/ingesta/**` | Rondas de ingesta |
 | `src/perfiles/**`, `data/perfiles/**`, `scripts/perfiles.ts` | Perfiles de zona (OSM) y reconocimiento de comuna |
-| `src/agentes/capa.ts` | Capa de agentes de IA (T27): `decidir` + `salida` |
+| `src/agentes/capa.ts` | Capa de agentes de IA (T27): `decidir` + `salida`. Cableo en `src/vigia/opinion.ts`, `src/orquestador/narrativa.ts` y `src/playbooks/agentes-ia.ts` (T33) |
 | `src/agentes/orquestador.ts`, `src/orquestador/**`, `src/cola.ts` | Orquestador y consumer de la Queue |
 | `src/agentes/vigia.ts`, `src/vigia/**` | Vigías de comuna |
 | `src/agentes/incidente.ts`, `src/incidente/**`, `src/supervisor.ts` | Expediente con bitácora y supervisor |
@@ -237,7 +254,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/agentes/especialista.ts`, `src/especialistas/**` | Especialistas (LLM con salida JSON y reglas de respaldo) |
 | `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con hack-mcp (rutas, zona, intercepción, D19, D20, D26) |
 | `src/agentes/central.ts`, `src/copiloto/**` | Central y copiloto de voz |
-| `src/mundo/**` | Mundo vivo: flota simulada en ronda por su sector y misiones (#37) |
+| `src/mundo/**`, `data/planes/**`, `scripts/grabar-plan.ts` | Mundo vivo: flota simulada en ronda por el sector del plan del turno y misiones (#37, #30) |
 | `src/agentes/replay.ts`, `src/replay/**`, `data/escenarios/**`, `data/cache/**`, `scripts/grabar-cache.ts` | Replay y caché empaquetada |
 | `migrations/**` | Tablas propias en D1 |
 | `src/voz/**`, `src/agentes/mundo.ts`, `src/criminal/**` | Crimen por llamada (D29) y criminal simulado (D30) |
@@ -267,7 +284,16 @@ En el storage del CentralAgent quedan solo los eventos: la misión confirmada (i
 Un móvil sale de la ronda solo con la confirmación del operador: al confirmar una propuesta
 `unidad.despachar` o `ruta.cortar` sobre él, o con la ruta de despacho, que exige `operador`.
 
-Los sectores están fijos en `FLOTA` hasta que exista el plan de despliegue por turno (#30).
+**Sectores del plan del turno (#30).** El sector de cada móvil sale del plan de despliegue
+(`src/mundo/plan.ts`, `posicionesIniciales`). El plan es la salida de `plan_despliegue` de
+hack-mcp, grabada con período fijo en `data/planes/las-condes-vitacura.json`
+(`bun scripts/grabar-plan.ts`): la demo no cambia con la próxima semana de Ley STOP. Aquí no se
+recalcula el plan: solo se lee. Regla: Carabineros reparte sus móviles entre comunas (nivel
+comuna); en cada comuna, los móviles municipales y los de Carabineros toman las unidades
+vecinales con personas, de mayor a menor daño. La ronda pasa por los tres nodos de la red de la
+comuna más cercanos al centro de la unidad vecinal. Cada sector cita la fuente y el período
+(`Carabineros de Chile (Ley STOP), semanas 47 a 48/2026`). Sin plan para su comuna (Lo
+Barnechea, Providencia), el móvil queda con su sector fijo de `FLOTA`.
 Los móviles corren también en modo replay: sus IDs (`lc-r1`, `cb-r2`…) no chocan con los de
 los escenarios, pero su posición sigue la hora real, no la simulada. En un incidente del
 replay, una posición más de 1 h adelante de su bitácora se anota a la hora del escenario: así el

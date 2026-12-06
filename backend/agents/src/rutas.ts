@@ -11,6 +11,7 @@
 //   GET  /api/ciudad/eventos?desde=N               eventos de ciudad (serie, conflicto, vigía) con seq > N
 //   GET  /api/incidentes                           índice de incidentes abiertos
 //   GET  /api/incidentes/:id?central=X&t=ISO       VistaIncidente para esa audiencia; con t, rebobinada
+//   GET  /api/incidentes/:id/caso?central=X&t=ISO  VistaCaso: recorte para dibujar el caso (~15 KB)
 //   GET  /api/incidentes/:id/eventos?desde=N&central=X   eventos con seq > N visibles para X
 //   POST /api/incidentes/:id/cerrar                { central, operador, motivo, corroborado, confirmado_por_operador: true } → Incidente
 //   GET  /api/centrales/:id/bandeja                propuestas pendientes de esa central
@@ -25,14 +26,17 @@
 //   POST /api/llamada/token                        { central } → TokenRealtime de ElevenLabs
 //   POST /voz/crimen                               CrimenLlamada de hack-mcp (D29) → ResultadoCrimen
 //   GET  /api/mundo/estado                         móviles e incidentes abiertos (sin la verdad)
+//   GET  /api/tablero                              Tablero: móviles, incidentes abiertos con ruta principal,
+//                                                  propuestas pendientes y llamadas (sin la verdad)
 //   GET  /api/mundo/dios                           la verdad del criminal; solo con X-Modo-Dios = MODO_DIOS_CLAVE
 
 import { routeAgentRequest } from "agents";
 import { z } from "zod";
 import { tokenRealtime } from "./clientes/elevenlabs";
-import type { EventoCualquiera, Expediente } from "./contrato";
+import type { EventoCualquiera, Expediente, Unidad, VistaCaso, VistaIncidente } from "./contrato";
 import { CENTRAL_GENERAL } from "./ids";
 import type { Env } from "./env";
+import { vistaCaso } from "./incidente/caso";
 import { eventoVisible, vistaPara } from "./incidente/vistas";
 import { central, incidente, mundo, orquestador, replay } from "./stubs";
 import { validarCrimen } from "./voz/http";
@@ -128,6 +132,19 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       // El tipo RPC de un arreglo de uniones queda en `never`: se vuelve al tipo del contrato.
       const lista = (await (await incidente(env, eventos[1])).eventosDesde(entero(url, "desde"))) as EventoCualquiera[];
       return json(audiencia === CENTRAL_GENERAL ? lista : lista.filter((e) => eventoVisible(e, audiencia)));
+    }
+
+    // Antes de la vista: /caso no calza con la regex de la vista, que exige el fin tras el id.
+    const caso = ruta.match(/^\/api\/incidentes\/([\w-]+)\/caso$/);
+    if (get && caso) {
+      const audiencia = audienciaDe(url);
+      const t = url.searchParams.get("t");
+      if (t && Number.isNaN(Date.parse(t))) throw new ErrorHttp(400, `t no es una hora válida: ${t}`);
+      const stub = await incidente(env, caso[1]);
+      const v = t ? vistaPara((await stub.estadoEn(t)) as Expediente, audiencia) : ((await stub.vistaPara(audiencia)) as VistaIncidente);
+      if (!v.incidente) throw new ErrorHttp(404, `No hay un incidente ${caso[1]}${t ? ` a las ${t}` : ""}`);
+      const [vivas, resultado] = await Promise.all([t ? null : unidadesVivas(env, v), resultadoDe(env, caso[1])]);
+      return json(vistaCaso(v, vivas, resultado, new Date().toISOString()));
     }
 
     const cierre = ruta.match(/^\/api\/incidentes\/([\w-]+)\/cerrar$/);
@@ -236,6 +253,7 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       return json(await (await mundo(env)).recibirCrimen(entrada.crimen));
     }
     if (get && ruta === "/api/mundo/estado") return json(await (await mundo(env)).estado());
+    if (get && ruta === "/api/tablero") return json(await (await mundo(env)).tablero());
     if (get && ruta === "/api/mundo/dios") {
       const clave = env.MODO_DIOS_CLAVE;
       if (!clave) return json({ error: "Ruta no encontrada" }, 404);
@@ -272,6 +290,38 @@ function centralValida(id: string): string {
     throw new ErrorHttp(400, `Central no válida: ${id}. Usa general, carabineros, pdi, samu o municipal-<código de comuna>`);
   }
   return id;
+}
+
+/**
+ * Unidades de ahora de las centrales del caso (las sumadas y las dueñas de las propuestas). Null
+ * si ninguna respondió: la vista usa entonces las del expediente.
+ */
+async function unidadesVivas(env: Env, v: VistaIncidente): Promise<Unidad[] | null> {
+  const ids = new Set([...(v.incidente?.centrales ?? []).map((c) => c.central), ...v.propuestas.map((p) => p.central)]);
+  const listas = await Promise.all(
+    [...ids]
+      .filter((id) => CENTRAL_VALIDA.test(id) && id !== CENTRAL_GENERAL && id !== "samu")
+      .map(async (id) => {
+        try {
+          return (await (await central(env, id)).unidades()) as Unidad[];
+        } catch (e) {
+          console.error(`caso: no se pudo leer las unidades de ${id}`, e);
+          return null;
+        }
+      }),
+  );
+  const ok = listas.filter((l): l is Unidad[] => l !== null);
+  return ok.length ? ok.flat() : null;
+}
+
+/** Final de la persecución según MundoAgent. Null si sigue, no es del mundo o no responde. */
+async function resultadoDe(env: Env, incidenteId: string): Promise<VistaCaso["resultado"]> {
+  try {
+    return (await (await mundo(env)).resultadoDe(incidenteId)) ?? null;
+  } catch (e) {
+    console.error(`caso: no se pudo leer el final de ${incidenteId}`, e);
+    return null;
+  }
 }
 
 /** Traduce los errores de CentralAgent.decidirPropuesta a un estado HTTP. */

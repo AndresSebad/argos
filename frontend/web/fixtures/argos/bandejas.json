@@ -1,0 +1,98 @@
+[
+ {
+  "id": "pro_0btu5la",
+  "incidente_id": "inc_aae3gne1ehs4",
+  "central": "carabineros",
+  "unidad": "cb-r2",
+  "rol": "interceptar",
+  "destino": {
+   "lat": -33.399473,
+   "lon": -70.575402,
+   "nombre": "430 m después de Av. Kennedy con Manquehue"
+  },
+  "ruta": [
+   [
+    -70.552773,
+    -33.391502
+   ],
+   [
+    -70.575402,
+    -33.399473
+   ]
+  ],
+  "eta": 159,
+  "margen": 48,
+  "motivo": "cb-r2 llega a 430 m después de Av. Kennedy con Manquehue en 2 min 39 s; el auto, en 3 min 27 s (margen 48 s). Corta la ruta hacia Acceso Kennedy por El Salto (36 %). Carabineros intercepta, sin límite comunal.",
+  "evidencia": [
+   "sen_c0dvv2kvp0dc"
+  ],
+  "accion": "ruta.cortar",
+  "autonomia": "aprobacion",
+  "estado": "pendiente",
+  "version_plan": 9,
+  "creada_en": "2026-12-06T08:57:34.615Z",
+  "vence_en": "2026-12-06T09:00:34.615Z",
+  "simulada": true
+ },
+ {
+  "id": "pro_0iso0qv",
+  "incidente_id": "inc_aae3gne1ehs4",
+  "central": "carabineros",
+  "unidad": "cb-r1",
+  "rol": "interceptar",
+  "destino": {
+   "lat": -33.404596,
+   "lon": -70.588501,
+   "nombre": "Av. Kennedy con Américo Vespucio"
+  },
+  "ruta": [
+   [
+    -70.60414,
+    -33.415549
+   ],
+   [
+    -70.588501,
+    -33.404596
+   ]
+  ],
+  "eta": 166,
+  "margen": 101,
+  "motivo": "cb-r1 llega a Av. Kennedy con Américo Vespucio en 2 min 46 s; el auto, en 4 min 27 s (margen 1 min 41 s). Corta la ruta hacia Acceso Kennedy por Costanera Sur (32 %). Carabineros intercepta, sin límite comunal.",
+  "evidencia": [
+   "sen_c0dvv2kvp0dc"
+  ],
+  "accion": "ruta.cortar",
+  "autonomia": "aprobacion",
+  "estado": "pendiente",
+  "version_plan": 9,
+  "creada_en": "2026-12-06T08:57:34.615Z",
+  "vence_en": "2026-12-06T09:00:34.615Z",
+  "simulada": true
+ },
+ {
+  "id": "pro_c1phabnp2wpj",
+  "incidente_id": "inc_aae3gne1ehs4",
+  "central": "municipal-13114",
+  "unidad": "lc-r1",
+  "rol": "seguir",
+  "destino": {
+   "lat": -33.398,
+   "lon": -70.571,
+   "nombre": "Av. Kennedy con Manquehue"
+  },
+  "ruta": [],
+  "eta": 272,
+  "margen": null,
+  "motivo": "Patrulla más cercana: lc-r1 llega en ~5 min al lugar del crimen (ETA: © Mapbox, © OpenStreetMap). Simulado. Confírmalo o cámbialo: nada sale sin tu decisión.",
+  "evidencia": [
+   "sen_c0dvv2kvp0dc"
+  ],
+  "accion": "unidad.despachar",
+  "autonomia": "aprobacion",
+  "estado": "pendiente",
+  "version_plan": 4,
+  "creada_en": "2026-12-06T08:57:36.394Z",
+  "vence_en": "2026-12-06T09:00:36.394Z",
+  "simulada": true
+ }
+]

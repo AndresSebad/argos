@@ -1,0 +1,50 @@
+[
+  {
+    "id": 900001,
+    "type_name": "Robo a persona",
+    "description": "Texto de prueba: le quitaron el celular a la salida del metro. Llamar al +56 9 1234 5678 o escribir a prueba@ejemplo.cl",
+    "lat": -33.416789,
+    "lng": -70.594321,
+    "created_at": "2026-12-06 08:40:12"
+  },
+  {
+    "id": 900002,
+    "type_name": "Robo de vehículo",
+    "description": "Texto de prueba: se llevaron un auto gris patente BBCL·23, huyeron hacia Kennedy.",
+    "lat": -33.40121,
+    "lng": -70.57766,
+    "created_at": "2026-12-06 08:31:05"
+  },
+  {
+    "id": 900003,
+    "type_name": "Actividad sospechosa",
+    "description": "Texto de prueba: dos personas mirando autos estacionados. RUT del denunciante 12.345.678-9.",
+    "lat": -33.39412,
+    "lng": -70.55871,
+    "created_at": "2026-12-06 07:58:44"
+  },
+  {
+    "id": 900004,
+    "type_name": "Emergencia de Seguridad",
+    "description": "Texto de prueba: gritos y vidrios rotos en la esquina, ver https://ejemplo.cl/foto",
+    "lat": -33.38755,
+    "lng": -70.53642,
+    "created_at": "2026-12-06T07:20:00Z"
+  },
+  {
+    "id": 900005,
+    "type_name": "Mascota perdida",
+    "description": "Texto de prueba: no es de seguridad, no debe salir.",
+    "lat": -33.41,
+    "lng": -70.58,
+    "created_at": "2026-12-06 08:00:00"
+  },
+  {
+    "id": 900006,
+    "type_name": "Disturbios",
+    "description": "Texto de prueba sin coordenadas: no debe salir.",
+    "lat": null,
+    "lng": null,
+    "created_at": "2026-12-06 08:10:00"
+  }
+]

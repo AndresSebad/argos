@@ -43,7 +43,7 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `ranking_comunas` | Comunas de una semana ordenadas por casos o por variación |
 | `delitos_comuna` | Desglose de una comuna por delito en una semana |
 | `mostrar_mapa` | Mapa semáforo de las comunas de la RM (MCP App). Primera opción para visualizar |
-| `ver_ciudad` | Durante (simulado): la ciudad ahora. Incidentes abiertos por gravedad (4 niveles), los 3 más graves y las comunas con 3 o más abiertos (MCP App) |
+| `ver_ciudad` | Durante: la ciudad ahora, solo con llamadas reales a la central. Incidentes abiertos por gravedad (4 niveles), los 3 más graves y las comunas con 3 o más abiertos (MCP App) |
 | `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **solo llamadas reales a la central**, sin simulados). Con `lugar` (esquina, dirección, barrio o hito) se centra ahí y trae `cifras_reales` de Carabineros de su comuna. Es la tool para cualquier pregunta por un lugar |
 | `dano_esperado` | Daño esperado de una comuna: casos × gravedad (10/6/3/1) × recencia (media vida 2 semanas) |
 | `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos. Los casos cerrados y corroborados (`hechos_cerrados`) entran como término aparte, con peso configurable (`peso_casos_cerrados`, default 1), y `casos_cerrados.cambios` dice qué zona subió o bajó y por qué. Las cifras de Carabineros no cambian |
@@ -227,17 +227,12 @@ gravedad (crítica, alta, media, baja). Los nuevos laten y los cerrados se aten�
 las comunas con 3 o más abiertos se marcan en rojo y debajo van los 3 más graves; con un lugar,
 el mapa se inclina para ver los edificios y debajo va lo más grave cerca y las cifras de Carabineros de la comuna.
 
-- **`mostrar_incidentes` no tiene datos simulados:** solo los crímenes que entraron por llamada
+- **Ninguna de las dos tiene datos simulados:** solo los crímenes que entraron por llamada
   (Twilio o el agente de voz) y quedaron ubicados. Si no entró ninguna, el mapa queda vacío y la
-  salida lo dice (`simulado: false`, `foco.cercanos: 0`).
-- **`ver_ciudad` sí mezcla incidentes inventados** (`src/simulado.ts`) con las llamadas: tipo,
-  gravedad, zona aproximada, quién reportó y estado según la edad. La salida trae
-  `simulado: true` y la fuente lo dice. Sin nombres ni datos de personas.
-- Son deterministas en el tiempo (una ventana de 40 s tiene o no un incidente fijo), así que el
-  servidor sigue sin estado: el panel vuelve a llamar la misma tool cada 10 s y compara
-  por `id` para animar los nuevos.
-- Para pasar a datos reales basta con reemplazar el generador manteniendo el formato de
-  `Incidente`. Antes de exponer datos de otra fuerza hay que agregar OAuth (ver AGENTS.md).
+  salida lo dice (`simulado: false`, `abiertos: 0` o `foco.cercanos: 0`).
+- El panel vuelve a llamar la misma tool cada 10 s y compara por `id` para animar los nuevos.
+- Otra fuente real (otra fuerza, botón de pánico) entra con el mismo formato de `Incidente`
+  (`src/simulado.ts`). Antes de exponer datos de otra fuerza hay que agregar OAuth (ver AGENTS.md).
 - Con `lugar` ("Dublé Almeyda con Pedro de Valdivia", "Barrio Bellavista") el mapa se centra en
   ese punto, dibuja un radio (500 m, o el del barrio) y resume lo reportado ahí. Las
   actualizaciones piden por coordenadas (`lugar: "lng,lat"`) para no geocodificar cada 10 s.

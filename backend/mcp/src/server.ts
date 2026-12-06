@@ -44,7 +44,7 @@ import { estadoCaso, ESCENARIOS, resumenCaso } from "./caso";
 import { clienteRutasMcp } from "./motor_tactico";
 import { CORREDORES, ESCENARIO } from "./escenario";
 import { HORAS_REPLAY } from "./replay";
-import { alertasPorComuna, contarPorGravedad, FUENTE_SIMULADA, type Incidente, incidentesSimulados, masGraves } from "./simulado";
+import { alertasPorComuna, contarPorGravedad, type Incidente, masGraves } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
 import { hechoEnMapa, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
 import { ClienteAgentes, type CentralId } from "./agentes_cliente";
@@ -216,21 +216,11 @@ Detalle de los datos de Carabineros:
 const NOTA_LLAMADAS =
   'Los incidentes de `llamadas` (reportado_por "Llamada a la central") son DENUNCIAS REALES recibidas ' +
   "por teléfono en la central (Twilio): preséntalos primero, como reales, con su hora, tipo, lugar y " +
-  'gravedad. El resto es simulado (demo). Si precision es "comuna", el punto es el centro de la comuna ' +
+  'gravedad. Si precision es "comuna", el punto es el centro de la comuna ' +
   "(aproximado): dilo. Las llamadas siguen en el mapa 24 horas aunque la ventana sea más corta.";
 
 /** Las denuncias reales por teléfono quedan en el mapa al menos este tiempo, aunque la ventana sea más corta. */
 const VENTANA_LLAMADAS_MS = 24 * 60 * 60_000;
-
-/** Los más graves con las llamadas reales siempre primero: si no, un portonazo simulado las tapa. */
-function masGravesConLlamadas(llamadas: Incidente[], simulados: Incidente[], n = 3): Incidente[] {
-  return [...masGraves(llamadas, n), ...masGraves(simulados, n)].slice(0, n);
-}
-
-const soloLlamadasSchema = z
-  .boolean()
-  .optional()
-  .describe("true: muestra solo las denuncias reales recibidas por teléfono, sin los incidentes simulados.");
 
 const FUENTE_LLAMADAS = {
   nombre: "Llamadas recibidas por la central (Twilio y agente de voz)",
@@ -1339,16 +1329,15 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     server,
     "ver_ciudad",
     {
-      title: "Cómo está la ciudad ahora (llamadas reales y simulación)",
+      title: "Cómo está la ciudad ahora",
       description:
         "Vista de la ciudad completa en este momento: incidentes abiertos por gravedad (crítica, " +
         "alta, media, baja), los 3 más graves y las comunas con 3 o más incidentes abiertos " +
         "(alertas). Úsala cuando pregunten cómo está la ciudad, qué está pasando ahora o dónde " +
         "mirar primero. Para un lugar concreto usa mostrar_incidentes con `lugar`; para el caso " +
-        "en curso, estado_caso. Las denuncias recibidas por teléfono (`llamadas`, reportado_por " +
-        "\"Llamada a la central\") son REALES: menciónalas primero y como reales. El resto de los " +
-        "incidentes es SIMULADO (demo): dilo. Si piden ver las denuncias o llamadas, usa " +
-        "`solo_llamadas: true`. No despacha a nadie.",
+        "en curso, estado_caso. Solo muestra las denuncias REALES recibidas por teléfono en la " +
+        "central (reportado_por \"Llamada a la central\"): no hay incidentes simulados. Si no hubo " +
+        "llamadas en la ventana, dilo así. No incluye lo que no se llamó. No despacha a nadie.",
       inputSchema: {
         minutos: z
           .number()
@@ -1357,33 +1346,31 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           .max(180)
           .optional()
           .describe("Ventana hacia atrás desde ahora, en minutos (default 60)."),
-        solo_llamadas: soloLlamadasSchema,
       },
       annotations: SOLO_LECTURA,
       _meta: { ui: { resourceUri: INCIDENTES_URI } },
     },
-    seguro(async (args: { minutos?: number; solo_llamadas?: boolean }) => {
+    // `solo_llamadas` (lo manda el panel) ya no hace falta: todo son llamadas. Zod lo descarta.
+    seguro(async (args: { minutos?: number }) => {
       const minutos = args.minutos ?? 60;
       const ahora = Date.now();
       const llamadas = await llamadasEnMapa(ahora - minutos * 60_000);
-      const simulados = args.solo_llamadas ? [] : incidentesSimulados({ ahora, desde: ahora - minutos * 60_000 });
-      const incidentes = [...llamadas, ...simulados];
+      const incidentes = llamadas;
       const abiertos = incidentes.filter((i) => i.estado !== "cerrado");
       return {
         modo: "ciudad",
-        simulado: simulados.length > 0,
-        solo_llamadas: args.solo_llamadas === true,
+        simulado: false,
         generado_en: new Date(ahora).toISOString(),
         ventana_minutos: minutos,
         abiertos: abiertos.length,
         por_gravedad: contarPorGravedad(abiertos),
-        mas_graves: masGravesConLlamadas(llamadas, simulados),
+        mas_graves: masGraves(llamadas),
         alertas: alertasPorComuna(incidentes),
         criterio_alerta: "Comuna con 3 o más incidentes abiertos en la ventana.",
         llamadas_reales: llamadas.length,
         llamadas,
         incidentes,
-        fuente: FUENTE_SIMULADA,
+        fuente: FUENTE_LLAMADAS,
         nota_llamadas: NOTA_LLAMADAS,
       };
     }),
@@ -1428,7 +1415,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: { ui: { resourceUri: INCIDENTES_URI } },
     },
-    // `solo_llamadas` (lo manda el panel) no hace falta: acá no hay simulados. Zod lo descarta.
+    // `solo_llamadas` (lo manda el panel) no hace falta: todo son llamadas. Zod lo descarta.
     seguro(async (args: { minutos?: number; lugar?: string; dias_hechos?: number }) => {
       const minutos = args.minutos ?? 60;
       const ahora = Date.now();
@@ -1552,7 +1539,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     const conHuella = new ResourceTemplate(uri.replace(/-[0-9a-f]{8}\.html$/, "-{huella}.html"), { list: undefined });
     server.registerResource(`${nombre} (huellas anteriores)`, conHuella, { description: `${descripcion}. Alias de ${uri}.`, mimeType: RESOURCE_MIME_TYPE }, leer);
   };
-  panel("Incidentes en vivo", INCIDENTES_URI, "Mapa 3D con incidentes en vivo (llamadas a la central; en ver_ciudad, también simulados)", incidentesHtml);
+  panel("Incidentes en vivo", INCIDENTES_URI, "Mapa 3D con incidentes en vivo (llamadas a la central)", incidentesHtml);
   panel("Caso en curso (simulado)", CASO_URI, "Tarjeta del caso: ruta, avistamientos y unidades por fuerza", casoHtml);
   panel("Mapa semáforo de Carabineros", MAPA_URI, "Mapa de comunas coloreado por variación de casos", mapaHtml);
   panel("Patrullas del mundo vivo (simuladas)", PATRULLAS_URI, "Mapa con las patrullas en ronda, moviéndose", patrullasHtml);
