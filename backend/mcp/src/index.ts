@@ -18,7 +18,8 @@ export default {
     if (pathname.startsWith("/voz/")) return manejarVoz(request, env);
     // El handler se arma por petición para cerrar sobre `env` (D1). Sin notificaciones
     // ni suscripciones, no hay estado que compartir entre peticiones.
-    const handler = createMcpHandler(() => crearServidor(env), { route: "/mcp" });
+    // La URL que Twilio usa al contestar una llamada saliente: la de este worker.
+    const handler = createMcpHandler(() => crearServidor(env, new URL(request.url).origin), { route: "/mcp" });
     return handler(request, env, ctx);
   },
 } satisfies ExportedHandler<Env & TwilioEnv>;

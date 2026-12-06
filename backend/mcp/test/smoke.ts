@@ -40,7 +40,7 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 22, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 23, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 // Las únicas que cambian algo: la alerta simulada, la decisión del operador y el replay de demo.
 const ESCRITURA = new Set(["enviar_alerta", "decidir_propuesta", "iniciar_replay", "avanzar_replay"]);
@@ -113,6 +113,9 @@ check(otraVez.incidentes[0]?.id === vivo.incidentes[0]?.id, "los incidentes simu
 const recursoVivo = await rpc("resources/read", { uri: URI_INCIDENTES });
 const viejo = await rpc("resources/read", { uri: "ui://leystop/incidentes.html" });
 check(viejo.contents?.[0]?.text === recursoVivo.contents[0].text, "la URI anterior (sin huella) sigue sirviendo el panel");
+// Un chat abierto antes de un deploy pide la huella de entonces (Claude: "Unable to reach").
+const otraHuella = await rpc("resources/read", { uri: "ui://leystop/incidentes-00000000.html" });
+check(otraHuella.contents?.[0]?.text === recursoVivo.contents[0].text, "una huella anterior sigue sirviendo el panel");
 check(/content="pk\./.test(recursoVivo.contents[0].text), `recurso incidentes: ${recursoVivo.contents[0].text.length} bytes`);
 const recursoCaso = await rpc("resources/read", { uri: URI_CASO });
 check(/content="pk\./.test(recursoCaso.contents[0].text) && recursoCaso.contents[0]._meta?.ui?.csp, `recurso caso: ${recursoCaso.contents[0].text.length} bytes`);

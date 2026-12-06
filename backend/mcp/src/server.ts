@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/server";
+import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import {
   RESOURCE_MIME_TYPE,
   registerAppResource,
@@ -53,6 +53,7 @@ import {
   validarDecision,
 } from "./sala";
 import { almacenD1, faltantes } from "./voz";
+import { llamarDenunciante, type TwilioEnv } from "./voz-twilio";
 
 export interface Env {
   DB: D1Database;
@@ -162,7 +163,9 @@ Detalle de Ley STOP (Carabineros):
   cuando lo pides.
 - "¿Qué denuncias / llamadas entraron?" o "¿hay algo nuevo?" → llamadas_recientes. Trae los
   crímenes que entraron por teléfono (Twilio o el agente de voz), ya ubicados y con gravedad.
-  Cada uno trae \`propuesta_args\`: pásalos tal cual a proponer_respuesta para armar el accionable.`;
+  Cada uno trae \`propuesta_args\`: pásalos tal cual a proponer_respuesta para armar el accionable.
+- "Llámame" → llamar_denunciante: Twilio llama a la persona, que dicta la denuncia; después
+  llamadas_recientes.`;
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -415,7 +418,7 @@ async function ubicar(texto: string, env: Env): Promise<Lugar[]> {
   }
 }
 
-export function crearServidor(env: Env): McpServer {
+export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpServer {
   const datos = new Datos(env.DB);
   const server = new McpServer(
     { name: "leystop", title: "Seguridad por comuna (Ley STOP y hechos recientes)", version: "0.1.0" },
@@ -938,6 +941,37 @@ export function crearServidor(env: Env): McpServer {
   );
 
   server.registerTool(
+    "llamar_denunciante",
+    {
+      title: "Llamar a quien denuncia",
+      description:
+        "Hace que la central LLAME por teléfono (Twilio) a un número de la lista blanca de la demo. " +
+        "Al contestar, una voz pregunta qué pasó, dónde y cómo huyeron, y el crimen queda registrado: " +
+        "después usa llamadas_recientes para verlo. Úsala solo si la persona pide que la llamen " +
+        '("llámame"). Sin número llama al primero de la lista; a números fuera de la lista no llama.',
+      inputSchema: {
+        numero: z
+          .string()
+          .optional()
+          .describe("Número a llamar, solo si la persona lo dio. Debe estar en la lista blanca."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    seguro(async ({ numero }: { numero?: string }) => {
+      const url = env.VOZ_URL_PUBLICA ?? urlPublica;
+      if (!url) throw new DatoNoEncontrado("Falta la URL pública del worker (VOZ_URL_PUBLICA).");
+      const llamada = await llamarDenunciante(env, url, numero);
+      return {
+        ...llamada,
+        siguiente_paso:
+          "Dile a la persona que su teléfono va a sonar (en cuenta trial primero suena un aviso: " +
+          "que apriete una tecla). Cuando cuelgue, usa llamadas_recientes para ver el crimen.",
+        simulado: true,
+      };
+    }),
+  );
+
+  server.registerTool(
     "enviar_alerta",
     {
       title: "Enviar alerta compartida",
@@ -1116,8 +1150,9 @@ export function crearServidor(env: Env): McpServer {
     }),
   );
 
-  // Cada panel se publica en su URI con huella y, además, en la URI anterior sin huella: un host
-  // que guardó la lista de tools vieja sigue pidiendo esa y no debe recibir "Resource not found".
+  // Cada panel se publica en su URI con huella y, además, en la URI sin huella y en cualquier otra
+  // huella: un host que guardó la lista de tools vieja sigue pidiendo esa y no debe recibir
+  // "Resource not found".
   const panel = (nombre: string, uri: string, descripcion: string, html: string) => {
     const leer = async (u: URL) => ({
       contents: [
@@ -1133,6 +1168,11 @@ export function crearServidor(env: Env): McpServer {
     registerAppResource(server, nombre, uri, { description: descripcion, mimeType: RESOURCE_MIME_TYPE }, leer);
     const anterior = uri.replace(/-[0-9a-f]{8}\.html$/, ".html");
     registerAppResource(server, `${nombre} (URI anterior)`, anterior, { description: `${descripcion}. Alias de ${uri}.`, mimeType: RESOURCE_MIME_TYPE }, leer);
+    // Y en cualquier huella anterior: un chat abierto antes de un deploy (o un host que guardó la
+    // lista de tools) pide la huella vieja; sin esto Claude muestra "Unable to reach". Se responde
+    // con el panel actual.
+    const conHuella = new ResourceTemplate(uri.replace(/-[0-9a-f]{8}\.html$/, "-{huella}.html"), { list: undefined });
+    server.registerResource(`${nombre} (huellas anteriores)`, conHuella, { description: `${descripcion}. Alias de ${uri}.`, mimeType: RESOURCE_MIME_TYPE }, leer);
   };
   panel("Incidentes en vivo (simulados)", INCIDENTES_URI, "Mapa 3D con incidentes simulados en vivo", incidentesHtml);
   panel("Caso en curso (simulado)", CASO_URI, "Tarjeta del caso: ruta, avistamientos y unidades por fuerza", casoHtml);
