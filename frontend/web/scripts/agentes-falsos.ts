@@ -66,8 +66,12 @@ function verCaso(central: string) {
     p.estado = estadoDe(p);
     if (p.estado !== "pendiente") p.puede_confirmar = false;
   }
+  // Como hack-agents: las vencidas aparte y la cuenta del operador solo para su central.
+  c.propuestas_vencidas = c.propuestas.filter((p: { estado: string }) => p.estado === "vencida");
+  c.propuestas = c.propuestas.filter((p: { estado: string }) => p.estado !== "vencida");
   c.unidades = c.unidades.map(mover);
-  c.decisiones = decisiones;
+  c.decisiones = decisiones.map((d) => ({ ...d, operador: d.central === central ? d.operador : null }));
+  c.avisos = c.avisos ?? [];
   return c;
 }
 
@@ -96,7 +100,7 @@ const server = createServer(async (req, res) => {
       let cuerpo = "";
       for await (const trozo of req) cuerpo += trozo;
       const d = JSON.parse(cuerpo || "null");
-      if (!d || !["confirmada", "cambiada"].includes(d.resultado) || !String(d.operador ?? "").trim()) {
+      if (!d || !["confirmada", "cambiada", "frenada", "rechazada"].includes(d.resultado) || !String(d.operador ?? "").trim()) {
         return enviar({ error: "Cuerpo no válido" }, 400);
       }
       const p = bandejas.find((x) => x.id === decision[2]);
@@ -115,6 +119,10 @@ const server = createServer(async (req, res) => {
       };
       decisiones.push(registrada);
       return enviar(registrada);
+    }
+    // El servidor falso no tiene motor táctico: no inventa tiempos para «Cambiar».
+    if (req.method === "GET" && /^\/api\/incidentes\/[\w-]+\/alternativas$/.test(ruta)) {
+      return enviar({ error: "El servidor falso no calcula alternativas: usa hack-agents (wrangler dev) para «Cambiar»." }, 501);
     }
     return enviar({ error: `Ruta no encontrada: ${req.method} ${ruta}` }, 404);
   } catch (error) {

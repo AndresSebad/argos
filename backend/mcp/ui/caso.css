@@ -46,6 +46,12 @@
 .propuesta .cabeza .cuando { margin-left: auto; flex: none; color: var(--tx3); font-size: 11.5px; }
 .propuesta .motivo { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--tx3); }
 .acciones { display: flex; gap: 6px; }
+.acciones .opciones-cambio { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; flex: 1 1 100%; }
+.acciones .opciones-cambio .opcion {
+  all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%;
+  padding: 6px 10px; font-size: 12px; line-height: 1.4; color: #fff; border: 0.5px solid rgb(255 255 255 / 0.4);
+}
+.acciones .opciones-cambio .opcion:hover, .acciones .opciones-cambio .opcion:focus-visible { background: rgb(255 255 255 / 0.12); }
 .accion {
   all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
   padding: 5px 10px; font-size: 12px; font-weight: 500; border: 0.5px solid rgb(255 255 255 / 0.6); color: #fff;

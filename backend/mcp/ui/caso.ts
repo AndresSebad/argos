@@ -118,6 +118,8 @@ interface Estado {
   centrales_a_sumar: { central: string; motivo: string; nombre: string }[];
   senales: Senal[];
   bitacora: Entrada[];
+  /** Fuentes del caso, con el período del plan del turno (#30). */
+  fuentes?: { plan?: { texto: string; fuente: string; texto_completo: string } };
 }
 
 // Colores de las centrales en la sala común (--nu, --pr, --ca). Los tramos usan "municipal-<CUT>".
@@ -177,7 +179,18 @@ for (const [clase, texto, color] of [
 const textoFijo = document.createElement("p");
 textoFijo.className = "nota-texto";
 textoFijo.textContent = LEYENDA_FIJA;
-marco.nota.append(textoFijo, leyenda);
+// #30: el período de Ley STOP del plan del turno, el mismo que cita el panel del plan.
+const textoPlan = document.createElement("p");
+textoPlan.className = "nota-texto nota-plan";
+// El período lo pone el structuredContent del caso (fuente y período del plan del turno).
+textoPlan.textContent = "Plan del turno: Carabineros de Chile (Ley STOP), semanas 47 a 48/2026";
+marco.nota.append(textoFijo, textoPlan, leyenda);
+
+/** El plan del turno (#30): lo cita el panel desde el structuredContent; el fallback es el mismo texto. */
+function notaPlan(e: Estado) {
+  const texto = e.fuentes?.plan?.texto_completo ?? "Plan del turno: Carabineros de Chile (Ley STOP), semanas 47 a 48/2026";
+  textoPlan.textContent = texto;
+}
 
 function avisar(texto: string) {
   const a = $("aviso");
@@ -687,6 +700,98 @@ function botonAccion(clase: "confirmar" | "cambiar" | "frenar", texto: string, p
   return b;
 }
 
+/** Una opción de cambio (unidad → punto) con su ETA y margen. */
+interface OpcionCambio {
+  unidad: string;
+  punto: string;
+  eta_unidad_s: number;
+  eta_auto_s: number | null;
+  margen_s: number | null;
+  eta_fuente: "matriz" | "linea_recta";
+  punto_nombre?: string;
+}
+
+/**
+ * Cambiar: pide las opciones al agente (otra unidad u otro punto, con ETA y margen recalculados)
+ * y las muestra inline. Elegir una opción le pregunta al agente que confirme el cambio.
+ */
+function botonCambiar(p: Propuesta): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "accion cambiar";
+  b.innerHTML = ICONOS.cambiar;
+  b.append("Cambiar");
+  b.title = `Cambiar la propuesta ${p.id}: otras opciones`;
+  b.addEventListener("click", () => void mostrarOpciones(p, b));
+  return b;
+}
+
+async function mostrarOpciones(p: Propuesta, boton: HTMLButtonElement) {
+  const original = boton.textContent;
+  boton.disabled = true;
+  boton.textContent = "Calculando…";
+  try {
+    const r = await app.callServerTool({
+      name: "decidir_propuesta",
+      arguments: {
+        confirmado_por_operador: true,
+        central: p.central,
+        propuesta_id: p.id,
+        resultado: "cambiar",
+      },
+    });
+    if (r.isError || !r.structuredContent) {
+      avisar(textoDeError(r));
+      boton.disabled = false;
+      boton.textContent = original ?? "Cambiar";
+      return;
+    }
+    const opciones = (r.structuredContent as { alternativas?: { opciones?: OpcionCambio[] } }).alternativas?.opciones ?? [];
+    if (!opciones.length) {
+      avisar("No hay otras unidades ni puntos para esa propuesta.");
+      boton.disabled = false;
+      boton.textContent = original ?? "Cambiar";
+      return;
+    }
+    mostrarOpcionesInline(p, opciones, boton);
+  } catch (error) {
+    console.error("caso:", error);
+    avisar("No se pudo cargar las opciones.");
+    boton.disabled = false;
+    boton.textContent = original ?? "Cambiar";
+  }
+}
+
+/** Muestra las opciones inline: una por unidad y punto, con su ETA y margen. */
+function mostrarOpcionesInline(p: Propuesta, opciones: OpcionCambio[], boton: HTMLButtonElement) {
+  const acciones = boton.parentElement;
+  if (!acciones) return;
+  acciones.replaceChildren();
+  const lista = document.createElement("ul");
+  lista.className = "opciones-cambio";
+  for (const o of opciones) {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "opcion";
+    b.textContent = `${o.unidad} → ${o.punto_nombre ?? o.punto} · llega en ${duracion(o.eta_unidad_s)}${o.margen_s != null ? ` · margen ${duracion(o.margen_s)}` : ""}`;
+    b.title = `Cambiar la propuesta ${p.id}: ${o.unidad} → ${o.punto_nombre ?? o.punto} (ETA ${duracion(o.eta_unidad_s)}${o.margen_s != null ? `, margen ${duracion(o.margen_s)}` : ""})`;
+    b.addEventListener("click", () => void preguntar(app, `Quiero cambiar la propuesta ${p.id}: ${o.unidad} → ${o.punto} (cambio_unidad ${o.unidad}, cambio_punto ${o.punto}). Confirmo el cambio.`));
+    li.append(b);
+    lista.append(li);
+  }
+  const cancelar = document.createElement("button");
+  cancelar.type = "button";
+  cancelar.className = "accion";
+  cancelar.textContent = "Cancelar";
+  cancelar.addEventListener("click", () => {
+    acciones.replaceChildren(boton);
+    boton.disabled = false;
+    boton.textContent = "Cambiar";
+  });
+  acciones.append(lista, cancelar);
+}
+
 /** Una propuesta: unidad, qué hace, cuándo llega, el motivo y Confirmar o Cambiar (o Frenar o Cambiar en la ventana de veto). */
 function tarjetaPropuesta(p: Propuesta): HTMLLIElement {
   const li = document.createElement("li");
@@ -716,12 +821,12 @@ function tarjetaPropuesta(p: Propuesta): HTMLLIElement {
   if (veto) {
     acciones.append(
       botonAccion("frenar", "Frenar", `Freno la propuesta ${p.id} (${que}): no se ejecuta.`),
-      botonAccion("cambiar", "Cambiar", `Quiero cambiar la propuesta ${p.id} (${que}). ¿Qué otras opciones hay?`),
+      botonCambiar(p),
     );
   } else {
     acciones.append(
       botonAccion("confirmar", "Confirmar", `Confirmo la propuesta ${p.id}: ${que}.`),
-      botonAccion("cambiar", "Cambiar", `Quiero cambiar la propuesta ${p.id} (${que}). ¿Qué otras opciones hay?`),
+      botonCambiar(p),
     );
   }
   li.append(cab, motivo, acciones);
@@ -817,6 +922,7 @@ function dibujarPie(e: Estado) {
 
 function render(e: Estado) {
   caso = e;
+  notaPlan(e);
   dibujarTiempo(e);
   dibujarPie(e);
   if (!mapa) crearMapa(e);

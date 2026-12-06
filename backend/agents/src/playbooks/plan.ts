@@ -5,6 +5,7 @@
 // D19 e intercepcion). Aquí solo se adapta la salida de planTactico() a lo que necesita el playbook.
 
 import type { CentralId, Expediente, PayloadsEvento, PlanTactico, PlanTurno, Propuesta, Unidad } from "../contrato";
+import { corteDemo, llamadaDeDemo } from "../tactico/corte-demo";
 import { planTactico, type ClienteRutas, type HechoHistorial, type OpcionesPlan, type Supuestos } from "../tactico";
 import type { TipoPlan } from "./definiciones";
 
@@ -14,6 +15,8 @@ export interface EntradaPlan {
   unidades: Unidad[];
   /** Hora del cálculo (en replay, la simulada). */
   ahora: string;
+  /** Reloj de la flota de demo para llamadas del mundo vivo en modo replay. */
+  ahora_demo?: () => string;
   /** "huida" (rutas e intercepción) o "zona" (zona de búsqueda y sectores). */
   tipo_plan: Exclude<TipoPlan, "ninguno">;
   /** Plan de patrullaje del turno, si hay (cobertura mínima). */
@@ -55,14 +58,36 @@ export async function armarPlan(entrada: EntradaPlan): Promise<SalidaPlan | null
   });
   if (!r.prediccion.rutas.length && !r.zona) return null;
   // Un plan de zona (persona o teléfono) no corta rutas: sus propuestas son de búsqueda.
-  const propuestas =
+  let propuestas =
     entrada.tipo_plan === "zona"
       ? r.propuestas_base.map((p) =>
           p.accion === "ruta.cortar" ? { ...p, accion: "unidad.despachar" as const, rol: "cubrir" as const } : p,
         )
       : r.propuestas_base;
+  let plan = r.plan;
+  if (entrada.tipo_plan === "huida" && entrada.ahora_demo && entrada.cliente && llamadaDeDemo(entrada.expediente)) {
+    const corte = await corteDemo(entrada.expediente, plan, entrada.unidades, entrada.cliente, entrada.ahora_demo());
+    const flota = new Map(entrada.unidades.filter((u) => u.simulada && u.mundo_vivo).map((u) => [u.id, u]));
+    const sustituidas = new Set<string>();
+    for (const p of propuestas) {
+      const u = p.unidad ? flota.get(p.unidad) : undefined;
+      if (!u) continue;
+      // MundoAgent propone en paralelo el móvil municipal de la llamada inicial.
+      const municipalInicial = !entrada.expediente.plan && u.fuerza === "seguridad_municipal";
+      if (municipalInicial || (corte && (p.accion === "ruta.cortar" || u.id === corte.propuesta.unidad))) {
+        sustituidas.add(u.id);
+      }
+    }
+    propuestas = propuestas.filter((p) => !p.unidad || !sustituidas.has(p.unidad));
+    const puntos = plan.puntos.filter((p) => !p.unidad || !sustituidas.has(p.unidad));
+    if (corte) {
+      propuestas.unshift(corte.propuesta);
+      puntos.push(corte.punto);
+    }
+    plan = { ...plan, puntos, propuestas: propuestas.map((p) => p.id) };
+  }
   return {
-    plan: r.plan,
+    plan,
     propuestas,
     centrales_a_sumar: r.centrales_a_sumar,
     limite_cruzado: r.limite_cruzado,

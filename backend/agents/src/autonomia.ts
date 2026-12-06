@@ -130,7 +130,7 @@ export const AUTONOMIA_MUNDO: readonly FilaAutonomiaMundo[] = [
   {
     accion: "despachar",
     quien: "sistema_con_veto",
-    texto: "Despachar un móvil a un punto o a cortar una ruta: el sistema ejecuta tras la ventana de veto, salvo que el operador frené o cambie",
+    texto: "Despachar un móvil a un punto o a cortar una ruta: el sistema ejecuta tras la ventana de veto, salvo que el operador frene o cambie",
     codigo: "src/mundo/cercana.ts y el playbook proponen; src/mundo/despacho.ts mueve al confirmar",
   },
   {

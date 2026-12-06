@@ -148,6 +148,7 @@ Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagram
 | [backend/agents](backend/agents/README.md) | Orquestador `hack-agents`: incidente compartido entre centrales, mundo vivo y replay | Durable Objects, Workflows, Queues |
 | [backend/shared](backend/shared/README.md) | Motor táctico único: rutas probables, zona e intercepción | TypeScript, Mapbox Directions (con fixtures) |
 | [backend/collectors/leystop](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP) | Python, exporta a D1 |
+| [backend/collectors/sosafe/worker](backend/collectors/sosafe/worker/README.md) | Recolector de reportes ciudadanos de SoSafe | Worker `hack-sosafe`, escribe en D1 |
 | [backend/ingest](backend/ingest/README.md) | Ingesta y gravedad de prensa y redes | Workflow, R2, Parquet |
 | `backend/orchestrator` | API y fuentes de datos (`app/sources/`) | FastAPI, Python Workers |
 | [frontend/web](frontend/web/README.md) | La sala común (secundaria: el producto vive en el chat) | Next.js 16, React 19, Tailwind 4 |

@@ -13,6 +13,8 @@
 //   GET  /api/incidentes/:id?central=X&t=ISO       VistaIncidente para esa audiencia; con t, rebobinada
 //   GET  /api/incidentes/:id/caso?central=X&t=ISO  VistaCaso: recorte para dibujar el caso (~15 KB), con
 //                                                  puntos calientes (hechos de D1) y el plan del turno
+//   GET  /api/incidentes/:id/alternativas?central=X&propuesta=P   AlternativasPropuesta: otra unidad
+//                                                  u otro punto con el margen recalculado (solo lectura)
 //   GET  /api/incidentes/:id/eventos?desde=N&central=X   eventos con seq > N visibles para X
 //   POST /api/incidentes/:id/cerrar                { central, operador, motivo, corroborado, confirmado_por_operador: true } → Incidente
 //   GET  /api/centrales/:id/bandeja                propuestas pendientes de esa central
@@ -34,13 +36,15 @@
 import { routeAgentRequest } from "agents";
 import { z } from "zod";
 import { tokenRealtime } from "./clientes/elevenlabs";
-import type { EventoCualquiera, Expediente, Unidad, VistaCaso, VistaIncidente } from "./contrato";
+import type { EventoCualquiera, Expediente, FinalCaso, LineaPensamiento, Unidad, VistaIncidente } from "./contrato";
 import { CENTRAL_GENERAL } from "./ids";
 import type { Env } from "./env";
 import { contextoDelCaso } from "./historial/contexto";
+import { alternativasPropuesta, propuestaParaCambiar } from "./incidente/alternativas";
 import { vistaCaso } from "./incidente/caso";
-import { eventoVisible, vistaPara } from "./incidente/vistas";
+import { eventoPara, eventoVisible, vistaPara } from "./incidente/vistas";
 import { central, incidente, mundo, orquestador, replay } from "./stubs";
+import { clienteRutas, parametrosMotor } from "./tactico";
 import { validarCrimen } from "./voz/http";
 
 const iniciarReplaySchema = z.object({
@@ -67,17 +71,27 @@ const cierreSchema = z.object({
   t: z.string().datetime({ offset: true }).optional(),
 });
 
-/** DatosDecision (src/contrato.ts). "cambiada" exige `cambio`. */
+/**
+ * DatosDecision (src/contrato.ts). "cambiada" exige `alternativa` (otra unidad u otro punto de
+ * GET .../alternativas: se ejecuta esa versión) o el texto en `cambio`. "rechazada" exige el
+ * motivo en `cambio`; "frenada" lo acepta (hack-mcp frena sin motivo). Frenar y rechazar son el
+ * mismo rechazo explícito (ver ResultadoOperador).
+ */
 const decisionSchema = z
   .object({
-    resultado: z.enum(["confirmada", "cambiada", "frenada"]),
+    resultado: z.enum(["confirmada", "cambiada", "frenada", "rechazada"]),
     operador: z.string().trim().min(1),
     cambio: z.string().nullable().optional(),
+    alternativa: z.object({ unidad: z.string().regex(/^[\w-]+$/), punto: z.string().regex(/^[\w-]+$/) }).optional(),
     /** Solo en replay: hora simulada de la decisión. */
     t: z.string().datetime({ offset: true }).optional(),
   })
-  .refine((d) => d.resultado !== "cambiada" || (d.cambio ?? "").trim().length > 0, {
-    message: "Si cambias la propuesta, di qué cambió y por qué",
+  .refine((d) => d.resultado !== "cambiada" || d.alternativa !== undefined || (d.cambio ?? "").trim().length > 0, {
+    message: "Si cambias la propuesta, elige otra unidad u otro punto, o di qué cambió y por qué",
+    path: ["cambio"],
+  })
+  .refine((d) => d.resultado !== "rechazada" || (d.cambio ?? "").trim().length > 0, {
+    message: "Si rechazas la propuesta, di por qué",
     path: ["cambio"],
   });
 
@@ -137,7 +151,7 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       const audiencia = audienciaDe(url);
       // El tipo RPC de un arreglo de uniones queda en `never`: se vuelve al tipo del contrato.
       const lista = (await (await incidente(env, eventos[1])).eventosDesde(entero(url, "desde"))) as EventoCualquiera[];
-      return json(audiencia === CENTRAL_GENERAL ? lista : lista.filter((e) => eventoVisible(e, audiencia)));
+      return json(lista.filter((e) => eventoVisible(e, audiencia)).map((e) => eventoPara(e, audiencia)));
     }
 
     // Antes de la vista: /caso no calza con la regex de la vista, que exige el fin tras el id.
@@ -149,12 +163,33 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       const stub = await incidente(env, caso[1]);
       const v = t ? vistaPara((await stub.estadoEn(t)) as Expediente, audiencia) : ((await stub.vistaPara(audiencia)) as VistaIncidente);
       if (!v.incidente) throw new ErrorHttp(404, `No hay un incidente ${caso[1]}${t ? ` a las ${t}` : ""}`);
-      const [vivas, resultado, contexto] = await Promise.all([
+      const [vivas, final, contexto, pensamiento] = await Promise.all([
         t ? null : unidadesVivas(env, v),
-        resultadoDe(env, caso[1]),
+        finalDe(env, caso[1]),
         contextoDelCaso(env.DB, v),
+        // Sin la bitácora (un error del DO) el caso se dibuja igual, sin esas líneas.
+        (stub.pensamientoPara(audiencia, t) as Promise<LineaPensamiento[]>).catch((): LineaPensamiento[] => []),
       ]);
-      return json(vistaCaso(v, vivas, resultado, new Date().toISOString(), contexto));
+      return json({ ...vistaCaso(v, vivas, final?.resultado ?? null, new Date().toISOString(), { ...contexto, pensamiento }), final });
+    }
+
+    const alternativas = ruta.match(/^\/api\/incidentes\/([\w-]+)\/alternativas$/);
+    if (get && alternativas) {
+      const audiencia = audienciaDe(url);
+      const propuestaId = url.searchParams.get("propuesta") ?? "";
+      if (!/^[\w-]+$/.test(propuestaId)) throw new ErrorHttp(400, "Falta la propuesta (?propuesta=<id>).");
+      const v = (await (await incidente(env, alternativas[1])).vistaPara(audiencia)) as VistaIncidente;
+      if (!v.incidente) throw new ErrorHttp(404, `No hay un incidente ${alternativas[1]}`);
+      const r = propuestaParaCambiar(v, audiencia, propuestaId);
+      if (!r.ok) throw new ErrorHttp(r.estado, r.error);
+      let unidadesCentral: Unidad[];
+      try {
+        unidadesCentral = (await (await central(env, audiencia)).unidades()) as Unidad[];
+      } catch (e) {
+        console.error(`alternativas: no se pudo leer las unidades de ${audiencia}`, e);
+        unidadesCentral = v.unidades.filter((u) => u.central === audiencia);
+      }
+      return json(await alternativasPropuesta(v, r.propuesta, unidadesCentral, clienteRutas(env), parametrosMotor(), new Date().toISOString()));
     }
 
     const cierre = ruta.match(/^\/api\/incidentes\/([\w-]+)\/cerrar$/);
@@ -327,10 +362,10 @@ async function unidadesVivas(env: Env, v: VistaIncidente): Promise<Unidad[] | nu
   return ok.length ? ok.flat() : null;
 }
 
-/** Final de la persecución según MundoAgent. Null si sigue, no es del mundo o no responde. */
-async function resultadoDe(env: Env, incidenteId: string): Promise<VistaCaso["resultado"]> {
+/** Final de la persecución según MundoAgent (hora, unidad captora, punto). Null si sigue, no es del mundo o no responde. */
+async function finalDe(env: Env, incidenteId: string): Promise<FinalCaso | null> {
   try {
-    return (await (await mundo(env)).resultadoDe(incidenteId)) ?? null;
+    return ((await (await mundo(env)).finalDe(incidenteId)) as FinalCaso | null) ?? null;
   } catch (e) {
     console.error(`caso: no se pudo leer el final de ${incidenteId}`, e);
     return null;

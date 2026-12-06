@@ -4,6 +4,7 @@
 import { DatoNoEncontrado, normalizar } from "./datos";
 import { FaltaConfirmacion } from "./durante";
 import type {
+  AlternativasPropuesta,
   CentralId,
   DatosDecision,
   EstadoCiudad,
@@ -622,6 +623,10 @@ export interface ArgsDecidir {
   resultado: ResultadoEntrada;
   cambio?: string;
   operador?: string;
+  /** Unidad nueva (opcional): la unidad que el operador elige al cambiar. */
+  cambio_unidad?: string;
+  /** Punto nuevo (opcional): el punto que el operador elige al cambiar. */
+  cambio_punto?: string;
 }
 
 /** Operador por defecto cuando el chat no trae la cuenta del operador. */
@@ -659,9 +664,8 @@ export function validarDecision(
   exigirConfirmacion(args);
   exigirCentralQueDecide(central);
   const cambio = args.cambio?.trim();
-  if (args.resultado === "cambiar" && !cambio) {
-    throw new DatoNoEncontrado('Para cambiar una propuesta, escribe en "cambio" qué cambia y por qué.');
-  }
+  // Cambiar sin texto ni opción elegida es pedir las opciones: no exige "cambio".
+  const pideOpciones = args.resultado === "cambiar" && !cambio && !args.cambio_unidad && !args.cambio_punto;
   const propuesta = bandeja.find((p) => p.id === propuestaId.trim());
   if (!propuesta) {
     const ids = bandeja.filter((p) => p.estado === "pendiente").map((p) => p.id);
@@ -682,8 +686,28 @@ export function validarDecision(
     datos: {
       resultado: args.resultado === "cambiar" ? "cambiada" : args.resultado === "frenar" ? "frenada" : "confirmada",
       operador: args.operador?.trim() || OPERADOR_CHAT,
-      cambio: args.resultado === "cambiar" ? cambio! : null,
+      cambio: args.resultado === "cambiar" && !pideOpciones ? cambio || null : null,
     },
+  };
+}
+
+/**
+ * Las opciones de cambio de una propuesta, para el modelo y el panel: qué había, qué unidades y
+ * puntos hay y cada combinación con su ETA y margen. El punto lleva su nombre para que el
+ * operador no vea solo un id.
+ */
+export function resumirAlternativas(alt: AlternativasPropuesta) {
+  const nombrePunto = new Map(alt.puntos.map((p) => [p.id, p.nombre]));
+  return {
+    original: alt.original,
+    unidades: alt.unidades,
+    puntos: alt.puntos,
+    opciones: alt.opciones.map((o) => ({ ...o, punto_nombre: nombrePunto.get(o.punto) ?? o.punto })),
+    plan_calculado_en: alt.plan_calculado_en,
+    transcurrido_s: alt.transcurrido_s,
+    fuente: alt.fuente,
+    limites: alt.limites,
+    avisos: alt.avisos,
   };
 }
 

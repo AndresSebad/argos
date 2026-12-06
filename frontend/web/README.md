@@ -12,11 +12,37 @@ las tarjetas del chat, leídos de hack-agents. Tiene dos vistas:
   «Contexto del lugar» cita el plan del turno (Carabineros, Ley STOP, mismo período que el plan)
   con el daño esperado del sector, y los hechos recientes (#26, #30).
 
-El sistema propone y la persona decide. Solo la central dueña de una propuesta pendiente ve
-**Confirmar** y **Rechazar**, y el clic del operador es la decisión. La web va detrás de
-Cloudflare Access: el operador de cada decisión es el correo de Access (la barra dice «Operando
-como …»), no un nombre escrito a mano. hack-agents conoce dos resultados, «confirmada» y
-«cambiada»: un rechazo se registra como «cambiada» con el texto «Rechazada por el operador: …».
+El sistema coordina y la persona supervisa (D32). Un despacho o un corte de ruta se ejecuta solo
+al terminar la ventana de veto (`CONFIG.autonomia.veto_s`, 15 s): la propuesta dice «se ejecuta en
+N s» y la central dueña ve **Frenar** y **Cambiar**. Lo que espera aprobación (cerrar el caso, o
+todo si `CONFIG.autonomia` vuelve a `aprobacion`) muestra **Confirmar** y **Rechazar**. Hay un solo
+camino de decisión. La web va detrás de Cloudflare Access: el operador de cada decisión es el correo
+de Access (la barra dice «Operando como …»), no un nombre escrito a mano.
+
+- **Sin intervención**, el sistema ejecuta la propuesta al vencer la ventana y la bitácora dice
+  «Ejecutó sin veto · Argos (sistema)». hack-agents arma un aviso para cada otra central sumada
+  al caso (Carabineros, la central vecina). El aviso queda en la bitácora y en «Avisos a otras
+  centrales» con la marca «Simulado, no enviado»: no se envía a nadie.
+- **Cambiar** pide a hack-agents otras unidades disponibles de esa central y los puntos del
+  último plan, con la llegada de cada unidad que calcula el motor táctico y el margen
+  recalculado (llegada del auto − llegada de la unidad). La web no calcula tiempos. Al confirmar
+  el cambio se manda `resultado: "cambiada"` con `alternativa: { unidad, punto }`: hack-agents
+  recalcula esa opción, la guarda en `cambio_a` y la ejecuta (sale esa unidad a ese punto) en vez
+  de la propuesta. También se arma el aviso. Hay que elegir antes de que termine la ventana.
+- **Frenar** (ventana de veto) y **Rechazar** (aprobación) son el mismo rechazo explícito: piden
+  el motivo y hack-agents lo guarda con `rechazada: true` («frenada» en la ventana; «cambiada» si
+  esperaba aprobación, para que el playbook siga igual). No se ejecuta nada ni se arma aviso.
+- **Confirmar** (aprobación) registra «confirmada», ejecuta y arma el aviso.
+- Las propuestas vencidas van aparte («Vencidas sin decisión»), sin botones.
+- En «Decisiones» la cuenta del operador solo la ve su propia central; las otras ven «operador de
+  <central>». Las del sistema dicen «Argos (sistema)».
+- Qué central opera cada cuenta está **[POR DEFINIR]** (no está en
+  [08](../../docs/product/08-decisiones-abiertas.md)). Es configurable en hack-web con
+  `ARGOS_CENTRALES` (JSON `{"correo": "municipal-13114"}`; en local, `ARGOS_CENTRAL_LOCAL`). Con
+  el mapa, cada cuenta decide solo por su central (403 si no) y «Ver como» ofrece solo su central y
+  la vista general (403 con otra audiencia). Una cuenta que no está en el mapa solo ve la vista
+  general. Sin el mapa queda el **modo demo**: cualquier cuenta ve y decide como cualquier central,
+  y el caso lo dice junto a «Ver como».
 
 `/estado` muestra la salud del backend.
 
@@ -24,11 +50,12 @@ como …»), no un nombre escrito a mano. hack-agents conoce dos resultados, «c
 
 | Ruta de la web | Origen | Refresco |
 |---|---|---|
-| `GET /api/argos/tablero` | hack-agents `GET /api/tablero` (móviles e incidentes vivos) | 5 s |
-| `GET /api/argos/incidentes/:id/caso?central=&t=` | hack-agents `GET /api/incidentes/:id/caso` | 5 s |
+| `GET /api/argos/tablero` | hack-agents `GET /api/tablero` (móviles e incidentes vivos) | 5 s; 1 s con propuestas pendientes |
+| `GET /api/argos/incidentes/:id/caso?central=&t=` | hack-agents `GET /api/incidentes/:id/caso` | 5 s; 1 s con propuestas pendientes |
+| `GET /api/argos/incidentes/:id/alternativas?central=&propuesta=` | hack-agents `GET /api/incidentes/:id/alternativas` (solo lectura) | al abrir «Cambiar» |
 | `GET /api/argos/centrales/:c/bandeja` | hack-agents `GET /api/centrales/:c/bandeja` | — |
-| `POST /api/argos/centrales/:c/propuestas/:p/decision` | hack-agents, con `{ resultado, cambio? }` más el operador de Access | al clic |
-| `GET /api/argos/yo` | `{ operador }`: el correo de Access (o el operador local) | al cargar |
+| `POST /api/argos/centrales/:c/propuestas/:p/decision` | hack-agents, con `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", cambio?, alternativa? }` más el operador de Access | al clic |
+| `GET /api/argos/yo` | `{ operador, modo, central }`: el correo de Access (o el operador local) y su central (`ARGOS_CENTRALES`; `modo: "demo"` sin mapa) | al cargar |
 | `GET /api/argos/ciudad` | hack-agents `GET /api/ciudad` (vigías y alertas) | 30 s |
 | `GET /api/argos/sosafe?desde=<ms>` | D1 `sosafe` del recolector (últimas 48 h) | 60 s |
 
@@ -41,7 +68,9 @@ enviar el resto de `/api/*` a hack-api. Usa el service binding `AGENTS` (hack-ag
   el `operador` del cuerpo se ignora. Sin la cabecera, la decisión y `/yo` responden 401 («Falta la
   identidad de Cloudflare Access»), salvo en local con `ARGOS_LOCAL=1`, que usa
   `ARGOS_OPERADOR_LOCAL` (por defecto `operador-local`). El correo no se guarda ni va a los logs.
-- La decisión acepta también `resultado: "rechazada"` con `motivo`.
+- La decisión acepta `resultado: "frenada"` o `"rechazada"` con el motivo en `cambio` o `motivo`,
+  y `"cambiada"` con `alternativa: { unidad, punto }`. Necesita un hack-agents con D32 y #25:
+  uno anterior responde 400.
 - Las respuestas pasan por un filtro que borra `patente` y las claves de la verdad del criminal
   (`semilla`, `posicion_ahora`, `ruta_inicial`, `ruta_final`, `cambio_en_m`, `reobjetivos`, `criminal`).
 - SoSafe: solo los tipos de seguridad. Cada reporte sale como `{ id, tipo, gravedad, lng, lat,

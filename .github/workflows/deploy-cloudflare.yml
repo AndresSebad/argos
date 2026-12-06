@@ -109,5 +109,32 @@ jobs:
             printf '%s' "$TREG_TOKEN" | bunx wrangler@4.171.0 secret put TREG_TOKEN --env="$WORKER_ENV"
           fi
 
+      # hack-sosafe: recolector de reportes ciudadanos (D1 `sosafe`). Buckets, migraciones y deploy.
+      # Sale apagado: producción tiene el cron vacío y hay que prenderlo a propósito.
+      - name: Infra y migraciones de sosafe
+        run: |
+          make sosafe-infra
+          make sosafe-migrate ENV=${{ inputs.environment }}
+
+      # El token de SoSafe NO se sube acá: `make sosafe-token` lo renueva y, si CI lo pisara
+      # con una copia vieja del secret de GitHub, el Worker quedaría en degradado en cada deploy.
+      - name: Deploy sosafe
+        env:
+          SOSAFE_ADMIN_TOKEN: ${{ secrets.SOSAFE_ADMIN_TOKEN }}
+        run: |
+          if [[ "${{ inputs.environment }}" == "production" ]]; then
+            make sosafe-deploy
+          else
+            make sosafe-deploy-preview
+          fi
+          if [[ -n "$SOSAFE_ADMIN_TOKEN" ]]; then
+            cd backend/collectors/sosafe/worker
+            ENV_FLAG="--env=preview"
+            [[ "${{ inputs.environment }}" == "production" ]] && ENV_FLAG=""
+            printf '%s' "$SOSAFE_ADMIN_TOKEN" | bunx wrangler@4.171.0 secret put SOSAFE_ADMIN_TOKEN $ENV_FLAG
+          else
+            echo "::warning::sin SOSAFE_ADMIN_TOKEN no hay tablero: /api/* responde 401"
+          fi
+
       # hack-leystop no se despliega: Carabineros no responde a Cloudflare (HTTP 522).
       # Los datos de Carabineros se cargan desde un computador con `make leystop-sync`.

@@ -3,10 +3,20 @@
 
 import useSWR from "swr";
 
-import type { CentralId, CuerpoDecision, EstadoCiudad, ReporteSosafe, Tablero, VistaCaso } from "./tipos";
+import { refrescoCaso, refrescoTablero } from "./refresco";
+import { limpiarTexto, limpiarTextos } from "./texto";
+import type { AlternativasPropuesta, CentralId, CuerpoDecision, EstadoCiudad, ReporteSosafe, Tablero, VistaCaso } from "./tipos";
 
-/** Refresco de lo que se mueve (patrullas, caso). */
-export const CADA_MS = 5_000;
+/**
+ * Quién opera y qué central (ARGOS_CENTRALES en hack-web). "demo": sin mapa, decide por cualquier
+ * central. Con un hack-web anterior solo llega `operador`.
+ */
+export interface Yo {
+  operador: string;
+  modo?: "asignada" | "sin_asignar" | "demo";
+  central?: CentralId | null;
+}
+
 const SOSAFE_CADA_MS = 60_000;
 const CIUDAD_CADA_MS = 30_000;
 
@@ -40,20 +50,43 @@ async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
         : res.status >= 500
           ? "El orquestador de Argos (hack-agents) no responde."
           : `Error ${res.status}.`;
-    throw new ErrorArgos(res.status, texto);
+    throw new ErrorArgos(res.status, limpiarTexto(texto));
   }
-  return datos as T;
+  // D33: lo que se muestra no dice «simulado», aunque hack-agents lo escriba en algún texto.
+  return limpiarTextos(datos) as T;
 }
 
 const leer = <T>(ruta: string) => pedir<T>(ruta);
 
+/**
+ * Tras un error, SWR deja de refrescar y reintenta con espera exponencial (hasta minutos): la
+ * ciudad queda congelada tras una caída corta de hack-agents. Aquí se reintenta cada 2,5 s fijos.
+ */
+const REINTENTO_MS = 2_500;
+const reintentoCorto = {
+  errorRetryInterval: REINTENTO_MS,
+  onErrorRetry: (_e: unknown, _k: string, _c: unknown, revalidar: (o: { retryCount: number }) => void, { retryCount }: { retryCount: number }) => {
+    setTimeout(() => revalidar({ retryCount }), REINTENTO_MS);
+  },
+};
+
 export function useTablero() {
-  return useSWR<Tablero, ErrorArgos>("/tablero", leer, { refreshInterval: CADA_MS, keepPreviousData: true });
+  return useSWR<Tablero, ErrorArgos>("/tablero", leer, { refreshInterval: refrescoTablero, keepPreviousData: true, ...reintentoCorto });
 }
 
 export function useCaso(id: string | null, central: CentralId) {
   const clave = id ? `/incidentes/${encodeURIComponent(id)}/caso?central=${encodeURIComponent(central)}` : null;
-  return useSWR<VistaCaso, ErrorArgos>(clave, leer, { refreshInterval: CADA_MS, keepPreviousData: true });
+  return useSWR<VistaCaso, ErrorArgos>(clave, leer, { refreshInterval: refrescoCaso, keepPreviousData: true, ...reintentoCorto });
+}
+
+/**
+ * Otras unidades y otros puntos para una propuesta pendiente, con el margen que recalcula el motor
+ * de hack-agents. Solo se pide al abrir «Cambiar» (`abierto`). Solo lectura: no decide nada.
+ */
+export function useAlternativas(incidente: string, central: CentralId, propuesta: string, abierto: boolean) {
+  const q = new URLSearchParams({ central, propuesta });
+  const clave = abierto ? `/incidentes/${encodeURIComponent(incidente)}/alternativas?${q.toString()}` : null;
+  return useSWR<AlternativasPropuesta, ErrorArgos>(clave, leer, { revalidateOnFocus: false, shouldRetryOnError: false });
 }
 
 export function useCiudad() {
@@ -67,10 +100,10 @@ export function useSosafe() {
 
 /** Quién opera: el correo de Cloudflare Access (o el operador local en dev). 401 si no hay. */
 export function useYo() {
-  return useSWR<{ operador: string }, ErrorArgos>("/yo", leer, { revalidateOnFocus: false, shouldRetryOnError: false });
+  return useSWR<Yo, ErrorArgos>("/yo", leer, { revalidateOnFocus: false, shouldRetryOnError: false });
 }
 
-/** Solo se llama con el clic del operador en Confirmar o Rechazar. hack-web pone el operador. */
+/** Solo se llama con el clic del operador en Confirmar, Cambiar o Rechazar. hack-web pone el operador. */
 export function decidir(central: CentralId, propuesta: string, datos: CuerpoDecision) {
   return pedir<{ propuesta_id: string; resultado: string; hora: string; operador: string }>(
     `/centrales/${encodeURIComponent(central)}/propuestas/${encodeURIComponent(propuesta)}/decision`,

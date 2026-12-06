@@ -1,0 +1,68 @@
+/* Marcas del mapa que agrega mapa.tsx (A1, A2, A4). Las clases van en el hijo del elemento de
+   Mapbox. Usan los tokens de argos.css (--central, --green, --gold, --sans). */
+
+/* Ficha de patrulla: sigla corta; con misión, un poco más grande y con halo de su central. */
+.mapa .patrulla { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; transition: transform 0.3s ease, box-shadow 0.3s ease; }
+.mapa .patrulla.con-destino {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 1.5px #000, 0 0 0 4px color-mix(in srgb, var(--central) 55%, transparent), 0 0 14px 2px color-mix(in srgb, var(--central) 45%, transparent);
+  animation: none;
+}
+/* De lejos, solo el cuadro de color. */
+.mapa.lejos .patrulla { font-size: 0; padding: 4px; }
+
+/* Intercepción con unidad: "CAR 2 llega 3:10 antes", negro con borde de su central. */
+.mapa .punto-intercepcion.con-unidad {
+  padding: 4px 7px 4px 15px; color: #fff; background: #000;
+  border: 1px solid var(--central, #fff); box-shadow: none;
+  font: 500 10.5px/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
+}
+.mapa .punto-intercepcion.con-unidad::before { background: var(--central, #fff); left: 5px; }
+
+/* Salida sin unidad: un rombo ámbar hueco por coordenada; el detalle va en el title. */
+.mapa .salida-sin-unidad {
+  width: 8px; height: 8px; transform: rotate(45deg); cursor: help;
+  border: 1.5px solid var(--gold); background: rgb(0 0 0 / 0.6);
+}
+
+/* Cierre del caso (atrapado): rombo blanco con anillo verde y una onda. */
+.mapa .marca-cierre {
+  position: relative; width: 12px; height: 12px; transform: rotate(45deg);
+  background: #fff; box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--green);
+}
+.mapa .marca-cierre::after {
+  content: ""; position: absolute; inset: -4px; border: 2px solid var(--green);
+  animation: onda-cierre 2.2s ease-out infinite;
+}
+@keyframes onda-cierre { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3.2); opacity: 0; } }
+.mapa.caso-cerrado .rotulo-ruta { opacity: 0.25; }
+
+/* Llegada de una patrulla a su destino: un pulso de su color, una sola vez. */
+.mapa .pulso-llegada {
+  width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--central);
+  animation: pulso-llegada 1.2s ease-out 2 forwards; pointer-events: none;
+}
+@keyframes pulso-llegada { from { transform: scale(0.6); opacity: 1; } to { transform: scale(3.4); opacity: 0; } }
+
+/* Rutas predichas (A3): el rótulo de la favorita, relleno; el de las demás, tenue. */
+.mapa .rotulo-ruta.favorita { color: #000; background: var(--red); border-color: var(--red); font-weight: 600; }
+.mapa .rotulo-ruta:not(.favorita) { opacity: 0.7; }
+/* Pulso en la señal que hizo girar la ruta favorita. */
+.mapa .pulso-llegada.pulso-senal { --central: var(--red); width: 22px; height: 22px; }
+
+/* Chip del giro: "Ruta 1 → Ruta 2 · por otra llamada (13:32:53)" abajo al centro del mapa. */
+.chip-giro {
+  position: absolute; left: 50%; bottom: 34px; z-index: 3; margin: 0; transform: translateX(-50%);
+  display: grid; gap: 3px; max-width: min(560px, calc(100% - 32px)); padding: 8px 14px;
+  background: #000; border: 1px solid var(--red); border-left-width: 3px;
+  font: 12px/1.3 var(--sans); color: var(--tx2); pointer-events: none;
+  animation: entra-chip 0.35s ease-out;
+}
+.chip-giro b { color: var(--tx); font-weight: 500; font-size: 13px; }
+.chip-giro span { font-variant-numeric: tabular-nums; }
+@keyframes entra-chip { from { transform: translate(-50%, 10px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mapa .marca-cierre::after, .mapa .pulso-llegada { animation: none; }
+  .chip-giro { animation: none; }
+}

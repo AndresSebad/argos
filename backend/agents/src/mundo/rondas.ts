@@ -18,6 +18,8 @@ export const PARAMETROS_MUNDO = {
   velocidad_ronda_kmh: 25,
   /** Minutos que la unidad queda atendiendo en el destino antes de volver. Simulado. */
   atencion_min: 10,
+  /** A esta distancia o menos de su destino, la unidad llegó (corta el camino que seguía de largo). */
+  llegada_m: 40,
 } as const;
 
 /**
@@ -190,8 +192,27 @@ export interface CaminoCalle {
 }
 
 function trayecto(grafo: Grafo, desde: Coordenada, hasta: Coordenada, desde_ms: number, calle?: CaminoCalle | null): Trayecto {
-  const c = calle && calle.geometria.length > 1 ? calle : caminoEntre(grafo, desde, hasta);
+  const c = cortarAlLlegar(calle && calle.geometria.length > 1 ? calle : caminoEntre(grafo, desde, hasta), hasta);
   return { geometria: c.geometria, largo_m: largoM(c.geometria), desde_ms, hasta_ms: desde_ms + Math.round(c.tiempo_s * 1000) };
+}
+
+/**
+ * La unidad se detiene en cuanto pasa por su destino. El camino por calle (Mapbox) puede pasar
+ * por el punto y seguir hasta un retorno para entrar por la otra pista: en el mapa la patrulla
+ * pasaba por el punto de corte y se alejaba, y llegaba minutos después de su ETA. El tiempo se
+ * recorta en la misma proporción que el largo.
+ */
+export function cortarAlLlegar(c: CaminoCalle, hasta: Coordenada, radio_m = PARAMETROS_MUNDO.llegada_m): CaminoCalle {
+  const g = c.geometria;
+  const total = largoM(g);
+  if (g.length < 3 || total <= 0) return c;
+  let acumulado = 0;
+  for (let i = 1; i < g.length - 1; i++) {
+    acumulado += distanciaM(g[i - 1], g[i]);
+    if (distanciaM(g[i], hasta) > radio_m) continue;
+    return { geometria: [...g.slice(0, i + 1), hasta], tiempo_s: c.tiempo_s * Math.min(1, (acumulado + distanciaM(g[i], hasta)) / total) };
+  }
+  return c;
 }
 
 /** El punto de la ronda más cercano a `p` (dónde vuelve a entrar) y sus metros en la ronda. */

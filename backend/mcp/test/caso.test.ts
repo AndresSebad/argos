@@ -69,6 +69,12 @@ describe("estado_caso", async () => {
     assert.ok(fin.limites.some((l) => /No despacha ni avisa/.test(l)));
   });
 
+  test("cita el mismo período de Ley STOP que el plan del turno (#30)", () => {
+    assert.equal(fin.fuentes.plan?.texto, "semanas 47 a 48/2026");
+    assert.equal(fin.fuentes.plan?.fuente, "Carabineros de Chile (Ley STOP), semanas 47 a 48/2026");
+    assert.equal(fin.fuentes.plan?.texto_completo, "Plan del turno: Carabineros de Chile (Ley STOP), semanas 47 a 48/2026");
+  });
+
   test("antes del primer evento no hay plan", async () => {
     const antes = await estadoCaso({ hora: "20:00" });
     assert.equal(antes.rutas.length, 0);

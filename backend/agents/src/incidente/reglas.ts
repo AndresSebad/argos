@@ -266,7 +266,16 @@ export function validarDecision(
   };
   if (propuesta.estado !== "pendiente") {
     const previa = exp.decisiones.find((x) => x.propuesta_id === d.propuesta_id);
-    if (previa && previa.resultado === d.resultado && previa.central === d.central) {
+    // Repetida solo si es la misma decisión: con «Cambiar», también la misma unidad y el mismo
+    // punto. Otra alternativa sobre una propuesta ya decidida no es un reintento.
+    if (
+      previa &&
+      previa.resultado === d.resultado &&
+      previa.central === d.central &&
+      (previa.rechazada === true) === (d.rechazada === true) &&
+      (previa.cambio_a?.unidad ?? null) === (d.cambio_a?.unidad ?? null) &&
+      (previa.cambio_a?.punto ?? null) === (d.cambio_a?.punto ?? null)
+    ) {
       return { ok: true, valor: { decision: previa, propuesta, repetida: true } };
     }
     return { ok: false, motivo: `La propuesta ${d.propuesta_id} ya no está pendiente (${propuesta.estado})` };

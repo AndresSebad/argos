@@ -3,19 +3,30 @@
 //
 // Incidente compartido: todas las centrales ven todo el expediente. Cada una recibe solo las
 // propuestas sobre sus unidades y los mensajes escritos para ella. La vista general (mando
-// metropolitano) ve todo y no confirma nada.
+// metropolitano) ve todo y no confirma nada. El operador que decidió o cerró (en la web, su
+// correo de Cloudflare Access) solo lo ve su propia central: las demás ven OPERADOR_OCULTO (#27).
 
-import type { Audiencia, EventoCualquiera, Expediente, ResumenIncidente, RutaEnResumen, VistaIncidente } from "../contrato";
+import type { Audiencia, Decision, EventoCualquiera, Expediente, ResumenIncidente, RutaEnResumen, VistaIncidente } from "../contrato";
 import { CENTRAL_GENERAL } from "../ids";
+
+/** Lo que ven las otras centrales (y la vista general) en lugar del operador que decidió. */
+export const OPERADOR_OCULTO = "operador de la central dueña";
+
+/** La decisión como la ve una audiencia: el operador, solo su central. "sistema" (D32) no es una cuenta: se ve. */
+function decisionPara(d: Decision, audiencia: Audiencia): Decision {
+  return d.central === audiencia || d.decidido_por === "sistema" ? d : { ...d, operador: OPERADOR_OCULTO };
+}
 
 /** El expediente como lo ve una audiencia. */
 export function vistaPara(exp: Expediente, audiencia: Audiencia): VistaIncidente {
+  const decisiones = exp.decisiones.map((d) => decisionPara(d, audiencia));
   if (audiencia === CENTRAL_GENERAL) {
-    return { ...exp, audiencia, puede_confirmar: [] };
+    return { ...exp, decisiones, audiencia, puede_confirmar: [] };
   }
   const propuestas = exp.propuestas.filter((p) => p.central === audiencia);
   return {
     ...exp,
+    decisiones,
     propuestas,
     mensajes: exp.mensajes.filter((m) => m.audiencia === audiencia),
     audiencia,
@@ -29,6 +40,20 @@ export function eventoVisible(e: EventoCualquiera, audiencia: Audiencia): boolea
   if (e.tipo === "propuesta.creada") return e.payload.central === audiencia;
   if (e.tipo === "mensaje.emitido") return e.payload.audiencia === audiencia;
   return true;
+}
+
+/**
+ * El evento como lo ve una audiencia (después de eventoVisible): la decisión y el cierre llevan
+ * el operador solo para su central. No cambia el evento original de la bitácora.
+ */
+export function eventoPara(e: EventoCualquiera, audiencia: Audiencia): EventoCualquiera {
+  if (e.tipo === "decision.tomada" && e.payload.central !== audiencia) {
+    return { ...e, payload: decisionPara(e.payload, audiencia) };
+  }
+  if (e.tipo === "incidente.cerrado" && e.actor.central !== audiencia) {
+    return { ...e, payload: { ...e.payload, operador: OPERADOR_OCULTO } };
+  }
+  return e;
 }
 
 /**

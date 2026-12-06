@@ -1,0 +1,12 @@
+# hack-sosafe: lo que trae el Worker en local. Copiar a `.dev.vars` (ignorado por git).
+# Los secretos de verdad no van acá: `bun scripts/login.ts --dev-vars` escribe SOSAFE_TOKEN.
+
+SOSAFE_TOKEN=
+SOSAFE_ADMIN_TOKEN=dev-admin
+SOSAFE_DEVICE_ID=853fa103-b443-498c-a75a-354618632438
+
+# Ciclo corto para ver la grilla sin esperar.
+INTERVALO_MIN=2
+INTERVALO_PISO=1
+CELDAS_POR_CORRIDA=40
+TOPE_DIARIO=100000

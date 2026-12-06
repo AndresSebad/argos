@@ -30,6 +30,7 @@ import { AgentWorkflow, type AgentWorkflowEvent, type AgentWorkflowStep } from "
 import type { IncidenteAgent, ResultadoPropuesta } from "../agentes/incidente";
 import { esPropuestaDelMundo } from "../mundo/reobjetivo";
 import { COMUNAS_ETAPA, CONFIG } from "../config";
+import { enRelojReal } from "../copiloto/central";
 import type { CentralId, Expediente, PlanTactico, Propuesta, TipoPlaybook, Unidad } from "../contrato";
 import { duracionASegundos } from "../especialistas/expediente";
 import { ROLES } from "../especialistas/roles";
@@ -40,6 +41,7 @@ import { redactarMensaje } from "../playbooks/mensajes";
 import { ajusteRutasDelAgente, ajustesAsignacion } from "../playbooks/agentes-ia";
 import { historialDelPlan } from "../historial/contexto";
 import { armarPlan } from "../playbooks/plan";
+import { depurarPlan } from "../playbooks/replan";
 import {
   ajustarPropuesta,
   audienciasDe,
@@ -53,6 +55,7 @@ import {
 } from "../playbooks/politica";
 import { central, especialista } from "../stubs";
 import { clienteRutas } from "../tactico";
+import { llamadaDeDemo } from "../tactico/corte-demo";
 
 /**
  * Parámetros que pasa IncidenteAgent a runWorkflow. El SDK les suma sus campos internos
@@ -104,6 +107,8 @@ interface PayloadAprobacion {
 interface SalidaCiclo {
   propuestas: Propuesta[];
   version: number;
+  /** Propuestas del plan anterior que siguen igual en su ventana de veto: no se esperan otra vez. */
+  heredadas?: string[];
 }
 
 /** Hora del registro: en un incidente simulado, la del último evento (hora simulada). */
@@ -134,9 +139,14 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
     const roles = especialistasDe(def);
     await Promise.all(roles.map((rol) => step.do(`lanzar-${rol}`, () => this.lanzar(incidente_id, rol))));
 
-    // 3. Esperar hallazgos, con plazo.
+    // 3. Esperar hallazgos, con plazo. En el ensayo el auto ya está en marcha:
+    // los especialistas trabajan mientras el plan usa los datos de la llamada.
+    const planInmediato = def.plan === "huida" && this.env.MODO === "replay" && await step.do("plan-inmediato-ensayo", async () => {
+      const llamada = llamadaDeDemo(await this.expediente());
+      return !!llamada && enRelojReal(llamada.recibida_en, Date.now());
+    });
     const intervalo = duracionASegundos(PARAMS_PLAYBOOK.intervalo_revision, 15);
-    const revisiones = Math.max(1, Math.ceil(PARAMS_PLAYBOOK.espera_hallazgos_s / intervalo));
+    const revisiones = planInmediato ? 0 : Math.max(1, Math.ceil(PARAMS_PLAYBOOK.espera_hallazgos_s / intervalo));
     for (let i = 0; i < revisiones; i++) {
       const listos = await step.do(`revisar-hallazgos-${i}`, async () => {
         const e = await this.expediente();
@@ -184,6 +194,7 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
 
       let plan: PlanTactico | null = null;
       let propuestas: Propuesta[] = [];
+      let heredadas: string[] = [];
       const sumar: CentralASumar[] = [];
       if (def.plan !== "ninguno") {
         const unidades = await this.unidades(e);
@@ -194,6 +205,9 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
           expediente: e,
           unidades,
           ahora,
+          ahora_demo: this.env.MODO === "replay" && inc.simulada && enRelojReal(inc.abierto_en, Date.now())
+            ? () => new Date().toISOString()
+            : undefined,
           tipo_plan: def.plan,
           // D20: fixtures, o Mapbox si falta la fixture (mixto). En replay, siempre fixtures.
           cliente: clienteRutas(this.env),
@@ -203,24 +217,19 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
           nota_historial: historial.nota,
         });
         if (r) {
-          // Una unidad que ya confirmó ese rol en este incidente sigue en lo suyo: el plan nuevo
-          // le mueve el punto en el mapa, pero no le pide otra aprobación.
-          const confirmadas = new Set(
-            e.propuestas.filter((p) => p.estado === "confirmada" && p.unidad).map((p) => `${p.unidad}|${p.rol}`),
+          // Confirmadas, frenadas, del mundo vivo y la misma acción que sigue en su ventana de
+          // veto: ver playbooks/replan.ts.
+          const depurado = depurarPlan(
+            r.propuestas
+              .map((p) => ajustarPropuesta(p, def, arma))
+              .filter((p): p is Propuesta => p !== null)
+              .map((p) => conVencimiento(p, ctx)),
+            e.propuestas,
+            e.decisiones,
+            Date.now(),
           );
-          // La patrulla más cercana y el re-objetivo (MundoAgent, #38 y #43) ya piden ese móvil.
-          const delMundo = new Set(
-            e.propuestas
-              .filter((p) => esPropuestaDelMundo(p) && (p.estado === "pendiente" || p.estado === "confirmada"))
-              .map((p) => p.unidad),
-          );
-          propuestas = r.propuestas
-            .map((p) => ajustarPropuesta(p, def, arma))
-            .filter((p): p is Propuesta => p !== null)
-            .filter((p) => !(p.unidad && confirmadas.has(`${p.unidad}|${p.rol}`)))
-            // No se duplica lo que ya pidió el mundo vivo.
-            .filter((p) => !(p.unidad && delMundo.has(p.unidad)))
-            .map((p) => conVencimiento(p, ctx));
+          propuestas = depurado.propuestas;
+          heredadas = depurado.heredadas;
           // T31 (CONFIG.agentes_ia.asignacion): los ajustes del agente entran como propuestas
           // extra con aprobación, por el mismo camino. La heurística no se toca.
           if (CONFIG.agentes_ia.asignacion && propuestas.length) {
@@ -267,7 +276,7 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
       }
 
       const avisos = ciclo === 0 ? await avisosDelPlaybook(def, e, COMUNAS_ETAPA, ctx) : [];
-      return { propuestas: [...avisos, ...propuestas], version: inc.version };
+      return { propuestas: [...avisos, ...propuestas], version: inc.version, heredadas };
     });
     if (!salida) return true;
     cuenta.planes += 1;
@@ -308,9 +317,12 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
     // decidió no se vuelve a esperar.
     const porId = new Map(salida.propuestas.map((p) => [p.id, p]));
     const veredictos = new Map(resultados.map((r) => [r.propuesta_id, r.veredicto]));
+    // Las heredadas ya se esperaron en un ciclo anterior; las cierra IncidenteAgent.cerrarVentana.
+    const heredadas = new Set(salida.heredadas ?? []);
     const esperan = resultados
       .filter((r) => r.veredicto.resultado === "aprobacion" || r.veredicto.resultado === "ejecutar_con_veto")
-      .map((r) => r.propuesta_id);
+      .map((r) => r.propuesta_id)
+      .filter((id) => !heredadas.has(id));
     const veto = new Set(
       resultados.filter((r) => r.veredicto.resultado === "ejecutar_con_veto").map((r) => r.propuesta_id),
     );
@@ -419,10 +431,25 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
    * En un incidente simulado el plazo cuenta en la hora del escenario (el replay no tiene
    * reloj, D22): IncidenteAgent manda el evento con metadata.vencida cuando la hora del
    * escenario pasa `vence_en`. El timeout real es solo un tope.
-   * Con la ventana de veto (D32), el timeout es la ventana de veto (CONFIG.autonomia.veto_s).
+   * Con la ventana de veto (D32), el timeout es lo que le queda a la ventana (hasta `vence_en`,
+   * CONFIG.autonomia.veto_s) en el reloj real: lo real y el mundo vivo (simulado, pero con la hora
+   * de ahora). En replay (otro reloj) vence con la hora del escenario, como el plazo normal.
+   * Workflows lee un número como milisegundos: la ventana va como "N seconds".
    */
   private async esperarDecision(step: AgentWorkflowStep, p: Propuesta, veto: boolean): Promise<ResultadoEspera> {
-    const timeout = p.simulada ? CONFIG.replay.plazo_real_simulado : veto ? CONFIG.autonomia.veto_s : CONFIG.aprobacion.plazo;
+    const ventana = veto
+      ? await step.do(`ventana-${p.id}`, async () => {
+          const ahora = Date.now();
+          if (p.simulada && !enRelojReal(p.creada_en, ahora)) return null;
+          // El fin que dejó IncidenteAgent.proponer en el expediente (en el reloj real cuenta desde
+          // que la propuesta entra, no desde la hora del plan). Sin él, el mismo cálculo.
+          const guardada = (await this.expediente()).propuestas.find((x) => x.id === p.id);
+          const fin = guardada?.vence_en ? Date.parse(guardada.vence_en) : Date.parse(p.creada_en) + CONFIG.autonomia.veto_s * 1000;
+          return Math.max(1, Math.ceil((fin - ahora) / 1000));
+        })
+      : null;
+    const timeout =
+      ventana !== null ? (`${ventana} seconds` as const) : p.simulada ? CONFIG.replay.plazo_real_simulado : CONFIG.aprobacion.plazo;
     try {
       const evento = await step.waitForEvent<PayloadAprobacion>(`aprobacion-${p.id}`, {
         type: eventoAprobacion(p.id),

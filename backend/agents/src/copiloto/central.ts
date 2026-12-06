@@ -14,6 +14,7 @@ import { COMUNAS_SANTIAGO } from "../config";
 import type {
   AlertaVigia,
   Aviso,
+  CambioEjecutado,
   Central,
   CentralId,
   DatosDecision,
@@ -25,6 +26,8 @@ import type {
   Unidad,
 } from "../contrato";
 import { CENTRAL_CARABINEROS, CENTRAL_GENERAL, CENTRAL_PDI, CENTRAL_SAMU, comunaDeCentral } from "../ids";
+import { textoCambioEjecutado } from "../incidente/alternativas";
+import { ejecucionAlDecidir } from "../mundo/despacho";
 
 /** Avisos, alertas y decisiones que se guardan (las más nuevas). */
 export const LIMITE_HISTORIAL = 50;
@@ -120,7 +123,7 @@ export function agregarPropuesta(central: CentralId, bandeja: readonly Propuesta
   const i = bandeja.findIndex((x) => x.id === p.id);
   if (i < 0) return { aceptada: true, bandeja: [...bandeja, p] };
   const actual = bandeja[i];
-  const decidida = actual.estado === "confirmada" || actual.estado === "cambiada";
+  const decidida = actual.estado === "confirmada" || actual.estado === "cambiada" || actual.estado === "frenada";
   const nueva = decidida && p.estado === "pendiente" ? { ...p, estado: actual.estado } : p;
   const salida = [...bandeja];
   salida[i] = nueva;
@@ -156,15 +159,66 @@ export function buscarPendiente(
 /** Valida lo que manda el operador. `t` es opcional: la hora simulada del replay. */
 export const datosDecisionSchema = z
   .object({
-    resultado: z.enum(["confirmada", "cambiada", "frenada"]),
+    resultado: z.enum(["confirmada", "cambiada", "frenada", "rechazada"]),
     operador: z.string().trim().min(1, "Falta el operador"),
     cambio: z.string().nullable().optional(),
+    alternativa: z
+      .object({ unidad: z.string().regex(/^[\w-]+$/, "Unidad no válida"), punto: z.string().regex(/^[\w-]+$/, "Punto no válido") })
+      .optional(),
     t: z.string().optional(),
   })
-  .refine((d) => d.resultado !== "cambiada" || (d.cambio ?? "").trim().length > 0, {
-    message: "Si cambias la propuesta, di qué cambió y por qué",
+  .refine((d) => d.resultado !== "cambiada" || d.alternativa !== undefined || (d.cambio ?? "").trim().length > 0, {
+    message: "Si cambias la propuesta, elige otra unidad u otro punto, o di qué cambió y por qué",
+    path: ["cambio"],
+  })
+  .refine((d) => d.alternativa === undefined || d.resultado === "cambiada", {
+    message: "Solo un cambio lleva una alternativa",
+    path: ["alternativa"],
+  })
+  .refine((d) => d.resultado !== "rechazada" || (d.cambio ?? "").trim().length > 0, {
+    message: "Si rechazas la propuesta, di por qué",
     path: ["cambio"],
   });
+
+/** Una propuesta creada a más de esto de la hora real es de otro reloj (replay). */
+const RELOJ_REAL_MS = 60 * 60 * 1000;
+
+/**
+ * Hora de una decisión sin `t`. Real: la del clic. Simulada de replay (otro reloj, D22): la hora
+ * simulada de la propuesta. Simulada del mundo vivo (reloj real): la del clic, para que la
+ * bitácora diga cuándo decidió el operador.
+ */
+export function horaDecision(p: Pick<Propuesta, "simulada" | "creada_en"> | null, ahoraReal: string): string {
+  if (!p?.simulada) return ahoraReal;
+  return enRelojReal(p.creada_en, Date.parse(ahoraReal)) ? ahoraReal : p.creada_en;
+}
+
+/** true si la hora es del reloj real (lo real y el mundo vivo), no de otro reloj (replay, D22). */
+export function enRelojReal(hora: string, ahoraMs: number): boolean {
+  const desfase = Math.abs(ahoraMs - Date.parse(hora));
+  return Number.isFinite(desfase) && desfase <= RELOJ_REAL_MS;
+}
+
+/** Prefijo del motivo de un rechazo: así quien solo lee `cambio` (hack-mcp) entiende que fue un rechazo. */
+export const PREFIJO_RECHAZO = "Rechazada por el operador: ";
+
+/** Motivo de un rechazo con el prefijo, sin repetirlo si ya viene. */
+export function motivoRechazo(motivo: string): string {
+  const limpio = motivo.trim().replace(/^rechazada por el operador:\s*/i, "");
+  return `${PREFIJO_RECHAZO}${limpio}`;
+}
+
+/** Prefijo del motivo de un freno (ventana de veto, D32). */
+export const PREFIJO_FRENO = "Frenada por el operador";
+
+/** Motivo de un freno con el prefijo. hack-mcp frena sin motivo: queda solo el prefijo. */
+export function motivoFreno(motivo: string): string {
+  const limpio = motivo
+    .trim()
+    .replace(/^(frenada|rechazada) por el operador:?\s*/i, "")
+    .trim();
+  return limpio ? `${PREFIJO_FRENO}: ${limpio}` : `${PREFIJO_FRENO}.`;
+}
 
 /** DatosDecision con la hora simulada opcional (replay). */
 export type DatosDecisionConHora = DatosDecision & { t?: string };
@@ -174,6 +228,13 @@ export type ResultadoPreparar = { ok: true; decision: Decision; propuesta: Propu
 /**
  * Arma la Decision sobre una propuesta de la bandeja. Rechaza si la central es la vista
  * general, si la propuesta no es suya, si no está pendiente o si la unidad es de otra central.
+ *
+ * Un solo camino de decisión (D32 + #25):
+ * - "rechazada" y "frenada" son el mismo rechazo explícito (`rechazada: true`, motivo en
+ *   `cambio`). En la ventana de veto se guarda "frenada" (no se ejecuta); si la propuesta espera
+ *   aprobación, "cambiada" (el playbook la ve como no aprobada, como en #25).
+ * - "cambiada" con `alternativa` exige `cambioA`: la opción que recalculó el motor
+ *   (elegirAlternativa). Es la versión que se ejecuta.
  */
 export function prepararDecision(
   central: CentralId,
@@ -181,6 +242,7 @@ export function prepararDecision(
   propuestaId: string,
   entrada: unknown,
   ahora: string,
+  cambioA: CambioEjecutado | null = null,
 ): ResultadoPreparar {
   if (!puedeDecidir(central)) return { ok: false, error: "La vista general no confirma propuestas" };
   const datos = datosDecisionSchema.safeParse(entrada);
@@ -195,16 +257,44 @@ export function prepararDecision(
     if (u && u.central !== central) return { ok: false, error: `La unidad ${p.unidad} es de la central ${u.central}` };
   }
 
-  const decision: Decision = {
+  const { resultado, alternativa } = datos.data;
+  const motivo = (datos.data.cambio ?? "").trim();
+  if (alternativa && !cambioA) return { ok: false, error: "No se pudo recalcular la alternativa elegida" };
+  if (cambioA && cambioA.unidad !== p.unidad) {
+    const u = estado.unidades.find((x) => x.id === cambioA.unidad);
+    if (u && u.central !== central) return { ok: false, error: `La unidad ${cambioA.unidad} es de la central ${u.central}` };
+  }
+
+  const base = {
     propuesta_id: p.id,
     incidente_id: p.incidente_id,
     central,
     operador: datos.data.operador,
-    resultado: datos.data.resultado,
-    cambio: datos.data.resultado === "cambiada" ? (datos.data.cambio ?? "").trim() : null,
     hora: datos.data.t ?? ahora,
     version_plan: p.version_plan,
+    decidido_por: "operador" as const,
   };
+  let decision: Decision;
+  if (resultado === "rechazada" || resultado === "frenada") {
+    // Frenar = rechazar: rechazo explícito con motivo. En la ventana de veto, "frenada".
+    const enVentana = p.autonomia === "veto";
+    decision = {
+      ...base,
+      resultado: enVentana ? "frenada" : "cambiada",
+      rechazada: true,
+      cambio: enVentana ? motivoFreno(motivo) : motivoRechazo(motivo),
+    };
+  } else if (resultado === "cambiada") {
+    decision = {
+      ...base,
+      resultado,
+      // Con la versión cambiada, el texto sale de la opción recalculada (lo que se ejecuta).
+      cambio: (cambioA ? textoCambioEjecutado(p, cambioA) : motivo).slice(0, 500),
+      ...(cambioA ? { cambio_a: cambioA } : {}),
+    };
+  } else {
+    decision = { ...base, resultado, cambio: null };
+  }
   return { ok: true, decision, propuesta: p };
 }
 
@@ -214,8 +304,9 @@ const ESTADO_POR_ACCION: Partial<Record<Propuesta["accion"], EstadoUnidad>> = {
 };
 
 /**
- * Aplica una decisión al estado: marca la propuesta, guarda la decisión y, si se confirmó un
- * despacho, deja la unidad "asignada". Devuelve también la unidad que cambió (o null).
+ * Aplica una decisión al estado: marca la propuesta, guarda la decisión y, si la decisión
+ * ejecuta un despacho (confirmado o cambiado, ver ejecucionAlDecidir), deja "asignada" la unidad
+ * que sale (la de la versión cambiada, si la hay). Devuelve también la unidad que cambió (o null).
  */
 export function aplicarDecision(
   estado: Pick<EstadoCentral, "bandeja" | "unidades" | "decisiones">,
@@ -235,9 +326,10 @@ export function aplicarDecision(
   let unidades = [...estado.unidades];
   const p = propuesta as Propuesta | null;
   const nuevoEstado = p ? ESTADO_POR_ACCION[p.accion] : undefined;
-  if (p && p.unidad && decision.resultado === "confirmada" && nuevoEstado) {
+  const sale = p ? ejecucionAlDecidir(p, decision) : null;
+  if (sale && nuevoEstado) {
     unidades = unidades.map((u) => {
-      if (u.id !== p.unidad) return u;
+      if (u.id !== sale.unidad) return u;
       unidad = { ...u, estado: nuevoEstado, actualizada_en: decision.hora };
       return unidad;
     });

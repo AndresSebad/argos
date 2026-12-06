@@ -16,7 +16,7 @@ import {
   type ResultadoPlanTactico,
 } from "../../../shared/tactico";
 import { CONFIG } from "../config";
-import type { Expediente, Incidente, PlanTactico, PlanTurno, Propuesta, Unidad } from "../contrato";
+import type { Expediente, Incidente, PlanTactico, PlanTurno, Propuesta, Senal, Unidad } from "../contrato";
 import type { Env } from "../env";
 
 export * from "../../../shared/tactico";
@@ -71,9 +71,30 @@ export async function planTactico(
   ahora: string,
   opciones: OpcionesPlan = {},
 ): Promise<ResultadoPlan> {
-  return planTacticoMotor(entrada, unidades, planTurno, ahora, {
+  const conRaices = "ultimo_seq" in entrada ? { ...entrada, senales: raicesParaMotor(entrada.senales) } : entrada;
+  return planTacticoMotor(conRaices, unidades, planTurno, ahora, {
     ...opciones,
     parametros: { ...parametrosDeConfig(), ...opciones.parametros },
+  });
+}
+
+/**
+ * Raíces de eco como las lee el motor (A3). En el motor, `fuente_raiz` distinta del propio id
+ * marca un repost. Una llamada lleva como raíz el id del crimen (LLA-…), que no es una señal:
+ * agrupa las versiones de esa llamada. Sin este ajuste, cualquier llamada después de la primera
+ * contaba como eco y no movía las rutas. Aquí, la primera señal de cada raíz externa queda como
+ * original (raíz = su id) y las demás apuntan a ella. Las raíces que ya son ids de señal no cambian.
+ */
+export function raicesParaMotor<T extends Pick<Senal, "id" | "fuente_raiz" | "ocurrio_en" | "recibida_en">>(senales: readonly T[]): T[] {
+  const ids = new Set(senales.map((s) => s.id));
+  const hora = (s: T) => Date.parse(s.ocurrio_en ?? s.recibida_en) || 0;
+  const primera = new Map<string, T>();
+  for (const s of [...senales].sort((a, b) => hora(a) - hora(b))) {
+    if (!ids.has(s.fuente_raiz) && !primera.has(s.fuente_raiz)) primera.set(s.fuente_raiz, s);
+  }
+  return senales.map((s) => {
+    const p = ids.has(s.fuente_raiz) ? null : primera.get(s.fuente_raiz);
+    return p ? { ...s, fuente_raiz: p.id } : s;
   });
 }
 
@@ -95,7 +116,9 @@ export function clienteRutas(env: EnvRutas): ClienteRutas {
 }
 
 let parametrosCache: ReturnType<typeof conParametros> | null = null;
-const parametros = () => (parametrosCache ??= conParametros(parametrosDeConfig()));
+/** Parámetros del motor con los de CONFIG.tactico (los mismos del plan). */
+export const parametrosMotor = () => (parametrosCache ??= conParametros(parametrosDeConfig()));
+const parametros = parametrosMotor;
 
 /** Grafo de tiempos para el entorno (rutas de Mapbox o fixtures). */
 export async function cargarGrafo(env: EnvRutas): Promise<Grafo> {

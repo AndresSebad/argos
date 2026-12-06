@@ -50,6 +50,8 @@ bun run db:local       # migraciones D1 en local (.wrangler/state)
 bun run dev            # wrangler dev --local en :8790: replay sin red, sin login
 bun run e2e            # con dev corriendo: prueba de punta a punta (ver abajo)
 bun run e2e:mundo      # con dev corriendo: crimen por llamada y criminal (ver "Crimen por llamada")
+bun run ensayo         # con dev corriendo: ensayo de la demo (ver "Ensayo de la demo")
+bun run ensayo:prod    # MCP de producción, solo lectura
 bun run dev:remoto     # wrangler dev con Workers AI remoto (Jev en vivo, pide login)
 bun run deploy         # producción; deploy:preview para preview
 ```
@@ -99,6 +101,26 @@ En replay no hacen falta para la demo: `cerrar()` crea `hechos_cerrados` si no e
 
 La prueba avanza el escenario evento a evento (`POST /api/replay/avanzar`), y una vez con
 `hasta`, como lo haría el chat. Variables: `AGENTS_URL`, `E2E_REPORTE`.
+
+### Ensayo de la demo
+
+`bun run ensayo` recorre la demo contra `bun run dev`: llamada simulada (`POST /voz/crimen`) →
+incidente → propuesta de la patrulla más cercana → confirmación del operador → final del criminal
+→ cierre, y al final el plan B (`scripts/e2e.ts`). Mide el tiempo (meta: menos de 3 min) y deja
+un reporte en `.wrangler/ensayo/reporte.md`. Pregunta en la terminal antes de confirmar y de
+cerrar; `--confirmar` da esa respuesta por adelantado (ensayo desatendido). Revisa también que
+cada señal cite su fuente, que lo simulado venga marcado y que otra central no vea patentes,
+RUT, teléfonos, correos ni el operador de la central dueña.
+
+| Opción | Qué hace |
+|---|---|
+| `--web <url>` | Lee el tablero y el caso y confirma por la web Argos (`next dev` con `ARGOS_LOCAL=1`) |
+| `--sin-plan-b` | No corre el replay al final |
+| `--espera-final <s>` | Cuánto espera la captura o el escape (default 90 s) |
+| `--mcp [url]` | Contra el MCP (default: producción) con sus tools. Solo lectura |
+| `--mcp <url> --escribir` | Además `iniciar_replay`, `avanzar_replay`, `decidir_propuesta` y `cerrar_caso`, con aviso y confirmación. `iniciar_replay` reinicia la demo para todas las centrales |
+
+La guía del ensayo con los prompts está en [05-flujo-demo.md](../../docs/product/05-flujo-demo.md#ensayo-27).
 
 ## Modo replay y modo vivo
 
@@ -218,14 +240,15 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `GET /api/incidentes` | Índice de incidentes abiertos |
 | `GET /api/incidentes/:id?central=X&t=ISO` | Expediente para esa audiencia. Con `t`, rebobinado a esa hora |
 | `GET /api/incidentes/:id/eventos?desde=N&central=X` | Eventos con `seq > N` visibles para esa central |
-| `GET /api/incidentes/:id/caso?central=X&t=ISO` | `VistaCaso`: recorte para dibujar el caso (~15 KB): señales, rutas, zona, puntos, propuestas y unidades, más `puntos_calientes` y `contexto_plan` (#26). Sin patente ni ruta real |
+| `GET /api/incidentes/:id/caso?central=X&t=ISO` | `VistaCaso`: recorte para dibujar el caso (~15 KB): señales, rutas, `giro_ruta` (último cambio de la ruta favorita, con la señal que lo causó; sin probabilidad de antes si el motor re-ancló), zona, puntos, propuestas (las vencidas aparte, con la cuenta regresiva de la ventana de veto), decisiones (con `decidido_por`), avisos armados y unidades, más `puntos_calientes` y `contexto_plan` (#26). Sin patente ni ruta real. La cuenta del operador de una decisión solo la ve su central |
+| `GET /api/incidentes/:id/alternativas?central=X&propuesta=P` | `AlternativasPropuesta`: otras unidades disponibles de esa central y los puntos del plan, con la llegada de cada unidad (matriz del motor, D20) y el margen recalculado. Solo lectura |
 | `GET /api/centrales/:id/bandeja` | Propuestas pendientes de la central |
 | `GET /api/centrales/:id/unidades` | Unidades de la central con su GPS, más sus móviles en ronda a la hora actual |
 | `POST /api/centrales/:id/moviles/:uid/despacho` | `{ lat, lon, operador, incidente_id? }`: orden del operador. El móvil sale de su ronda por calles, atiende y vuelve. 404 si no es un móvil de esa central |
 | `POST /api/centrales/:id/moviles/:uid/liberar` | `{ operador }`: vuelve a su ronda desde donde está |
 | `GET /api/centrales/:id/llamada` | Llamada en curso o la última (copiloto) |
 | `POST /api/incidentes/:id/cerrar` | `{ central, operador, motivo, corroborado, confirmado_por_operador: true, t? }` → `Incidente`. Sin la confirmación, 400; central no sumada o vista general, 409. Lo corroborado queda en `hechos_cerrados` con el lugar a ~100 m (#31) |
-| `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado, operador, cambio?, t? }` → `Decision`. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
+| `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", operador, cambio?, alternativa?, t? }` → `Decision`. Un solo camino de decisión (D32 + #25): en la ventana de veto, **frenar** y **rechazar** son el mismo rechazo explícito (`resultado: "frenada"`, `rechazada: true`, motivo en `cambio`; hack-mcp puede frenar sin motivo); si la propuesta espera aprobación, el rechazo se guarda como "cambiada" con `rechazada: true` (exige motivo). **Cambiar** con `alternativa: { unidad, punto }` (de `GET .../alternativas`) recalcula esa opción, la guarda en `cambio_a` y ejecuta esa versión; sin `alternativa` exige el texto en `cambio` (en la ventana se ejecuta la propuesta con la nota). Cuando la acción se ejecuta (el sistema al vencer la ventana, con `decidido_por: "sistema"`, o el operador al confirmar o cambiar) se arma un `aviso.armado` para cada otra central sumada (no si la propuesta ya era un aviso): queda en la bitácora como simulado y no se envía. Frenar o rechazar no arma aviso. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
 | `GET /api/replay` | Estado del replay: último evento inyectado y el siguiente |
 | `POST /api/replay/iniciar` | `{ escenario }`. Carga el escenario en su hora de inicio, sin inyectar nada. 400 si no existe |
 | `POST /api/replay/avanzar` | `{ hasta? }` ("HH:MM:SS"). Inyecta el siguiente evento o todos hasta esa hora. Devuelve `inyectados`, `ultimo`, `siguiente` y `notas`. 400 si la hora no es válida, 409 sin replay iniciado |
@@ -259,7 +282,8 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/agentes/replay.ts`, `src/replay/**`, `data/escenarios/**`, `data/cache/**`, `scripts/grabar-cache.ts` | Replay y caché empaquetada |
 | `migrations/**` | Tablas propias en D1 |
 | `src/voz/**`, `src/agentes/mundo.ts`, `src/criminal/**` | Crimen por llamada (D29) y criminal de la demo (D30) |
-| `scripts/e2e.ts`, `scripts/e2e-mundo.ts` | Pruebas de punta a punta (replay y mundo vivo) |
+| `scripts/e2e.ts`, `scripts/e2e-mundo.ts`, `scripts/e2e-veto.ts`, `scripts/comun.ts` | Pruebas de punta a punta (replay, mundo vivo y ventana de veto) y sus utilidades |
+| `scripts/ensayo.ts` | Ensayo de la demo (#27), local o contra el MCP |
 
 ## Convenciones del contrato
 
@@ -271,6 +295,11 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 - Aprobaciones: cada propuesta espera su propio evento de Workflow,
   `eventoAprobacion(propuesta.id)`, que manda `IncidenteAgent.decidir()`. Un plan nuevo
   reemplaza al anterior: sus propuestas pendientes vencen (`aprobacion.vencida`).
+- El operador de una decisión o de un cierre (en la web, el correo de Cloudflare Access) solo lo
+  ve su central, en el expediente, la vista del caso y los eventos. Las demás centrales y la vista
+  general ven «operador de la central dueña» (`src/incidente/vistas.ts`). Por eso ninguna
+  conexión WebSocket recibe el state del SDK: cada una, también la general, recibe su vista
+  (`{ tipo: "vista" }`).
 
 ## Mundo vivo (#37)
 
