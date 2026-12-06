@@ -235,7 +235,8 @@ function Leyenda(p: {
   if (p.enCaso) {
     return (
       <ul className="leyenda">
-        <li><span className="trazo prevista" /> Ruta probable (grosor = probabilidad)</li>
+        <li><span className="trazo prevista favorita" /> Ruta más probable</li>
+        <li><span className="trazo prevista tenue" /> Otras rutas</li>
         <li><span className="trazo" /> Lo visto</li>
         <li><span className="cuadro zona" /> Zona 2 · 5 · 10 min</li>
         <li><span className="rombo" /> Intercepción</li>

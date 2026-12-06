@@ -10,6 +10,7 @@ import type {
   CuerpoDecision,
   DatosDecision,
   EstadoCiudad,
+  GiroRuta,
   GravedadOrquestador,
   IncidenteTablero,
   MovilPublico,
@@ -310,18 +311,112 @@ export function rutasCiudadGeo(lista: readonly IncidenteVista[]): Coleccion {
   );
 }
 
-/** Rutas probables del caso. `peso` (0 a 1) es la probabilidad relativa a la más alta. */
+/** La ruta favorita del caso: la más probable (con empate, la primera). Null sin rutas dibujables. */
+export function favoritaDe(caso: Pick<VistaCaso, "rutas">): string | null {
+  let mejor: { id: string; p: number } | null = null;
+  for (const r of caso.rutas) if (r.polilinea.length > 1 && (!mejor || r.probabilidad > mejor.p)) mejor = { id: r.id, p: r.probabilidad };
+  return mejor?.id ?? null;
+}
+
+/**
+ * Rutas probables del caso. `peso` (0 a 1) es la probabilidad relativa a la más alta; `favorita`
+ * marca la más probable (el mapa la dibuja destacada y las demás tenues, A3).
+ */
 export function rutasCasoGeo(caso: Pick<VistaCaso, "rutas">): Coleccion {
   const max = Math.max(0, ...caso.rutas.map((r) => r.probabilidad));
+  const fav = favoritaDe(caso);
   return coleccion(
     caso.rutas
       .filter((r) => r.polilinea.length > 1)
       .map((r, i) => ({
         type: "Feature",
-        properties: { id: r.id, p: r.probabilidad, peso: max > 0 ? r.probabilidad / max : 1, orden: i },
+        properties: { id: r.id, p: r.probabilidad, peso: max > 0 ? r.probabilidad / max : 1, orden: i, favorita: r.id === fav },
         geometry: { type: "LineString", coordinates: r.polilinea },
       })),
   );
+}
+
+/** El punto a una fracción (0 a 1) del largo de la línea, medido en grados planos (basta para rótulos). */
+export function puntoALo(linea: Polilinea, fraccion: number): [number, number] {
+  if (linea.length === 0) return [0, 0];
+  const tramos = linea.slice(1).map((b, i) => Math.hypot(b[0] - linea[i][0], b[1] - linea[i][1]));
+  let resta = Math.max(0, Math.min(1, fraccion)) * tramos.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < tramos.length; i++) {
+    if (resta <= tramos[i] && tramos[i] > 0) {
+      const f = resta / tramos[i];
+      const [a, b] = [linea[i], linea[i + 1]];
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    }
+    resta -= tramos[i];
+  }
+  const u = linea[linea.length - 1];
+  return [u[0], u[1]];
+}
+
+/** Metros aproximados de un punto a una polilínea (equirectangular; sobra para rótulos). */
+function metrosALinea(p: [number, number], linea: Polilinea): number {
+  const kx = Math.cos((p[1] * Math.PI) / 180) * 111_320;
+  const ky = 110_540;
+  let min = Infinity;
+  for (let i = 1; i < linea.length; i++) {
+    const ax = (linea[i - 1][0] - p[0]) * kx, ay = (linea[i - 1][1] - p[1]) * ky;
+    const bx = (linea[i][0] - p[0]) * kx, by = (linea[i][1] - p[1]) * ky;
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+    min = Math.min(min, Math.hypot(ax + dx * t, ay + dy * t));
+  }
+  return min;
+}
+
+/**
+ * Dónde va el rótulo de una ruta: desde un tercio del largo hacia el final, el primer punto que
+ * queda a más de `separacion_m` de las otras rutas (donde la ruta ya es solo suya). Si comparte
+ * todo el trazado, a dos tercios.
+ */
+export function puntoRotulo(linea: Polilinea, otras: readonly Polilinea[], separacion_m = 120): [number, number] {
+  for (const f of [1 / 3, 0.42, 0.5, 0.58, 0.66, 0.75, 0.85, 0.95]) {
+    const p = puntoALo(linea, f);
+    if (otras.every((o) => o.length < 2 || metrosALinea(p, o) > separacion_m)) return p;
+  }
+  return puntoALo(linea, 2 / 3);
+}
+
+/** "Ruta 2" de "R2"; otro id queda igual. */
+export function nombreRuta(id: string): string {
+  const m = /^R(\d+)$/.exec(id);
+  return m ? `Ruta ${m[1]}` : id;
+}
+
+/** Qué señal movió la predicción, en palabras: "avistamiento de patrulla", "otra llamada"… */
+export function textoSenalGiro(s: NonNullable<GiroRuta["senal"]>): string {
+  const f = s.fuente.toLowerCase();
+  if (f === "terreno" || f === "unidad" || f === "patrulla" || f === "radio") return "avistamiento de patrulla";
+  if (f === "camara" || f === "cámara" || f === "camaras") return "cámara";
+  if (f === "x" || f === "redes") return "post en redes";
+  if (s.puerta === "llamada" || f === "llamada") return "otra llamada";
+  return "nueva señal";
+}
+
+/**
+ * El chip del giro (A3): "Ruta 1 → Ruta 2 · por avistamiento de patrulla". Re-anclada, los ids no
+ * se comparan: "Rutas recalculadas · por …". `detalle`: la probabilidad de antes y la de ahora de
+ * la nueva favorita, solo si es la misma ruta (sin re-anclaje).
+ */
+export function textoGiro(g: GiroRuta): { titulo: string; detalle: string } {
+  const por = g.senal ? ` · por ${textoSenalGiro(g.senal)} (${hora(g.senal.hora)})` : "";
+  if (g.reanclada) {
+    return { titulo: `Rutas recalculadas desde lo visto${por}`, detalle: `${nombreRuta(g.a.id)} ahora es la más probable (${porcentaje(g.a.probabilidad)})` };
+  }
+  const antes = g.a.antes === null ? "" : `${porcentaje(g.a.antes).replace(" %", "")} → `;
+  return { titulo: `${nombreRuta(g.de.id)} → ${nombreRuta(g.a.id)}${por}`, detalle: `${nombreRuta(g.a.id)}: ${antes}${porcentaje(g.a.probabilidad)}` };
+}
+
+/** El giro es de hace poco (respecto de la hora de la vista): vale mostrarlo como novedad. */
+export function giroReciente(g: GiroRuta | null | undefined, generadoEn: string, ventanaS = 60): boolean {
+  if (!g) return false;
+  const d = (Date.parse(generadoEn) - Date.parse(g.hora)) / 1000;
+  return Number.isFinite(d) && d <= ventanaS;
 }
 
 /** Isócronas de la zona, la más grande primero (así la chica queda arriba). */

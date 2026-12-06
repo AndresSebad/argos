@@ -20,21 +20,25 @@ import {
   detalleCalor,
   duracion,
   ESTADO_UNIDAD_TEXTO,
+  favoritaDe,
+  giroReciente,
   type IncidenteVista,
   NIVEL_TEXTO,
   nombreCentral,
   porcentaje,
+  puntoRotulo,
   recorridoGeo,
   rutasCasoGeo,
   rutasCiudadGeo,
   sosafeGeo,
+  textoGiro,
   tramosGeo,
   VACIA,
   zonaGeo,
 } from "@/argos/adaptadores";
 import { COLOR, COMUNAS_D23, configBase, ESTILO_MAPBOX, FUENTE_MAPA, registrarFuentesMapa, VISTA_INICIAL } from "@/argos/estilo";
 import comunas from "@/argos/geo/comunas.json";
-import type { CentralId, MovilPublico, ReporteSosafe, VistaCaso } from "@/argos/tipos";
+import type { CentralId, GiroRuta, MovilPublico, ReporteSosafe, VistaCaso } from "@/argos/tipos";
 import { nombreUnidad, siglaUnidad } from "@/argos/unidades";
 
 import "./mapa.css";
@@ -245,7 +249,7 @@ function despejarTextos(c: { unidades: { fichas(): Ficha[] }; puntos: { fichas()
 type Unidad = { id: string; central: string; lng: number; lat: number; estado: string; en_plan: boolean; en_escena: boolean; mision: boolean };
 type Punto = VistaCaso["puntos"][number] & { lng: number; central: CentralId | null };
 type SalidaSinUnidad = { id: string; lng: number; lat: number; detalle: string };
-type Rotulo = { id: string; lng: number; lat: number; texto: string };
+type Rotulo = { id: string; lng: number; lat: number; texto: string; favorita: boolean };
 type Cierre = { id: string; lng: number; lat: number; titulo: string };
 /** Lo que publica D2 en la vista del caso. Puede faltar con un hack-agents anterior. */
 type FinalCaso = { resultado: "atrapado" | "escapado"; hora: string; unidad: string | null; central: CentralId | null; lat: number; lon: number };
@@ -265,8 +269,22 @@ const PASOS_TRAZO: number[][] = [
   [0, 0.25, 0.5, 1.25],
 ];
 
-/** Opacidad de las rutas predichas según su peso; con el caso cerrado bajan a 0,15. */
-const OPACIDAD_RUTAS: ExpressionSpecification = ["+", 0.3, ["*", 0.7, ["get", "peso"]]];
+/**
+ * Rutas predichas (A3): la favorita (la más probable) va destacada, punteada larga y con halo; las
+ * demás, rojo tenue punteado. Lo visto (recorrido) es la única línea roja continua. Con el caso
+ * cerrado, todas bajan.
+ */
+const RUTAS_ABIERTO = { alternativas: 0.45, favorita: 1, halo: 0.22 } as const;
+const RUTAS_CERRADO = { alternativas: 0.12, favorita: 0.15, halo: 0 } as const;
+const ANCHO_FAVORITA = 4.5;
+/**
+ * Cuánto dura el trazo fantasma de la favorita anterior y el chip que explica el giro. El chip se
+ * ve mientras la vista del caso (hora del servidor) esté a menos de CHIP_GIRO_S del giro.
+ */
+const FANTASMA_MS = 4000;
+const CHIP_GIRO_S = 12;
+const ES_FAVORITA: ExpressionSpecification = ["==", ["get", "favorita"], true];
+const NO_FAVORITA: ExpressionSpecification = ["!=", ["get", "favorita"], true];
 
 /** Fuentes y capas propias. Idempotente: se llama en cada `style.load`. */
 function agregarCapas(m: MapaMapbox) {
@@ -282,6 +300,7 @@ function agregarCapas(m: MapaMapbox) {
   fuente("zona");
   fuente("tramos");
   fuente("rutas-caso");
+  fuente("ruta-fantasma");
   fuente("recorrido");
   fuente("rutas-vivas");
   fuente("sosafe");
@@ -365,17 +384,64 @@ function agregarCapas(m: MapaMapbox) {
     source: "tramos",
     paint: { "line-color": COLOR.naranjo, "line-width": 6, "line-opacity": 0.35, "line-emissive-strength": 1 },
   });
+  // Alternativas: rojo tenue punteado, más fino cuanto menos probable.
   capa({
     id: "rutas-caso",
     type: "line",
     source: "rutas-caso",
+    filter: NO_FAVORITA,
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
       "line-color": COLOR.rojo,
-      "line-width": ["interpolate", ["linear"], ["get", "peso"], 0, 1.5, 1, 4.5],
-      "line-opacity": OPACIDAD_RUTAS,
+      "line-width": ["interpolate", ["linear"], ["get", "peso"], 0, 1.2, 1, 2.4],
+      "line-opacity": RUTAS_ABIERTO.alternativas,
       "line-opacity-transition": { duration: 800 },
-      "line-dasharray": [1.5, 1.5],
+      "line-dasharray": [1.2, 2],
+      "line-emissive-strength": 1,
+    },
+  });
+  // La favorita anterior, unos segundos después de un giro: gris claro que se apaga.
+  capa({
+    id: "ruta-fantasma",
+    type: "line",
+    source: "ruta-fantasma",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": COLOR.baja,
+      "line-width": 3,
+      "line-opacity": 0,
+      "line-dasharray": [1, 1.6],
+      "line-emissive-strength": 1,
+    },
+  });
+  // La favorita: halo difuso debajo y trazo punteado largo encima (no continuo: continuo es lo visto).
+  capa({
+    id: "ruta-favorita-halo",
+    type: "line",
+    source: "rutas-caso",
+    filter: ES_FAVORITA,
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": COLOR.rojo,
+      "line-width": 13,
+      "line-blur": 7,
+      "line-opacity": RUTAS_ABIERTO.halo,
+      "line-opacity-transition": { duration: 800 },
+      "line-emissive-strength": 1,
+    },
+  });
+  capa({
+    id: "ruta-favorita",
+    type: "line",
+    source: "rutas-caso",
+    filter: ES_FAVORITA,
+    layout: { "line-cap": "butt", "line-join": "round" },
+    paint: {
+      "line-color": COLOR.rojo,
+      "line-width": ANCHO_FAVORITA,
+      "line-opacity": RUTAS_ABIERTO.favorita,
+      "line-opacity-transition": { duration: 800 },
+      "line-dasharray": [2.4, 1],
       "line-emissive-strength": 1,
     },
   });
@@ -557,6 +623,9 @@ export function MapaArgos(props: Props) {
   /** Última lectura de patrullas (para que el deslizamiento dure lo que tarda la próxima). */
   const lectura = useRef<{ dato: unknown; t: number; dur: number }>({ dato: null, t: 0, dur: 2000 });
   const alAbrir = useRef(props.alAbrirCaso);
+  /** Último giro de la favorita ya mostrado ("incidente:hora") y los timers de su efecto. */
+  const giroVisto = useRef<string | null>(null);
+  const timersGiro = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [listo, setListo] = useState(false);
 
   const [fallo, setFallo] = useState<string | null>(null);
@@ -565,6 +634,14 @@ export function MapaArgos(props: Props) {
   useEffect(() => {
     alAbrir.current = props.alAbrirCaso;
   }, [props.alAbrirCaso]);
+
+  // Los timers del giro (fantasma, chip) no sobreviven al mapa.
+  useEffect(() => {
+    const timers = timersGiro.current;
+    return () => {
+      for (const t of timers.splice(0)) clearTimeout(t);
+    };
+  }, []);
 
   // Crear el mapa una sola vez.
   useEffect(() => {
@@ -628,8 +705,9 @@ export function MapaArgos(props: Props) {
         rotulos: new Marcadores(
           marcador({ anchor: "left", offset: [6, 0] }),
           (hijo, r) => {
-            hijo.className = "rotulo-ruta";
+            hijo.className = `rotulo-ruta${r.favorita ? " favorita" : ""}`;
             hijo.textContent = r.texto;
+            hijo.title = r.favorita ? "La ruta más probable según el motor" : "Ruta alternativa";
           },
           undefined,
           [6, 0],
@@ -825,23 +903,40 @@ export function MapaArgos(props: Props) {
     capasCaso?.salidas.sincronizar([...salidas.values()], m);
 
     const cierre = c ? cierreDe(c) : null;
+    // Rótulos "R1 · 36 %" en un tramo propio de cada ruta (no donde se superponen); la favorita, destacada.
+    const fav = c ? favoritaDe(c) : null;
+    const dibujables = c ? c.rutas.filter((r) => r.polilinea.length > 1) : [];
     capasCaso?.rotulos.sincronizar(
-      c
-        ? c.rutas
-            .filter((r) => r.polilinea.length > 1)
-            .map((r) => {
-              const [lng, lat] = r.polilinea[r.polilinea.length - 1];
-              return { id: r.id, lng, lat, texto: `${r.id} · ${porcentaje(r.probabilidad)}` };
-            })
-        : [],
+      dibujables.map((r) => {
+        const [lng, lat] = puntoRotulo(
+          r.polilinea,
+          dibujables.filter((x) => x.id !== r.id).map((x) => x.polilinea),
+        );
+        return { id: r.id, lng, lat, texto: `${r.id} · ${porcentaje(r.probabilidad)}`, favorita: r.id === fav };
+      }),
       m,
     );
+
+    // Giro de la favorita (A3): fantasma, ensanche y pulso una vez por giro (el chip va en el render).
+    const giro = c?.giro_ruta ?? null;
+    if (c && giro) {
+      const clave = `${c.incidente_id}:${giro.hora}`;
+      if (giroVisto.current !== clave) {
+        giroVisto.current = clave;
+        if (!cierre && giroReciente(giro, c.generado_en)) {
+          efectoGiro(gl, m, giro, timersGiro.current);
+        }
+      }
+    }
     const ultimo = c?.ultimo_avistamiento;
     capasCaso?.auto.sincronizar(ultimo && !cierre ? [{ id: "auto", lng: ultimo.lon, lat: ultimo.lat, hora: ultimo.hora }] : [], m);
 
     // Cierre (atrapado): rombo en el punto de captura, recorrido visto en verde y rutas predichas apagadas.
     capasCaso?.cierre.sincronizar(cierre ? [cierre] : [], m);
-    m.setPaintProperty("rutas-caso", "line-opacity", cierre ? 0.15 : OPACIDAD_RUTAS);
+    const op = cierre ? RUTAS_CERRADO : RUTAS_ABIERTO;
+    m.setPaintProperty("rutas-caso", "line-opacity", op.alternativas);
+    m.setPaintProperty("ruta-favorita", "line-opacity", op.favorita);
+    m.setPaintProperty("ruta-favorita-halo", "line-opacity", op.halo);
     m.setPaintProperty("recorrido", "line-color", cierre ? COLOR.verde : COLOR.rojo);
     contenedor.current?.classList.toggle("caso-cerrado", cierre != null);
     despejarTextos(capas.current);
@@ -894,6 +989,13 @@ export function MapaArgos(props: Props) {
       .addTo(m);
   }, [listo, foco]);
 
+  // Chip del giro: se deriva de la vista (sin estado propio) y se apaga solo con el tiempo del caso.
+  const giroCaso = vista === "caso" && caso?.giro_ruta ? caso.giro_ruta : null;
+  const chip =
+    caso && giroCaso && !cierreDe(caso) && giroReciente(giroCaso, caso.generado_en, CHIP_GIRO_S)
+      ? { clave: `${caso.incidente_id}:${giroCaso.hora}`, ...textoGiro(giroCaso) }
+      : null;
+
   if (sinToken) {
     return (
       <div className="mapa sin-mapa" role="note">
@@ -905,6 +1007,12 @@ export function MapaArgos(props: Props) {
     <div className="mapa-marco">
       <div ref={contenedor} className="mapa" />
       {fallo ? <p className="aviso-mapa">{fallo}</p> : null}
+      {chip ? (
+        <p className="chip-giro" role="status" key={chip.clave}>
+          <b>{chip.titulo}</b>
+          <span>{chip.detalle}</span>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -952,6 +1060,45 @@ function pulsoLlegada(gl: typeof import("mapbox-gl").default, m: MapaMapbox, x: 
   el.appendChild(hijo);
   const marca = new gl.Marker({ element: el }).setLngLat(x.destino).addTo(m);
   setTimeout(() => marca.remove(), 2600);
+}
+
+/** Pulso rojo en el punto de la señal que hizo girar la predicción. */
+function pulsoSenal(gl: typeof import("mapbox-gl").default, m: MapaMapbox, punto: LngLat) {
+  const el = document.createElement("div");
+  const hijo = document.createElement("div");
+  hijo.className = "pulso-llegada pulso-senal";
+  el.appendChild(hijo);
+  const marca = new gl.Marker({ element: el }).setLngLat(punto).addTo(m);
+  setTimeout(() => marca.remove(), 2600);
+}
+
+/**
+ * Giro de la favorita (A3): la anterior queda como trazo fantasma que se apaga en unos segundos,
+ * la nueva se ensancha y vuelve, y un pulso marca la señal que lo causó. Las transiciones son de
+ * propiedades de pintura (setPaintProperty), que Mapbox sí anima; los datos (setData) no.
+ */
+function efectoGiro(gl: typeof import("mapbox-gl").default | null, m: MapaMapbox, g: GiroRuta, timers: ReturnType<typeof setTimeout>[]) {
+  for (const t of timers.splice(0)) clearTimeout(t);
+  fijar(m, "ruta-fantasma", {
+    type: "FeatureCollection",
+    features: [{ type: "Feature", properties: { id: g.de.id }, geometry: { type: "LineString", coordinates: g.de.polilinea } }],
+  });
+  m.setPaintProperty("ruta-fantasma", "line-opacity-transition", { duration: 0 });
+  m.setPaintProperty("ruta-fantasma", "line-opacity", 0.8);
+  m.setPaintProperty("ruta-favorita", "line-width-transition", { duration: 0 });
+  m.setPaintProperty("ruta-favorita", "line-width", ANCHO_FAVORITA * 2.2);
+  timers.push(
+    setTimeout(() => {
+      m.setPaintProperty("ruta-favorita", "line-width-transition", { duration: 900 });
+      m.setPaintProperty("ruta-favorita", "line-width", ANCHO_FAVORITA);
+    }, 150),
+    setTimeout(() => {
+      m.setPaintProperty("ruta-fantasma", "line-opacity-transition", { duration: FANTASMA_MS - 1000 });
+      m.setPaintProperty("ruta-fantasma", "line-opacity", 0);
+    }, 1000),
+    setTimeout(() => fijar(m, "ruta-fantasma", VACIA), FANTASMA_MS + 200),
+  );
+  if (gl && g.senal && g.senal.lat !== null && g.senal.lon !== null) pulsoSenal(gl, m, [g.senal.lon, g.senal.lat]);
 }
 
 function contenidoPopup(titulo: string, detalle: string): HTMLElement {

@@ -91,7 +91,8 @@ body { margin: 0; color: var(--tx); }
 .cuadro.patrulla-ley { background: var(--tx2); }
 .trazo { width: 16px; height: 0; display: inline-block; flex: none; border-top: 3px solid var(--red); }
 .trazo.prevista { border-top: 2px dashed var(--red); }
-.trazo.prevista.tenue { opacity: 0.55; }
+.trazo.prevista.tenue { opacity: 0.55; border-top-width: 1.5px; }
+.trazo.prevista.favorita { border-top-width: 3px; box-shadow: 0 0 6px 1px rgb(231 106 110 / 0.45); }
 .trazo.tramo { border-top: 5px solid rgb(236 154 60 / 0.5); }
 .rombo { width: 8px; height: 8px; display: inline-block; flex: none; background: #fff; transform: rotate(45deg); }
 .rombo.hueco { background: transparent; border: 1.5px solid var(--gold); }

@@ -43,6 +43,18 @@ export interface MovilPublico {
   simulada: boolean;
 }
 
+/**
+ * La ruta favorita cambió (A3). `reanclada`: el motor recalculó las rutas desde otro punto, los ids
+ * no se comparan y `a.antes` es null. `senal`: la que movió la predicción (null si no se sabe).
+ */
+export interface GiroRuta {
+  hora: string;
+  de: { id: string; probabilidad: number; polilinea: Polilinea };
+  a: { id: string; probabilidad: number; antes: number | null };
+  reanclada: boolean;
+  senal: { id: string; puerta: Puerta; fuente: string; hora: string; lat: number | null; lon: number | null } | null;
+}
+
 export interface RutaResumen {
   id: string;
   probabilidad: number;
@@ -188,6 +200,8 @@ export interface VistaCaso {
   recorrido: Polilinea;
   ultimo_avistamiento: { lat: number; lon: number; hora: string; senal_id: string } | null;
   rutas: RutaResumen[];
+  /** Último cambio de la ruta favorita y la señal que lo causó (A3). Falta con un hack-agents anterior. */
+  giro_ruta?: GiroRuta | null;
   zona: { velocidad_kmh: number; isocronas: { minutos: number; anillo: Polilinea }[] } | null;
   puntos: {
     id: string;
