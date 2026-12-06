@@ -22,7 +22,6 @@ Las fichas con el detalle de cada tarea están en [tareas.md](tareas.md).
 ## Bloqueado
 
 - [ ] **T01** Cerrar las decisiones que bloquean el motor (D8, D20, D22, D26) · dueño: — · S · P0 · bloquea a T02, T03, T05, T06
-- [ ] **T15** Definir qué pasa con la sala web frente a D25 · dueño: — · S · P2 · espera: equipo
 
 ## Por hacer
 
@@ -35,14 +34,13 @@ Las fichas con el detalle de cada tarea están en [tareas.md](tareas.md).
 - [ ] **T08** Puntos de intercepción y margen por unidad · dueño: — · M · P0 · depende de T05, T09
 - [ ] **T09** Simulador de patrullas (posición y movimiento) · dueño: — · M · P0 · depende de T02, T03
 - [ ] **T10** Tools MCP del caso: `proponer_respuesta` v2 y `estado_caso` · dueño: — · M · P0 · depende de T06, T07, T08
-- [ ] **T11** Panel MCP del caso: zoom, rutas, zona, unidades e intercepciones · dueño: — · L · P0 · depende de T10
 - [ ] **T12** Del panel a la alerta: confirmación del operador y `enviar_alerta` · dueño: — · S · P1 · depende de T11
 - [ ] **T13** Puntos calientes como contexto del caso · dueño: — · S · P1 · depende de T05
 - [ ] **T14** Ensayo de la demo de punta a punta · dueño: — · M · P0 · depende de T11, T12
 
 ## En curso
 
-_(vacío)_
+- [ ] **T11** Panel MCP del caso: zoom, rutas, zona, unidades e intercepciones · dueño: Ignacio · L · P0 · depende de T10. Primera versión: tarjeta del caso con los datos actuales de `replay_incidente` (eventos, ruta, unidades); rutas probables, zona e intercepción llegan con T10
 
 ## En revisión
 
@@ -50,7 +48,7 @@ _(vacío)_
 
 ## Hecho
 
-_(vacío)_
+- [x] **T15** Definir qué pasa con la sala web frente a D25 · dueño: Ignacio · S · P2. La web se mantiene; los paneles MCP toman su paleta y son solo oscuros
 
 ## Mapa de dependencias
 
