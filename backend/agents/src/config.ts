@@ -467,10 +467,10 @@ export const CONFIG = {
     /**
      * Velocidad del auto que huye, km/h. En el ensayo de Kennedy con Manquehue, la patrulla llega
      * a su punto de corte unos 4 min después de la llamada: el plan suma la ventana de veto
-     * (15 s), lo que tarda en armarse y una ida por calles más larga que su ETA. A 33 km/h el
+     * (15 s), lo que tarda en armarse y una ida por calles más larga que su ETA. A 36 km/h el
      * auto llega a ese punto después que ella y la captura se ve en el mapa.
      */
-    velocidad_auto_kmh: 33,
+    velocidad_auto_kmh: 36,
     /**
      * true: el auto va al ritmo que el motor le estima a su ruta (largo / duración, Mapbox), dentro
      * de [velocidad_min_kmh, velocidad_max_kmh]. Apagado: a ese ritmo (40 a 48 km/h) el auto pasa
