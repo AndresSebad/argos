@@ -7,7 +7,7 @@ muestra dentro del chat.
 - **Worker de Cloudflare** (TypeScript), sin estado: `createMcpHandler` de `agents`, sin
   Durable Objects. Transporte Streamable HTTP en `/mcp`.
 - **Datos en D1** (`leystop`), cargados desde el recolector (`leystop export-d1`).
-- **Mapa** en `ui/`, compilado a un solo HTML y servido como `ui://leystop/mapa.html`
+- **Mapa** en `ui/`, compilado a un solo HTML y servido como `ui://leystop/mapa-<huella>.html`
   (`text/html;profile=mcp-app`). Usa el puente estándar de MCP Apps, no `window.openai`, así
   que el mismo mapa sirve en Claude y en ChatGPT. Ver [Mapa semáforo](#mapa-semáforo).
 - **URL para Claude y ChatGPT:** `https://hack-mcp.andres-seba-ai.workers.dev/mcp` (cuenta de
@@ -18,7 +18,9 @@ muestra dentro del chat.
 ## Tools
 
 Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`.
-Cada panel es un recurso `ui://leystop/<panel>.html`; `bun run build:ui` compila uno por uno.
+Cada panel es un recurso `ui://leystop/<panel>-<huella>.html`; `bun run build:ui` compila uno por uno.
+La huella cambia con el HTML: así Claude y ChatGPT, que guardan el panel por URI, piden la versión
+nueva después de cada deploy sin reconectar el conector.
 
 | Tool | Para qué |
 |---|---|
@@ -111,12 +113,22 @@ Piezas:
   [caracena/chile-geojson](https://github.com/caracena/chile-geojson). Se regeneran con
   `bun scripts/geo.ts [regiones]` (por ejemplo `13,5`). El id de cada comuna es el código CUT,
   igual que en D1.
+- **Unidades vecinales** (Las Condes y Vitacura) en `src/unidades-vecinales.json` (atributos) y
+  `ui/geo/unidades-vecinales.json` (polígonos), de los geodatos abiertos del INE: límite oficial,
+  población y hogares (Censo 2017) y establecimientos de comercio y comida (Directorio Nacional
+  de Empresas 2017). Se regeneran con `bun scripts/unidades-vecinales.ts [CUT,CUT]`.
+  `plan_despliegue` y `plan_recursos` las usan como sectores con `unidades_vecinales`: reparten los
+  casos de Ley STOP de la comuna según hogares o comercio (`src/sectores.ts`). Los casos por UV son
+  **estimados**; los totales por delito son exactamente los de Ley STOP.
 - **Token de Mapbox** en `vars.MAPBOX_TOKEN` de `wrangler.jsonc` (repetido en cada env: las
   vars no se heredan). Es un token público (`pk.*`); conviene restringirlo por URL en Mapbox.
   El servidor lo inyecta en el HTML al servir el recurso, así no pasa por el modelo. Sin token,
   o si Mapbox lo rechaza, el mapa se dibuja igual sobre un fondo liso.
 - **CSP:** el recurso declara `api.mapbox.com`, `events.mapbox.com` y `*.tiles.mapbox.com` en
   `_meta.ui.csp`, para que el host deje cargar el mapa base.
+- **Mapa base siempre monocromo:** todos los paneles usan Mapbox Standard con `theme: "monochrome"`
+  (`ui/lib/estilo.ts`); el color es solo de nuestros datos. Las capas propias van en un slot de
+  Standard y llevan `*-emissive-strength: 1` para que de noche no se oscurezcan.
 - **Mapbox GL desde su CDN:** los paneles cargan `mapbox-gl.js` desde `api.mapbox.com` (versión en
   `ui/*.html`); el paquete npm queda solo para los tipos. Así cada panel pesa ~500 KB y no 2 MB.
 - **`mapbox-gl` fijo en 3.25.0:** desde ~3.28 el mapa se queda en el primer cuadro dentro de un

@@ -7,3 +7,5 @@ python_modules/
 src/app/sources/
 src/app/clients/
 src/app/utils/
+# Límites comunales para geocodificar: los genera scripts/sync_geo.py
+src/app/geo_data.py

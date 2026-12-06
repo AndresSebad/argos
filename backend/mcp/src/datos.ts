@@ -51,7 +51,8 @@ export const FUENTE_HECHOS = {
     "cuando exista irá de 1 a 5 y no es la escala del daño esperado. " +
     "No sumar con las cifras de Ley STOP. `texto` es el contenido (post o bajada) para entender " +
     "qué pasó. Títulos y textos van sin @usuarios, RUT, teléfonos ni " +
-    "patentes, y las publicaciones de redes sociales no llevan enlace.",
+    "patentes, y las publicaciones de redes sociales no llevan enlace. Ubicaciones: lugar " +
+    "extraído de la nota y geocodificado con © OpenStreetMap (Nominatim), redondeado a ~100 m.",
 } as const;
 
 const COLS_COMUNA = "id, nombre, provincia, region_id, region";
@@ -113,28 +114,60 @@ export class Datos {
         gravedad_maxima: number | null;
         ultima_fecha: string;
       }>();
-    // Hasta 3 ejemplos por grupo (lo más reciente). Una base sin las columnas nuevas no los tiene.
-    type Ejemplo = { titulo: string; texto: string | null; url: string | null; fecha: string };
+    // Hasta 3 ejemplos por grupo (lo más reciente). Una base sin las columnas nuevas no los tiene
+    // (sin titulo/url) o los trae sin ubicación (sin lat/lon/lugar/precision).
+    type Ejemplo = {
+      titulo: string;
+      texto: string | null;
+      url: string | null;
+      fecha: string;
+      ubicacion?: { lat: number; lon: number; lugar: string | null; precision: string } | null;
+    };
+    type Fila = Omit<Ejemplo, "ubicacion"> & {
+      comuna: string;
+      tipo: string;
+      fuente: string;
+      lat?: number | null;
+      lon?: number | null;
+      lugar?: string | null;
+      precision?: string | null;
+    };
     const ejemplos = new Map<string, Ejemplo[]>();
-    try {
-      const { results: filas } = await this.db
+    const consulta = (geo: string) =>
+      this.db
         .prepare(
-          `SELECT comuna, tipo, fuente, titulo, texto, url, substr(fecha, 1, 16) AS fecha
+          `SELECT comuna, tipo, fuente, titulo, texto, url, substr(fecha, 1, 16) AS fecha${geo}
            FROM hechos WHERE substr(fecha, 1, 10) >= ? ${filtro} AND titulo IS NOT NULL
            GROUP BY item_id, comuna, tipo ORDER BY fecha DESC LIMIT 600`,
         )
         .bind(desde, ...(comuna ? [`%${normalizar(comuna)}%`] : []))
-        .all<Ejemplo & { comuna: string; tipo: string; fuente: string }>();
-      for (const f of filas) {
-        const clave = `${f.comuna}|${f.tipo}|${f.fuente}`;
-        const lista = ejemplos.get(clave) ?? [];
-        if (lista.length < 3) {
-          lista.push({ titulo: f.titulo, texto: f.texto, url: f.url, fecha: f.fecha });
-        }
-        ejemplos.set(clave, lista);
-      }
+        .all<Fila>();
+    let filas: Fila[] = [];
+    try {
+      filas = (await consulta(", lat, lon, lugar, precision")).results;
     } catch {
-      // sin columnas titulo/url todavía
+      try {
+        filas = (await consulta("")).results;
+      } catch {
+        // sin columnas titulo/url todavía
+      }
+    }
+    for (const f of filas) {
+      const clave = `${f.comuna}|${f.tipo}|${f.fuente}`;
+      const lista = ejemplos.get(clave) ?? [];
+      if (lista.length < 3) {
+        lista.push({
+          titulo: f.titulo,
+          texto: f.texto,
+          url: f.url,
+          fecha: f.fecha,
+          ubicacion:
+            f.lat != null && f.lon != null
+              ? { lat: f.lat, lon: f.lon, lugar: f.lugar ?? null, precision: f.precision ?? "comuna" }
+              : null,
+        });
+      }
+      ejemplos.set(clave, lista);
     }
     return results.map((r) => ({ ...r, ejemplos: ejemplos.get(`${r.comuna}|${r.tipo}|${r.fuente}`) ?? [] }));
   }

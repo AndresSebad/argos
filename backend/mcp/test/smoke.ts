@@ -46,12 +46,17 @@ check(
   tools.every((t: any) => t.title && t.annotations?.readOnlyHint === (t.name !== "enviar_alerta")),
   "todas con title; solo enviar_alerta no es de solo lectura",
 );
-const replayTool = tools.find((t: any) => t.name === "replay_incidente");
-check(replayTool?._meta?.ui?.resourceUri === "ui://leystop/incidentes.html", "replay_incidente abre el mapa de incidentes");
-const mapa = tools.find((t: any) => t.name === "mostrar_mapa");
-check(mapa?._meta?.ui?.resourceUri === "ui://leystop/mapa.html", "mostrar_mapa apunta al recurso UI");
+// Las URI de los paneles llevan una huella del HTML (ui://leystop/mapa-<huella>.html).
+const uriDe = (nombre: string) => tools.find((t: any) => t.name === nombre)?._meta?.ui?.resourceUri as string | undefined;
+const URI_MAPA = uriDe("mostrar_mapa");
+const URI_INCIDENTES = uriDe("mostrar_incidentes");
+check(/^ui:\/\/leystop\/mapa-[0-9a-f]{8}\.html$/.test(URI_MAPA ?? ""), `mostrar_mapa apunta al recurso UI (${URI_MAPA})`);
+check(/^ui:\/\/leystop\/incidentes-[0-9a-f]{8}\.html$/.test(URI_INCIDENTES ?? ""), `mostrar_incidentes apunta al recurso UI (${URI_INCIDENTES})`);
+check(uriDe("replay_incidente") === URI_INCIDENTES, "replay_incidente abre el mapa de incidentes");
+const { resources } = await rpc("resources/list");
+check([URI_MAPA, URI_INCIDENTES].every((u) => resources.some((r: any) => r.uri === u)), "resources/list publica las mismas URI");
 
-const recurso = await rpc("resources/read", { uri: "ui://leystop/mapa.html" });
+const recurso = await rpc("resources/read", { uri: URI_MAPA });
 const html = recurso.contents[0];
 check(html.mimeType === "text/html;profile=mcp-app" && html.text.startsWith("<!doctype html>"), `recurso UI: ${html.text.length} bytes`);
 check(/content="pk\./.test(html.text), "el recurso trae el token de Mapbox");
@@ -94,7 +99,7 @@ const vivo = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredCo
 check(vivo.simulado === true && vivo.total === vivo.incidentes.length && vivo.total > 0, `mostrar_incidentes: ${vivo.total} incidentes simulados en ${vivo.ventana_minutos} min`);
 const otraVez = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
 check(otraVez.incidentes[0]?.id === vivo.incidentes[0]?.id, "los incidentes simulados son estables entre llamadas");
-const recursoVivo = await rpc("resources/read", { uri: "ui://leystop/incidentes.html" });
+const recursoVivo = await rpc("resources/read", { uri: URI_INCIDENTES });
 check(/content="pk\./.test(recursoVivo.contents[0].text), `recurso incidentes: ${recursoVivo.contents[0].text.length} bytes`);
 
 const daño = await llamar("dano_esperado", { comuna: "Las Condes" });

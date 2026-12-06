@@ -22,23 +22,41 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS hechos (
     titulo TEXT,
     url TEXT,
     texto TEXT,
+    lat REAL,
+    lon REAL,
+    lugar TEXT,
+    precision TEXT,
     PRIMARY KEY (item_id, comuna_id, tipo)
 )"""
 
 # Columnas agregadas después de crear la tabla (una tabla ya creada las recibe con ALTER)
-NEW_COLUMNS = {"titulo": "TEXT", "url": "TEXT", "texto": "TEXT"}
+NEW_COLUMNS = {
+    "titulo": "TEXT",
+    "url": "TEXT",
+    "texto": "TEXT",
+    # Ubicación para el mapa (ver pipeline/geo.py): punto redondeado a ~100 m y qué tan fino es
+    "lat": "REAL",
+    "lon": "REAL",
+    "lugar": "TEXT",
+    "precision": "TEXT",
+}
 COLUMNS = (
     "item_id, comuna_id, comuna, comuna_busqueda, tipo, fuente, gravedad, fecha, titulo, url, "
-    "texto"
+    "texto, lat, lon, lugar, precision"
 )
-# gravedad null se manda como -1 y url vacía como "": Pyodide convierte None en `undefined`,
-# que D1 rechaza
-ROW = "(?, ?, ?, ?, ?, ?, NULLIF(?, -1), ?, ?, NULLIF(?, ''), NULLIF(?, ''))"
-# D1 acepta hasta 100 parámetros por sentencia: 9 filas x 11 columnas = 99
-ROWS_PER_INSERT = 9
+# gravedad null se manda como -1, lat/lon null como -999 y textos vacíos como "": Pyodide
+# convierte None en `undefined`, que D1 rechaza
+ROW = (
+    "(?, ?, ?, ?, ?, ?, NULLIF(?, -1), ?, ?, NULLIF(?, ''), NULLIF(?, ''), "
+    "NULLIF(?, -999), NULLIF(?, -999), NULLIF(?, ''), NULLIF(?, ''))"
+)
+# D1 acepta hasta 100 parámetros por sentencia: 6 filas x 15 columnas = 90
+ROWS_PER_INSERT = 6
+NO_COORD = -999
 SOCIAL = {"x", "tiktok", "instagram", "facebook"}
 MAX_TITLE = 200
 MAX_TEXT = 600
+MAX_PLACE = 120
 
 _REDACT = [
     re.compile(r"@\w+"),  # usuarios
@@ -69,12 +87,19 @@ def _busqueda(texto: str) -> str:
 
 
 def filas_hechos(
-    rows: list[dict[str, Any]], comunas: dict[str, str], texts: dict[str, str] | None = None
+    rows: list[dict[str, Any]],
+    comunas: dict[str, str],
+    texts: dict[str, str] | None = None,
+    places: dict[str, dict[str, Any]] | None = None,
 ) -> list[tuple[Any, ...]]:
-    """De filas de incidentes a filas de `hechos`. Sin None: D1 no acepta `undefined`."""
+    """De filas de incidentes a filas de `hechos`. Sin None: D1 no acepta `undefined`.
+
+    `places` es {"item_id|comuna_id": {"lat", "lon", "precision", "lugar"}} (paso `geo`).
+    """
     filas = []
     for row in rows:
         nombre = comunas.get(row["commune_id"], row["commune_id"])
+        place = (places or {}).get(f"{row['item_id']}|{row['commune_id']}") or {}
         filas.append(
             (
                 row["item_id"],
@@ -88,6 +113,10 @@ def filas_hechos(
                 titulo_seguro(row.get("title")),
                 "" if row["source"] in SOCIAL else (row.get("url") or ""),
                 titulo_seguro((texts or {}).get(row["item_id"]), MAX_TEXT),
+                place.get("lat", NO_COORD),
+                place.get("lon", NO_COORD),
+                titulo_seguro(place.get("lugar"), MAX_PLACE),
+                place.get("precision") or "",
             )
         )
     return filas

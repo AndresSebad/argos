@@ -13,6 +13,7 @@ import {
 } from "@modelcontextprotocol/ext-apps";
 // Fijado en 3.25.0: ver la nota en mapa.ts.
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
+import { ESTILO_MAPBOX, configBase, presetDeLuz } from "./lib/estilo";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -99,10 +100,6 @@ let estiloListo = false;
 
 // ---------- mapa ----------
 
-/** Standard trae edificios 3D; de noche en tema oscuro, como una central de monitoreo. */
-function presetDeLuz(): "day" | "night" {
-  return tema === "dark" ? "night" : "day";
-}
 
 function crearMapa() {
   if (!token.startsWith("pk.")) {
@@ -112,14 +109,8 @@ function crearMapa() {
   mapboxgl.accessToken = token;
   mapa = new mapboxgl.Map({
     container: "mapa",
-    style: "mapbox://styles/mapbox/standard",
-    config: {
-      basemap: {
-        lightPreset: presetDeLuz(),
-        showPointOfInterestLabels: false,
-        showTransitLabels: false,
-      },
-    },
+    style: ESTILO_MAPBOX,
+    config: configBase(tema),
     // Con un lugar, escala de barrio para ver los edificios; si no, Gran Santiago.
     // Replay: encuadra toda la huida (el feed ocupa la izquierda). Con un lugar, escala de barrio.
     ...(replay
@@ -177,6 +168,7 @@ function dibujarReplay() {
       type: "fill",
       source: "comunas-caso",
       paint: {
+        "fill-emissive-strength": 1,
         "fill-color": ["match", ["get", "id"], 13114, COLOR_FUERZA["sc-las-condes"], COLOR_FUERZA["sc-vitacura"]],
         "fill-opacity": 0.07,
       },
@@ -185,7 +177,7 @@ function dibujarReplay() {
       id: "comunas-caso-borde",
       type: "line",
       source: "comunas-caso",
-      paint: { "line-color": "#1f2937", "line-width": 2.5, "line-opacity": 0.7 },
+      paint: { "line-emissive-strength": 1, "line-color": "#1f2937", "line-width": 2.5, "line-opacity": 0.7 },
     });
     mapa.addSource("ruta-prevista", { type: "geojson", data: linea(replay.ruta.prevista) });
     mapa.addLayer({
@@ -193,7 +185,7 @@ function dibujarReplay() {
       type: "line",
       source: "ruta-prevista",
       layout: { "line-cap": "round" },
-      paint: { "line-color": "#e5484d", "line-width": 3, "line-dasharray": [1.5, 1.5], "line-opacity": 0.8 },
+      paint: { "line-emissive-strength": 1, "line-color": "#e5484d", "line-width": 3, "line-dasharray": [1.5, 1.5], "line-opacity": 0.8 },
     });
     mapa.addSource("ruta-recorrida", { type: "geojson", data: linea(replay.ruta.recorrida) });
     mapa.addLayer({
@@ -201,7 +193,7 @@ function dibujarReplay() {
       type: "line",
       source: "ruta-recorrida",
       layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": "#e5484d", "line-width": 5 },
+      paint: { "line-emissive-strength": 1, "line-color": "#e5484d", "line-width": 5 },
     });
   } else {
     (mapa.getSource("ruta-prevista") as mapboxgl.GeoJSONSource).setData(linea(replay.ruta.prevista));
@@ -314,12 +306,12 @@ function dibujarFoco() {
   if (!mapa || !foco) return;
   if (!mapa.getSource("foco")) {
     mapa.addSource("foco", { type: "geojson", data: circulo(foco) });
-    mapa.addLayer({ id: "foco-area", type: "fill", source: "foco", paint: { "fill-color": "#5b8def", "fill-opacity": 0.08 } });
+    mapa.addLayer({ id: "foco-area", type: "fill", source: "foco", paint: { "fill-emissive-strength": 1, "fill-color": "#5b8def", "fill-opacity": 0.08 } });
     mapa.addLayer({
       id: "foco-borde",
       type: "line",
       source: "foco",
-      paint: { "line-color": "#5b8def", "line-width": 2, "line-dasharray": [2, 2] },
+      paint: { "line-emissive-strength": 1, "line-color": "#5b8def", "line-width": 2, "line-dasharray": [2, 2] },
     });
   }
   if (!pin) {
@@ -477,7 +469,7 @@ function aplicarContexto(ctx: McpUiHostContext | undefined) {
   if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
   if (ctx.theme && ctx.theme !== tema) {
     tema = ctx.theme;
-    mapa?.setConfigProperty("basemap", "lightPreset", presetDeLuz());
+    mapa?.setConfigProperty("basemap", "lightPreset", presetDeLuz(tema));
   }
 }
 

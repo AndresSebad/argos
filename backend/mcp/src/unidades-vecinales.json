@@ -1,0 +1,572 @@
+[
+ {
+  "id": "13114-001",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "001",
+  "nombre": "Unidad vecinal C1",
+  "personas": 17147,
+  "hogares": 8120,
+  "establecimientos": 11770,
+  "comercio": 1495,
+  "centro": [
+   -70.59589,
+   -33.41172
+  ]
+ },
+ {
+  "id": "13114-002",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "002",
+  "nombre": "Unidad vecinal C2",
+  "personas": 18890,
+  "hogares": 7740,
+  "establecimientos": 7647,
+  "comercio": 1197,
+  "centro": [
+   -70.58957,
+   -33.42024
+  ]
+ },
+ {
+  "id": "13114-003",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "003",
+  "nombre": "Unidad vecinal C3",
+  "personas": 12029,
+  "hogares": 4804,
+  "establecimientos": 1270,
+  "comercio": 214,
+  "centro": [
+   -70.58188,
+   -33.42787
+  ]
+ },
+ {
+  "id": "13114-004",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "004",
+  "nombre": "Unidad vecinal C4",
+  "personas": 5264,
+  "hogares": 1784,
+  "establecimientos": 589,
+  "comercio": 121,
+  "centro": [
+   -70.5698,
+   -33.42826
+  ]
+ },
+ {
+  "id": "13114-005",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "005",
+  "nombre": "Unidad vecinal C5",
+  "personas": 15033,
+  "hogares": 5798,
+  "establecimientos": 1446,
+  "comercio": 261,
+  "centro": [
+   -70.57038,
+   -33.42216
+  ]
+ },
+ {
+  "id": "13114-006",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "006",
+  "nombre": "Unidad vecinal C6",
+  "personas": 11324,
+  "hogares": 4881,
+  "establecimientos": 2786,
+  "comercio": 436,
+  "centro": [
+   -70.57853,
+   -33.41704
+  ]
+ },
+ {
+  "id": "13114-007",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "007",
+  "nombre": "Unidad vecinal C7",
+  "personas": 11390,
+  "hogares": 4698,
+  "establecimientos": 2723,
+  "comercio": 727,
+  "centro": [
+   -70.57007,
+   -33.41371
+  ]
+ },
+ {
+  "id": "13114-008",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "008",
+  "nombre": "Unidad vecinal C8",
+  "personas": 14052,
+  "hogares": 6526,
+  "establecimientos": 5631,
+  "comercio": 1336,
+  "centro": [
+   -70.57156,
+   -33.40831
+  ]
+ },
+ {
+  "id": "13114-009",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "009",
+  "nombre": "Unidad vecinal C9",
+  "personas": 17829,
+  "hogares": 6519,
+  "establecimientos": 5530,
+  "comercio": 833,
+  "centro": [
+   -70.57601,
+   -33.40449
+  ]
+ },
+ {
+  "id": "13114-010",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "010",
+  "nombre": "Unidad vecinal C10",
+  "personas": 9106,
+  "hogares": 3333,
+  "establecimientos": 830,
+  "comercio": 147,
+  "centro": [
+   -70.56028,
+   -33.39632
+  ]
+ },
+ {
+  "id": "13114-011",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "011",
+  "nombre": "Unidad vecinal C11",
+  "personas": 6425,
+  "hogares": 2575,
+  "establecimientos": 764,
+  "comercio": 166,
+  "centro": [
+   -70.55944,
+   -33.40229
+  ]
+ },
+ {
+  "id": "13114-012",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "012",
+  "nombre": "Unidad vecinal C12",
+  "personas": 8183,
+  "hogares": 3398,
+  "establecimientos": 1015,
+  "comercio": 269,
+  "centro": [
+   -70.55213,
+   -33.40167
+  ]
+ },
+ {
+  "id": "13114-013",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "013",
+  "nombre": "Unidad vecinal C13",
+  "personas": 14258,
+  "hogares": 5384,
+  "establecimientos": 4055,
+  "comercio": 1176,
+  "centro": [
+   -70.55908,
+   -33.41239
+  ]
+ },
+ {
+  "id": "13114-014",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "014",
+  "nombre": "Unidad vecinal C14",
+  "personas": 15660,
+  "hogares": 5819,
+  "establecimientos": 1529,
+  "comercio": 283,
+  "centro": [
+   -70.55914,
+   -33.42387
+  ]
+ },
+ {
+  "id": "13114-015",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "015",
+  "nombre": "Unidad vecinal C15",
+  "personas": 18396,
+  "hogares": 6452,
+  "establecimientos": 1571,
+  "comercio": 361,
+  "centro": [
+   -70.54596,
+   -33.42361
+  ]
+ },
+ {
+  "id": "13114-016",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "016",
+  "nombre": "Unidad vecinal C16",
+  "personas": 6793,
+  "hogares": 2181,
+  "establecimientos": 879,
+  "comercio": 183,
+  "centro": [
+   -70.5469,
+   -33.41325
+  ]
+ },
+ {
+  "id": "13114-017",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "017",
+  "nombre": "Unidad vecinal C17",
+  "personas": 7866,
+  "hogares": 2619,
+  "establecimientos": 1142,
+  "comercio": 316,
+  "centro": [
+   -70.54369,
+   -33.4022
+  ]
+ },
+ {
+  "id": "13114-018",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "018",
+  "nombre": "Unidad vecinal C18",
+  "personas": 5217,
+  "hogares": 2211,
+  "establecimientos": 853,
+  "comercio": 207,
+  "centro": [
+   -70.54706,
+   -33.3918
+  ]
+ },
+ {
+  "id": "13114-019",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "019",
+  "nombre": "Unidad vecinal C19",
+  "personas": 5015,
+  "hogares": 1407,
+  "establecimientos": 957,
+  "comercio": 222,
+  "centro": [
+   -70.53496,
+   -33.38906
+  ]
+ },
+ {
+  "id": "13114-020",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "020",
+  "nombre": "Unidad vecinal C20",
+  "personas": 11103,
+  "hogares": 3353,
+  "establecimientos": 2192,
+  "comercio": 358,
+  "centro": [
+   -70.50236,
+   -33.37607
+  ]
+ },
+ {
+  "id": "13114-021",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "021",
+  "nombre": "Unidad vecinal C21",
+  "personas": 6550,
+  "hogares": 1480,
+  "establecimientos": 760,
+  "comercio": 104,
+  "centro": [
+   -70.52586,
+   -33.39536
+  ]
+ },
+ {
+  "id": "13114-022",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "022",
+  "nombre": "Unidad vecinal C22",
+  "personas": 5419,
+  "hogares": 1591,
+  "establecimientos": 312,
+  "comercio": 92,
+  "centro": [
+   -70.53807,
+   -33.41224
+  ]
+ },
+ {
+  "id": "13114-023",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "023",
+  "nombre": "Unidad vecinal C23",
+  "personas": 12865,
+  "hogares": 4014,
+  "establecimientos": 708,
+  "comercio": 190,
+  "centro": [
+   -70.53364,
+   -33.42515
+  ]
+ },
+ {
+  "id": "13114-024",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "024",
+  "nombre": "Unidad vecinal C24",
+  "personas": 20881,
+  "hogares": 5582,
+  "establecimientos": 1465,
+  "comercio": 226,
+  "centro": [
+   -70.47415,
+   -33.43642
+  ]
+ },
+ {
+  "id": "13114-025",
+  "comuna_id": 13114,
+  "comuna": "LAS CONDES",
+  "codigo": "025",
+  "nombre": "Unidad vecinal C25",
+  "personas": 16086,
+  "hogares": 3709,
+  "establecimientos": 1393,
+  "comercio": 202,
+  "centro": [
+   -70.49214,
+   -33.39368
+  ]
+ },
+ {
+  "id": "13132-001",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "001",
+  "nombre": "Unidad vecinal 001",
+  "personas": 15156,
+  "hogares": 5946,
+  "establecimientos": 4159,
+  "comercio": 1010,
+  "centro": [
+   -70.59668,
+   -33.39966
+  ]
+ },
+ {
+  "id": "13132-002",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "002",
+  "nombre": "Unidad vecinal 002",
+  "personas": 9371,
+  "hogares": 3348,
+  "establecimientos": 1813,
+  "comercio": 326,
+  "centro": [
+   -70.57895,
+   -33.39777
+  ]
+ },
+ {
+  "id": "13132-003",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "003",
+  "nombre": "Unidad vecinal 003",
+  "personas": 3812,
+  "hogares": 1277,
+  "establecimientos": 1398,
+  "comercio": 234,
+  "centro": [
+   -70.58004,
+   -33.39209
+  ]
+ },
+ {
+  "id": "13132-004",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "004",
+  "nombre": "Unidad vecinal 004",
+  "personas": 7245,
+  "hogares": 2140,
+  "establecimientos": 741,
+  "comercio": 117,
+  "centro": [
+   -70.58761,
+   -33.38812
+  ]
+ },
+ {
+  "id": "13132-005",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "005",
+  "nombre": "Unidad vecinal 005",
+  "personas": 4013,
+  "hogares": 1270,
+  "establecimientos": 702,
+  "comercio": 173,
+  "centro": [
+   -70.57399,
+   -33.38338
+  ]
+ },
+ {
+  "id": "13132-006",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "006",
+  "nombre": "Unidad vecinal 006",
+  "personas": 3030,
+  "hogares": 908,
+  "establecimientos": 662,
+  "comercio": 165,
+  "centro": [
+   -70.56743,
+   -33.39265
+  ]
+ },
+ {
+  "id": "13132-007",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "007",
+  "nombre": "Unidad vecinal 007",
+  "personas": 2767,
+  "hogares": 854,
+  "establecimientos": 588,
+  "comercio": 119,
+  "centro": [
+   -70.55546,
+   -33.39045
+  ]
+ },
+ {
+  "id": "13132-008",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "008",
+  "nombre": "Unidad vecinal 008",
+  "personas": 3011,
+  "hogares": 972,
+  "establecimientos": 470,
+  "comercio": 168,
+  "centro": [
+   -70.55807,
+   -33.38746
+  ]
+ },
+ {
+  "id": "13132-009",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "009",
+  "nombre": "Unidad vecinal 009",
+  "personas": 6777,
+  "hogares": 2298,
+  "establecimientos": 1139,
+  "comercio": 313,
+  "centro": [
+   -70.5624,
+   -33.3823
+  ]
+ },
+ {
+  "id": "13132-010",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "010",
+  "nombre": "Unidad vecinal 010",
+  "personas": 7597,
+  "hogares": 2256,
+  "establecimientos": 809,
+  "comercio": 192,
+  "centro": [
+   -70.54309,
+   -33.38418
+  ]
+ },
+ {
+  "id": "13132-011",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "011",
+  "nombre": "Unidad vecinal 011",
+  "personas": 11684,
+  "hogares": 3911,
+  "establecimientos": 1593,
+  "comercio": 337,
+  "centro": [
+   -70.53907,
+   -33.37757
+  ]
+ },
+ {
+  "id": "13132-012",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "012",
+  "nombre": "Unidad vecinal 012",
+  "personas": 2363,
+  "hogares": 679,
+  "establecimientos": 250,
+  "comercio": 39,
+  "centro": [
+   -70.54949,
+   -33.36898
+  ]
+ },
+ {
+  "id": "13132-013",
+  "comuna_id": 13132,
+  "comuna": "VITACURA",
+  "codigo": "013",
+  "nombre": "Unidad vecinal 013",
+  "personas": 7948,
+  "hogares": 2098,
+  "establecimientos": 949,
+  "comercio": 101,
+  "centro": [
+   -70.58466,
+   -33.37148
+  ]
+ }
+]

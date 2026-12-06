@@ -25,6 +25,7 @@ import {
   type SectorEntrada,
   type Zona,
 } from "./prevencion";
+import { comunasConUnidades, FUENTE_UV, REPARTO_NOTA, zonasDeUnidadesVecinales } from "./sectores";
 import { TIPOS_RECURSO, unidadesPorTurno, type Fuerza, type TipoRecurso } from "./recursos";
 import { armarAlertas, proponer, resolverLugar, SUPUESTOS_NOTA } from "./durante";
 import { CORREDORES, ESCENARIO } from "./escenario";
@@ -38,8 +39,15 @@ export interface Env {
   MAPBOX_TOKEN?: string;
 }
 
-export const MAPA_URI = "ui://leystop/mapa.html";
-export const INCIDENTES_URI = "ui://leystop/incidentes.html";
+// La URI lleva una huella del HTML: los hosts (Claude, ChatGPT) guardan el recurso por URI, así
+// que cada versión nueva del panel tiene otra URI y se vuelve a pedir sin reconectar el conector.
+function huella(texto: string): string {
+  let h = 0x811c9dc5; // FNV-1a de 32 bits
+  for (let i = 0; i < texto.length; i++) h = Math.imul(h ^ texto.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+export const MAPA_URI = `ui://leystop/mapa-${huella(mapaHtml)}.html`;
+export const INCIDENTES_URI = `ui://leystop/incidentes-${huella(incidentesHtml)}.html`;
 
 /** "Cerca" de un lugar pedido, para la lista y el círculo del mapa en vivo. */
 const RADIO_CERCA_M = 500;
@@ -161,7 +169,7 @@ const lugarSchema = z
 
 
 const GRAVEDAD_NOTA =
-  "Escala de 4 niveles validada (D11): crítico 10 (homicidios, delitos sexuales), " +
+  "Escala propia de 4 niveles (D11; Ley STOP no trae gravedad): crítico 10 (homicidios, delitos sexuales), " +
   "alto 6 (violencia, armas, sorpresa, VIF, lesiones graves), medio 3 (hurtos, robos con " +
   "fuerza, drogas, etc.), bajo 1 (daños, incivilidades, desórdenes).";
 const MODELO_NOTA =
@@ -176,6 +184,7 @@ function redondear(x: number, decimales: number): number {
 
 interface ArgsPlan {
   comunas?: string[];
+  unidades_vecinales?: string;
   sectores?: { nombre: string; delitos: { delito: string; casos: number }[] }[];
   personas?: number;
   escala?: number;
@@ -184,6 +193,15 @@ interface ArgsPlan {
 
 const planSchema = {
   comunas: comunasSchema.optional(),
+  unidades_vecinales: z
+    .string()
+    .min(2)
+    .optional()
+    .describe(
+      "Comuna cuyas unidades vecinales oficiales se usan como sectores (hoy: Las Condes y " +
+        "Vitacura). Los casos de cada una son ESTIMADOS a partir de Ley STOP de la comuna. " +
+        'Úsalo cuando pidan el plan "dentro" de una comuna y la persona no entregó sus sectores.',
+    ),
   sectores: z
     .array(
       z.object({
@@ -232,8 +250,9 @@ function resumenPlan(plan: Plan) {
     zonas: plan.zonas.map((z) => ({
       zona: z.zona.nombre,
       id: z.zona.id,
-      casos: z.zona.casos,
+      casos: redondear(z.zona.casos, 1),
       daño: redondear(z.zona.daño, 1),
+      ...("centro" in z.zona ? { centro: z.zona.centro } : {}),
       reparto_actual: z.reparto_actual,
       nuestro_plan: z.nuestro_plan,
       cobertura_actual: redondear(z.cobertura_actual, 3),
@@ -383,7 +402,10 @@ export function crearServidor(env: Env): McpServer {
         "Cuántas publicaciones recientes (fuentes web y redes sociales) mencionan cada tipo de " +
         "hecho por comuna. No son delitos confirmados ni cifras oficiales: no sumarlas con Ley " +
         "STOP. Trae conteos y hasta 3 ejemplos por grupo (título sin datos personales; enlace " +
-        "solo en prensa y fuentes oficiales). Cita la fuente de cada ejemplo.",
+        "solo en prensa y fuentes oficiales). Cita la fuente de cada ejemplo. Cada ejemplo puede " +
+          "traer `ubicacion` (lat/lon redondeados a ~100 m y `precision`: fuente, esquina, " +
+          "calle, sector, hito o comuna). Con precision \"comuna\" el punto es solo el centro " +
+          "de la comuna, no dónde ocurrió: no lo presentes como dirección.",
       inputSchema: {
         comuna: z.string().optional().describe('Nombre o parte, por ejemplo "condes".'),
         dias: z.number().int().min(1).max(90).optional().describe("Días hacia atrás (default 7)."),
@@ -575,9 +597,29 @@ export function crearServidor(env: Env): McpServer {
         },
       };
     }
+    if (args.unidades_vecinales) {
+      const comuna = await datos.resolverComuna(args.unidades_vecinales);
+      const { zonas, casos_comuna, semanas } = await zonasDeUnidadesVecinales(datos, comuna, args.ultimas ?? 12);
+      if (!zonas.length) {
+        throw new DatoNoEncontrado(
+          `No tenemos las unidades vecinales de ${comuna.nombre}. Hay para: ${comunasConUnidades().join(", ")}. ` +
+            'Alternativas: "sectores" con los datos de la persona o "comunas".',
+        );
+      }
+      return {
+        zonas,
+        nivel: "unidad_vecinal",
+        fuente: {
+          casos: { ...FUENTE, comuna: comuna.nombre, semanas, casos_comuna },
+          sectores: FUENTE_UV,
+          reparto: REPARTO_NOTA,
+        },
+      };
+    }
     if (!args.comunas?.length) {
       throw new DatoNoEncontrado(
-        'Indica "comunas" (datos Ley STOP por comuna) o "sectores" (casos por delito de cada sector).',
+        'Indica "comunas" (datos Ley STOP por comuna), "unidades_vecinales" (una comuna dividida en ' +
+          'sus unidades vecinales) o "sectores" (casos por delito de cada sector).',
       );
     }
     const comunas = await Promise.all(args.comunas.map((c) => datos.resolverComuna(c)));
@@ -592,6 +634,7 @@ export function crearServidor(env: Env): McpServer {
         "Propone cómo repartir las personas de un turno entre zonas para cubrir el mayor daño " +
         "esperado, y lo compara con el reparto actual (proporcional a la cantidad de casos). " +
         'Zonas: los sectores de una comuna si la persona entrega sus casos por delito ("sectores"), ' +
+        'las unidades vecinales oficiales de una comuna con casos estimados ("unidades_vecinales"), ' +
         'o comunas con datos de Ley STOP ("comunas"), útil para una vista entre comunas o para ' +
         "Carabineros. Devuelve personas por zona y la cobertura del daño esperado de cada reparto. " +
         "Es una propuesta: no despacha a nadie.",
@@ -787,7 +830,7 @@ export function crearServidor(env: Env): McpServer {
     })),
   );
 
-  // MCP App: el host muestra el mapa (ui://leystop/mapa.html) con el resultado de esta tool.
+  // MCP App: el host muestra el mapa (MAPA_URI) con el resultado de esta tool.
   registerAppTool(
     server,
     "mostrar_mapa",

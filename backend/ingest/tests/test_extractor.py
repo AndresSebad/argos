@@ -54,6 +54,8 @@ def test_extractor_parses_ids_names_and_dates(config):
                 "comuna": "Puente Alto",  # nombre en vez de id: se acepta
                 "tipos": ["disparos", "inventado"],
                 "fecha": "2026-12-04",
+                "lugar": "Bajos de Mena",
+                "precision": "sector",
             },
             {"id": notas[1]["id"], "es_hecho": False, "comuna": None, "tipos": ["homicidio"]},
             {"id": "otro", "es_hecho": True},  # id desconocido: se ignora
@@ -70,6 +72,9 @@ def test_extractor_parses_ids_names_and_dates(config):
     first = out[items[0].item_id]
     assert (first.es_hecho, first.comuna_id, first.tipos) == (True, "puente-alto", ["disparos"])
     assert first.fecha == date(2026, 12, 4)
+    assert (first.lugar, first.precision) == ("Bajos de Mena", "sector")
+    # Sin lugar: precisión de comuna
+    assert out[items[1].item_id].precision == "comuna"
     assert out[items[1].item_id].es_hecho is False
     assert len(out) == 2
 
@@ -151,5 +156,7 @@ def test_run_with_llm_filters_noise_and_fixes_commune(config):
     unmatched = [k for k in memory.objects if k.startswith("unmatched/")]
     # El descarte queda con la razón del modelo, para afinar
     assert unmatched and '"es_hecho": false' in memory.objects[unmatched[0]]
+    # Sin geocodificador, el hecho queda en el centro de su comuna
+    assert rows[0].latitude and rows[0].longitude
     # Sin fecha del modelo se usa la de publicación
     assert rows[0].occurred_at.startswith(NOW.date().isoformat())
