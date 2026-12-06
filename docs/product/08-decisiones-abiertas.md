@@ -15,7 +15,7 @@ Cada decisión tiene un dueño y una fecha límite. Cuando se cierre, se mueve a
 | D19 | ¿Cuándo se suma una central vecina al incidente? | Distancia al límite · Tiempo estimado al límite · Señal desde su comuna | [12](12-orquestador.md) | | |
 | D20 | ¿De dónde salen los tiempos de viaje por calle del plan táctico? | Precalculados para el caso de la demo · Motor de rutas (OSRM u otro) | [12](12-orquestador.md) | | |
 | D22 | ¿Con qué velocidad corre el replay y qué formato tiene el escenario? | Tiempo real · Acelerado (×2, ×5) · Formato JSON de señales, audio y GPS con su hora | [arquitectura](../architecture/orquestador.md) | | |
-| D26 | ¿Qué pesos y umbrales usa el modelo de rutas probables (escape, dirección, historial, σ de las señales, radio de candidatas)? | Valores iniciales de [T05/T06](../plan/tareas.md), ajustados con el escenario de la demo | [plan](../plan/tablero.md) | | |
+| D26 | ¿Qué pesos y umbrales usa el modelo de rutas probables (escape, dirección, historial, σ de las señales, radio de candidatas)? | Valores iniciales de [#18](https://github.com/AndresSebad/hack-infra-future-26/issues/18) y [#19](https://github.com/AndresSebad/hack-infra-future-26/issues/19), ajustados con el escenario de la demo | [#13](https://github.com/AndresSebad/hack-infra-future-26/issues/13) | | |
 
 ## Decisiones tomadas
 
