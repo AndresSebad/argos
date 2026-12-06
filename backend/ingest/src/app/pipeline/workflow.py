@@ -17,6 +17,7 @@ from app.core.http import create_http_client
 from app.core.logger import logger
 from app.pipeline.config_schema import SearchConfig
 from app.pipeline.extractor import Extraction, LlmExtractor, is_candidate
+from app.pipeline.geo import CommuneShapes, Geocoder, Locator
 from app.pipeline.matcher import communes_for, crime_types_for, match_item, matches_for
 from app.pipeline.models import (
     IncidentRow,
@@ -39,6 +40,9 @@ from app.sources.base import DataSource, SourceInput
 MATCH_BATCH = 200
 CLASSIFY_BATCH = 20
 PUBLISH_BATCH = 500
+# Hechos por paso de geocodificación: con 1 consulta/s a Nominatim, ~1 min en el peor caso
+GEO_BATCH = 40
+GEO_CACHE = "state/geocode.json"
 CURSOR_OVERLAP = timedelta(hours=2)
 # Con LLM: notas sobre hechos más viejos que esto (juicios, aniversarios) no entran a `hechos`
 MAX_EVENT_AGE = timedelta(days=60)
@@ -46,6 +50,7 @@ CHILE = ZoneInfo("America/Santiago")
 
 SourcesFactory = Callable[[httpx.AsyncClient], dict[str, DataSource]]
 ExtractorFactory = Callable[[httpx.AsyncClient], LlmExtractor]
+GeocoderFactory = Callable[[httpx.AsyncClient], Geocoder]
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -75,6 +80,7 @@ class IngestRun:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         hechos: HechosSink | None = None,
         extractor_factory: ExtractorFactory | None = None,
+        geocoder_factory: GeocoderFactory | None = None,
     ) -> None:
         self.step = step
         self.store = store
@@ -88,6 +94,8 @@ class IngestRun:
         self.now = now
         # None: solo reglas (MATCH_MODEL=rules o sin LLM_API_KEY)
         self.extractor_factory = extractor_factory
+        # None: sin geocodificador, cada hecho queda en el centro de su comuna
+        self.geocoder_factory = geocoder_factory
 
     # ------------------------------------------------------------------ orquestación
     async def run(self) -> dict[str, Any]:
@@ -146,11 +154,17 @@ class IngestRun:
         summary.failed_sources = sorted({r.source for r in runs if not r.ok})
 
         match_keys: list[str] = []
+        geo_keys: list[str] = []
         refs = sorted(items.items())
         for n, batch in enumerate(_chunks(refs, MATCH_BATCH)):
             result = await self.step.do(f"match:{n}", lambda b=batch, n=n: self._match(n, b))
             summary.items_matched += result["matched"]
             match_keys.append(result["key"])
+            for m in range(0, result["matched"], GEO_BATCH):
+                key = await self.step.do(
+                    f"geo:{n}:{m}", lambda k=result["key"], n=n, m=m: self._geo(k, n, m)
+                )
+                geo_keys.append(key)
 
         matched = []
         for key in match_keys:
@@ -162,7 +176,7 @@ class IngestRun:
             classified_keys.append(key)
 
         published = await self.step.do(
-            "publish", lambda: self._publish(match_keys, classified_keys)
+            "publish", lambda: self._publish(match_keys, classified_keys, geo_keys)
         )
         summary.rows_published = published["rows"]
         summary.hechos_saved = published["hechos"]
@@ -283,6 +297,9 @@ class IngestRun:
                 "occurred_at": _iso(occurred),
                 "ingested_at": _iso(item.ingested_at),
                 "matches": [m.model_dump() for m in matches],
+                # Dónde, como texto: del LLM o la dirección que trae la fuente
+                "lugar": extraction.lugar if extraction else item.item.address,
+                "precision": extraction.precision if extraction else "calle",
             }
             if extraction is not None:
                 entry["extraction"] = {
@@ -372,7 +389,42 @@ class IngestRun:
         key = f"runs/{self.run_id}/classified-{n}.jsonl"
         return await self.store.put_jsonl(key, results)
 
-    async def _publish(self, match_keys: list[str], classified_keys: list[str]) -> dict[str, Any]:
+    async def _geo(self, match_key: str, n: int, start: int) -> str:
+        """Punto y precisión de cada hecho × comuna del lote `start:start+GEO_BATCH`."""
+        config = await self._config()
+        names = {c.id: c.name for c in config.communes}
+        records = (await self.store.get_jsonl(match_key))[start : start + GEO_BATCH]
+        cache_text = await self.store.store.get_text(GEO_CACHE)
+        cache = json.loads(cache_text) if cache_text else {}
+        places: dict[str, dict[str, Any]] = {}
+        async with self.client_factory() as client:
+            geocoder = self.geocoder_factory(client) if self.geocoder_factory else None
+            locator = Locator(CommuneShapes(config), geocoder, cache)
+            for record in records:
+                for commune_id in dict.fromkeys(m["commune_id"] for m in record["matches"]):
+                    place = await locator.locate(
+                        commune_id,
+                        names.get(commune_id, commune_id),
+                        record.get("lugar"),
+                        record.get("precision"),
+                        record.get("latitude"),
+                        record.get("longitude"),
+                    )
+                    if place:
+                        places[f"{record['item_id']}|{commune_id}"] = place.to_dict()
+        if geocoder and geocoder.calls:
+            await self.store.store.put_text(
+                GEO_CACHE, json.dumps(cache, ensure_ascii=False), "application/json"
+            )
+        key = f"runs/{self.run_id}/geo-{n}-{start}.json"
+        await self.store.store.put_text(
+            key, json.dumps(places, ensure_ascii=False), "application/json"
+        )
+        return key
+
+    async def _publish(
+        self, match_keys: list[str], classified_keys: list[str], geo_keys: list[str] | None = None
+    ) -> dict[str, Any]:
         """Primero la D1 del MCP (idempotente), después el stream de Basin.
 
         Si el stream rechaza las filas (por ejemplo, un esquema viejo con campos obligatorios),
@@ -386,6 +438,11 @@ class IngestRun:
                 result = SeverityResult.model_validate(row)
                 results[result.item_id] = result
 
+        places: dict[str, dict[str, Any]] = {}
+        for key in geo_keys or []:
+            text = await self.store.store.get_text(key)
+            places.update(json.loads(text) if text else {})
+
         rows: list[dict[str, Any]] = []
         texts: dict[str, str] = {}
         for key in match_keys:
@@ -397,6 +454,7 @@ class IngestRun:
                 for raw_match in record["matches"]:
                     match = Match.model_validate(raw_match)
                     crime = crimes.get(match.crime_type_id)
+                    place = places.get(f"{match.item_id}|{match.commune_id}") or {}
                     rows.append(
                         IncidentRow(
                             item_id=match.item_id,
@@ -408,8 +466,8 @@ class IngestRun:
                             commune_id=match.commune_id,
                             crime_type_id=match.crime_type_id,
                             category=crime.category if crime else result.category,
-                            latitude=record["latitude"],
-                            longitude=record["longitude"],
+                            latitude=place.get("lat", record["latitude"]),
+                            longitude=place.get("lon", record["longitude"]),
                             occurred_at=record["occurred_at"],
                             ingested_at=record["ingested_at"],
                             base_severity=crime.base_severity if crime else (result.severity or 0),
@@ -424,7 +482,7 @@ class IngestRun:
         hechos = 0
         if self.hechos is not None and rows:
             names = {c.id: c.name for c in config.communes}
-            filas = filas_hechos(rows, names, texts)
+            filas = filas_hechos(rows, names, texts, places)
             await self.hechos.save(filas)
             hechos = len(filas)
         sink_error = None

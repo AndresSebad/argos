@@ -17,6 +17,7 @@ wrangler workflows trigger (manual)        POST /api/ingest/run (manual)
           │      └─ dedupe contra state/seen/ y escribe raw/
           ├─ match:{n}              comuna (declarada, coordenadas o texto) × delito (palabras clave)
           │                         + MATCH_MODEL=llm: un LLM confirma hecho, comuna, tipo y fecha
+          ├─ geo:{n}:{m}            punto y precisión de cada hecho (lugar -> Nominatim -> polígono)
           ├─ classify:{n}           SEVERITY_MODEL: none (defecto: gravedad null) | rules | jev | clef | clef-flash
           ├─ publish                filas -> D1 del MCP (tabla hechos) y stream INCIDENTS_STREAM -> Parquet en R2
           └─ checkpoint             cursores, búsquedas, seen y runs/{id}/summary.json
@@ -69,6 +70,25 @@ El LLM solo extrae (D21); la gravedad sigue en `SEVERITY_MODEL`. La API es la de
 compatible con OpenAI: Mistral por defecto (`mistral-small-latest`), Inkling cambiando
 `LLM_BASE_URL` y `LLM_MODEL`. `LLM_API_KEY` va como secret (`wrangler secret put LLM_API_KEY`).
 Sin la clave, `MATCH_MODEL=llm` se queda en reglas.
+
+## Ubicación en el mapa
+
+Cada fila de `hechos` lleva `lat`, `lon`, `lugar` y `precision` (`pipeline/geo.py`):
+
+| precision | De dónde sale el punto |
+|---|---|
+| `fuente` | Coordenadas de la fuente, si caen dentro de la comuna |
+| `esquina`, `calle`, `sector`, `hito` | El LLM extrae el lugar como texto ("La Legua", "Avenida Vitacura") y Nominatim lo ubica **dentro del polígono de la comuna** |
+| `comuna` | Centro de la comuna (sin lugar, o no se encontró) |
+
+El LLM nunca da coordenadas (las inventaría). Sin `MATCH_MODEL=llm` casi todo queda en
+`comuna`: Google News no trae dirección. Nominatim no resuelve esquinas: se intenta la esquina
+y, si falla, la primera calle (`calle`). Se quitan los números de casa y el punto se redondea a
+3 decimales (~100 m). Respuestas en caché en `state/geocode.json`, 1 consulta/s (política de
+Nominatim) y atribución a © OpenStreetMap en la fuente del MCP. Los polígonos se copian de
+`backend/mcp/ui/geo/comunas.json` a `src/app/geo_data.py` con `make ingest-sync-sources`.
+`GEOCODER_URL` acepta cualquier servicio compatible (LocationIQ con `GEOCODER_KEY`, una
+instancia propia); vacío, todo queda en el centro de la comuna.
 
 ## Gravedad y MCP
 

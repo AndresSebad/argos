@@ -402,7 +402,10 @@ export function crearServidor(env: Env): McpServer {
         "Cuántas publicaciones recientes (fuentes web y redes sociales) mencionan cada tipo de " +
         "hecho por comuna. No son delitos confirmados ni cifras oficiales: no sumarlas con Ley " +
         "STOP. Trae conteos y hasta 3 ejemplos por grupo (título sin datos personales; enlace " +
-        "solo en prensa y fuentes oficiales). Cita la fuente de cada ejemplo.",
+        "solo en prensa y fuentes oficiales). Cita la fuente de cada ejemplo. Cada ejemplo puede " +
+          "traer `ubicacion` (lat/lon redondeados a ~100 m y `precision`: fuente, esquina, " +
+          "calle, sector, hito o comuna). Con precision \"comuna\" el punto es solo el centro " +
+          "de la comuna, no dónde ocurrió: no lo presentes como dirección.",
       inputSchema: {
         comuna: z.string().optional().describe('Nombre o parte, por ejemplo "condes".'),
         dias: z.number().int().min(1).max(90).optional().describe("Días hacia atrás (default 7)."),

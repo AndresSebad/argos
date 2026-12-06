@@ -48,6 +48,10 @@ class Settings:
         self.llm_base_url: str = _optional("LLM_BASE_URL", "https://api.mistral.ai/v1")
         self.llm_model: str = _optional("LLM_MODEL", "mistral-small-latest")
         self.llm_api_key: str = _optional("LLM_API_KEY")
+        # Geocodificador compatible con Nominatim (vacío = cada hecho al centro de su comuna).
+        # GEOCODER_KEY solo si el servicio lo pide (LocationIQ); Nominatim público no usa clave
+        self.geocoder_url: str = _optional("GEOCODER_URL", "https://nominatim.openstreetmap.org")
+        self.geocoder_key: str = _optional("GEOCODER_KEY")
 
         self.admin_token: str = _optional("INGEST_ADMIN_TOKEN")
 

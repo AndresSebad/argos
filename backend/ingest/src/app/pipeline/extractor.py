@@ -9,6 +9,8 @@ candidatos de las reglas y decide:
 - `comuna`: dónde ocurrió (no dónde detuvieron ni dónde queda el tribunal).
 - `tipos`: tipos de delito de la config.
 - `fecha`: cuándo ocurrió, si la nota lo dice.
+- `lugar` y `precision`: dónde ocurrió dentro de la comuna, como texto. Nunca coordenadas: un
+  LLM las inventaría. Las pone el geocodificador (`geo.py`).
 
 El LLM solo extrae (D21): la gravedad la decide el clasificador. Usa la API de chat compatible
 con OpenAI, así que sirve Mistral (por defecto) o Inkling cambiando `LLM_BASE_URL` y
@@ -25,6 +27,7 @@ import httpx
 from app.core.config import settings
 from app.core.logger import logger
 from app.pipeline.config_schema import SearchConfig
+from app.pipeline.geo import PRECISIONS
 from app.pipeline.matcher import normalize
 from app.pipeline.models import IngestItem
 
@@ -47,9 +50,16 @@ Recibes notas de prensa y publicaciones. Para cada una decide:
 - tipos: ids de la lista de tipos que describen el hecho (puede ser vacío).
 - fecha: AAAA-MM-DD en que ocurrió si la nota lo permite (usa la fecha de publicación
   para "ayer", "este domingo"); si no, null.
+- lugar: dónde ocurrió dentro de la comuna, tal como se buscaría en un mapa: una calle
+  ("Avenida Pajaritos"), una esquina ("Gran Avenida con Departamental"), una población,
+  villa o sector ("La Legua") o un hito (mall, estación de metro, plaza, colegio). Sin
+  número de casa ni nombres de personas o de casas particulares. null si la nota solo dice
+  la comuna. No lo inventes ni lo completes con lo que sabes de la comuna.
+- precision: "esquina", "calle", "sector", "hito" o "comuna" (cuando lugar es null).
 
 No inventes. Responde solo JSON: {"items": [{"id": ..., "es_hecho": ..., "comuna": ...,
-"tipos": [...], "fecha": ..., "razon": "<máx. 12 palabras>"}]} con un elemento por nota."""
+"tipos": [...], "fecha": ..., "lugar": ..., "precision": ...,
+"razon": "<máx. 12 palabras>"}]} con un elemento por nota."""
 
 
 @dataclass
@@ -60,6 +70,8 @@ class Extraction:
     fecha: date | None
     razon: str
     modelo: str
+    lugar: str | None = None
+    precision: str = "comuna"
 
 
 def is_candidate(item: IngestItem, communes: list, crimes: list) -> bool:
@@ -117,6 +129,8 @@ def _parse(body: dict, config: SearchConfig, ids: set[str], model: str) -> dict[
             fecha=when,
             razon=str(row.get("razon") or "")[:200],
             modelo=model,
+            lugar=str(row["lugar"]).strip()[:120] if row.get("lugar") else None,
+            precision=row.get("precision") if row.get("precision") in PRECISIONS else "comuna",
         )
     return out
 
