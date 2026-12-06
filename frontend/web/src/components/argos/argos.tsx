@@ -240,6 +240,7 @@ function Leyenda(p: {
         <li><span className="cuadro zona" /> Zona 2 · 5 · 10 min</li>
         <li><span className="rombo" /> Intercepción</li>
         <li><span className="trazo tramo" /> Sin unidad</li>
+        <li><span className="rombo hueco" /> Salida sin cubrir</li>
         {p.calor ? (
           <li className="calor" title={`${p.calor.fuente}. ${p.calor.limites}`}>
             <span className="mancha-calor" /> {leyendaCalor(p.calor)}

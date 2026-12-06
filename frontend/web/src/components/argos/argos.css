@@ -94,6 +94,7 @@ body { margin: 0; color: var(--tx); }
 .trazo.prevista.tenue { opacity: 0.55; }
 .trazo.tramo { border-top: 5px solid rgb(236 154 60 / 0.5); }
 .rombo { width: 8px; height: 8px; display: inline-block; flex: none; background: #fff; transform: rotate(45deg); }
+.rombo.hueco { background: transparent; border: 1.5px solid var(--gold); }
 
 /* Panel lateral */
 .panel {

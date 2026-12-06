@@ -875,6 +875,12 @@ export function MapaArgos(props: Props) {
     }
   }, [listo, vista, caso, verCalor]);
 
+  // El popup del vuelo es de la ciudad: al abrir un caso (o volver) se cierra.
+  useEffect(() => {
+    popup.current?.remove();
+    popup.current = null;
+  }, [vista]);
+
   // Foco pedido desde la lista (un reporte de SoSafe).
   useEffect(() => {
     const m = mapa.current;
