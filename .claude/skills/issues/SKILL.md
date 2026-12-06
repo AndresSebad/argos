@@ -12,7 +12,7 @@ Las tareas viven **solo en GitHub Issues** del repo `AndresSebad/hack-infra-futu
 
 - **Épica #13** · «El caso en vivo (fase Durante)»: agrupa todo. Cada issue dice `Parte de #13.`
 - **Título:** `T## · <qué se logra>` (ej. `T21 · Mundo vivo: patrullas en ronda continua por su sector`).
-  El próximo número es el T más alto + 1 (hoy el último es T33, #51).
+  El próximo número es el T más alto + 1 (hoy el último es T35, #71).
 - **Etiquetas** (siempre las tres):
   - prioridad `P0` (la demo no funciona sin esto) · `P1` · `P2`
   - `tamaño: S` · `tamaño: M` · `tamaño: L`
@@ -45,7 +45,8 @@ Las tareas viven **solo en GitHub Issues** del repo `AndresSebad/hack-infra-futu
 - Decisiones clave del momento: D22 mundo vivo continuo · D27 ronda por sector del plan ·
   D28 estado en hack-agents (Durable Objects, no el MCP) · D29 el crimen entra solo por una
   llamada (Twilio, lo hace Andrés) · D30 el criminal sortea su ruta con desvío mínimo 20 % y
-  semilla (el sistema no la ve).
+  semilla (el sistema no la ve) · D32 coordinación automática: despachar y cortar ruta
+  van solos tras una ventana de veto del operador (lo pidieron los mentores).
 - Ojo con números repetidos entre ramas (pasó con D27 vs. D31): revisar `dev` y la rama de V1TSO antes de numerar.
 
 ## El flujo completo
@@ -97,22 +98,23 @@ verificar → PR → cerrar. El cierre del issue es el paso final, no opcional.
    (p. ej. verificación en navegador que queda para la demo). Así el issue no se cierra a ciegas.
 10. Confirmar el cierre con `gh issue view N` y reportarlo al usuario.
 
-## Quién tiene qué (6 dic 2026)
+## Quién tiene qué (6 dic 2026, tarde)
 
 | Persona | Issues |
 |---|---|
-| V1TSO | #22 (T09 · Simulador de patrullas) |
-| Lucas-CE | sin asignados (#37 cerrado: mundo vivo fusionado en `feat/hack-agents`, #40 cerrado) |
-| AndresSebad | #36 (T20 · Agente de ElevenLabs) |
-| IgnacioPalma | #24 (T11 · Panel MCP del caso) |
-| Libres | #23 (T10), #25 (T12), #26 (T13), #27 (T14), #30 (T16), #31 (T17), #45 (T28), #50 (T32), #51 (T33) |
+| V1TSO | #26 (T13), #27 (T14), #30 (T16), #69 (T34), #71 (T35) |
+| Lucas-CE | sin asignados |
+| AndresSebad | sin asignados |
+| IgnacioPalma | sin asignados (#24 cerrado) |
+| Libres | ninguno |
 
 Esto cambia: confirmar siempre con `gh issue list` antes de afirmarlo.
 
 ## Reglas del producto que afectan a los issues
 
 - Primero la tool MCP, después la pantalla. Tools en español, `structuredContent` con fuente y período.
-- El agente propone, la persona decide: nada despacha ni mueve unidades sin confirmación
-  explícita del operador (`operador` / `confirmado_por_operador`).
+- El sistema coordina solo; la persona supervisa (D32): despachar y cortar ruta se ejecutan
+  tras una ventana de veto configurable en la que el operador puede frenar o cambiar
+  (`confirmado_por_operador` para el veto). Cerrar el incidente sigue siendo del operador.
 - Datos de demo: lo público va real y con fuente; lo inventado, verosímil y `simulado: true`.
 - Privacidad Ley 21.719: sin RUT, teléfonos, patentes ni nombres.

@@ -11,7 +11,8 @@ import { comunaDe } from "../../../shared/tactico/comunas";
 import type { Grafo } from "../../../shared/tactico/red";
 import { PLAN_TURNO_EMPAQUETADO } from "../../data/planes/index";
 import { posicionesIniciales, type PlanDespliegue, type SectorDelPlan } from "./plan";
-import { armarRonda, PARAMETROS_MUNDO, posicionMovil, type FaseMovil, type Movil } from "./rondas";
+import { armarRonda, idaRestante, PARAMETROS_MUNDO, posicionMovil, type FaseMovil, type Movil } from "./rondas";
+import { simplificarLinea } from "./tablero";
 
 /** El plan del turno que usa el mundo vivo (salida grabada de plan_despliegue). */
 export const PLAN_TURNO: PlanDespliegue = PLAN_TURNO_EMPAQUETADO;
@@ -107,6 +108,7 @@ export function unidadDeMovil(m: Movil, t: number): Unidad | null {
   const s = FLOTA.find((x) => x.unidad_id === m.unidad_id);
   if (!s) return null;
   const p = posicionMovil(m, t);
+  const resto = idaRestante(m, t);
   return {
     id: s.unidad_id,
     fuerza: s.fuerza,
@@ -117,5 +119,18 @@ export function unidadDeMovil(m: Movil, t: number): Unidad | null {
     estado: ESTADO_POR_FASE[p.fase],
     actualizada_en: new Date(t).toISOString(),
     simulada: true,
+    mundo_vivo: true,
+    // Solo con misión: así las unidades en ronda quedan iguales que antes.
+    ...(resto && m.mision
+      ? {
+          mision: {
+            incidente_id: m.mision.incidente_id,
+            fase: resto.fase,
+            destino: { lat: m.mision.destino.lat, lon: m.mision.destino.lon },
+            ruta: resto.ruta.length > 1 ? simplificarLinea(resto.ruta) : [],
+            llega_en: new Date(resto.llega_ms).toISOString(),
+          },
+        }
+      : {}),
   };
 }

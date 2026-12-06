@@ -124,6 +124,26 @@ export interface Unidad {
   estado: string;
   actualizada_en: string;
   simulada: boolean;
+  /** true: móvil del mundo vivo, el único que se puede despachar (las del replay no lo traen). */
+  mundo_vivo?: boolean;
+  /** Misión en curso (yendo o atendiendo). Solo los móviles del mundo vivo. */
+  mision?: MisionUnidad | null;
+}
+
+/** A dónde va una unidad del mundo vivo y por dónde (MisionUnidad de hack-agents). */
+export interface MisionUnidad {
+  /** Incidente del orquestador o ID de la llamada, según quién la despachó. */
+  incidente_id: string | null;
+  fase: "ida" | "atencion";
+  destino: { lat: number; lon: number };
+  /** Lo que le falta de la ida por calles, desde su posición. Vacía al llegar. */
+  ruta: Polilinea;
+  llega_en: string;
+}
+
+/** Lo que este MCP lee del tablero (GET /api/tablero): qué llamadas abrieron cada incidente. */
+export interface TableroLlamadas {
+  incidentes: { id: string; llamadas: string[] }[];
 }
 
 export interface AlertaVigia {
@@ -340,6 +360,11 @@ export class ClienteAgentes {
   /** GET /api/ciudad → EstadoCiudad. */
   estadoCiudad(): Promise<EstadoCiudad> {
     return this.pedir("GET", "/api/ciudad");
+  }
+
+  /** GET /api/tablero → incidentes abiertos con las llamadas que los abrieron (y más, que acá no se lee). */
+  tablero(): Promise<TableroLlamadas> {
+    return this.pedir("GET", "/api/tablero");
   }
 
   /** GET /api/incidentes → índice de incidentes abiertos. */

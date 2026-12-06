@@ -109,6 +109,24 @@ describe("misión", () => {
     expect(unidadDeMovil(conMision, (T + mi.ida.hasta_ms) / 2)!.estado).toBe("en_ruta");
   });
 
+  it("la unidad publica su misión con lo que le falta de la ida", () => {
+    const t = (T + mi.ida.hasta_ms) / 2;
+    const u = unidadDeMovil(conMision, t)!;
+    expect(u.mision?.incidente_id).toBe("INC-1");
+    expect(u.mision?.fase).toBe("ida");
+    expect(u.mision?.llega_en).toBe(new Date(mi.ida.hasta_ms).toISOString());
+    const ruta = u.mision!.ruta;
+    expect(ruta.length).toBeGreaterThan(1);
+    expect(ruta.length).toBeLessThanOrEqual(80);
+    // Empieza donde está la unidad y termina en el destino.
+    expect(distanciaM(ruta[0], [u.lon, u.lat])).toBeLessThan(5);
+    expect(distanciaM(ruta[ruta.length - 1], coord(KENNEDY_MANQUEHUE))).toBeLessThan(5);
+    // Atendiendo: sin ruta. En ronda: sin misión.
+    expect(unidadDeMovil(conMision, mi.ida.hasta_ms + MIN)!.mision).toMatchObject({ fase: "atencion", ruta: [] });
+    expect(unidadDeMovil(m, T)!.mision).toBeUndefined();
+    expect(unidadDeMovil(conMision, mi.vuelta.hasta_ms + MIN)!.mision).toBeUndefined();
+  });
+
   it("atiende en el destino y queda ocupada", () => {
     const t = mi.ida.hasta_ms + MIN;
     const p = posicionMovil(conMision, t);

@@ -40,8 +40,10 @@ Implicaciones al diseñar cualquier funcionalidad:
    - Marcar `readOnlyHint: true` en las que solo leen.
 3. **Paneles como MCP Apps**, no `window.openai`: un solo HTML (`ui://...`, perfil
    `mcp-app`) que funciona igual en Claude y en ChatGPT. Ver `ui/` en el MCP.
-4. **El agente propone, la persona decide.** Ninguna tool despacha unidades ni ejecuta
-   acciones sobre otras fuerzas sin confirmación explícita del operador.
+4. **El sistema coordina solo; la persona supervisa y puede intervenir** (D32). Despachar y
+   cortar una ruta se ejecutan solos tras una ventana de veto corta (configurable); en ella el
+   operador puede frenar o cambiar la acción. Cerrar el incidente sigue siendo del operador.
+   Todo queda en la bitácora con quién o qué lo decidió.
 5. **Probar como lo haría el host:** `bun run smoke` y `bun run host` en `backend/mcp`
    antes de dar algo por terminado.
 

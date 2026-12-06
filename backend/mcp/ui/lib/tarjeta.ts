@@ -208,7 +208,20 @@ export function iconoDe(i: Pick<Incidente, "reportado_por" | "origen">): HTMLSpa
   return esLlamada(i) ? icono("llamada") : esHecho(i) ? icono("prensa") : esSosafe(i) ? icono("app") : null;
 }
 
-function popup(i: Incidente): mapboxgl.Popup {
+/** El popup y, en las llamadas, un hueco al final para que cada tarjeta agregue lo suyo (la patrulla asignada). */
+function popupConLugar(i: Incidente): { popup: mapboxgl.Popup; extra: HTMLElement | null } {
+  const p = popupBase(i);
+  if (!esLlamada(i)) return { popup: p, extra: null };
+  const extra = document.createElement("div");
+  extra.className = "popup-extra";
+  extra.hidden = true;
+  contenidoDe.get(p)?.append(extra);
+  return { popup: p, extra };
+}
+
+const contenidoDe = new WeakMap<mapboxgl.Popup, HTMLElement>();
+
+function popupBase(i: Incidente): mapboxgl.Popup {
   const cont = document.createElement("div");
   if (esHecho(i) || esSosafe(i)) {
     const cab = esHecho(i)
@@ -219,7 +232,7 @@ function popup(i: Incidente): mapboxgl.Popup {
     const l1 = document.createElement("div");
     l1.textContent = [i.lugar, i.comuna, fechaCorta.format(new Date(i.reportado_en))].filter(Boolean).join(" · ");
     cont.append(cab, t, l1);
-    return new mapboxgl.Popup({ offset: 12, closeButton: false, className: `popup-${i.gravedad}` }).setDOMContent(cont);
+    return conContenido(new mapboxgl.Popup({ offset: 12, closeButton: false, className: `popup-${i.gravedad}` }), cont);
   }
   const t = document.createElement("strong");
   t.textContent = i.tipo;
@@ -232,7 +245,12 @@ function popup(i: Incidente): mapboxgl.Popup {
     cont.prepend(etiquetaPopup("llamada", "Denuncia real por teléfono"));
   }
   // La clase con la gravedad deja a cada tarjeta marcar el título (punto de color en la del lugar).
-  return new mapboxgl.Popup({ offset: 12, closeButton: false, className: `popup-${i.gravedad}` }).setDOMContent(cont);
+  return conContenido(new mapboxgl.Popup({ offset: 12, closeButton: false, className: `popup-${i.gravedad}` }), cont);
+}
+
+function conContenido(p: mapboxgl.Popup, cont: HTMLElement): mapboxgl.Popup {
+  contenidoDe.set(p, cont);
+  return p.setDOMContent(cont);
 }
 
 const claseMarcador = (i: Incidente) =>
@@ -240,10 +258,21 @@ const claseMarcador = (i: Incidente) =>
 
 /** Marcadores HTML de incidentes: agrega los nuevos, actualiza los que siguen y quita los que salieron. */
 // Mapbox pone sus propias clases en el elemento del marcador: nuestras clases van en un hijo.
+export interface OpcionesMarcadores {
+  /**
+   * Al tocar un incidente (abre su popup). `extra` es el hueco al final del popup de una llamada
+   * (null en prensa y SoSafe) para lo que la tarjeta quiera agregar.
+   */
+  alTocar?: (i: Incidente, extra: HTMLElement | null, popup: mapboxgl.Popup) => void;
+}
+
 export class Marcadores {
-  private porId = new Map<string, { marker: mapboxgl.Marker; el: HTMLElement }>();
+  private porId = new Map<string, { marker: mapboxgl.Marker; el: HTMLElement; i: Incidente; extra: HTMLElement | null }>();
   private primera = true;
-  constructor(private mapa: mapboxgl.Map) {}
+  constructor(
+    private mapa: mapboxgl.Map,
+    private opciones: OpcionesMarcadores = {},
+  ) {}
 
   sincronizar(lista: Incidente[]) {
     const vigentes = new Set(lista.map((i) => i.id));
@@ -258,6 +287,7 @@ export class Marcadores {
       const existente = this.porId.get(i.id);
       if (existente) {
         existente.el.className = claseMarcador(i);
+        existente.i = i;
         continue;
       }
       const caja = document.createElement("div");
@@ -268,8 +298,11 @@ export class Marcadores {
       caja.append(el);
       // Las llamadas reales encima de los simulados.
       if (esLlamada(i)) caja.style.zIndex = "2";
-      const marker = new mapboxgl.Marker({ element: caja }).setLngLat([i.lng, i.lat]).setPopup(popup(i)).addTo(this.mapa);
-      this.porId.set(i.id, { marker, el });
+      const { popup: p, extra } = popupConLugar(i);
+      const marker = new mapboxgl.Marker({ element: caja }).setLngLat([i.lng, i.lat]).setPopup(p).addTo(this.mapa);
+      const registro = { marker, el, i, extra };
+      this.porId.set(i.id, registro);
+      if (this.opciones.alTocar) caja.addEventListener("click", () => this.opciones.alTocar?.(registro.i, registro.extra, p));
     }
     this.primera = false;
   }

@@ -392,6 +392,22 @@ export interface Unidad {
   estado: EstadoUnidad;
   actualizada_en: string;
   simulada: boolean;
+  /** true: móvil del mundo vivo (ronda por calles), el único que se puede despachar. Las del replay no lo traen. */
+  mundo_vivo?: boolean;
+  /** Misión en curso (yendo o atendiendo). Solo los móviles del mundo vivo; sin misión, ausente o null. */
+  mision?: MisionUnidad | null;
+}
+
+/** A dónde va una unidad del mundo vivo y por dónde. Simulado, como la unidad. */
+export interface MisionUnidad {
+  /** Incidente de la misión (el del orquestador o el ID de la llamada, según quién la despachó). */
+  incidente_id: string | null;
+  fase: "ida" | "atencion";
+  destino: { lat: number; lon: number };
+  /** Lo que le falta de la ida por calles, desde su posición (80 puntos o menos). Vacía al llegar. */
+  ruta: Polilinea;
+  /** Hora en que llega (o llegó) al destino. */
+  llega_en: string;
 }
 
 /** Rol de una unidad en el plan. La seguridad municipal no intercepta si hay un arma. */

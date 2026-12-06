@@ -158,8 +158,11 @@ function twiml(cuerpo: string): Response {
   });
 }
 
-/** Voz masculina en español (Amazon Polly vía Twilio). Si Twilio no la tuviera, probar "Polly.Pedro-Neural" (es-US). */
-const VOZ = "Polly.Andres-Neural";
+/**
+ * Voz masculina en español, generativa (la más natural de Amazon Polly en Twilio; en beta pública).
+ * Si fallara, volver a "Polly.Andres-Neural" o probar "Polly.Pedro-Generative" (es-US).
+ */
+const VOZ = "Polly.Andres-Generative";
 const decir = (texto: string) => `<Say voice="${VOZ}" language="${IDIOMA_VOZ}">${xml(texto)}</Say>`;
 
 type Paso = "que" | "donde" | "comuna" | "detalles";

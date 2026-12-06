@@ -8,6 +8,7 @@ import { ESTILO_MAPBOX, FUENTE_MAPA, configBase } from "./lib/estilo";
 import { $, aplicarFuentes, capital, crearApp, fila, textoDeError, token, seguirTamano } from "./lib/tarjeta";
 import { armarMarco, contenidoPopup, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
 import { dibujarSalidas, prepararInterruptorSalidas } from "./lib/interruptor-salidas";
+import { COLOR_CENTRAL, NOMBRE_CENTRAL } from "./lib/centrales";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -35,21 +36,6 @@ interface Resultado {
   fuente: { nombre: string };
 }
 
-// Colores de las centrales en la sala común.
-const COLOR_CENTRAL: Record<string, string> = {
-  "municipal-13114": "#3fc7bc", // Las Condes
-  "municipal-13132": "#a08cf6", // Vitacura
-  "municipal-13115": "#4c90f0", // Lo Barnechea
-  "municipal-13123": "#ec9a3c", // Providencia
-  carabineros: "#32a467",
-};
-const NOMBRE_CENTRAL: Record<string, string> = {
-  "municipal-13114": "Las Condes",
-  "municipal-13132": "Vitacura",
-  "municipal-13115": "Lo Barnechea",
-  "municipal-13123": "Providencia",
-  carabineros: "Carabineros",
-};
 const COMUNAS_D23 = new Set([13114, 13132, 13115, 13123]);
 
 const CADA_MS = 2_500;
