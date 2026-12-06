@@ -41,7 +41,7 @@ export const crimenLlamadaSchema = z.object({
     comuna: z.string().nullable(),
     lat: z.number().min(-90).max(90).nullable(),
     lon: z.number().min(-180).max(180).nullable(),
-    precision: z.enum(["lugar_conocido", "esquina", "geocodificado", "sin_ubicar"]),
+    precision: z.enum(["lugar_conocido", "esquina", "geocodificado", "comuna", "sin_ubicar"]),
     opciones: z.array(z.string()).optional(),
   }),
   huida: texto(200).nullable(),
@@ -99,12 +99,15 @@ export function datosDeCrimen(c: CrimenLlamada): DatosExtraidos {
 
 /**
  * La Señal de una versión del crimen. Ubicación: la que manda el MCP; si viene null, la del
- * perfil de zona o la red troncal (ubicarLugar).
+ * perfil de zona o la red troncal (ubicarLugar). Con precisión "comuna" el punto del MCP es el
+ * centro de la comuna: no sirve para rutas, así que se intenta ubicar el texto y, si no, queda
+ * sin punto (solo la comuna).
  */
 export async function senalDeCrimen(c: CrimenLlamada): Promise<Senal> {
   const comunaDicha = codigoComuna(c.lugar.comuna);
-  let lat = c.lugar.lat;
-  let lon = c.lugar.lon;
+  const soloComuna = c.lugar.precision === "comuna";
+  let lat = soloComuna ? null : c.lugar.lat;
+  let lon = soloComuna ? null : c.lugar.lon;
   if (lat === null || lon === null) {
     const u = ubicarLugar(c.lugar.texto, comunaDicha) ?? ubicarLugar(c.lugar.nombre, comunaDicha);
     lat = u ? u.coord[1] : null;

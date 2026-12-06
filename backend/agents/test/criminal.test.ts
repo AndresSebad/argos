@@ -16,7 +16,7 @@ import type { ResumenIncidente, Unidad } from "../src/contrato";
 import { MARCA_CERCANA, proponerMasCercana } from "../src/mundo/cercana";
 import { decidirSenal } from "../src/orquestador/recepcion";
 import { NODOS_TRONCAL, rutasProbables, type ClienteRutas, type RutaHuida } from "../src/tactico";
-import { senalDeCrimen, turnoCrimen, type CrimenLlamada } from "../src/voz/crimen";
+import { crimenLlamadaSchema, senalDeCrimen, turnoCrimen, type CrimenLlamada } from "../src/voz/crimen";
 import { validarCrimen } from "../src/voz/http";
 
 const fetchReal = globalThis.fetch;
@@ -212,6 +212,14 @@ describe("crimen por llamada (#38)", () => {
     expect(s.confianza).toBeGreaterThanOrEqual(0.8);
     const sin = await senalDeCrimen(crimen({ lugar: { ...crimen().lugar, lat: null, lon: null } }));
     expect(sin.lat).not.toBeNull();
+  });
+
+  it("con precisión comuna no usa el centro de la comuna como punto del crimen", async () => {
+    const lugar = { ...crimen().lugar, texto: "algún lugar de Las Condes", nombre: null, lat: -33.41, lon: -70.55, precision: "comuna" as const };
+    expect(crimenLlamadaSchema.safeParse(crimen({ lugar })).success).toBe(true);
+    const s = await senalDeCrimen(crimen({ lugar }));
+    expect(s.comuna).toBe("13114");
+    expect([s.lat, s.lon]).not.toEqual([-33.41, -70.55]);
   });
 
   it("una corrección se une al mismo incidente", async () => {
