@@ -468,7 +468,13 @@ export function cajaCaso(caso: VistaCaso): [[number, number], [number, number]] 
 // ─── Propuestas y decisiones ─────────────────────────────────────────────────
 
 /** Centrales para "Ver como": la general, las sumadas al incidente y las dueñas de propuestas. */
-export function centralesVerComo(caso: VistaCaso | null | undefined): CentralId[] {
+export function centralesVerComo(
+  caso: VistaCaso | null | undefined,
+  yo?: { modo?: "asignada" | "sin_asignar" | "demo"; central?: CentralId | null } | null,
+): CentralId[] {
+  // Con central asignada (ARGOS_CENTRALES en hack-web): la general y la suya. Sin asignar: la general.
+  if (yo?.modo === "asignada" && yo.central) return ["general", yo.central];
+  if (yo?.modo === "sin_asignar") return ["general"];
   const ids = new Set<CentralId>();
   for (const c of caso?.incidente.centrales ?? []) ids.add(c.central);
   for (const p of caso?.propuestas ?? []) ids.add(p.central);

@@ -8,12 +8,20 @@
 //   POST /api/argos/centrales/:c/propuestas/:p/decision   → hack-agents POST .../decision
 //   GET  /api/argos/ciudad                                → hack-agents GET /api/ciudad (vigías y alertas)
 //   GET  /api/argos/sosafe?desde=<ms>                     → D1 `sosafe` (reportes ciudadanos, no verificados)
-//   GET  /api/argos/yo                                    → { operador } (identidad de Cloudflare Access)
+//   GET  /api/argos/yo                                    → { operador, central, modo } (identidad de Cloudflare Access)
 //
 // El operador de cada decisión sale de Cloudflare Access (cabecera
 // Cf-Access-Authenticated-User-Email), nunca del cuerpo. Sin esa cabecera solo se acepta en local
 // con ARGOS_LOCAL=1 (operador ARGOS_OPERADOR_LOCAL ?? "operador-local"); si no, 401. El correo no
 // se guarda ni se registra en logs: solo se pasa a hack-agents como operador.
+//
+// Central del operador [POR DEFINIR en docs/product/08: qué cuenta opera qué central]. Configurable:
+// - ARGOS_CENTRALES = JSON {"correo": "municipal-13114", ...} (y ARGOS_CENTRAL_LOCAL en local). Con
+//   el mapa, cada operador decide solo por su central (403 si no) y ve el caso como su central o
+//   como la vista general (403 con otra audiencia: la cuenta del operador de otra central no sale).
+//   Un correo que no está en el mapa solo ve la vista general y no decide.
+// - Sin el mapa: modo demo, como antes. Cualquier operador decide por cualquier central y elige la
+//   audiencia con «Ver como». /yo lo dice (modo "demo") y la web lo muestra en el caso.
 //
 // Si hack-agents falla o no responde: 502 con { error } legible. Nunca sale la verdad del criminal
 // ni una patente: además de lo que ya filtra hack-agents, aquí se borran esas claves.
@@ -32,6 +40,10 @@ export interface EnvArgos {
   /** "1" solo en local (next dev, wrangler dev): permite decidir sin Cloudflare Access. */
   ARGOS_LOCAL?: string;
   ARGOS_OPERADOR_LOCAL?: string;
+  /** JSON {"correo": "central"}: la central que opera cada cuenta. Sin él, modo demo. */
+  ARGOS_CENTRALES?: string;
+  /** Central del operador local (solo con ARGOS_LOCAL=1). */
+  ARGOS_CENTRAL_LOCAL?: string;
 }
 
 /** Cabecera que pone Cloudflare Access con el correo de la persona que inició sesión. */
@@ -39,7 +51,10 @@ export const CABECERA_ACCESS = "cf-access-authenticated-user-email";
 export const SIN_ACCESS = "Falta la identidad de Cloudflare Access";
 
 /** Variable de env (binding del Worker) o, si no está, de process.env. */
-function variable(env: EnvArgos, nombre: "ARGOS_LOCAL" | "ARGOS_OPERADOR_LOCAL"): string | undefined {
+function variable(
+  env: EnvArgos,
+  nombre: "ARGOS_LOCAL" | "ARGOS_OPERADOR_LOCAL" | "ARGOS_CENTRALES" | "ARGOS_CENTRAL_LOCAL",
+): string | undefined {
   return env[nombre] ?? globalThis.process?.env?.[nombre];
 }
 
@@ -49,6 +64,49 @@ export function operadorDe(request: Request, env: EnvArgos): string | null {
   if (access) return access.slice(0, 200);
   if (variable(env, "ARGOS_LOCAL") === "1") return variable(env, "ARGOS_OPERADOR_LOCAL")?.trim() || "operador-local";
   return null;
+}
+
+/** Qué central opera la cuenta. "demo": sin mapa (ARGOS_CENTRALES), decide por cualquier central. */
+export type CentralOperador =
+  | { modo: "asignada"; central: string }
+  | { modo: "sin_asignar"; central: null }
+  | { modo: "demo"; central: null };
+
+/** El mapa correo → central de ARGOS_CENTRALES, en minúsculas. Null si falta o no es un JSON válido. */
+function mapaCentrales(env: EnvArgos): Map<string, string> | null {
+  const crudo = variable(env, "ARGOS_CENTRALES")?.trim();
+  if (!crudo) return null;
+  try {
+    const datos: unknown = JSON.parse(crudo);
+    if (!datos || typeof datos !== "object" || Array.isArray(datos)) throw new Error("no es un objeto");
+    const mapa = new Map<string, string>();
+    for (const [correo, central] of Object.entries(datos)) {
+      if (typeof central === "string" && /^[\w-]+$/.test(central)) mapa.set(correo.trim().toLowerCase(), central);
+    }
+    return mapa;
+  } catch {
+    // Mal configurado: se cierra (nadie decide por otra central), sin registrar el contenido.
+    console.error("argos: ARGOS_CENTRALES no es un JSON {correo: central} válido");
+    return new Map();
+  }
+}
+
+/** La central que opera ese operador (ver el comentario del archivo). */
+export function centralDe(operador: string | null, env: EnvArgos): CentralOperador {
+  const local = variable(env, "ARGOS_LOCAL") === "1" ? variable(env, "ARGOS_CENTRAL_LOCAL")?.trim() : undefined;
+  const mapa = mapaCentrales(env);
+  if (!mapa && !local) return { modo: "demo", central: null };
+  const central = (operador ? mapa?.get(operador.trim().toLowerCase()) : undefined) ?? local;
+  return central ? { modo: "asignada", central } : { modo: "sin_asignar", central: null };
+}
+
+/** Error si ese operador no puede ver el caso como esa audiencia. Null si puede. */
+function audienciaProhibida(audiencia: string | null, cuenta: CentralOperador): string | null {
+  if (cuenta.modo === "demo" || !audiencia || audiencia === "general") return null;
+  if (cuenta.modo === "asignada" && audiencia === cuenta.central) return null;
+  return cuenta.modo === "asignada"
+    ? `Tu cuenta opera ${cuenta.central}: ves el caso como tu central o como la vista general, no como ${audiencia}.`
+    : "Tu cuenta no tiene central asignada: solo ves la vista general.";
 }
 
 export const PREFIJO = "/api/argos";
@@ -142,6 +200,11 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
     }
     const operador = operadorDe(request, env);
     if (!operador) return error(SIN_ACCESS, 401);
+    const cuenta = centralDe(operador, env);
+    if (cuenta.modo === "sin_asignar") return error("Tu cuenta no tiene central asignada: no decide propuestas.", 403);
+    if (cuenta.modo === "asignada" && cuenta.central !== decision[1]) {
+      return error(`Tu cuenta opera ${cuenta.central}: solo ${decision[1]} decide sobre sus propuestas.`, 403);
+    }
     const datos = normalizarDecision(cuerpo, operador);
     if (!datos.ok) return error(datos.error, 400);
     return reenviar(env, `/api/centrales/${decision[1]}/propuestas/${decision[2]}/decision`, {
@@ -154,7 +217,7 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
 
   if (ruta === `${PREFIJO}/yo`) {
     const operador = operadorDe(request, env);
-    return operador ? json({ operador }) : error(SIN_ACCESS, 401);
+    return operador ? json({ operador, ...centralDe(operador, env) }) : error(SIN_ACCESS, 401);
   }
 
   if (ruta === `${PREFIJO}/tablero`) return reenviar(env, "/api/tablero");
@@ -164,6 +227,8 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
   if (caso) {
     const q = new URLSearchParams();
     const central = url.searchParams.get("central");
+    const prohibida = audienciaProhibida(central, centralDe(operadorDe(request, env), env));
+    if (prohibida) return error(prohibida, 403);
     const t = url.searchParams.get("t");
     if (central) q.set("central", central);
     if (t) q.set("t", t);
@@ -176,6 +241,8 @@ export async function manejarArgos(request: Request, env: EnvArgos, ahora = Date
     const central = url.searchParams.get("central") ?? "";
     const propuesta = url.searchParams.get("propuesta") ?? "";
     if (!/^[\w-]+$/.test(central) || !/^[\w-]+$/.test(propuesta)) return error("Faltan central y propuesta.", 400);
+    const prohibida = audienciaProhibida(central, centralDe(operadorDe(request, env), env));
+    if (prohibida) return error(prohibida, 403);
     const q = new URLSearchParams({ central, propuesta });
     return reenviar(env, `/api/incidentes/${alternativas[1]}/alternativas?${q.toString()}`);
   }

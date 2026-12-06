@@ -6,6 +6,16 @@ import useSWR from "swr";
 import { refrescoCaso, refrescoTablero } from "./refresco";
 import type { AlternativasPropuesta, CentralId, CuerpoDecision, EstadoCiudad, ReporteSosafe, Tablero, VistaCaso } from "./tipos";
 
+/**
+ * Quién opera y qué central (ARGOS_CENTRALES en hack-web). "demo": sin mapa, decide por cualquier
+ * central. Con un hack-web anterior solo llega `operador`.
+ */
+export interface Yo {
+  operador: string;
+  modo?: "asignada" | "sin_asignar" | "demo";
+  central?: CentralId | null;
+}
+
 const SOSAFE_CADA_MS = 60_000;
 const CIUDAD_CADA_MS = 30_000;
 
@@ -76,7 +86,7 @@ export function useSosafe() {
 
 /** Quién opera: el correo de Cloudflare Access (o el operador local en dev). 401 si no hay. */
 export function useYo() {
-  return useSWR<{ operador: string }, ErrorArgos>("/yo", leer, { revalidateOnFocus: false, shouldRetryOnError: false });
+  return useSWR<Yo, ErrorArgos>("/yo", leer, { revalidateOnFocus: false, shouldRetryOnError: false });
 }
 
 /** Solo se llama con el clic del operador en Confirmar, Cambiar o Rechazar. hack-web pone el operador. */

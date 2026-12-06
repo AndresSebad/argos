@@ -172,6 +172,9 @@ describe("caso", () => {
 
   test("Ver como: la general y las centrales del incidente", () => {
     assert.deepEqual(centralesVerComo(casoGeneral), ["general", "carabineros", "municipal-13114", "municipal-13132"]);
+    assert.deepEqual(centralesVerComo(casoGeneral, { modo: "demo", central: null }).length, 4);
+    assert.deepEqual(centralesVerComo(casoGeneral, { modo: "asignada", central: "municipal-13114" }), ["general", "municipal-13114"]);
+    assert.deepEqual(centralesVerComo(casoGeneral, { modo: "sin_asignar", central: null }), ["general"]);
   });
 
   test("solo la central dueña decide lo pendiente", () => {

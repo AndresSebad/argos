@@ -36,6 +36,13 @@ de Access (la barra dice «Operando como …»), no un nombre escrito a mano.
 - Las propuestas vencidas van aparte («Vencidas sin decisión»), sin botones.
 - En «Decisiones» la cuenta del operador solo la ve su propia central; las otras ven «operador de
   <central>». Las del sistema dicen «Argos (sistema)».
+- Qué central opera cada cuenta está **[POR DEFINIR]** (no está en
+  [08](../../docs/product/08-decisiones-abiertas.md)). Es configurable en hack-web con
+  `ARGOS_CENTRALES` (JSON `{"correo": "municipal-13114"}`; en local, `ARGOS_CENTRAL_LOCAL`). Con
+  el mapa, cada cuenta decide solo por su central (403 si no) y «Ver como» ofrece solo su central y
+  la vista general (403 con otra audiencia). Una cuenta que no está en el mapa solo ve la vista
+  general. Sin el mapa queda el **modo demo**: cualquier cuenta ve y decide como cualquier central,
+  y el caso lo dice junto a «Ver como».
 
 `/estado` muestra la salud del backend.
 
@@ -43,12 +50,12 @@ de Access (la barra dice «Operando como …»), no un nombre escrito a mano.
 
 | Ruta de la web | Origen | Refresco |
 |---|---|---|
-| `GET /api/argos/tablero` | hack-agents `GET /api/tablero` (móviles e incidentes vivos) | 5 s |
-| `GET /api/argos/incidentes/:id/caso?central=&t=` | hack-agents `GET /api/incidentes/:id/caso` | 5 s |
+| `GET /api/argos/tablero` | hack-agents `GET /api/tablero` (móviles e incidentes vivos) | 5 s; 1 s con propuestas pendientes |
+| `GET /api/argos/incidentes/:id/caso?central=&t=` | hack-agents `GET /api/incidentes/:id/caso` | 5 s; 1 s con propuestas pendientes |
 | `GET /api/argos/incidentes/:id/alternativas?central=&propuesta=` | hack-agents `GET /api/incidentes/:id/alternativas` (solo lectura) | al abrir «Cambiar» |
 | `GET /api/argos/centrales/:c/bandeja` | hack-agents `GET /api/centrales/:c/bandeja` | — |
 | `POST /api/argos/centrales/:c/propuestas/:p/decision` | hack-agents, con `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", cambio?, alternativa? }` más el operador de Access | al clic |
-| `GET /api/argos/yo` | `{ operador }`: el correo de Access (o el operador local) | al cargar |
+| `GET /api/argos/yo` | `{ operador, modo, central }`: el correo de Access (o el operador local) y su central (`ARGOS_CENTRALES`; `modo: "demo"` sin mapa) | al cargar |
 | `GET /api/argos/ciudad` | hack-agents `GET /api/ciudad` (vigías y alertas) | 30 s |
 | `GET /api/argos/sosafe?desde=<ms>` | D1 `sosafe` del recolector (últimas 48 h) | 60 s |
 

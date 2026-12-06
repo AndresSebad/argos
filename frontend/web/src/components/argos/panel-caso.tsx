@@ -53,6 +53,7 @@ interface Props {
 
 export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props) {
   const ahora = useAhora();
+  const yo = useYo().data ?? null;
 
   if (!caso) {
     return (
@@ -108,13 +109,18 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         <label className="campo">
           <span>Ver como</span>
           <select value={como} onChange={(e) => irA({ tipo: "caso", id, como: e.target.value })}>
-            {centralesVerComo(caso).map((c) => (
+            {centralesVerComo(caso, yo).map((c) => (
               <option key={c} value={c}>
                 {nombreCentral(c)}
               </option>
             ))}
           </select>
         </label>
+        {yo?.modo === "demo" ? (
+          <span className="nota">Modo demo: tu cuenta no tiene central asignada y puede ver y decidir como cualquier central.</span>
+        ) : yo?.modo === "sin_asignar" ? (
+          <span className="nota">Tu cuenta no tiene central asignada: solo la vista general, sin decidir.</span>
+        ) : null}
       </div>
 
       <section className="bloque">

@@ -125,9 +125,54 @@ describe("manejarArgos", () => {
   test("yo: el correo de Access, el operador local o 401", async () => {
     const yo = (cabeceras: Record<string, string>, env: EnvArgos) => manejarArgos(pedir("/api/argos/yo", { headers: cabeceras }), env);
     const conAccess = (await yo({ "Cf-Access-Authenticated-User-Email": "ana@muni.cl" }, {}))!;
-    assert.deepEqual(await conAccess.json(), { operador: "ana@muni.cl" });
+    assert.deepEqual(await conAccess.json(), { operador: "ana@muni.cl", modo: "demo", central: null });
     assert.equal((await yo({}, {}))!.status, 401);
-    assert.deepEqual(await (await yo({}, { ARGOS_LOCAL: "1" }))!.json(), { operador: "operador-local" });
+    assert.deepEqual(await (await yo({}, { ARGOS_LOCAL: "1" }))!.json(), { operador: "operador-local", modo: "demo", central: null });
+    const mapa = { ARGOS_CENTRALES: JSON.stringify({ "Ana@Muni.cl": "municipal-13114" }) };
+    assert.deepEqual(await (await yo({ "Cf-Access-Authenticated-User-Email": "ana@muni.cl" }, mapa))!.json(), {
+      operador: "ana@muni.cl",
+      modo: "asignada",
+      central: "municipal-13114",
+    });
+    assert.deepEqual(await (await yo({ "Cf-Access-Authenticated-User-Email": "otro@x.cl" }, mapa))!.json(), {
+      operador: "otro@x.cl",
+      modo: "sin_asignar",
+      central: null,
+    });
+    const local = { ARGOS_LOCAL: "1", ARGOS_CENTRAL_LOCAL: "municipal-13114" };
+    assert.equal((await (await yo({}, local))!.json()).central, "municipal-13114");
+  });
+
+  test("con ARGOS_CENTRALES cada operador decide y ve solo como su central o la general", async () => {
+    const { env, pedidos } = agentes(() => Response.json({ ok: true }));
+    const e: EnvArgos = { ...env, ARGOS_CENTRALES: JSON.stringify({ "ana@muni.cl": "municipal-13114" }) };
+    const ana = { "Cf-Access-Authenticated-User-Email": "ana@muni.cl", "content-type": "application/json" };
+    const otro = { "Cf-Access-Authenticated-User-Email": "otro@x.cl", "content-type": "application/json" };
+    const decidir = (central: string, cabeceras: Record<string, string>) =>
+      manejarArgos(pedir(`/api/argos/centrales/${central}/propuestas/pro_1/decision`, { method: "POST", body: JSON.stringify({ resultado: "confirmada" }), headers: cabeceras }), e);
+
+    const ajena = (await decidir("carabineros", ana))!;
+    assert.equal(ajena.status, 403);
+    assert.match((await ajena.json()).error, /opera municipal-13114/);
+    assert.equal((await decidir("municipal-13114", otro))!.status, 403);
+    assert.equal(pedidos.length, 0, "no llega a hack-agents");
+    assert.equal((await decidir("municipal-13114", ana))!.status, 200);
+    assert.equal(pedidos.length, 1);
+
+    const caso = (central: string, cabeceras: Record<string, string>) =>
+      manejarArgos(pedir(`/api/argos/incidentes/inc_1/caso?central=${central}`, { headers: cabeceras }), e);
+    assert.equal((await caso("municipal-13132", ana))!.status, 403, "no ve la cuenta del operador de otra central");
+    assert.equal((await caso("municipal-13114", ana))!.status, 200);
+    assert.equal((await caso("general", otro))!.status, 200);
+    assert.equal((await caso("municipal-13114", otro))!.status, 403);
+    const alternativas = (await manejarArgos(pedir("/api/argos/incidentes/inc_1/alternativas?central=carabineros&propuesta=pro_1", { headers: ana }), e))!;
+    assert.equal(alternativas.status, 403);
+
+    // Un mapa mal escrito cierra: nadie decide.
+    const roto = await silencio(async () =>
+      manejarArgos(pedir("/api/argos/centrales/municipal-13114/propuestas/pro_1/decision", { method: "POST", body: "{}", headers: ana }), { ...env, ARGOS_CENTRALES: "{no" }),
+    );
+    assert.equal(roto!.status, 403);
   });
 
   test("errores de hack-agents: 4xx con su texto; caída o 5xx, 502 legible", async () => {
