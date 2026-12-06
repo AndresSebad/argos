@@ -253,7 +253,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       const unidades = await this.unidades();
       // En el ensayo con arma, un móvil municipal va al lugar de la llamada.
       // Carabineros queda disponible para el corte que proponga el playbook.
-      const municipales = this.env.MODO === "replay" && inc.simulada && inc.arma === true
+      const municipales = this.env.MODO === "replay" && inc.simulada && (inc.arma === true || inc.tipo === "robo_vehiculo")
         ? unidades.filter((u) => u.mundo_vivo && u.simulada && u.fuerza === "seguridad_municipal" && u.estado === "disponible")
         : [];
       const r = await proponerMasCercana({
