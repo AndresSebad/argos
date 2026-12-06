@@ -9,6 +9,7 @@ import {
   limpiarTexto,
   resolverCentral,
   resumirBandeja,
+  resumirAlternativas,
   resumirCiudad,
   resumirVista,
   textoEvento,
@@ -191,11 +192,9 @@ describe("bandeja y decisión", () => {
     );
   });
 
-  test("cambiar exige el cambio", () => {
-    assert.throws(
-      () => validarDecision({ confirmado_por_operador: true, resultado: "cambiar" }, vitacura, PROPUESTA.id, [PROPUESTA]),
-      /qué cambia/,
-    );
+  test("cambiar sin texto ni opción es pedir las opciones: no exige el cambio", () => {
+    const pide = validarDecision({ confirmado_por_operador: true, resultado: "cambiar" }, vitacura, PROPUESTA.id, [PROPUESTA]);
+    assert.deepEqual(pide.datos, { resultado: "cambiada", operador: "chat-mcp", cambio: null });
     const ok = validarDecision(
       { confirmado_por_operador: true, resultado: "cambiar", cambio: "Mejor en Kennedy con Vitacura" },
       vitacura,
@@ -203,6 +202,39 @@ describe("bandeja y decisión", () => {
       [PROPUESTA],
     );
     assert.deepEqual(ok.datos, { resultado: "cambiada", operador: "chat-mcp", cambio: "Mejor en Kennedy con Vitacura" });
+    const elegida = validarDecision(
+      { confirmado_por_operador: true, resultado: "cambiar", cambio_unidad: "vit-m3" },
+      vitacura,
+      PROPUESTA.id,
+      [PROPUESTA],
+    );
+    assert.deepEqual(elegida.datos, { resultado: "cambiada", operador: "chat-mcp", cambio: null });
+  });
+
+  test("cambiar con sus opciones: cada una con el nombre del punto", () => {
+    const r = resumirAlternativas({
+      incidente_id: "inc_1",
+      propuesta_id: PROPUESTA.id,
+      central: "municipal-13132",
+      rol: "interceptar",
+      calculado_en: "2026-12-06T21:06:00-03:00",
+      plan_calculado_en: "2026-12-06T21:05:50-03:00",
+      transcurrido_s: 10,
+      original: { unidad: "vit-m2", punto: "destino" },
+      unidades: [{ id: "vit-m2", estado: "disponible", actual: true }, { id: "vit-m3", estado: "disponible", actual: false }],
+      puntos: [{ id: "p1", nombre: "Kennedy con Padre Hurtado", ruta: "r1", lat: -33.39, lon: -70.56, eta_auto_s: 400, actual: false }],
+      opciones: [
+        { unidad: "vit-m3", punto: "p1", eta_unidad_s: 300, eta_auto_s: 400, margen_s: 100, eta_fuente: "matriz" },
+        { unidad: "vit-m2", punto: "destino", eta_unidad_s: 335, eta_auto_s: null, margen_s: null, eta_fuente: "matriz" },
+      ],
+      fuente: "hack-agents",
+      limites: "ETA por matriz",
+      avisos: [],
+    });
+    assert.equal(r.opciones[0].punto_nombre, "Kennedy con Padre Hurtado");
+    assert.equal(r.opciones[0].margen_s, 100);
+    assert.equal(r.opciones[1].punto_nombre, "destino");
+    assert.equal(r.plan_calculado_en, "2026-12-06T21:05:50-03:00");
   });
 
   test("aprobar arma una decisión confirmada", () => {

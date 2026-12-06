@@ -203,6 +203,24 @@ export interface Propuesta {
   demo: boolean;
 }
 
+/** Alternativas de una propuesta (otra unidad u otro punto), con el margen recalculado. */
+export interface AlternativasPropuesta {
+  incidente_id: string;
+  propuesta_id: string;
+  central: CentralId;
+  rol: string;
+  calculado_en: string;
+  plan_calculado_en: string | null;
+  transcurrido_s: number;
+  original: { unidad: string | null; punto: string };
+  unidades: { id: string; estado: string; actual: boolean }[];
+  puntos: { id: string; nombre: string; ruta: string | null; lat: number; lon: number; eta_auto_s: number | null; actual: boolean }[];
+  opciones: { unidad: string; punto: string; eta_unidad_s: number; eta_auto_s: number | null; margen_s: number | null; eta_fuente: "matriz" | "linea_recta" }[];
+  fuente: string;
+  limites: string;
+  avisos: string[];
+}
+
 export type ResultadoDecision = "confirmada" | "cambiada" | "frenada";
 
 export interface Decision {
@@ -215,6 +233,19 @@ export interface Decision {
   hora: string;
   version_plan: number;
   decidido_por?: "sistema" | "operador";
+  /** true al frenar o rechazar. */
+  rechazada?: boolean;
+  /** La versión cambiada que se ejecuta (solo al cambiar con una opción elegida). */
+  cambio_a?: {
+    unidad: string;
+    punto: string;
+    destino: { lat: number; lon: number; nombre: string };
+    eta_unidad_s: number;
+    eta_auto_s: number | null;
+    margen_s: number | null;
+    eta_fuente: "matriz" | "linea_recta";
+    calculado_en: string;
+  };
 }
 
 export interface DatosDecision {
@@ -222,6 +253,8 @@ export interface DatosDecision {
   /** ID de la cuenta del operador, no su nombre. */
   operador: string;
   cambio?: string | null;
+  /** La opción elegida al cambiar (otra unidad u otro punto): es la que se ejecuta. */
+  alternativa?: { unidad: string; punto: string };
 }
 
 export interface Hallazgo {
@@ -405,6 +438,12 @@ export class ClienteAgentes {
   /** GET /api/centrales/:id/bandeja → propuestas pendientes de esa central. */
   bandeja(central: CentralId): Promise<Propuesta[]> {
     return this.pedir("GET", `/api/centrales/${encodeURIComponent(central)}/bandeja`);
+  }
+
+  /** GET /api/incidentes/:id/alternativas?central=X&propuesta=P → AlternativasPropuesta. */
+  alternativas(incidente: string, central: CentralId, propuestaId: string): Promise<AlternativasPropuesta> {
+    const q = new URLSearchParams({ central, propuesta: propuestaId });
+    return this.pedir("GET", `/api/incidentes/${encodeURIComponent(incidente)}/alternativas?${q}`);
   }
 
   /** POST /api/centrales/:id/propuestas/:pid/decision → Decision. */
