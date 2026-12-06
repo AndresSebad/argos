@@ -18,8 +18,10 @@
   "preview_urls": false,
   "observability": { "enabled": true },
 
-  // Un minuto: cada invocación pide pocas celdas (ver CELDAS_POR_CORRIDA) y suelta.
-  "triggers": { "crons": ["* * * * *"] },
+  // Sin cron en el nivel superior: producción arranca apagada a propósito (preview ya escribe en
+  // la misma D1 y comparten grilla y lease). Al desplegar a producción: pasar el cron acá y
+  // apagarlo en preview.
+  "triggers": { "crons": [] },
 
   "d1_databases": [
     {

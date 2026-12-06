@@ -8,6 +8,7 @@ import type { Cfg } from "./config";
 import {
   consumoHoy,
   contarCeldas,
+  contarPorIds,
   debidas,
   marcarOk,
   moverDue,
@@ -28,7 +29,7 @@ import {
   todasLasCeldas,
   tomarLease,
 } from "./d1";
-import { TOPE_API, debeSubdividir, hijos, intervalo, masViejo, nuevoEstado, resumenCeldas, semillar } from "./grilla";
+import { TOPE_API, debeSubdividir, estacionar, hijos, intervalo, masViejo, nuevoEstado, resumenCeldas, semillar } from "./grilla";
 
 export interface Env {
   DB_SOSAFE: D1Database;
@@ -55,8 +56,6 @@ const PRESUPUESTO_MS = 110_000;
 const REINTENTO_DEGRADADO_MS = 5 * 60_000;
 /** Una celda que falla no puede encabezar la cola para siempre. */
 const REINTENTO_ERROR_MS = 2 * 60_000;
-/** Las celdas partidas quedan en segundo plano para no gastar llamadas en el padre. */
-const ESPERA_PADRE = 6;
 const DIAS_PURGA = 7;
 /** Los crudos de una celda saturada se guardan uno de cada dos, para no inflar R2. */
 const MUESTREO_SATURADA = 2;
@@ -78,6 +77,7 @@ async function degradar(env: Env, motivo: string): Promise<string> {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ que: "hack-sosafe", motivo, at: new Date().toISOString() }),
+      signal: AbortSignal.timeout(5_000),
     }).catch(() => undefined);
   }
   return motivo;
@@ -123,6 +123,7 @@ export async function corrida(env: Env, cfg: Cfg, forzar = false): Promise<Resul
   let celdas = 0;
   let nuevas = 0;
   let gastados = 0;
+  let exito = false;
   const contar = () => {
     gastados++;
   };
@@ -191,7 +192,7 @@ export async function corrida(env: Env, cfg: Cfg, forzar = false): Promise<Resul
             await ponerEstado(env.DB_SOSAFE, "degradado", "");
           }
           celdas++;
-          await marcarOk(env.DB_SOSAFE).catch(() => undefined);
+          exito = true;
 
           // El catálogo puede no tener el tipo todavía: el nombre en inglés de la respuesta sirve
           // para no dejarlo en null, que lo volvería invisible para el MCP.
@@ -209,14 +210,15 @@ export async function corrida(env: Env, cfg: Cfg, forzar = false): Promise<Resul
 
           const viejo = masViejo(respuesta.reportes.map((r) => r.createdAt));
           const parte = debeSubdividir(celda, respuesta.reportes.length, viejo, Date.now(), intervalo(celda, cfg));
-          const hijas = parte && total < cfg.maxCeldas ? hijos(celda, cfg, Date.now()) : [];
+          // Las hijas se calculan siempre, aunque no quepan: si ya existen, el padre igual se estaciona.
+          const hijas = parte ? hijos(celda, cfg, Date.now()) : [];
           const recorte = hijas.slice(0, Math.max(0, cfg.maxCeldas - total));
           const puestas = recorte.length ? await guardarCeldas(env.DB_SOSAFE, recorte) : 0;
           total += puestas;
-          // El padre solo pasa a segundo plano si entraron todas: si falta un cuadrante, sigue él.
-          const completo = hijas.length > 0 && puestas === hijas.length;
+          const existentes = hijas.length ? await contarPorIds(env.DB_SOSAFE, hijas.map((h) => h.id)) : 0;
+          const completo = hijas.length > 0 && existentes >= hijas.length;
           const estado = nuevoEstado(celda, cfg, Date.now(), respuesta.reportes.length, viejo, completo);
-          if (completo) estado.due = Date.now() + intervalo(celda, cfg) * ESPERA_PADRE;
+          estado.due = estacionar(estado, completo, cfg, Date.now());
           await guardarCelda(env.DB_SOSAFE, estado);
           if (respuesta.reportes.length >= TOPE_API) await ponerEstado(env.DB_SOSAFE, "ultima_saturada", celda.id);
         } catch (error) {
@@ -232,6 +234,7 @@ export async function corrida(env: Env, cfg: Cfg, forzar = false): Promise<Resul
     });
     await Promise.all(trabajadores);
 
+    if (exito) await marcarOk(env.DB_SOSAFE).catch(() => undefined);
     await registrarCorrida(env.DB_SOSAFE, celdas, nuevas, Date.now() - ahora);
     if (errores.length) await ponerEstado(env.DB_SOSAFE, "ultimo_error", errores.slice(0, 3).join("; "));
     return { celdas, nuevas, ...(degradado ? { degradado } : {}) };

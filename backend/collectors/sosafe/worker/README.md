@@ -134,9 +134,10 @@ curl -H "authorization: Bearer dev-admin" localhost:8792/api/estado
 
 ## Antes de producción
 
-- **Un solo entorno con cron.** Preview y producción comparten D1, grilla, lease y `consumo`:
-  con los dos desplegados y cron activo, cada uno pisa el `token_hash` del otro y el `degradado`
-  flapea. Cuando producción esté, sacar el cron de preview (`"triggers": {"crons": []}`).
+- **El cron es de un solo entorno.** Preview y producción comparten D1, grilla, lease y `consumo`:
+  con los dos activos, cada uno pisa el `token_hash` del otro y el `degradado` flapea. Por eso el
+  `wrangler.jsonc` de arriba (producción) sale con `"triggers": {"crons": []}`. Para prender
+  producción: pasar el cron a ese bloque **y** apagarlo en preview en el mismo commit.
 - **El tope y la grilla van juntos.** `TOPE_DIARIO=60000` con 10 min de intervalo sostiene unas
   200 celdas; con el `MAX_CELDAS` de hoy se llega al tope antes de mediodía si la grilla crece.
   Si crece, subir el tope o alargar `INTERVALO_MIN`.

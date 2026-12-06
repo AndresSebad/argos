@@ -247,6 +247,17 @@ export async function guardarCeldas(db: D1Database, celdas: readonly Celda[]): P
   return entraron;
 }
 
+/** Cuántas de esas celdas ya existen (para saber si un padre quedó cubierto por sus hijas). */
+export async function contarPorIds(db: D1Database, ids: readonly string[]): Promise<number> {
+  let n = 0;
+  for (const grupo of trozos(ids, FILAS_POR_SENTENCIA)) {
+    const marcas = grupo.map(() => "?").join(", ");
+    const fila = await db.prepare(`SELECT COUNT(*) AS n FROM ingest_celdas WHERE id IN (${marcas})`).bind(...grupo).first<{ n: number }>();
+    n += fila?.n ?? 0;
+  }
+  return n;
+}
+
 export async function contarCeldas(db: D1Database): Promise<number> {
   const fila = await db.prepare("SELECT COUNT(*) AS n FROM ingest_celdas").first<{ n: number }>();
   return fila?.n ?? 0;

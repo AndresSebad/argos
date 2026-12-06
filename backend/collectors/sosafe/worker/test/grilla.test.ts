@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { leerCfg } from "../src/config";
-import { TOPE_API, debeSubdividir, hijos, intervalo, masViejo, nuevoEstado, resumenCeldas, semillar } from "../src/grilla";
+import { TOPE_API, debeSubdividir, estacionar, hijos, intervalo, masViejo, nuevoEstado, resumenCeldas, semillar } from "../src/grilla";
 
 const bbox: [number, number, number, number] = [-33.45, -70.66, -33.43, -70.64];
 const cfg = leerCfg({ BBOX: bbox.join(",") });
@@ -127,6 +127,23 @@ describe("intervalo", () => {
     const base = semillar(bbox, 2000)[0];
     expect(intervalo({ ...base, depth: 1 }, cfg)).toBe(cfg.intervaloMs / 2);
     expect(intervalo({ ...base, depth: 5 }, cfg)).toBe(cfg.intervaloMinMs);
+  });
+});
+
+describe("estacionar", () => {
+  const padre = { ...semillar(bbox, 2000)[0], due: AHORA };
+
+  it("con todas las hijas adentro el padre se estaciona", () => {
+    expect(estacionar(padre, true, cfg, AHORA)).toBe(AHORA + cfg.intervaloMs * 6);
+  });
+
+  it("sin todas las hijas sigue con su turno", () => {
+    expect(estacionar(padre, false, cfg, AHORA)).toBe(AHORA);
+  });
+
+  it("aunque ya esté estacionado, un segundo split con las hijas existentes lo vuelve a estacionar", () => {
+    const estacionado = { ...padre, due: AHORA + 1_000_000 };
+    expect(estacionar(estacionado, true, cfg, AHORA + 2_000_000)).toBe(AHORA + 2_000_000 + cfg.intervaloMs * 6);
   });
 });
 

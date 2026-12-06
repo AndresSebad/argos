@@ -144,6 +144,14 @@ export function nuevoEstado(c: Celda, cfg: Cfg, ahora: number, n: number, viejo:
   };
 }
 
+/** Veces el intervalo que se deja en paz a un padre ya cubierto por sus hijas. */
+export const ESPERA_PADRE = 6;
+
+/** Estaciona un padre partido: si no entraron todas las hijas, sigue siendo él el que cubre. */
+export function estacionar(c: Celda, completo: boolean, cfg: Cfg, ahora: number): number {
+  return completo ? ahora + intervalo(c, cfg) * ESPERA_PADRE : c.due;
+}
+
 export function resumenCeldas(celdas: Pick<Celda, "sat" | "enSuelo" | "depth">[]) {
   let porProfundidad: Record<number, number> = {};
   let saturadas = 0;
