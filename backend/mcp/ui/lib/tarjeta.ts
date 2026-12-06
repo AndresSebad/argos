@@ -280,7 +280,7 @@ function popupBase(i: Incidente): mapboxgl.Popup {
     l1.textContent = [i.lugar, i.comuna, fechaCorta.format(new Date(i.reportado_en))].filter(Boolean).join(" · ");
     // La fuente va en el detalle: cada dato dice de dónde viene.
     const l2 = document.createElement("div");
-    l2.textContent = esHecho(i) ? `${tituloTipo(i.tipo)} · prensa y redes, sin verificar` : "SoSafe, reporte de un vecino sin verificar";
+    l2.textContent = esHecho(i) ? `${tituloTipo(i.tipo)} · prensa y redes, sin verificar` : "SoSafe, reporte de un vecino";
     cont.append(tituloPopup(i, esHecho(i) ? (i.titulo ?? tituloTipo(i.tipo)) : tituloTipo(i.tipo)), l1);
     if (esSosafe(i)) {
       // Lo que escribió el vecino y sus fotos, antes de la fuente.
@@ -401,7 +401,7 @@ function llenarSosafe(seccion: HTMLElement, cerca: readonly { i: Incidente; m: n
   });
   const fuente = document.createElement("div");
   fuente.className = "popup-sosafe-fuente";
-  fuente.textContent = "SoSafe, reportes de vecinos sin verificar";
+  fuente.textContent = "SoSafe, reportes de vecinos en tiempo real";
   seccion.replaceChildren(titulo, ...filas, fuente);
 }
 

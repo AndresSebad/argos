@@ -16,9 +16,37 @@ import { distanciaM } from "./geo";
 import type { Gravedad } from "./incidentes";
 
 export const FUENTE_SOSAFE = {
-  nombre: "SoSafe (reportes ciudadanos, no verificados)",
-  detalle: "Reportes que publica la gente en la app SoSafe, con el punto que marca quien reporta. No pasan por ninguna central.",
+  nombre: "SoSafe (reportes de vecinos en tiempo real)",
+  detalle:
+    "Reportes que publica la gente en la app SoSafe, con el punto que marca quien reporta. Suelen llegar " +
+    "antes que una llamada o una denuncia; todavía no los confirma ninguna central.",
 };
+
+/** Cómo leer SoSafe: es una señal relevante, no un dato de relleno. Va en cada respuesta que lo trae. */
+export const LECTURA_SOSAFE =
+  "SoSafe es una fuente relevante: es lo que los vecinos ven en la calle en este momento y muchas veces " +
+  "es la primera señal de un delito (lo que no llega a denuncia, la cifra negra). Úsalo para decidir dónde " +
+  "mirar y a quién mandar: un reporte reciente de gravedad alta (encerrona, robo, emergencia de " +
+  "seguridad) amerita proponer que Seguridad Ciudadana de esa comuna vaya a verificar. Di una vez que " +
+  "falta confirmarlo, sin restarle importancia, y no lo sumes a las llamadas ni a Carabineros.";
+
+/** "Ahora mismo" para SoSafe: los reportes de las últimas horas que todavía piden respuesta. */
+export const HORAS_SOSAFE_AHORA = 3;
+
+/** Reportes recientes agrupados por comuna, de más a menos urgente (graves, cantidad, el más nuevo). */
+export function sosafePorComuna(reportes: ReporteEnMapa[]) {
+  const grupos = new Map<string, ReporteEnMapa[]>();
+  for (const r of reportes) {
+    const lista = grupos.get(r.comuna) ?? [];
+    lista.push(r);
+    grupos.set(r.comuna, lista);
+  }
+  const graves = (l: ReporteEnMapa[]) => l.filter((r) => r.gravedad === "critica" || r.gravedad === "alta").length;
+  return [...grupos.entries()]
+    .map(([comuna, l]) => ({ comuna, l, graves: graves(l) }))
+    .sort((a, b) => b.graves - a.graves || b.l.length - a.l.length || b.l[0].reportado_en.localeCompare(a.l[0].reportado_en))
+    .map(({ comuna, l, graves }) => ({ comuna, reportes: l.length, graves, ultimo: l[0] }));
+}
 
 /** Tipos de seguridad que entran, con su nivel en la escala de Argos. */
 export const TIPOS_SOSAFE: Readonly<Record<string, Gravedad>> = {
@@ -130,7 +158,7 @@ export function reporteEnMapa(fila: FilaSosafe, cerca?: { lng: number; lat: numb
     comuna: comuna.nombre,
     ...punto,
     reportado_en,
-    reportado_por: "SoSafe (reporte ciudadano, sin verificar)",
+    reportado_por: "SoSafe (reporte de un vecino)",
     estado: "en_atencion" as const,
     titulo: limpiarTexto(fila.description) || null,
     fotos: fotosSosafe(fila.media),

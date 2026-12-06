@@ -52,11 +52,14 @@ import {
   DOMINIO_FOTOS_SOSAFE,
   FUENTE_SOSAFE,
   HORAS_SOSAFE,
+  HORAS_SOSAFE_AHORA,
   HORAS_SOSAFE_MAX,
+  LECTURA_SOSAFE,
   leerReporteSosafe,
   leerSosafe,
   type ReporteEnMapa,
   resolverTiposSosafe,
+  sosafePorComuna,
   TIPOS_SOSAFE,
 } from "./sosafe";
 import { hechoEnMapa, hechosDibujables, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
@@ -215,9 +218,15 @@ Detalle de los datos de Carabineros:
   \`hechos\`: lo publicado en prensa y redes cerca (\`hechos.cerca\`) y en la comuna
   (\`hechos.en_la_comuna\`), sin verificar: cuenta de qué se habla (balazos, turbazos…) con
   título, fecha y medio; (3) \`sosafe\`: reportes de vecinos en la app SoSafe cerca
-  (\`sosafe.cerca\`) y en la comuna (\`sosafe.en_la_comuna.recientes\`), sin verificar, con su
-  texto: cita lo que dicen; (4) \`cifras_reales\` de Carabineros, de la
+  (\`sosafe.cerca\`) y en la comuna (\`sosafe.en_la_comuna.recientes\`), con su texto: cita lo
+  que dicen; (4) \`cifras_reales\` de Carabineros, de la
   comuna completa.
+- SoSafe es una fuente relevante, no un dato menor: es lo que los vecinos ven ahora y muchas veces
+  la primera señal de un delito. "¿Alguna comuna necesita a Seguridad Ciudadana / dónde hace falta
+  alguien ahora?" → estado_ciudad, que trae los incidentes abiertos Y \`sosafe.por_comuna\` (reportes
+  de las últimas ${HORAS_SOSAFE_AHORA} h). Si no hay incidentes pero sí reportes graves en SoSafe, la
+  respuesta NO es "no": nombra la comuna, cita el reporte y propone que Seguridad Ciudadana vaya a
+  verificar. Di una vez que falta confirmarlo, sin restarle peso.
 - "¿Qué reportan los vecinos en <comuna o lugar>?", más reportes de SoSafe o uno puntual
   ("sosafe-123", lo que trae un clic en el mapa) → reportes_sosafe: trae texto, tipo, hora y punto.
 - "¿Hubo balazos / turbazos / homicidios en <comuna>?" → hechos_recientes con \`comuna\` y \`tipo\`
@@ -704,8 +713,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     seguro(
       async (args: { id?: string; comuna?: string; lugar?: string; radio_m?: number; tipo?: string; horas?: number; limite?: number }) => {
         const limites =
-          "Reportes de vecinos sin verificar (SoSafe): no son denuncias ni delitos confirmados y no se " +
-          "suman a otras fuentes. Texto recortado y sin datos personales.";
+          `${LECTURA_SOSAFE} Texto recortado y sin datos personales.`;
         if (args.id) {
           const r = await leerReporteSosafe(env.SOSAFE, args.id);
           if (!r) throw new DatoNoEncontrado(`No encontré el reporte de SoSafe "${args.id}" (o no es de seguridad).`);
@@ -1477,8 +1485,8 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "en curso, estado_caso. Solo muestra las denuncias REALES recibidas por teléfono en la " +
         "central (reportado_por \"Llamada a la central\"). Si no hubo " +
         "llamadas en la ventana, dilo así. No incluye lo que no se llamó. El mapa muestra además los " +
-        `reportes de vecinos en SoSafe de las últimas ${HORAS_SOSAFE} h (\`sosafe\`, sin verificar): no ` +
-        "cuentan en la gravedad ni en las alertas. No despacha a nadie.",
+        `reportes de vecinos en SoSafe de las últimas ${HORAS_SOSAFE} h (\`sosafe\`): son una señal relevante ` +
+        "de lo que pasa ahora; van aparte de la gravedad y las alertas de las llamadas. No despacha a nadie.",
       inputSchema: {
         minutos: z
           .number()
@@ -1513,16 +1521,15 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         incidentes,
         fuente: FUENTE_LLAMADAS,
         nota_llamadas: NOTA_LLAMADAS,
-        // SoSafe: otra fuente, sin verificar. Va al mapa con su marcador; no entra en los conteos.
+        // SoSafe: otra fuente, relevante. Va al mapa con su marcador; aparte de los conteos de llamadas.
         sosafe: {
           fuente: FUENTE_SOSAFE,
           horas: HORAS_SOSAFE,
           en_el_mapa: reportes.length,
           por_tipo: contarPor(reportes.map((r) => r.tipo)),
           recientes: reportes.slice(0, 8).map(reporteParaAgente),
-          limite:
-            "Reportes de vecinos en la app SoSafe, sin verificar: no son denuncias ni delitos confirmados y " +
-            "no se suman a las llamadas. Para uno puntual o más reportes, usa reportes_sosafe.",
+          lectura: LECTURA_SOSAFE,
+          limite: "No se suman a las llamadas. Para uno puntual o más reportes, usa reportes_sosafe.",
         },
         sosafe_en_mapa: reportes,
       };
@@ -1547,7 +1554,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "límite). Trae además `hechos`: lo que se publicó en prensa y redes (balazos, turbazos, " +
         "homicidios…) cerca del lugar y en su comuna, sin verificar; los que tienen punto propio " +
         "salen en el mapa con otro marcador. Y `sosafe`: reportes ciudadanos de la app SoSafe " +
-        `(últimas ${HORAS_SOSAFE} h, sin verificar), con su punto en el mapa. No despacha unidades ni avisa a nadie.`,
+        `(últimas ${HORAS_SOSAFE} h), señal relevante de lo que pasa ahora, con su punto en el mapa. No despacha unidades ni avisa a nadie.`,
       inputSchema: {
         minutos: z
           .number()
@@ -1621,9 +1628,9 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
               },
             }
           : { por_tipo: contarPor(reportes.map((r) => r.tipo)) }),
+        lectura: LECTURA_SOSAFE,
         limite:
-          "Reportes de vecinos en la app SoSafe, sin verificar: no son denuncias ni delitos confirmados " +
-          "y no se suman a Carabineros, a las llamadas ni a la prensa. El punto lo marca quien reporta. " +
+          "No se suman a Carabineros, a las llamadas ni a la prensa. El punto lo marca quien reporta. " +
           "El texto viene recortado y sin datos personales (teléfonos, RUT, patentes). Solo tipos de " +
           `seguridad, sin accidentes; últimas ${HORAS_SOSAFE} h. Para ver más reportes, o uno por su ` +
           "`id`, usa reportes_sosafe.",
@@ -1729,7 +1736,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
   panel("Patrullas en ronda", PATRULLAS_URI, "Mapa con las patrullas en ronda, moviéndose", patrullasHtml);
 
   // asignar_patrulla busca la llamada en la misma ventana que el mapa (24 h).
-  registrarOrquestador(server, datos, new ClienteAgentes(env.AGENTS), () => llamadasEnMapa(Date.now() - VENTANA_LLAMADAS_MS));
+  registrarOrquestador(server, datos, new ClienteAgentes(env.AGENTS), () => llamadasEnMapa(Date.now() - VENTANA_LLAMADAS_MS), env.SOSAFE);
 
   return server;
 }
@@ -1762,6 +1769,7 @@ function registrarOrquestador(
   llamadasRecientes: () => Promise<
     { id: string; tipo: string; comuna: string; lat: number; lng: number; resuelto?: { unidad: string; central: string; en: string } }[]
   >,
+  sosafeDb?: D1Database,
 ) {
   const resolverComuna = (t: string) => datos.resolverComuna(t);
   const ahora = () => new Date().toISOString();
@@ -1772,8 +1780,9 @@ function registrarOrquestador(
       title: "Sala de situación",
       description:
         "Sala de situación de Argos: incidentes activos (compartidos entre centrales), " +
-        "alertas de los vigías por comuna, series de incidentes y unidades por central. Úsala para " +
-        "saber qué está pasando ahora. Con `comunas` filtra; sin ella trae toda la ciudad. No " +
+        "alertas de los vigías por comuna, series de incidentes, unidades por central y los reportes " +
+        `de vecinos en SoSafe de las últimas ${HORAS_SOSAFE_AHORA} h por comuna (\`sosafe\`). Úsala para ` +
+        "saber qué está pasando ahora o qué comuna necesita a alguien. Con `comunas` filtra; sin ella trae toda la ciudad. No " +
         "despacha nada.",
       inputSchema: {
         comunas: z
@@ -1786,11 +1795,33 @@ function registrarOrquestador(
       annotations: SOLO_LECTURA,
     },
     seguro(async (args: { comunas?: string[] }) => {
-      const [estado, nombres] = await Promise.all([agentes.estadoCiudad(), nombresComunas(datos)]);
+      const [estado, nombres, reportes] = await Promise.all([
+        agentes.estadoCiudad(),
+        nombresComunas(datos),
+        leerSosafe(sosafeDb, HORAS_SOSAFE_AHORA),
+      ]);
       const codigos: string[] = [];
-      for (const c of args.comunas ?? []) codigos.push(String((await datos.resolverComuna(c)).id));
+      const elegidas = new Set<string>();
+      for (const c of args.comunas ?? []) {
+        const comuna = await datos.resolverComuna(c);
+        codigos.push(String(comuna.id));
+        elegidas.add(normalizar(comuna.nombre));
+      }
+      const enAmbito = elegidas.size ? reportes.filter((r) => elegidas.has(normalizar(r.comuna))) : reportes;
       return {
         ...resumirCiudad(estado, nombres, codigos),
+        sosafe: {
+          fuente: FUENTE_SOSAFE,
+          horas: HORAS_SOSAFE_AHORA,
+          total: enAmbito.length,
+          por_comuna: sosafePorComuna(enAmbito)
+            .slice(0, 10)
+            .map((g) => ({ comuna: g.comuna, reportes: g.reportes, graves: g.graves, ultimo: reporteParaAgente(g.ultimo) })),
+          lectura: LECTURA_SOSAFE,
+          limite:
+            "Aparte de los incidentes y las alertas de los vigías: no se suman. Para más reportes o más " +
+            "horas, usa reportes_sosafe." + (sosafeDb ? "" : " Este servidor no tiene la base de SoSafe conectada."),
+        },
         limites: LIMITES_AGENTES,
         siguiente_paso: "Para el detalle de un incidente, usa ver_incidente con su id.",
         fuente: FUENTE_AGENTES,
