@@ -937,15 +937,12 @@
         "incendio en vivienda",
         "incendio intencional",
         "incendio forestal",
-        "siniestro",
-        "bomberos",
         "incendio en bodega",
         "incendio en edificio",
         "quema de"
       ],
       "search_terms": [
-        "incendio",
-        "bomberos"
+        "incendio"
       ],
       "category": "otro",
       "base_severity": 3
@@ -956,14 +953,13 @@
       "keywords": [
         "artefacto explosivo",
         "explosivo",
-        "explosion",
         "bomba molotov",
         "molotov",
-        "bomba",
         "atentado explosivo",
-        "detonacion",
         "fuegos artificiales ilegales",
-        "coctel molotov"
+        "coctel molotov",
+        "explosion de",
+        "explosion en"
       ],
       "search_terms": [
         "explosivo",
@@ -1082,10 +1078,6 @@
         "okupa",
         "okupas",
         "campamento ilegal",
-        "situacion de calle",
-        "basura",
-        "microbasural",
-        "picada",
         "carreras clandestinas",
         "fuegos artificiales"
       ],
@@ -1104,18 +1096,18 @@
         "desordenes publicos",
         "manifestacion violenta",
         "manifestantes",
-        "marcha",
         "corte de calle",
         "corte de ruta",
-        "protesta",
         "encapuchados",
         "saqueos",
-        "turba",
         "enfrentamiento con carabineros",
         "detenidos en marcha",
         "bloqueo de calles",
         "toma de colegio",
-        "evasion masiva"
+        "evasion masiva",
+        "marcha violenta",
+        "marcha con incidentes",
+        "manifestacion con incidentes"
       ],
       "search_terms": [
         "desordenes",
@@ -1136,16 +1128,11 @@
         "robada",
         "ladron",
         "ladrones",
-        "delincuentes",
-        "delincuente",
-        "delincuencia",
-        "antisociales",
         "banda delictual",
         "portonazo fallido"
       ],
       "search_terms": [
-        "robo",
-        "delincuentes"
+        "robo"
       ],
       "category": "propiedad",
       "base_severity": 2
