@@ -68,7 +68,8 @@ function senal(id: string, c: Coordenada, hora: string, direccion: DireccionHuid
 
 const S_LLAMADA = senal("sen_llamada", KENNEDY_MANQUEHUE, T0, "poniente");
 const S_PARQUE = senal("sen_parque", PARQUE_ARAUCO, "2026-12-05T21:07:00-03:00", null);
-// La cámara es un avistamiento firme: re-ancla las rutas. Los posts (x) solo las mueven.
+// La cámara es un avistamiento firme: si no calza con ninguna ruta (a más de 3σ), re-ancla las
+// rutas; si calza, solo las mueve, como los posts (x).
 const S_CAMARA = { ...senal("sen_camara", KENNEDY_ALONSO, "2026-12-05T21:09:00-03:00", "norte"), fuente: "camara" };
 const S_VITACURA = senal("sen_vitacura", ALONSO_VITACURA, "2026-12-05T21:10:00-03:00", null);
 
