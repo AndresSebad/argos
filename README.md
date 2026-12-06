@@ -41,46 +41,7 @@ Detalle en [01-problema.md](docs/product/01-problema.md) y
 
 ## Cómo funciona
 
-```mermaid
-flowchart LR
-    subgraph Entrada["📞 Entrada del delito"]
-        L["Llamada<br/>(Twilio Voice)"]
-        W["WhatsApp<br/>texto · audio · 📍"]
-        E["Agente de voz<br/>(ElevenLabs)"]
-    end
-
-    subgraph Fuentes["🗂️ Fuentes públicas"]
-        C["Carabineros<br/>(Ley STOP, semanal)"]
-        P["Prensa y redes"]
-        S["Reportes vecinales<br/>(SoSafe)"]
-    end
-
-    subgraph Argos["🛡️ Argos (Cloudflare Workers)"]
-        M["hack-mcp<br/>servidor MCP + paneles"]
-        X["Mistral<br/>extrae qué, dónde, arma, huida<br/>Voxtral transcribe audios"]
-        D[("D1<br/>crímenes y datos")]
-        A["hack-agents<br/>orquestador + motor táctico<br/>(Durable Objects)"]
-    end
-
-    subgraph Personas["👥 Quién lo usa (en Claude o ChatGPT)"]
-        DIR["Director de seguridad<br/>plan del turno"]
-        OP["Operadores de las centrales<br/>caso en vivo"]
-    end
-
-    L --> M
-    W --> M
-    E --> M
-    M <--> X
-    M --> D
-    C --> D
-    P --> D
-    S --> M
-    M <--> A
-    D --> M
-    M --> DIR
-    M --> OP
-    OP -- "aprueba, cambia o veta" --> A
-```
+Consulta la [arquitectura](#arquitectura) para ver el sistema y sus flujos.
 
 ### Antes: el plan del turno
 
@@ -99,9 +60,9 @@ flowchart LR
 4. **Se vuelve un accionable:** `llamadas_recientes` trae cada crimen listo para
    `proponer_respuesta`, que calcula rutas probables, zona de búsqueda, quién sigue, quién corta la
    ruta y qué central se suma.
-5. **El sistema propone y la persona decide:** cada central aprueba o cambia sus propuestas
-   (`bandeja_central`, `decidir_propuesta`). El despacho automático con ventana de veto (D32) está
-   en camino. Cerrar el caso es siempre del operador.
+5. **El sistema propone y el operador supervisa.** Cada central ve sus propuestas en
+   `bandeja_central`. El sistema despacha al vencer el veto (D32). El operador puede frenar o
+   cambiar la propuesta con `decidir_propuesta` y es quien cierra el caso.
 
 ## Pruébalo
 
@@ -124,10 +85,40 @@ Todas las tools están en [backend/mcp/README.md](backend/mcp/README.md#tools).
 
 ## Arquitectura
 
-![Arquitectura general](docs/architecture/general.svg)
+### Sistema
+
+![Arquitectura del sistema Argos](docs/architecture/svg/sistema.svg)
+
+Claude y ChatGPT abren las herramientas y los paneles de `hack-mcp`. El Worker pasa los casos a
+`hack-agents` por un enlace interno de Cloudflare. La sala web se protege con Cloudflare Access.
+
+### De la llamada al cierre
+
+![Flujo de una llamada hasta el cierre](docs/architecture/svg/llamada.svg)
+
+Twilio transcribe la llamada. Argos extrae los datos y abre o actualiza el caso.
+El operador puede frenar o cambiar el despacho durante 15 segundos. El operador cierra el caso.
+
+### Coordinación entre agentes
+
+![Agentes, centrales y ventana de veto](docs/architecture/svg/agentes.svg)
+
+Un incidente reúne los hallazgos de los especialistas y las propuestas de respuesta.
+Cada central recibe las propuestas para sus unidades. El sistema ejecuta las que siguen pendientes al vencer el veto.
+
+### Prevención por turno
+
+![Fuentes, daño esperado y plan de despliegue](docs/architecture/svg/prevencion.svg)
+
+El plan reparte la dotación según el daño esperado. Los casos cerrados y corroborados pueden cambiar
+el plan siguiente. Prensa, redes y SoSafe aportan contexto al mapa.
 
 <details>
-<summary><b>C4: contexto y contenedores</b></summary>
+<summary><b>Diagramas D2</b></summary>
+
+### Arquitectura general
+
+![Arquitectura general en D2](docs/architecture/general.svg)
 
 ### Nivel 1: contexto
 
@@ -181,7 +172,7 @@ léelas antes de tocar código.
 ├── backend/orchestrator/       # API FastAPI y fuentes de datos
 ├── frontend/web/               # Next.js
 ├── docs/product/               # producto
-├── docs/architecture/          # diagramas D2
+├── docs/architecture/          # diagramas SVG y fuentes D2
 └── Makefile
 ```
 

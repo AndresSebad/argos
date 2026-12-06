@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760"
+     font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="agentes-title agentes-desc">
+  <title id="agentes-title">Argos · Coordinación entre agentes</title>
+  <desc id="agentes-desc">Un incidente reúne hallazgos y propuestas. Cada central supervisa sus unidades y el operador conserva el cierre del caso.</desc>
+  <defs>
+    <style>
+      text { fill: #f6f7f9; font-weight: 400; }
+      .title { font-size: 44px; font-weight: 500; }
+      .name { font-size: 24px; font-weight: 500; }
+      .center { font-size: 19px; font-weight: 500; }
+      .body { font-size: 18px; fill: #abb3bf; }
+      .label { font-size: 16px; letter-spacing: 1.2px; fill: #abb3bf; }
+      .edge { font-size: 16px; text-anchor: middle; }
+      .box { fill: #000; stroke: #fff; stroke-opacity: .6; stroke-width: 1; }
+      .rule { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: .5; }
+      .flow { fill: none; stroke-width: 1; }
+      .blue { fill: #4c90f0; }
+      .gold { fill: #f0b726; }
+    </style>
+    <marker id="agentes-blue" viewBox="0 0 7 8" refX="6" refY="4" markerWidth="7" markerHeight="8" orient="auto">
+      <path d="M0 0 L7 4 0 8" fill="#4c90f0"/>
+    </marker>
+    <marker id="agentes-gold" viewBox="0 0 7 8" refX="6" refY="4" markerWidth="7" markerHeight="8" orient="auto">
+      <path d="M0 0 L7 4 0 8" fill="#f0b726"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="760" fill="#000"/>
+  <rect x="16" y="16" width="1168" height="728" class="box"/>
+  <text x="52" y="75" class="title">Coordinación entre agentes</text>
+  <text x="1148" y="72" text-anchor="end" class="label">ARGOS / DURANTE</text>
+  <path d="M52 104H1148" class="rule"/>
+
+  <g class="flow" stroke="#4c90f0" marker-end="url(#agentes-blue)">
+    <path d="M752 192H824"/>
+    <path d="M826 251H754"/>
+    <path d="M558 285V349"/>
+    <path d="M205 507V559"/>
+    <path d="M52 620H37V132H412V149"/>
+  </g>
+  <g class="flow" stroke="#f0b726" marker-end="url(#agentes-gold)">
+    <path d="M178 285V349"/>
+    <path d="M344 626H422"/>
+    <path d="M776 626H852"/>
+    <path d="M600 507V559"/>
+  </g>
+
+  <rect x="52" y="151" width="252" height="134" class="box"/>
+  <text x="70" y="187" class="name">VigiaAgent</text>
+  <text x="70" y="222" class="body">Un vigía por comuna.</text>
+  <text x="70" y="250" class="body">Agrupa señales y avisa.</text>
+
+  <rect x="364" y="151" width="388" height="134" class="box"/>
+  <text x="384" y="187" class="name">IncidenteAgent</text>
+  <text x="384" y="222" class="body">Un expediente para todas las centrales.</text>
+  <text x="384" y="250" class="body">Coordina el playbook y registra decisiones.</text>
+
+  <rect x="826" y="151" width="322" height="134" class="box"/>
+  <text x="844" y="187" class="name">EspecialistaAgent</text>
+  <text x="844" y="222" class="body">Patente, huida, intercepción,</text>
+  <text x="844" y="250" class="body">serie, reventa y contradictor.</text>
+
+  <rect x="52" y="351" width="1096" height="156" class="box"/>
+  <text x="70" y="387" class="name">CentralAgent</text>
+  <text x="1128" y="387" text-anchor="end" class="body">Una instancia por fuerza · bandeja propia</text>
+
+  <rect x="70" y="412" width="198" height="73" class="box"/>
+  <rect x="70" y="412" width="3" height="73" fill="#3fc7bc"/>
+  <text x="85" y="456" class="center">Las Condes</text>
+
+  <rect x="285" y="412" width="198" height="73" class="box"/>
+  <rect x="285" y="412" width="3" height="73" fill="#a08cf6"/>
+  <text x="300" y="456" class="center">Vitacura</text>
+
+  <rect x="500" y="412" width="198" height="73" class="box"/>
+  <rect x="500" y="412" width="3" height="73" fill="#4c90f0"/>
+  <text x="515" y="456" class="center">Lo Barnechea</text>
+
+  <rect x="715" y="412" width="198" height="73" class="box"/>
+  <rect x="715" y="412" width="3" height="73" fill="#ec9a3c"/>
+  <text x="730" y="456" class="center">Providencia</text>
+
+  <rect x="930" y="412" width="198" height="73" class="box"/>
+  <rect x="930" y="412" width="3" height="73" fill="#32a467"/>
+  <text x="945" y="456" class="center">Carabineros</text>
+
+  <rect x="52" y="561" width="292" height="146" class="box"/>
+  <text x="70" y="599" class="name">Operador de la central</text>
+  <text x="70" y="635" class="body">Supervisa sus unidades.</text>
+  <text x="70" y="661" class="body">Puede frenar o cambiar.</text>
+  <text x="70" y="687" class="body">Cierra el caso en su central.</text>
+
+  <rect x="424" y="561" width="352" height="146" class="box"/>
+  <text x="442" y="599" class="name">Ventana de veto</text>
+  <text x="758" y="599" text-anchor="end" class="name gold">15 s</text>
+  <text x="442" y="635" class="body">Despacho, corte o cambio de destino.</text>
+  <text x="442" y="661" class="body">El sistema ejecuta al vencer el plazo</text>
+  <text x="442" y="687" class="body">si el operador no frenó ni cambió.</text>
+
+  <rect x="854" y="561" width="294" height="146" class="box"/>
+  <text x="872" y="599" class="name">MundoAgent</text>
+  <text x="872" y="635" class="body">Simula la flota y la huida.</text>
+  <text x="872" y="661" class="body">Coordina misiones; las unidades</text>
+  <text x="872" y="687" class="body">disponibles siguen en ronda.</text>
+
+  <g class="edge">
+    <text x="789" y="182" class="blue">tareas</text>
+    <text x="789" y="240" class="blue">hallazgos</text>
+    <text x="613" y="326" class="blue">propone</text>
+    <text x="238" y="327" class="gold">alertas locales</text>
+    <text x="244" y="540" class="blue">bandeja</text>
+    <text x="662" y="540" class="gold">acción con veto</text>
+    <text x="384" y="616" class="gold">interviene</text>
+    <text x="814" y="616" class="gold">misión</text>
+    <text x="341" y="123" class="blue">cierre</text>
+  </g>
+</svg>

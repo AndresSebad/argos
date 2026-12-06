@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="810" viewBox="0 0 1200 810"
+     font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="llamada-title llamada-desc">
+  <title id="llamada-title">Argos · De la llamada al cierre</title>
+  <desc id="llamada-desc">Una llamada de la demo abre un caso de huida. Cada central puede frenar o cambiar el despacho antes de que expire el veto.</desc>
+  <defs>
+    <style>
+      text { fill: #f6f7f9; font-weight: 400; }
+      .title { font-size: 44px; font-weight: 500; }
+      .name { font-size: 22px; font-weight: 500; }
+      .body { font-size: 18px; fill: #abb3bf; }
+      .label { font-size: 16px; letter-spacing: 1.2px; fill: #abb3bf; }
+      .edge { font-size: 16px; }
+      .box { fill: #000; stroke: #fff; stroke-opacity: .6; stroke-width: 1; }
+      .rule { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: .5; }
+      .flow { fill: none; stroke-width: 1; }
+      .blue { fill: #4c90f0; }
+      .red { fill: #e76a6e; }
+      .gold { fill: #f0b726; }
+      .green { fill: #32a467; }
+    </style>
+    <marker id="llamada-blue" viewBox="0 0 7 8" refX="6" refY="4" markerWidth="7" markerHeight="8" orient="auto">
+      <path d="M0 0 L7 4 0 8" fill="#4c90f0"/>
+    </marker>
+    <marker id="llamada-red" viewBox="0 0 7 8" refX="6" refY="4" markerWidth="7" markerHeight="8" orient="auto">
+      <path d="M0 0 L7 4 0 8" fill="#e76a6e"/>
+    </marker>
+    <marker id="llamada-gold" viewBox="0 0 7 8" refX="6" refY="4" markerWidth="7" markerHeight="8" orient="auto">
+      <path d="M0 0 L7 4 0 8" fill="#f0b726"/>
+    </marker>
+    <marker id="llamada-green" viewBox="0 0 7 8" refX="6" refY="4" markerWidth="7" markerHeight="8" orient="auto">
+      <path d="M0 0 L7 4 0 8" fill="#32a467"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="810" fill="#000"/>
+  <rect x="16" y="16" width="1168" height="778" class="box"/>
+  <text x="52" y="75" class="title">De la llamada al cierre</text>
+  <text x="1148" y="72" text-anchor="end" class="label">ARGOS / DURANTE</text>
+  <path d="M52 104H1148" class="rule"/>
+
+  <g class="flow" stroke="#4c90f0" marker-end="url(#llamada-blue)">
+    <path d="M278 211H340"/>
+    <path d="M568 211H630"/>
+    <path d="M858 211H920"/>
+    <path d="M1035 267V316"/>
+    <path d="M922 370H860"/>
+    <path d="M632 370H570"/>
+    <path d="M486 723H418"/>
+  </g>
+  <path d="M342 370H280" class="flow" stroke="#e76a6e" marker-end="url(#llamada-red)"/>
+  <g class="flow" stroke="#f0b726" marker-end="url(#llamada-gold)">
+    <path d="M165 423V474"/>
+    <path d="M416 555H484"/>
+  </g>
+  <path d="M764 555H834" class="flow" stroke="#e76a6e" marker-end="url(#llamada-red)"/>
+  <path d="M992 634V680" class="flow" stroke="#4c90f0" marker-end="url(#llamada-blue)"/>
+  <path d="M836 723H766" class="flow" stroke="#32a467" marker-end="url(#llamada-green)"/>
+
+  <text x="52" y="137" class="label">ENTRADA DE VOZ</text>
+  <rect x="52" y="155" width="226" height="112" class="box"/>
+  <text x="70" y="191" class="name">Teléfono</text>
+  <text x="70" y="229" class="body">Llamada a la central</text>
+
+  <rect x="342" y="155" width="226" height="112" class="box"/>
+  <text x="360" y="188" class="name">Twilio Voice</text>
+  <text x="360" y="216" class="body">&lt;Gather&gt; en es-CL</text>
+  <text x="360" y="242" class="body">Hecho, lugar y detalles</text>
+
+  <rect x="632" y="155" width="226" height="112" class="box"/>
+  <text x="650" y="188" class="name">hack-mcp /voz</text>
+  <text x="650" y="216" class="body">LLM extrae tipo y lugar,</text>
+  <text x="650" y="242" class="body">vehículo, arma y huida</text>
+
+  <rect x="922" y="155" width="226" height="112" class="box"/>
+  <text x="940" y="191" class="name">hack-agents</text>
+  <text x="940" y="229" class="body">Convierte en una señal</text>
+
+  <text x="52" y="302" class="label">COORDINACIÓN DEL INCIDENTE</text>
+  <rect x="922" y="318" width="226" height="105" class="box"/>
+  <text x="940" y="350" class="name">Orquestador</text>
+  <text x="940" y="376" class="body">Clasifica la señal</text>
+  <text x="940" y="400" class="body">con Jev y reglas</text>
+
+  <rect x="632" y="318" width="226" height="105" class="box"/>
+  <text x="650" y="358" class="name">Incidente</text>
+  <text x="650" y="389" class="body">Un caso compartido</text>
+
+  <rect x="342" y="318" width="226" height="105" class="box"/>
+  <text x="360" y="350" class="name">Playbook de huida</text>
+  <text x="360" y="376" class="body">Rutas probables, zona</text>
+  <text x="360" y="400" class="body">e intercepción</text>
+
+  <rect x="52" y="318" width="226" height="105" class="box"/>
+  <text x="70" y="358" class="name">Propuestas</text>
+  <text x="70" y="389" class="body">Bandeja de cada central</text>
+
+  <rect x="52" y="476" width="364" height="158" class="box"/>
+  <text x="70" y="514" class="name">Ventana de veto</text>
+  <text x="398" y="514" text-anchor="end" class="name gold">15 s</text>
+  <path d="M70 528H398" class="rule"/>
+  <text x="70" y="553" class="body">Frenar · cancela la acción</text>
+  <text x="70" y="580" class="body">Cambiar · aplica el ajuste del operador</text>
+  <text x="70" y="607" class="body">Sale sola · vence el plazo</text>
+
+  <rect x="486" y="476" width="278" height="158" class="box"/>
+  <text x="504" y="514" class="name">Despacho</text>
+  <text x="504" y="552" class="body">La unidad recibe el destino.</text>
+  <text x="504" y="579" class="body">La bitácora guarda la decisión.</text>
+
+  <rect x="836" y="476" width="312" height="158" class="box"/>
+  <text x="854" y="514" class="name">Mundo vivo</text>
+  <text x="854" y="552" class="body">La patrulla se mueve.</text>
+  <text x="854" y="579" class="body">El vehículo en fuga sortea</text>
+  <text x="854" y="606" class="body">su ruta en la simulación.</text>
+
+  <rect x="836" y="682" width="312" height="82" class="box"/>
+  <text x="854" y="716" class="name">Cierre humano</text>
+  <text x="854" y="743" class="body">El operador cierra el caso.</text>
+
+  <rect x="486" y="682" width="278" height="82" class="box"/>
+  <text x="504" y="716" class="name">Hecho corroborado</text>
+  <text x="504" y="743" class="body">Se guarda en D1.</text>
+
+  <rect x="52" y="682" width="364" height="82" class="box"/>
+  <text x="70" y="716" class="name">Plan del próximo turno</text>
+  <text x="70" y="743" class="body">El hecho aporta al daño esperado.</text>
+
+  <g class="edge" text-anchor="middle">
+    <text x="310" y="201" class="blue">voz</text>
+    <text x="600" y="201" class="blue">texto</text>
+    <text x="892" y="201" class="blue">datos</text>
+    <text x="1065" y="298" class="blue">señal</text>
+    <text x="890" y="361" class="blue">caso</text>
+    <text x="600" y="361" class="blue">activa</text>
+    <text x="310" y="361" class="red">plan</text>
+    <text x="202" y="455" class="gold">revisión</text>
+    <text x="451" y="546" class="gold">sale</text>
+    <text x="800" y="546" class="red">misión</text>
+    <text x="1029" y="662" class="blue">estado</text>
+    <text x="800" y="714" class="green">valida</text>
+    <text x="451" y="714" class="blue">suma</text>
+  </g>
+</svg>
