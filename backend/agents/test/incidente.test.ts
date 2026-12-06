@@ -38,7 +38,7 @@ import {
   validarDecision,
   vencidasEnEscenario,
 } from "../src/incidente/reglas";
-import { audienciaDeUri, eventoVisible, resumenDe, rutasParaUnion, vistaPara } from "../src/incidente/vistas";
+import { OPERADOR_OCULTO, audienciaDeUri, eventoPara, eventoVisible, resumenDe, rutasParaUnion, vistaPara } from "../src/incidente/vistas";
 
 const INC = "inc_prueba";
 const T0 = "2026-12-06T21:00:00-03:00";
@@ -417,6 +417,35 @@ describe("vistas por audiencia", () => {
     expect(eventoVisible(pc, "municipal-13132")).toBe(true);
     expect(eventoVisible(pc, "carabineros")).toBe(false);
     expect(eventoVisible(casoCompleto()[0], "carabineros")).toBe(true);
+  });
+
+  it("el operador que decidió solo lo ve su central (#27: sin correos de Access en otra central)", () => {
+    const exp = reducir(casoCompleto());
+    expect(exp.decisiones[0].operador).toBe("op-7");
+    expect(vistaPara(exp, "municipal-13132").decisiones[0].operador).toBe("op-7");
+    for (const otra of ["carabineros", "municipal-13114", "general"]) {
+      const v = vistaPara(exp, otra);
+      expect(v.decisiones[0].operador).toBe(OPERADOR_OCULTO);
+      expect(JSON.stringify(v)).not.toContain("op-7");
+    }
+    // El expediente original no cambia.
+    expect(exp.decisiones[0].operador).toBe("op-7");
+  });
+
+  it("eventoPara oculta el operador de la decisión y del cierre a las otras centrales", () => {
+    const decision = casoCompleto().at(-1)!;
+    expect(decision.tipo).toBe("decision.tomada");
+    expect(eventoPara(decision, "municipal-13132")).toBe(decision);
+    expect((eventoPara(decision, "carabineros").payload as { operador: string }).operador).toBe(OPERADOR_OCULTO);
+    expect((decision.payload as { operador: string }).operador).toBe("op-7");
+    const cierre = crearEvento(
+      { tipo: "incidente.cerrado", payload: { incidente_id: INC, operador: "op-9", motivo: "recuperado", corroborado: true }, actor: actorHumano("municipal-13114"), t: min(20) },
+      12,
+    ) as EventoCualquiera;
+    expect((eventoPara(cierre, "municipal-13114").payload as { operador: string }).operador).toBe("op-9");
+    expect((eventoPara(cierre, "general").payload as { operador: string }).operador).toBe(OPERADOR_OCULTO);
+    const otro = casoCompleto()[0];
+    expect(eventoPara(otro, "carabineros")).toBe(otro);
   });
 
   it("audiencia desde la URL del WebSocket", () => {

@@ -11,6 +11,8 @@
     "types": "wrangler types --include-runtime false",
     "e2e": "bun scripts/e2e.ts",
     "e2e:mundo": "bun scripts/e2e-mundo.ts",
+    "ensayo": "bun scripts/ensayo.ts",
+    "ensayo:prod": "bun scripts/ensayo.ts --mcp",
     "dev:remoto": "wrangler dev --port 8790",
     "db:local": "wrangler d1 migrations apply leystop --local",
     "rutas:grabar": "bun ../shared/scripts/grabar-rutas.ts",
