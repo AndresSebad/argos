@@ -322,7 +322,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
  */
 function Bitacora({ lineas }: { lineas: LineaPensamiento[] }) {
   const fila = (l: LineaPensamiento) => (
-    <li key={l.id} className={`linea-pensamiento ${l.actor}`} style={{ "--central": colorLinea(l) } as CSSProperties} title={`Fuente: ${l.fuente}`}>
+    <li key={l.id} className={`linea-pensamiento actor-${l.actor}`} style={{ "--central": colorLinea(l) } as CSSProperties} title={`Fuente: ${l.fuente}`}>
       <span className="cuando">{hora(l.hora)}</span>
       <span className="actor">{rotuloActor(l)}</span>
       <span className="texto">{textoLinea(l.texto)}</span>

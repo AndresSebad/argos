@@ -74,10 +74,14 @@ export function textoLegible(texto: string, max = TEXTO_MAX): string {
       const n = nombreComuna(m);
       return n === m ? m : n;
     })
+    .replace(/\s*\b(?:Señal raíz|señal raíz|llamada)?\s*LLA-[\w-]+\.?/g, "")
+    .replace(/\b(robo_vehiculo|robo_telefono|robo_sin_urgencia|nino_perdido)\b/g, (m) => TIPO_TEXTO[m] ?? m)
+    .replace(/\s*\(\s*(?:señal|consulta|hallazgo|propuesta)?\s*\)/gi, "")
     .replace(/\s+([,.;:])/g, "$1")
     .replace(/([.;:,])(?:\s*[.;:,])+/g, "$1")
     .replace(/\s{2,}/g, " ")
-    .trim();
+    .trim()
+    .replace(/[:;,]$/, ".");
   if (t.length > max) t = `${t.slice(0, max - 1).trimEnd()}…`;
   return t;
 }
@@ -110,7 +114,7 @@ const nombre = (c: Audiencia) => nombreAudiencia(c);
 const corto = (c: Audiencia) => nombreAudiencia(c).replace(/^Seguridad municipal de /, "");
 
 /** Especialistas con su nombre escrito ("intercepcion" → "intercepción"). */
-const ESPECIALISTA_TEXTO: Record<string, string> = { intercepcion: "intercepción", ubicacion: "ubicación" };
+const ESPECIALISTA_TEXTO: Record<string, string> = { intercepcion: "intercepción", ubicacion: "ubicación", zona_busqueda: "zona de búsqueda" };
 const rolEspecialista = (r: string) => ESPECIALISTA_TEXTO[r] ?? r;
 
 /**
@@ -199,7 +203,7 @@ export function pensamientoDelCaso(eventos: readonly EventoCualquiera[], hasta: 
       case "hallazgo.agregado": {
         const h = e.payload;
         if (ultimoHallazgo.get(h.especialista) !== h.id) break;
-        poner(e, { actor: "especialista", rol: h.especialista, central: null, texto: h.texto, fuente: `Especialista de ${rolEspecialista(h.especialista)}` });
+        poner(e, { actor: "especialista", rol: h.especialista, central: null, texto: h.texto, fuente: h.especialista === "mundo" ? "Mundo vivo de Argos: patrullas y auto en la calle" : `Especialista de ${rolEspecialista(h.especialista)}` });
         break;
       }
       case "prediccion.actualizada": {
@@ -225,7 +229,7 @@ export function pensamientoDelCaso(eventos: readonly EventoCualquiera[], hasta: 
           .slice(0, 2)
           .map((x) => `${x.unidad} corta ${x.ruta} con ${x.margen} s de ventaja`);
         const sinUnidad = p.puntos.filter((x) => !x.unidad).length;
-        const texto = `${conUnidad.length ? conUnidad.join("; ") : "Ninguna unidad llega antes que el auto"}.${sinUnidad ? ` ${sinUnidad} salidas sin unidad.` : ""}`;
+        const texto = `${conUnidad.length ? conUnidad.join("; ") : "Ninguna unidad llega antes que el auto"}.${sinUnidad ? ` ${sinUnidad} ${sinUnidad === 1 ? "salida" : "salidas"} sin unidad.` : ""}`;
         poner(e, { actor: "plan", central: null, texto, fuente: `Motor táctico (tiempos: ${p.fuente_tiempos})` });
         break;
       }

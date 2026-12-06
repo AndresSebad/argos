@@ -16,6 +16,9 @@ const ESPECIALISTA: Record<string, string> = {
   ubicacion: "Ubicación",
   contradictor: "Contradictor",
   serie: "Serie",
+  zona_busqueda: "Zona",
+  // Lo que pasa en la calle con las patrullas y el auto (MundoAgent).
+  mundo: "En terreno",
 };
 
 const ROTULO: Record<Exclude<LineaPensamiento["actor"], "senal" | "especialista" | "central">, string> = {

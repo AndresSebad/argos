@@ -104,6 +104,11 @@ describe("textoLegible", () => {
       "Jev estima p=0.5 en comuna Las Condes.",
     );
     expect(textoLegible("último punto conocido a 2026-12-06T13:20:42.242Z")).toBe("último punto conocido");
+    expect(textoLegible("Unida por la regla: actualización de la misma fuente (señal sen_910jwuyvbw2m).")).toBe("Unida por la regla: actualización de la misma fuente.");
+  });
+
+  it("sin el id de la llamada ni claves internas", () => {
+    expect(textoLegible("Incidente robo_vehiculo, arma sí. Señal raíz LLA-r3p-1796563617167. Fin")).toBe("Incidente robo de vehículo, arma sí. Fin");
   });
 
   it("oculta la patente", () => {
