@@ -62,7 +62,7 @@ export interface CrimenLlamada {
   personas: number | null;
   arma: "si" | "no" | "no_se_sabe";
   descripcion: string | null;
-  fuente: "Llamada a la central (agente de voz ElevenLabs)";
+  fuente: "Llamada a la central (agente de voz ElevenLabs)" | "Llamada a la central (Twilio)";
   /** Siempre true: la demo no recibe denuncias reales. */
   simulado: true;
 }

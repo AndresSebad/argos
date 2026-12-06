@@ -52,6 +52,7 @@ import {
   titulo,
   validarDecision,
 } from "./sala";
+import { almacenD1, faltantes } from "./voz";
 
 export interface Env {
   DB: D1Database;
@@ -135,7 +136,9 @@ Detalle de Ley STOP (Carabineros):
   barrio), llama SIEMPRE a mostrar_incidentes con \`lugar\`: muestra el mapa en vivo centrado ahí
   y trae también \`cifras_reales\` (Ley STOP de la comuna). En la respuesta separa las dos cosas:
   los incidentes del mapa son una DEMO simulada (dilo); las cifras reales son de la comuna
-  completa, no de la calle.
+  completa, no de la calle. La tarjeta solo muestra el mapa y el nombre del lugar: di tú cuántos
+  reportes hay en la zona (\`foco.cercanos\`, a menos de \`foco.radio_m\` m, en
+  \`ventana_minutos\`) y cuál es el más grave (\`mas_graves\`).
 - No agregues riesgos, consejos ni explicaciones que no salgan de los datos (por ejemplo, qué
   delitos "son típicos" en una calle).
 - hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Ley STOP.
@@ -156,7 +159,10 @@ Detalle de Ley STOP (Carabineros):
   operador en este chat y desde la central dueña de la unidad; la vista general no confirma nada.
 - El replay de demo no tiene reloj: iniciar_replay deja el caso en su hora de inicio y
   avanzar_replay lo lleva al siguiente evento o a una hora "HH:MM:SS". El caso solo avanza
-  cuando lo pides.`;
+  cuando lo pides.
+- "¿Qué denuncias / llamadas entraron?" o "¿hay algo nuevo?" → llamadas_recientes. Trae los
+  crímenes que entraron por teléfono (Twilio o el agente de voz), ya ubicados y con gravedad.
+  Cada uno trae \`propuesta_args\`: pásalos tal cual a proponer_respuesta para armar el accionable.`;
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -859,6 +865,76 @@ export function crearServidor(env: Env): McpServer {
         };
       },
     ),
+  );
+
+  server.registerTool(
+    "llamadas_recientes",
+    {
+      title: "Denuncias que entraron por teléfono",
+      description:
+        "Los últimos crímenes que entraron por una llamada a la central (número de Twilio o agente " +
+        "de voz), ya ubicados en el mapa y con gravedad (escala 10/6/3/1). Es la única entrada de " +
+        "crímenes de la demo. Cada uno trae `faltan` (lo que la persona no dijo) y `propuesta_args`, " +
+        "listos para pasarlos a proponer_respuesta y convertir la llamada en un accionable. " +
+        "Úsala cuando pregunten qué denuncias o llamadas entraron, o si hay algo nuevo.",
+      inputSchema: {
+        cantidad: z.number().int().min(1).max(20).optional().describe("Cuántas llamadas, de la más reciente (default 5)."),
+        minutos: z
+          .number()
+          .int()
+          .min(1)
+          .max(7 * 24 * 60)
+          .optional()
+          .describe("Solo las actualizadas en los últimos N minutos. Sin esto, las últimas sin importar la hora."),
+      },
+      annotations: SOLO_LECTURA,
+    },
+    seguro(async ({ cantidad, minutos }: { cantidad?: number; minutos?: number }) => {
+      const todas = await almacenD1(env.DB).recientes(cantidad ?? 5);
+      const desde = minutos ? Date.now() - minutos * 60_000 : 0;
+      const llamadas = todas
+        .filter((c) => Date.parse(c.actualizado_en) >= desde)
+        .map((c) => ({
+          id: c.id,
+          recibido_en: c.recibido_en,
+          actualizado_en: c.actualizado_en,
+          tipo: c.tipo,
+          categoria: c.categoria,
+          gravedad: c.gravedad,
+          lugar: c.lugar,
+          huida: c.huida,
+          vehiculo: c.vehiculo,
+          personas: c.personas,
+          arma: c.arma,
+          descripcion: c.descripcion,
+          faltan: faltantes(c),
+          fuente: c.fuente,
+          propuesta_args: {
+            tipo: c.tipo,
+            lugar: c.lugar.nombre ?? c.lugar.texto,
+            ...(c.huida ? { huida: c.huida } : {}),
+            ...(c.vehiculo ? { vehiculo: c.vehiculo } : {}),
+            ...(c.personas ? { personas: c.personas } : {}),
+            arma: c.arma,
+            hora: new Intl.DateTimeFormat("es-CL", {
+              timeZone: "America/Santiago",
+              hour: "2-digit",
+              minute: "2-digit",
+              hourCycle: "h23",
+            }).format(new Date(c.recibido_en)),
+          },
+        }));
+      return {
+        llamadas,
+        cantidad: llamadas.length,
+        siguiente_paso: llamadas.length
+          ? "Para la llamada que importa (la más grave o la más reciente), llama a proponer_respuesta " +
+            "con su propuesta_args y muestra la propuesta al operador. Si faltan datos, dilo."
+          : "No entraron llamadas en ese período.",
+        nota: "Crímenes simulados: la demo no recibe denuncias reales. El número que llamó no se guarda.",
+        simulado: true,
+      };
+    }),
   );
 
   server.registerTool(
