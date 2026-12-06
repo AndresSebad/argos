@@ -19,7 +19,13 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS hechos (
 )"""
 
 # gravedad null se manda como -1: Pyodide convierte None en `undefined`, que D1 rechaza
-INSERT = "INSERT OR REPLACE INTO hechos VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, -1), ?)"
+ROW = "(?, ?, ?, ?, ?, ?, NULLIF(?, -1), ?)"
+# D1 acepta hasta 100 parámetros por sentencia: 12 filas x 8 columnas = 96
+ROWS_PER_INSERT = 12
+
+
+def insert_sql(rows: int) -> str:
+    return "INSERT OR REPLACE INTO hechos VALUES " + ", ".join([ROW] * rows)
 
 
 def _busqueda(texto: str) -> str:
