@@ -110,6 +110,21 @@ Cuando el investigador quiere saber si alguien vio un auto gris en una comuna, l
 
 Un aviso automático solo ocurre si el incidente viene de una llamada o tiene al menos dos fuentes independientes, y si Jev da 0,8 o más. Entre 0,5 y 0,8 la señal queda sin aviso automático; bajo 0,5 pasa a revisión humana (D16). Avisar es informar, no ordenar.
 
+### Mundo vivo: qué hace solo y qué espera al operador
+
+Los móviles simulados del mundo vivo (#37) siguen la misma regla. Esta tabla también está como dato en `AUTONOMIA_MUNDO` (`backend/agents/src/autonomia.ts`), y una prueba revisa cada fila contra el código.
+
+| Acción | Quién decide |
+|---|---|
+| Patrullar su sector (ronda) | El sistema, solo |
+| Volver a la ronda tras atender, o tras el final si no queda en la escena (con aviso en la bitácora) | El sistema, solo |
+| La interceptora (o la que capturó) se queda en la escena | El sistema, solo |
+| Liberar a la interceptora para que vuelva a su ronda | El operador de su central |
+| Despachar un móvil a un punto o a cortar una ruta | El operador de su central |
+| Re-objetivo: mandar la unidad a un punto nuevo porque cambió la ruta más probable | El operador de su central |
+
+**Re-objetivo (#43).** El sistema no ve la ruta que sorteó el criminal (D30). Cuando una señal nueva cambia la ruta más probable del plan, el sistema le propone a cada unidad con misión el punto de intercepción nuevo que calculó el motor. La propuesta va a la bandeja de la central dueña. Hasta que el operador la confirma, la unidad sigue al punto anterior. Si la cambia, nada se mueve.
+
 ## Incidente compartido
 
 El incidente es uno solo y **todas las centrales involucradas lo ven en vivo**, con la misma información.

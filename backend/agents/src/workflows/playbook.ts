@@ -28,7 +28,7 @@
 
 import { AgentWorkflow, type AgentWorkflowEvent, type AgentWorkflowStep } from "agents/workflows";
 import type { IncidenteAgent, ResultadoPropuesta } from "../agentes/incidente";
-import { MARCA_CERCANA } from "../mundo/cercana";
+import { esPropuestaDelMundo } from "../mundo/reobjetivo";
 import { COMUNAS_ETAPA, CONFIG } from "../config";
 import type { CentralId, Expediente, PlanTactico, Propuesta, TipoPlaybook, Unidad } from "../contrato";
 import { duracionASegundos } from "../especialistas/expediente";
@@ -195,17 +195,18 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
           const confirmadas = new Set(
             e.propuestas.filter((p) => p.estado === "confirmada" && p.unidad).map((p) => `${p.unidad}|${p.rol}`),
           );
-          const cercanas = new Set(
+          // La patrulla más cercana y el re-objetivo (MundoAgent, #38 y #43) ya piden ese móvil.
+          const delMundo = new Set(
             e.propuestas
-              .filter((p) => p.motivo.startsWith(MARCA_CERCANA) && (p.estado === "pendiente" || p.estado === "confirmada"))
+              .filter((p) => esPropuestaDelMundo(p) && (p.estado === "pendiente" || p.estado === "confirmada"))
               .map((p) => p.unidad),
           );
           propuestas = r.propuestas
             .map((p) => ajustarPropuesta(p, def, arma))
             .filter((p): p is Propuesta => p !== null)
             .filter((p) => !(p.unidad && confirmadas.has(`${p.unidad}|${p.rol}`)))
-            // La patrulla más cercana (MundoAgent, #38) ya pide ese móvil: no se duplica.
-            .filter((p) => !(p.unidad && cercanas.has(p.unidad)))
+            // No se duplica lo que ya pidió el mundo vivo.
+            .filter((p) => !(p.unidad && delMundo.has(p.unidad)))
             .map((p) => conVencimiento(p, ctx));
           plan = { ...r.plan, propuestas: propuestas.map((p) => p.id) };
           await this.registrarPlan(plan, ciclo, ahora);
@@ -233,9 +234,9 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
       // Un plan nuevo reemplaza al anterior: sus propuestas que siguen pendientes vencen
       // (aprobacion.vencida sin escalar). La central las saca de su bandeja. Un playbook sin
       // plan (por ejemplo "banda", que corre junto al playbook del incidente) no reemplaza nada.
-      // La patrulla más cercana no es del plan: no vence con él.
+      // La patrulla más cercana y el re-objetivo no son del plan: no vencen con él.
       const nuevas = new Set(propuestas.map((p) => p.id));
-      const reemplazadas = def.plan === "ninguno" ? [] : e.propuestas.filter((x) => x.estado === "pendiente" && !nuevas.has(x.id) && !x.motivo.startsWith(MARCA_CERCANA));
+      const reemplazadas = def.plan === "ninguno" ? [] : e.propuestas.filter((x) => x.estado === "pendiente" && !nuevas.has(x.id) && !esPropuestaDelMundo(x));
       for (const p of reemplazadas) {
         await this.agent.registrarEvento({
           tipo: "aprobacion.vencida",
