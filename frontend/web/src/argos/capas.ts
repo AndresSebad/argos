@@ -4,9 +4,10 @@
 //
 // Reglas: sin ids crudos a la vista (siglas «CAR 2»), horas locales con hora(), nada en 0.
 
+import type { ExpressionSpecification } from "mapbox-gl";
 import { duracion, hora, nombreCentral, nombreComuna, porcentaje, type Coleccion } from "./adaptadores.ts";
 import { COLOR_CENTRAL } from "./estilo.ts";
-import type { CentralId, GiroRuta, VistaCaso } from "./tipos.ts";
+import type { CentralId, GiroRuta, ReporteSosafe, VistaCaso } from "./tipos.ts";
 import { nombreUnidad, siglaUnidad } from "./unidades.ts";
 
 // ─── Paleta de las capas (la de lib/tema.css) ────────────────────────────────
@@ -21,28 +22,25 @@ export const PALETA = {
   gris: "#738091",
 } as const;
 
-/** Expresión de Mapbox (sin depender de sus tipos: el componente la castea). */
-export type Expresion = readonly unknown[];
-
 /** Ancho de una ruta probable: la probabilidad `p` es el grosor (caso.ts del MCP). */
-export const ANCHO_RUTA: Expresion = ["+", 1.5, ["*", 10, ["get", "p"]]];
+export const ANCHO_RUTA: ExpressionSpecification = ["+", 1.5, ["*", 10, ["get", "p"]]];
 /** Casco negro bajo cada ruta: 3 px más ancho que la ruta. */
-export const ANCHO_CASCO_RUTA: Expresion = ["+", 4.5, ["*", 10, ["get", "p"]]];
+export const ANCHO_CASCO_RUTA: ExpressionSpecification = ["+", 4.5, ["*", 10, ["get", "p"]]];
 /** Opacidad de las rutas no favoritas: la probabilidad también es la opacidad. */
-export const OPACIDAD_RUTA: Expresion = ["+", 0.35, ["*", 0.65, ["get", "p"]]];
+export const OPACIDAD_RUTA: ExpressionSpecification = ["+", 0.35, ["*", 0.65, ["get", "p"]]];
 /** Rutas vivas de la ciudad (una por caso): más finas que las del caso. */
-export const ANCHO_RUTA_CIUDAD: Expresion = ["+", 1.5, ["*", 6, ["get", "p"]]];
-export const ANCHO_CASCO_CIUDAD: Expresion = ["+", 4.5, ["*", 6, ["get", "p"]]];
+export const ANCHO_RUTA_CIUDAD: ExpressionSpecification = ["+", 1.5, ["*", 6, ["get", "p"]]];
+export const ANCHO_CASCO_CIUDAD: ExpressionSpecification = ["+", 4.5, ["*", 6, ["get", "p"]]];
 /** Hechos de prensa: anillo más grande cuantos más hechos en el punto. */
-export const RADIO_HECHO: Expresion = ["interpolate", ["linear"], ["get", "n"], 1, 4, 5, 7];
+export const RADIO_HECHO: ExpressionSpecification = ["interpolate", ["linear"], ["get", "n"], 1, 4, 5, 7];
 
 /** El ancho de la favorita multiplicado (el giro la ensancha y vuelve a 1). */
-export function anchoRutaPor(k: number): Expresion {
+export function anchoRutaPor(k: number): ExpressionSpecification {
   return k === 1 ? ANCHO_RUTA : ["*", k, ANCHO_RUTA];
 }
 
 /** Color de la comuna según la central municipal que la cubre (match por código CUT). */
-export function colorComunaExpr(): Expresion {
+export function colorComunaExpr(): ExpressionSpecification {
   const pares = Object.entries(COLOR_CENTRAL).flatMap(([central, color]) => {
     const m = /^municipal-(\d{5})$/.exec(central);
     return m ? [Number(m[1]), color] : [];
@@ -182,6 +180,20 @@ export function origenSenal(s: Pick<Senal, "puerta" | "fuente">): string {
 export function lugarDeSenal(texto: string): string | null {
   const m = /(?:^|\.\s*)en ([^.]{3,80})\./i.exec(texto);
   return m ? m[1].trim() : null;
+}
+
+/** Reportes de SoSafe cerca de la llamada, con la misma ventana y alcance del MCP. */
+export function sosafeCerca(llamada: { lat: number; lng: number; desde: string }, reportes: readonly ReporteSosafe[]) {
+  const hora = Date.parse(llamada.desde);
+  const rad = (grados: number) => grados * Math.PI / 180;
+  return reportes.flatMap((reporte) => {
+    const t = Date.parse(reporte.reportado_en);
+    if (!(t >= hora - 6 * 3_600_000 && t <= hora + 3_600_000)) return [];
+    const h = Math.sin(rad(reporte.lat - llamada.lat) / 2) ** 2
+      + Math.cos(rad(llamada.lat)) * Math.cos(rad(reporte.lat)) * Math.sin(rad(reporte.lng - llamada.lng) / 2) ** 2;
+    const metros = 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+    return metros <= 500 ? [{ reporte, metros }] : [];
+  }).sort((a, b) => a.metros - b.metros).slice(0, 3);
 }
 
 // ─── Patrullas ───────────────────────────────────────────────────────────────
