@@ -172,11 +172,13 @@ describe("mundo vivo: tabla de autonomía", () => {
       });
       expect(r.accion).toBe("proponer");
       if (r.accion !== "proponer") return;
-      expect(r.propuesta).toMatchObject({ estado: "pendiente", autonomia: "aprobacion" });
-      expect(evaluarPropuesta(r.propuesta, incidenteMundo(), INC, ACTORES.playbook).resultado).toBe("aprobacion");
-      // Sin confirmación no hay misión: cambiarla no mueve a nadie.
-      expect(misionAlDecidir(r.propuesta, "cambiada")).toBeNull();
+      expect(r.propuesta).toMatchObject({ estado: "pendiente", autonomia: "veto" });
+      expect(evaluarPropuesta(r.propuesta, incidenteMundo(), INC, ACTORES.playbook).resultado).toBe("ejecutar_con_veto");
+      // Sin confirmación no hay misión: cambiarla no mueve a nadie fuera de la ventana de veto.
+      expect(misionAlDecidir({ ...r.propuesta, autonomia: "aprobacion" }, "cambiada")).toBeNull();
       expect(misionAlDecidir(r.propuesta, "confirmada")).not.toBeNull();
+      // Dentro de la ventana de veto, cambiarla ejecuta la versión cambiada.
+      expect(misionAlDecidir(r.propuesta, "cambiada")).not.toBeNull();
     },
     reobjetivo: async () => {
       const rutas = await rutasDePrueba();
@@ -196,9 +198,10 @@ describe("mundo vivo: tabla de autonomía", () => {
       });
       expect(r.propuestas).toHaveLength(1);
       const p = r.propuestas[0];
-      expect(p).toMatchObject({ estado: "pendiente", autonomia: "aprobacion" });
-      expect(evaluarPropuesta(p, incidenteMundo(), INC, ACTORES.playbook).resultado).toBe("aprobacion");
-      expect(misionAlDecidir(p, "cambiada")).toBeNull();
+      expect(p).toMatchObject({ estado: "pendiente", autonomia: "veto" });
+      expect(evaluarPropuesta(p, incidenteMundo(), INC, ACTORES.playbook).resultado).toBe("ejecutar_con_veto");
+      // Dentro de la ventana de veto, cambiarla ejecuta la versión cambiada.
+      expect(misionAlDecidir(p, "cambiada")).not.toBeNull();
       // La unidad sigue yendo al punto viejo.
       expect(distanciaM(m.mision!.ida.geometria[m.mision!.ida.geometria.length - 1], destino)).toBeGreaterThan(150);
     },
@@ -210,10 +213,10 @@ describe("mundo vivo: tabla de autonomía", () => {
       ["volver_tras_atender", "solo"],
       ["quedarse_en_escena", "solo"],
       ["liberar_interceptora", "operador"],
-      ["despachar", "operador"],
-      ["reobjetivo", "operador"],
+      ["despachar", "sistema_con_veto"],
+      ["reobjetivo", "sistema_con_veto"],
     ]);
-    expect(quienDecideMundo("reobjetivo")).toBe("operador");
+    expect(quienDecideMundo("reobjetivo")).toBe("sistema_con_veto");
     expect(quienDecideMundo("ronda")).toBe("solo");
   });
 
@@ -224,7 +227,7 @@ describe("mundo vivo: tabla de autonomía", () => {
   });
 
   for (const fila of AUTONOMIA_MUNDO) {
-    it(`${fila.accion}: ${fila.quien === "solo" ? "lo hace el sistema solo" : "espera al operador"}`, async () => {
+    it(`${fila.accion}: ${fila.quien === "solo" ? "lo hace el sistema solo" : fila.quien === "sistema_con_veto" ? "se ejecuta tras la ventana de veto" : "espera al operador"}`, async () => {
       await PRUEBAS[fila.accion]();
     });
   }

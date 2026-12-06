@@ -47,6 +47,7 @@ export const ESTADO_PROPUESTA_TEXTO: Readonly<Record<string, string>> = {
   cambiada: "Cambiada",
   vencida: "Vencida",
   bloqueada: "Bloqueada",
+  frenada: "Frenada",
 };
 
 export const ESTADO_UNIDAD_TEXTO: Readonly<Record<string, string>> = {
@@ -397,16 +398,18 @@ export function puedeDecidir(p: PropuestaCaso, central: CentralId): boolean {
   return central !== "general" && p.central === central && p.estado === "pendiente" && p.puede_confirmar;
 }
 
-export type Accion = "confirmar" | "rechazar";
+export type Accion = "confirmar" | "rechazar" | "frenar";
 
 /**
- * Cuerpo de la decisión que el operador toma con un clic. hack-agents conoce "confirmada" y
- * "cambiada": rechazar se registra como "cambiada" con el motivo ("Rechazada por el operador: …").
+ * Cuerpo de la decisión que el operador toma con un clic. hack-agents conoce "confirmada",
+ * "cambiada" y "frenada": rechazar se registra como "cambiada" con el motivo ("Rechazada por el
+ * operador: …"); frenar se registra como "frenada" (la ventana de veto: no se ejecuta).
  * No lleva operador: hack-web lo pone con la identidad de Cloudflare Access. Devuelve un texto de
  * error si falta el motivo del rechazo.
  */
 export function cuerpoDecision(accion: Accion, motivo = ""): CuerpoDecision | string {
   if (accion === "confirmar") return { resultado: "confirmada" };
+  if (accion === "frenar") return { resultado: "frenada" };
   const porque = motivo.trim();
   if (porque.length < 3) return "Di en pocas palabras por qué la rechazas.";
   return { resultado: "cambiada", cambio: `Rechazada por el operador: ${porque}`.slice(0, 500) };
@@ -432,12 +435,14 @@ export function normalizarDecision(
     case "cambiada":
       if (cambio.length < 3) return { ok: false, error: "Si cambias la propuesta, di qué cambió y por qué." };
       return { ok: true, datos: { resultado: "cambiada", operador: quien, cambio: cambio.slice(0, 500) } };
+    case "frenada":
+      return { ok: true, datos: { resultado: "frenada", operador: quien } };
     case "rechazada": {
       const r = cuerpoDecision("rechazar", cambio.replace(/^Rechazada por el operador:\s*/i, ""));
       return typeof r === "string" ? { ok: false, error: r } : { ok: true, datos: { ...r, operador: quien } };
     }
     default:
-      return { ok: false, error: 'resultado debe ser "confirmada", "cambiada" o "rechazada".' };
+      return { ok: false, error: 'resultado debe ser "confirmada", "cambiada", "frenada" o "rechazada".' };
   }
 }
 

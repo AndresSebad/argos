@@ -115,11 +115,11 @@ describe("supervisor: tabla de autonomía", () => {
     expect(v.motivo).toContain("Sin llamada");
   });
 
-  it("D16: mover, cortar y cerrar esperan a la central aunque Jev sea 1", () => {
+  it("D32: mover y cortar se ejecutan tras la ventana de veto aunque Jev sea 1; cerrar espera al operador", () => {
     const ctx = contexto({ origen: "llamada", fuentes: 3, confianza: 1 });
-    for (const a of [acciones.despachar, acciones.cortar, acciones.cerrar]) {
-      expect(evaluarAccion(a, ctx).resultado).toBe("aprobacion");
-    }
+    expect(evaluarAccion(acciones.despachar, ctx).resultado).toBe("ejecutar_con_veto");
+    expect(evaluarAccion(acciones.cortar, ctx).resultado).toBe("ejecutar_con_veto");
+    expect(evaluarAccion(acciones.cerrar, ctx).resultado).toBe("aprobacion");
   });
 
   it("sin centrales sumadas, aprueba el destino del aviso o la central que se suma", () => {
@@ -127,11 +127,11 @@ describe("supervisor: tabla de autonomía", () => {
     expect(evaluarAccion(acciones.sumar, contexto({ fuentes: 0, centrales: [] })).central_aprueba).toBe("municipal-13132");
   });
 
-  it("unidad.despachar y ruta.cortar: siempre aprobación de la central dueña, aunque venga de una llamada", () => {
+  it("unidad.despachar y ruta.cortar: ventana de veto de la central dueña, aunque venga de una llamada", () => {
     for (const origen of ["llamada", "monitoreo"] as const) {
       const ctx = contexto({ origen, fuentes: 9 });
-      expect(evaluarAccion(acciones.despachar, ctx)).toMatchObject({ resultado: "aprobacion", central_aprueba: "municipal-13132" });
-      expect(evaluarAccion(acciones.cortar, ctx)).toMatchObject({ resultado: "aprobacion", central_aprueba: "carabineros" });
+      expect(evaluarAccion(acciones.despachar, ctx)).toMatchObject({ resultado: "ejecutar_con_veto", central_aprueba: "municipal-13132" });
+      expect(evaluarAccion(acciones.cortar, ctx)).toMatchObject({ resultado: "ejecutar_con_veto", central_aprueba: "carabineros" });
     }
   });
 
@@ -161,7 +161,7 @@ describe("supervisor: bloqueos", () => {
 
   it("una persona sin incidente propio no se bloquea por eso", () => {
     const v = evaluarAccion({ ...acciones.despachar, actor: humano }, contexto({ delAgente: null }));
-    expect(v.resultado).toBe("aprobacion");
+    expect(v.resultado).toBe("ejecutar_con_veto");
   });
 
   it("bloquea si el incidente no existe o no calza", () => {
@@ -183,7 +183,7 @@ describe("supervisor: bloqueos", () => {
   });
 
   it("recorre toda la tabla: cada combinación da un resultado válido", () => {
-    const validos = new Set(["ejecutar", "ejecutar_no_confirmado", "aprobacion", "bloquear"]);
+    const validos = new Set(["ejecutar", "ejecutar_no_confirmado", "ejecutar_con_veto", "aprobacion", "bloquear"]);
     for (const a of Object.values(acciones)) {
       for (const origen of ["llamada", "monitoreo"] as const) {
         for (const fuentes of [0, 1, 2, 3]) {
@@ -191,8 +191,8 @@ describe("supervisor: bloqueos", () => {
             for (const delAgente of [INC, OTRO, null]) {
               const v = evaluarAccion(a, contexto({ origen, fuentes, estado, delAgente }));
               expect(validos.has(v.resultado)).toBe(true);
-              if (v.resultado === "aprobacion") expect(v.central_aprueba).not.toBeNull();
-              if (v.resultado !== "aprobacion") expect(v.central_aprueba).toBeNull();
+              if (v.resultado === "aprobacion" || v.resultado === "ejecutar_con_veto") expect(v.central_aprueba).not.toBeNull();
+              if (v.resultado !== "aprobacion" && v.resultado !== "ejecutar_con_veto") expect(v.central_aprueba).toBeNull();
               if (estado === "cerrado" || delAgente !== INC) expect(v.resultado).toBe("bloquear");
             }
           }

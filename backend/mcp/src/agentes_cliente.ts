@@ -176,14 +176,14 @@ export interface Propuesta {
   evidencia: string[];
   accion: string;
   autonomia: string;
-  estado: "pendiente" | "confirmada" | "cambiada" | "vencida" | "bloqueada";
+  estado: "pendiente" | "confirmada" | "cambiada" | "vencida" | "bloqueada" | "frenada";
   version_plan: number;
   creada_en: string;
   vence_en: string | null;
   simulada: boolean;
 }
 
-export type ResultadoDecision = "confirmada" | "cambiada";
+export type ResultadoDecision = "confirmada" | "cambiada" | "frenada";
 
 export interface Decision {
   propuesta_id: string;
@@ -194,6 +194,7 @@ export interface Decision {
   cambio: string | null;
   hora: string;
   version_plan: number;
+  decidido_por?: "sistema" | "operador";
 }
 
 export interface DatosDecision {

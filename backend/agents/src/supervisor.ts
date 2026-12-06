@@ -8,7 +8,9 @@
 // |                                                | viene de una llamada o tiene >= 2 fuentes  |
 // |                                                | independientes Y Jev >= 0,8 (D16); si no,  |
 // |                                                | aprobacion (señal o revisión humana)       |
-// | unidad.despachar, ruta.cortar, incidente.cerrar| aprobacion de la central dueña             |
+// | unidad.despachar, ruta.cortar                  | ejecutar_con_veto si el modo de la acción  |
+// |                                                | lo dice (D32); si no, aprobacion           |
+// | incidente.cerrar                               | aprobacion de la central dueña             |
 // | Cualquier acción fuera del incidente del agente| bloquear (quien llama la registra)         |
 //
 // Fuera del incidente del agente: la acción es sobre otro incidente, o la pide un agente que
@@ -25,6 +27,10 @@
 // - >= 0,8: el aviso o la suma sale solo, "no confirmado" (si hay respaldo).
 // - entre 0,5 y 0,8: queda como señal; no avisa solo, decide una persona.
 // - bajo 0,5 o sin dato: revisión humana.
+//
+// D32 (cerrada): unidad.despachar y ruta.cortar se ejecutan solos tras una ventana de veto
+// (CONFIG.autonomia.modo_por_accion y veto_s). Sin veto, el sistema ejecuta; con veto, el
+// operador frena o cambia. incidente.cerrar sigue esperando al operador.
 
 import { nivelJev, textoNivel, textoP } from "./autonomia";
 import { CONFIG } from "./config";
@@ -90,12 +96,21 @@ export function evaluarAccion(accion: Accion, contexto: ContextoSupervisor): Ver
       };
     }
     case "unidad.despachar":
-    case "ruta.cortar":
+    case "ruta.cortar": {
+      const modo = CONFIG.autonomia.modo_por_accion[accion.tipo] ?? "aprobacion";
+      if (modo === "automatico_con_veto") {
+        return {
+          resultado: "ejecutar_con_veto",
+          motivo: `Mover una unidad o cortar una ruta se ejecuta solo en ${CONFIG.autonomia.veto_s} s, salvo que el operador frené o cambie (D32)`,
+          central_aprueba: accion.central,
+        };
+      }
       return {
         resultado: "aprobacion",
         motivo: "Mover una unidad o cortar una ruta lo decide la central dueña",
         central_aprueba: accion.central,
       };
+    }
     case "incidente.cerrar":
       return {
         resultado: "aprobacion",

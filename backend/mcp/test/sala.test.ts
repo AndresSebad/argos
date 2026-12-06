@@ -209,6 +209,11 @@ describe("bandeja y decisión", () => {
     const ok = validarDecision({ confirmado_por_operador: true, resultado: "aprobar", operador: "op-17" }, vitacura, PROPUESTA.id, [PROPUESTA]);
     assert.deepEqual(ok.datos, { resultado: "confirmada", operador: "op-17", cambio: null });
   });
+
+  test("frenar arma una decisión frenada (sin cambio obligatorio)", () => {
+    const ok = validarDecision({ confirmado_por_operador: true, resultado: "frenar", operador: "op-17" }, vitacura, PROPUESTA.id, [PROPUESTA]);
+    assert.deepEqual(ok.datos, { resultado: "frenada", operador: "op-17", cambio: null });
+  });
 });
 
 test("declararSimulado", () => {
