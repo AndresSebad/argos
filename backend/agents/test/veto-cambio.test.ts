@@ -231,16 +231,18 @@ describe("el plan nuevo respeta lo que frenó el operador y la ventana en curso"
   });
   const nueva = delPlan({ id: "pro_plan_2", creada_en: "2026-12-06T08:59:30.000Z", vence_en: "2026-12-06T08:59:45.000Z" });
 
-  it("una unidad frenada en ese rol no vuelve como otra propuesta que se ejecuta sola", () => {
+  it("una unidad frenada no vuelve como otra propuesta que se ejecuta sola, ni en otro rol", () => {
     const r = depurarPlan([nueva], [delPlan({ estado: "frenada" })], [], ahoraMs);
     expect(r.propuestas).toEqual([]);
+    expect(depurarPlan([{ ...nueva, rol: "observar" }], [delPlan({ estado: "frenada" })], [], ahoraMs).propuestas).toEqual([]);
   });
 
-  it("un rechazo explícito (#25, rechazada) tampoco vuelve; otro rol es otra acción", () => {
+  it("un rechazo explícito (#25, rechazada) tampoco vuelve, en ningún rol; otra unidad sí", () => {
     const previa = delPlan({ estado: "cambiada", autonomia: "aprobacion" });
     const rechazo = { propuesta_id: previa.id, rechazada: true } as Decision;
     expect(depurarPlan([nueva], [previa], [rechazo], ahoraMs).propuestas).toEqual([]);
-    expect(depurarPlan([{ ...nueva, rol: "interceptar" }], [previa], [rechazo], ahoraMs).propuestas).toHaveLength(1);
+    expect(depurarPlan([{ ...nueva, rol: "interceptar" }], [previa], [rechazo], ahoraMs).propuestas).toEqual([]);
+    expect(depurarPlan([{ ...nueva, unidad: "lc-r2" }], [previa], [rechazo], ahoraMs).propuestas).toHaveLength(1);
   });
 
   it("la misma acción que sigue en su ventana se mantiene: mismo ID y la cuenta no se reinicia", () => {

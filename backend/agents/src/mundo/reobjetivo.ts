@@ -164,7 +164,7 @@ export async function proponerReobjetivo(e: EntradaReobjetivo): Promise<Resultad
       motivo:
         `${MARCA_REOBJETIVO}: con la señal nueva, la ruta más probable cambió (${primera.id}, ${pct} %). ` +
         `El motor propone mover ${unidad} a un punto nuevo.${llega}${margen} ` +
-        `Se ejecuta en ${plazo_s} s, salvo que el operador frené o cambie. Simulado.`,
+        `Se ejecuta en ${plazo_s} s, salvo que el operador frene o cambie. Simulado.`,
       evidencia: [...new Set([...primera.senales, ...m.evidencia])],
       accion: m.accion,
       autonomia: "veto",

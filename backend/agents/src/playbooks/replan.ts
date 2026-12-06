@@ -2,9 +2,9 @@
 // Función pura: el playbook la corre dentro de step.do.
 //
 // - Una unidad que ya confirmó ese rol sigue en lo suyo: no se le pide otra aprobación.
-// - Una unidad que el operador frenó o rechazó en ese rol no vuelve (D32: frenar no puede
-//   volver como otra propuesta que se ejecuta sola 15 s después). Igual que la patrulla más
-//   cercana (mundo/cercana.ts).
+// - Una unidad que el operador frenó o rechazó no vuelve al caso, en ningún rol (D32: frenar no
+//   puede volver como otra propuesta que se ejecuta sola 15 s después; el motivo suele ser la
+//   unidad, «está en otro procedimiento»). Igual que la patrulla más cercana (mundo/cercana.ts).
 // - La patrulla más cercana y el re-objetivo (MundoAgent) ya piden ese móvil: no se duplica.
 // - Una propuesta con veto que sigue pendiente y es la misma acción (misma unidad, rol, central
 //   y destino a ≤ DESTINO_IGUAL_M) se mantiene: el plan nuevo no la vence ni reinicia la cuenta.
@@ -41,7 +41,7 @@ export function depurarPlan(
   const confirmadas = new Set(previas.filter((p) => p.estado === "confirmada" && p.unidad).map(clave));
   const rechazadas = new Set(decisiones.filter((d) => d.rechazada === true).map((d) => d.propuesta_id));
   const frenadas = new Set(
-    previas.filter((p) => p.unidad && (p.estado === "frenada" || rechazadas.has(p.id))).map(clave),
+    previas.filter((p) => p.unidad && (p.estado === "frenada" || rechazadas.has(p.id))).map((p) => p.unidad),
   );
   const delMundo = new Set(
     previas
@@ -62,7 +62,7 @@ export function depurarPlan(
   const heredadas: string[] = [];
   const propuestas: Propuesta[] = [];
   for (const p of nuevas) {
-    if (p.unidad && (confirmadas.has(clave(p)) || frenadas.has(clave(p)) || delMundo.has(p.unidad))) continue;
+    if (p.unidad && (confirmadas.has(clave(p)) || frenadas.has(p.unidad) || delMundo.has(p.unidad))) continue;
     const igual = p.unidad
       ? vigentes.find(
           (x) =>

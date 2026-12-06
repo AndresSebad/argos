@@ -131,7 +131,7 @@ export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCe
       margen: null,
       motivo:
         `${MARCA_CERCANA}: ${mejor.unidad.id} llega en ~${minutos} min al lugar del crimen (ETA: ${fuente}). ` +
-        `Simulado. Se ejecuta en ${plazo_s} s, salvo que el operador frené o cambie.`,
+        `Simulado. Se ejecuta en ${plazo_s} s, salvo que el operador frene o cambie.`,
       evidencia: e.evidencia,
       accion,
       autonomia: "veto",
