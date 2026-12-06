@@ -2,7 +2,7 @@
 // cliente lee las fixtures de Mapbox grabadas con bun run rutas:grabar.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import escenario from "../../../agents/data/escenarios/las-condes-vitacura.json";
+import { ESCENARIO_PRINCIPAL, ESCENARIOS_EMPAQUETADOS } from "../../../agents/data/escenarios/index";
 import {
   actualizar,
   actualizarCon,
@@ -33,6 +33,8 @@ afterAll(() => {
   globalThis.fetch = fetchReal;
 });
 
+// El escenario de la demo es el del MCP (#50), traducido por backend/agents/src/replay/mcp.ts.
+const escenario = ESCENARIOS_EMPAQUETADOS[ESCENARIO_PRINCIPAL] as { inicio: string };
 const VERDAD = (escenario as unknown as { verdad: { polilinea: Coordenada[] } }).verdad.polilinea;
 const SENALES = (escenario as unknown as { pasos: { tipo: string; senal?: SenalRutas }[] }).pasos
   .filter((p) => p.tipo === "senal")

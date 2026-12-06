@@ -23,7 +23,9 @@ import {
   textoAccion,
   trasDecisionFallida,
 } from "../src/replay/linea";
+import { centralDesdeMcp, escenarioDesdeMcp } from "../src/replay/mcp";
 import { comunaDe } from "../src/tactico";
+import escenarioMcp from "../../mcp/src/escenarios/las-condes-vitacura.json";
 
 const ESCENARIOS: Escenario[] = Object.values(ESCENARIOS_EMPAQUETADOS).map(validarEscenario);
 const CODIGOS_SANTIAGO = new Set(COMUNAS_SANTIAGO.map((c) => c.codigo));
@@ -314,6 +316,53 @@ describe("verdad del escenario principal", () => {
   it("cruza de Las Condes a Vitacura", () => {
     expect(comunaDe(v.polilinea[0] as [number, number])).toBe("13114");
     expect(v.polilinea.some((c) => comunaDe(c as [number, number]) === "13132")).toBe(true);
+  });
+});
+
+describe("el escenario principal es el del MCP (#50)", async () => {
+  const mcp = escenarioMcp as typeof escenarioMcp & { replay: { pasos: unknown[]; verdad: unknown } };
+  const e = await cargarEscenario({ MODO: "replay" }, ESCENARIO_PRINCIPAL);
+
+  it("tiene el mismo id, inicio y fecha que el JSON del MCP", () => {
+    expect(e.id).toBe(mcp.id);
+    expect(e.nombre).toBe(mcp.nombre);
+    expect(e.inicio).toBe(mcp.inicio);
+    expect(e.inicio.slice(0, 10)).toBe(mcp.fecha);
+  });
+
+  it("la llamada es la del MCP, con la central del orquestador y su hora", () => {
+    const llamadas = e.pasos.filter((p) => p.tipo === "llamada");
+    expect(llamadas).toHaveLength(1);
+    const [llamada] = llamadas;
+    expect(llamada.central).toBe("municipal-13114");
+    expect(llamada.segundo).toBe(mcp.llamada.segundo);
+    expect(llamada.segmentos.map((s) => [s.segundo, s.texto])).toEqual(mcp.llamada.segmentos.map((s) => [s.segundo, s.texto]));
+    expect(llamada.hora).toBe("21:04:00");
+    expect(llamada.segmentos.at(-1)?.hora).toBe("21:04:28");
+  });
+
+  it("las unidades iniciales son las del MCP (mismas posiciones y estado)", () => {
+    expect(e.unidades.map((u) => [u.id, u.lat, u.lon, u.estado])).toEqual(
+      mcp.unidades.map((u) => [u.id.toLowerCase(), u.lat, u.lng, u.estado]),
+    );
+    for (const u of e.unidades) expect(u.actualizada_en).toBe(mcp.inicio);
+    expect(e.unidades.find((u) => u.id === "vi-m04")).toMatchObject({ central: "municipal-13132", comuna: "13132", fuerza: "seguridad_municipal" });
+    expect(e.unidades.find((u) => u.id === "cb-p1")).toMatchObject({ central: "carabineros", comuna: null, fuerza: "carabineros" });
+  });
+
+  it("los demás pasos y la ruta real vienen tal cual de la sección replay", () => {
+    expect(e.pasos.filter((p) => p.tipo !== "llamada")).toEqual(mcp.replay.pasos);
+    expect(e.verdad).toEqual(mcp.replay.verdad);
+    // El avistamiento en terreno de #52: los tests del motor de rutas (#19) dependen de él.
+    expect(e.pasos.some((p) => p.tipo === "senal" && p.senal.id === "sen_demo_lcv_t1" && p.hora === "21:10:45")).toBe(true);
+  });
+
+  it("falla claro si al JSON del MCP le falta algo o nombra otra central", () => {
+    const { replay: _sinReplay, ...sinReplay } = mcp;
+    expect(() => escenarioDesdeMcp(sinReplay)).toThrow(/sección replay/);
+    const { llamada: _sinLlamada, ...sinLlamada } = mcp;
+    expect(() => escenarioDesdeMcp(sinLlamada)).toThrow(/llamada/);
+    expect(() => centralDesdeMcp("sc-providencia")).toThrow(/desconocida/);
   });
 });
 
