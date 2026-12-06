@@ -89,8 +89,8 @@ const INSTRUCCIONES = `Datos semanales de seguridad por comuna de Chile, de Ley 
 - No agregues riesgos, consejos ni explicaciones que no salgan de los datos (por ejemplo, qué
   delitos "son típicos" en una calle).
 - hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Ley STOP.
-- Prevención (dano_esperado, plan_despliegue, plan_recursos): la gravedad es una escala
-  provisional de 4 niveles (10/6/3/1) y la cobertura es un modelo con rendimientos decrecientes.
+- Prevención (dano_esperado, plan_despliegue, plan_recursos): la gravedad es la escala
+  validada de 4 niveles (10/6/3/1) y la cobertura es un modelo con rendimientos decrecientes.
   Presenta los resultados como propuesta para que la persona decida, nunca como orden.
 - Si la persona tiene datos de sus sectores (casos por delito), pásalos en "sectores": Ley STOP
   no tiene datos bajo el nivel de comuna.
@@ -161,7 +161,7 @@ const lugarSchema = z
 
 
 const GRAVEDAD_NOTA =
-  "Escala provisional del equipo (D11 abierta): crítico 10 (homicidios, delitos sexuales), " +
+  "Escala de 4 niveles validada (D11): crítico 10 (homicidios, delitos sexuales), " +
   "alto 6 (violencia, armas, sorpresa, VIF, lesiones graves), medio 3 (hurtos, robos con " +
   "fuerza, drogas, etc.), bajo 1 (daños, incivilidades, desórdenes).";
 const MODELO_NOTA =
@@ -526,7 +526,7 @@ export function crearServidor(env: Env): McpServer {
       title: "Daño esperado por comuna",
       description:
         "Calcula el daño esperado de una comuna con Ley STOP: casos ponderados por gravedad " +
-        "(escala provisional de 4 niveles: 10/6/3/1) y por recencia (media vida de 2 semanas). " +
+        "(escala de 4 niveles: 10/6/3/1) y por recencia (media vida de 2 semanas). " +
         "Devuelve el total y el desglose por delito. No incluye lo que no se denuncia.",
       inputSchema: {
         comuna: z.string().min(1).describe("Nombre o id de la comuna."),

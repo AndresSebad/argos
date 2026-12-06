@@ -7,7 +7,7 @@ from typing import Any
 from js import JSON, Object  # type: ignore[import-not-found]
 from pyodide.ffi import to_js  # type: ignore[import-not-found]
 
-from app.repositories.hechos import INSERT, SCHEMA
+from app.repositories.hechos import ROWS_PER_INSERT, SCHEMA, insert_sql
 
 
 def js(value: Any) -> Any:
@@ -68,10 +68,13 @@ class D1HechosSink:
         self._db = db
 
     async def save(self, filas: list[tuple[Any, ...]]) -> None:
+        # Una sentencia por lote, en orden. `db.batch` con statements creados en Python falla
+        # en Pyodide ("borrowed proxy was automatically destroyed").
         await self._db.prepare(SCHEMA).run()
-        for start in range(0, len(filas), 100):
-            batch = [self._db.prepare(INSERT).bind(*f) for f in filas[start : start + 100]]
-            await self._db.batch(to_js(batch))
+        for start in range(0, len(filas), ROWS_PER_INSERT):
+            chunk = filas[start : start + ROWS_PER_INSERT]
+            values = [value for fila in chunk for value in fila]
+            await self._db.prepare(insert_sql(len(chunk))).bind(*values).run()
 
 
 class BindingAiRunner:

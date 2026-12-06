@@ -87,7 +87,32 @@ bridge.oninitialized = () => {
 // Conectar antes de cargar el HTML: si no, un panel rápido manda ui/initialize antes de que
 // haya quien escuche. contentWindow es el mismo objeto antes y después de cargar srcdoc.
 await bridge.connect(new PostMessageTransport(iframe.contentWindow!, iframe.contentWindow!));
-iframe.srcdoc = recurso.contents[0].text;
+// ?csp=estricta aplica la política que arman los hosts (Claude, ChatGPT) con `_meta.ui.csp`
+// del recurso, según el mapeo de la especificación de MCP Apps. Sin ella el iframe no tiene CSP.
+function cspDelHost(meta: { connectDomains?: string[]; resourceDomains?: string[] } | undefined): string {
+  const r = (meta?.resourceDomains ?? []).join(" ");
+  const c = (meta?.connectDomains ?? []).join(" ");
+  return [
+    "default-src 'none'",
+    `script-src 'self' 'unsafe-inline' ${r}`,
+    `style-src 'self' 'unsafe-inline' ${r}`,
+    `connect-src 'self' ${c}`,
+    `img-src 'self' data: ${r}`,
+    `font-src 'self' ${r}`,
+    `media-src 'self' data: ${r}`,
+    ...(params.get("worker") === "no" ? [] : ["worker-src blob:"]),
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+  ].join("; ");
+}
+let html: string = recurso.contents[0].text;
+if (params.get("csp") === "estricta") {
+  const politica = cspDelHost(recurso.contents[0]._meta?.ui?.csp);
+  html = html.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="${politica}">`);
+  log(`CSP estricta: ${politica}`);
+}
+iframe.srcdoc = html;
 
 document.getElementById("tema")!.addEventListener("click", (ev) => {
   tema = tema === "light" ? "dark" : "light";

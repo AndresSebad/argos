@@ -12,7 +12,7 @@ import {
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
 // Fijado en 3.25.0: ver la nota en mapa.ts.
-import mapboxgl from "mapbox-gl";
+import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -503,5 +503,7 @@ app.addEventListener("toolresult", (resultado) => {
 $("avanzar").addEventListener("click", () => void avanzar());
 app.addEventListener("hostcontextchanged", (ctx) => aplicarContexto(ctx));
 
+// Antes de conectar: decide si Mapbox puede usar workers en este host (ver lib/mapbox.ts).
+await prepararMapbox();
 await app.connect();
 aplicarContexto(app.getHostContext());

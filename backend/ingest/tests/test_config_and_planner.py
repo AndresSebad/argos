@@ -85,15 +85,16 @@ def test_build_query(config):
 
 def test_social_search_is_one_combo_per_call(config):
     plan = build_plan(config, PlanState(), ["x", "tiktok"], NOW)
-    for source in ("x", "tiktok"):
+    assert not [t for t in plan.tasks if t.source == "tiktok"]  # solo X está en la búsqueda
+    for source in ("x",):
         queries = [t for t in plan.tasks if t.source == source]
-        # 8 comunas x 2 delitos = 16 combinaciones = max_queries_per_run: todas en una corrida
-        assert len(queries) == 16
+        # 4 comunas x 2 delitos = 8 combinaciones, bajo el tope de 16: todas en una corrida
+        assert len(queries) == 8
         assert all(len(t.combos) == 1 for t in queries)
         assert source not in plan.skipped_combos
     queries = [t for t in plan.tasks if t.source == "x"]
     data = query_input(config, queries[0])
-    assert data.commune in {"Santiago", "Las Condes", "Cerrillos"}
+    assert data.commune in {"Las Condes", "Vitacura", "Providencia", "Lo Barnechea"}
     assert data.query.startswith("(") and " OR " in data.query
 
 

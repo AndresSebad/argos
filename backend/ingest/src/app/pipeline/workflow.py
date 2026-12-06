@@ -110,11 +110,12 @@ class IngestRun:
         for raw_task in plan["tasks"]:
             task = Task.model_validate(raw_task)
             try:
-                # Las consultas de pago no se reintentan: una repetida volvería a cobrar
+                # Las consultas de pago no se reintentan (una repetida volvería a cobrar) y las
+                # fuentes web, una sola vez: una caída no debe frenar la corrida por minutos
                 result = await self.step.do(
                     task.step_name,
                     lambda t=task: self._fetch(t),
-                    retries=0 if task.kind == "query" else None,
+                    retries=0 if task.kind == "query" else 1,
                 )
                 runs.append(SourceRun.model_validate(result))
             except Exception as exc:  # noqa: BLE001 - una fuente caída no detiene la corrida

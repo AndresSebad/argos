@@ -559,22 +559,17 @@
     {
       "id": "rm-redes-violentos",
       "communes": [
-        "santiago",
-        "providencia",
         "las-condes",
-        "cerrillos",
-        "estacion-central",
-        "maipu",
-        "la-florida",
-        "puente-alto"
+        "vitacura",
+        "providencia",
+        "lo-barnechea"
       ],
       "crime_types": [
         "disparos",
         "robo-vehiculo"
       ],
       "sources": [
-        "x",
-        "tiktok"
+        "x"
       ],
       "every_minutes": 60,
       "enabled": true
@@ -592,10 +587,6 @@
       "limit": 200
     },
     "cmf": {
-      "mode": "feed",
-      "lookback_hours": 720
-    },
-    "csirt": {
       "mode": "feed",
       "lookback_hours": 720
     },

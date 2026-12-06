@@ -6,6 +6,20 @@
     <title>Incidentes en vivo</title>
     <!-- El servidor reemplaza el valor al servir el recurso (MAPBOX_TOKEN en wrangler.jsonc). -->
     <meta name="mapbox-token" content="__MAPBOX_TOKEN__" />
+    <!-- Mapbox GL desde su CDN (api.mapbox.com está en _meta.ui.csp): así el panel pesa ~300 KB
+         en vez de 2 MB. Fijado en 3.25.0 (ver README). El script en línea guarda el código del
+         worker que Mapbox arma al cargar, para correrlo en la página si el host no permite
+         workers blob: (ver lib/mapbox.ts). Debe ir antes del script de Mapbox. -->
+    <script>
+      (function () {
+        var original = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = function (objeto) {
+          if (objeto instanceof Blob && objeto.type === "text/javascript" && !window.__mapboxWorker) window.__mapboxWorker = objeto;
+          return original(objeto);
+        };
+      })();
+    </script>
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.25.0/mapbox-gl.js"></script>
     <link rel="stylesheet" href="./incidentes.css" />
   </head>
   <body>

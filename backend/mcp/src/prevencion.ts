@@ -1,10 +1,10 @@
 // Algoritmo de prevención: daño esperado por comuna y plan de despliegue.
-// Gravedad: mapeo de las 21 categorías Ley STOP a 4 niveles (MVP, provisional).
+// Gravedad: mapeo de las 21 categorías Ley STOP a 4 niveles (validado, D11).
 // Recencia: media vida 2 semanas. Frecuencia: casos por semana.
 
 import type { Comuna, Datos } from "./datos";
 
-/** Mapeo provisional de las 21 categorías Ley STOP a 4 niveles (10/6/3/1). */
+/** Mapeo validado (D11) de las 21 categorías Ley STOP a 4 niveles (10/6/3/1). */
 export const GRAVEDAD: Record<string, number> = {
   "HOMICIDIOS Y FEMICIDIOS": 10,
   "VIOLACIONES Y DELITOS SEXUALES": 10,

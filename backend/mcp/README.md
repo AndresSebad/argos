@@ -37,8 +37,8 @@ Cada panel es un recurso `ui://leystop/<panel>.html`; `bun run build:ui` compila
 | `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; el envío es simulado |
 
 Los nombres de tools son solo ASCII (`dano_esperado`, sin ñ): Claude y ChatGPT exigen
-`^[a-zA-Z0-9_-]{1,64}$`. El modelo de cobertura y la escala de gravedad son provisionales
-(D6, D11, D12) y cada respuesta lo declara; ver [11-motor.md](../../docs/product/11-motor.md).
+`^[a-zA-Z0-9_-]{1,64}$`. La escala de gravedad está validada (D11). El modelo de cobertura sigue
+provisional (D6, D12) y cada respuesta lo declara; ver [11-motor.md](../../docs/product/11-motor.md).
 
 Las comunas y los delitos se pueden pasar por nombre o por parte del nombre
 ("las condes", "sorpresa"). Si el nombre es ambiguo, la tool responde con las opciones.
@@ -101,7 +101,7 @@ las que haya) y los compara con las mismas semanas del año anterior:
 
 - **Rojo:** subió más que `umbral_pct` (default 10 %). **Verde:** bajó más que el umbral.
   **Amarillo:** entre medio. **Gris:** sin datos o menos de 10 casos el año anterior.
-- Es un criterio provisorio: no pondera por gravedad (D11) ni ve la cifra negra. La salida
+- Es un criterio provisorio: no pondera por gravedad ni ve la cifra negra. La salida
   trae `criterio`, `periodo` y `fuente` para que el agente los cite.
 
 Piezas:
@@ -117,8 +117,14 @@ Piezas:
   o si Mapbox lo rechaza, el mapa se dibuja igual sobre un fondo liso.
 - **CSP:** el recurso declara `api.mapbox.com`, `events.mapbox.com` y `*.tiles.mapbox.com` en
   `_meta.ui.csp`, para que el host deje cargar el mapa base.
+- **Mapbox GL desde su CDN:** los paneles cargan `mapbox-gl.js` desde `api.mapbox.com` (versión en
+  `ui/*.html`); el paquete npm queda solo para los tipos. Así cada panel pesa ~500 KB y no 2 MB.
 - **`mapbox-gl` fijo en 3.25.0:** desde ~3.28 el mapa se queda en el primer cuadro dentro de un
   iframe `srcdoc` (como lo monta el host). Probar antes de subir la versión.
+- **Sin workers en algunos hosts:** Mapbox dibuja en un Web Worker `blob:`, y la CSP de algunos
+  hosts (Claude) no lo permite: el panel carga pero el mapa queda en blanco. `ui/lib/mapbox.ts`
+  lo detecta y corre el código del worker en la página. Probar con
+  `http://localhost:5174/?csp=estricta&worker=no` (CSP como la arma el host, sin `worker-src blob:`).
 
 ## Incidentes en vivo (demo simulada)
 

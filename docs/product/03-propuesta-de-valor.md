@@ -28,7 +28,7 @@ Responde: *con las personas que tengo en este turno, ¿dónde pongo a cada una?*
 - **Hoy:** más gente donde hay más denuncias.
 - **Con nosotros:** más gente donde el **daño esperado** es mayor. El daño esperado de un sector suma sus hechos (denunciados y no denunciados) ponderados por gravedad, para ese día y horario.
 - **Entre fuerzas:** el plan considera lo que ya cubre Carabineros y las comunas vecinas, para no duplicar y no dejar huecos.
-- **Gravedad:** una propuesta es usar la pena que fija la ley para cada delito como peso, como hace el *Cambridge Crime Harm Index* con las condenas. Así un robo con arma pesa mucho más que un hurto. **[POR DEFINIR]** D11.
+- **Gravedad:** cada categoría de delito tiene un peso en una escala de 4 niveles (crítico 10, alto 6, medio 3, bajo 1). Así un robo con violencia pesa el doble que un hurto. Escala validada (D11), detalle en [11-motor.md](11-motor.md).
 
 ### 3. Agente coordinador en vivo (durante el delito)
 
