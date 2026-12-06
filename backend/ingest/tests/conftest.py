@@ -8,9 +8,8 @@ import pytest
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("HTTP_TIMEOUT", "5")
 
-from app.sources.base import DataSource, SourceInput, SourceOutput
-
 from app.pipeline.config_schema import SearchConfig
+from app.sources.base import DataSource, SourceInput, SourceOutput
 
 SEED = Path(__file__).parents[1] / "seed" / "search_config.json"
 NOW = datetime(2026, 12, 5, 22, 0, tzinfo=UTC)
