@@ -119,3 +119,42 @@ export function masCercana(
   }
   return mejor;
 }
+
+/** Una llamada que quedó resuelta porque llegó la patrulla asignada. */
+export interface Resolucion {
+  unidad: string;
+  central: CentralId;
+  /** Hora de llegada (ISO). */
+  en: string;
+}
+
+/**
+ * Llamadas resueltas al llegar su patrulla: llamada → quién y cuándo. Lee las llegadas de las
+ * centrales del mundo; una misión al incidente del orquestador se lleva a sus llamadas con el
+ * tablero. Si hack-agents no responde, vacío (el mapa sigue).
+ */
+export async function llamadasResueltas(
+  agentes: ClienteAgentes,
+  llamadas?: LlamadasPorIncidente,
+): Promise<Map<string, Resolucion>> {
+  if (!agentes.conectado) return new Map();
+  try {
+    const [listas, mapa] = await Promise.all([
+      Promise.all(CENTRALES_MUNDO.map(async (c) => ({ c, ls: await agentes.llegadas(c).catch(() => []) }))),
+      llamadas ?? llamadasPorIncidente(agentes),
+    ]);
+    const res = new Map<string, Resolucion>();
+    for (const { c, ls } of listas) {
+      for (const l of ls) {
+        const r = { unidad: l.unidad_id, central: c, en: l.llego_en };
+        const ids = l.llamada_id ? [l.llamada_id] : (mapa.get(l.incidente_id) ?? [l.incidente_id]);
+        for (const id of ids) if (!res.has(id)) res.set(id, r);
+      }
+    }
+    return res;
+  } catch (error) {
+    console.error("patrullas: no se pudieron leer las llegadas", error);
+    return new Map();
+  }
+}
+

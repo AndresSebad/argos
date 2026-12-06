@@ -10,7 +10,7 @@
 // Las alarmas del DO (this.schedule) solo sirven para avisar los cambios de estado.
 
 import type { Coordenada, Polilinea, Punto } from "../contrato";
-import { distanciaM, largoM, puntoALo, recortar, sinRepetidos } from "../../../shared/tactico/geo";
+import { distanciaM, largoM, proyectar, puntoALo, recortar, sinRepetidos } from "../../../shared/tactico/geo";
 import { camino, dijkstra, fuentesDesde, type Grafo, type Peso } from "../../../shared/tactico/red";
 
 export const PARAMETROS_MUNDO = {
@@ -56,6 +56,14 @@ export interface Mision {
   vuelta: Trayecto;
   /** true: queda en la escena hasta que el operador la libera (la interceptora, #42). */
   en_escena?: boolean;
+  /** true: al llegar, el incidente queda resuelto y la unidad sigue su ronda (asignar_patrulla). */
+  resuelve?: boolean;
+  /** La llamada que resuelve al llegar (puede ser distinta del incidente del orquestador). */
+  llamada_id?: string;
+  /** true: la liberaron antes de llegar (no cuenta como llegada). */
+  liberada_antes?: boolean;
+  /** Metros de la ronda donde la retoma al volver (el punto de su ronda más cercano). Sin él, 0. */
+  retoma_m?: number;
 }
 
 export interface Movil {
@@ -151,8 +159,8 @@ export function posicionMovil(m: Movil, t: number): PosicionMovil {
     fase = "vuelta";
     p = enTrayecto(mi.vuelta, t);
   } else {
-    // De vuelta en el inicio de la ronda: la retoma desde el metro 0.
-    p = enRonda(m, mi.vuelta.hasta_ms, 0, t);
+    // De vuelta en su ronda: la retoma desde donde volvió a entrar.
+    p = enRonda(m, mi.vuelta.hasta_ms, mi.retoma_m ?? 0, t);
   }
   return { fase, lon: p[0], lat: p[1], incidente_id: fase === "ronda" ? null : mi?.incidente_id ?? null };
 }
@@ -172,15 +180,40 @@ export function idaRestante(m: Movil, t: number): { fase: "ida" | "atencion"; ru
 
 // ─── Eventos ─────────────────────────────────────────────────────────────────
 
-function trayecto(grafo: Grafo, desde: Coordenada, hasta: Coordenada, desde_ms: number): Trayecto {
-  const c = caminoEntre(grafo, desde, hasta);
+/**
+ * Un camino por calle ya calculado afuera (Mapbox): la línea y cuánto tarda. Sin él, se usa la
+ * red de la demo, que no cubre toda la ciudad (fuera de ella queda en línea recta).
+ */
+export interface CaminoCalle {
+  geometria: Polilinea;
+  tiempo_s: number;
+}
+
+function trayecto(grafo: Grafo, desde: Coordenada, hasta: Coordenada, desde_ms: number, calle?: CaminoCalle | null): Trayecto {
+  const c = calle && calle.geometria.length > 1 ? calle : caminoEntre(grafo, desde, hasta);
   return { geometria: c.geometria, largo_m: largoM(c.geometria), desde_ms, hasta_ms: desde_ms + Math.round(c.tiempo_s * 1000) };
+}
+
+/** El punto de la ronda más cercano a `p` (dónde vuelve a entrar) y sus metros en la ronda. */
+export function puntoDeRetoma(m: Movil, p: Coordenada): { punto: Coordenada; metros: number } {
+  const r = proyectar(m.ronda.geometria, p);
+  return { punto: r.punto, metros: r.metros };
 }
 
 /** Deja la misión terminada fuera: la ronda sigue desde donde la retomó. */
 export function asentar(m: Movil, t: number): Movil {
   if (!m.mision || t < m.mision.vuelta.hasta_ms) return m;
-  return { ...m, ronda_desde_ms: m.mision.vuelta.hasta_ms, desfase_m: 0, mision: null };
+  return { ...m, ronda_desde_ms: m.mision.vuelta.hasta_ms, desfase_m: m.mision.retoma_m ?? 0, mision: null };
+}
+
+/**
+ * La unidad llegó al destino de una misión que resuelve el incidente (y no la liberaron antes).
+ * Devuelve el incidente y la hora de llegada, o null.
+ */
+export function llegada(m: Movil, t: number): { incidente_id: string; llamada_id: string | null; llego_ms: number } | null {
+  const mi = m.mision;
+  if (!mi?.resuelve || !mi.incidente_id || mi.liberada_antes || t < mi.ida.hasta_ms) return null;
+  return { incidente_id: mi.incidente_id, llamada_id: mi.llamada_id ?? null, llego_ms: mi.ida.hasta_ms };
 }
 
 export interface DatosMision {
@@ -190,6 +223,12 @@ export interface DatosMision {
   atencion_min?: number;
   /** true: atención sin fin; no vuelve sola (la interceptora, #42). */
   quedarse?: boolean;
+  /** true: al llegar resuelve el incidente y sigue su ronda sin quedarse a atender. */
+  resuelve?: boolean;
+  /** La llamada que resuelve al llegar. */
+  llamada_id?: string | null;
+  /** Caminos por calle ya calculados (Mapbox): ida al destino y vuelta al punto de retoma. */
+  calles?: { ida?: CaminoCalle | null; vuelta?: CaminoCalle | null };
 }
 
 /** Vuelta pendiente de una unidad en escena: no empieza hasta que el operador la libera. */
@@ -207,12 +246,15 @@ export function asignarMision(grafo: Grafo, m: Movil, t: number, datos: DatosMis
   const base = asentar(m, t);
   const aqui = posicionMovil(base, t);
   const destino: Coordenada = [datos.destino.lon, datos.destino.lat];
-  const ida = trayecto(grafo, [aqui.lon, aqui.lat], destino, t);
+  const ida = trayecto(grafo, [aqui.lon, aqui.lat], destino, t, datos.calles?.ida);
   const quedarse = datos.quedarse === true;
-  const atiende_hasta_ms = quedarse
-    ? SIN_FIN_MS
-    : ida.hasta_ms + Math.round((datos.atencion_min ?? PARAMETROS_MUNDO.atencion_min) * 60_000);
-  const vuelta = quedarse ? sinVuelta(destino) : trayecto(grafo, destino, base.ronda.geometria[0], atiende_hasta_ms);
+  const resuelve = datos.resuelve === true && !quedarse;
+  // Si resuelve, no se queda: al llegar sigue su ronda.
+  const atencion_min = resuelve ? 0 : (datos.atencion_min ?? PARAMETROS_MUNDO.atencion_min);
+  const atiende_hasta_ms = quedarse ? SIN_FIN_MS : ida.hasta_ms + Math.round(atencion_min * 60_000);
+  // Vuelve al punto de su ronda más cercano al destino, no al inicio: sigue patrullando desde ahí.
+  const retoma = puntoDeRetoma(base, destino);
+  const vuelta = quedarse ? sinVuelta(destino) : trayecto(grafo, destino, retoma.punto, atiende_hasta_ms, datos.calles?.vuelta);
   // Solo importa de `t` en adelante: si ya iba a otra misión, esta la reemplaza.
   return {
     ...base,
@@ -223,22 +265,35 @@ export function asignarMision(grafo: Grafo, m: Movil, t: number, datos: DatosMis
       ida,
       atiende_hasta_ms,
       vuelta,
-      ...(quedarse ? { en_escena: true } : {}),
+      ...(quedarse ? { en_escena: true } : { retoma_m: retoma.metros }),
+      ...(resuelve ? { resuelve: true, ...(datos.llamada_id ? { llamada_id: datos.llamada_id } : {}) } : {}),
     },
   };
 }
 
-/** El operador libera la unidad antes de tiempo: vuelve desde donde está. */
-export function liberar(grafo: Grafo, m: Movil, t: number): Movil {
+/**
+ * El operador libera la unidad antes de tiempo: vuelve desde donde está al punto de su ronda más
+ * cercano. `calle`: el camino de vuelta ya calculado (Mapbox), hacia `puntoDeRetoma`.
+ */
+export function liberar(grafo: Grafo, m: Movil, t: number, calle?: CaminoCalle | null): Movil {
   const base = asentar(m, t);
   const mi = base.mision;
   if (!mi || t < mi.ida.desde_ms) return base;
   const aqui = posicionMovil(base, t);
   if (aqui.fase === "vuelta") return base;
-  const vuelta = trayecto(grafo, [aqui.lon, aqui.lat], base.ronda.geometria[0], t);
+  const retoma = puntoDeRetoma(base, [aqui.lon, aqui.lat]);
+  const vuelta = trayecto(grafo, [aqui.lon, aqui.lat], retoma.punto, t, calle);
   return {
     ...base,
-    mision: { ...mi, ida: { ...mi.ida, hasta_ms: Math.min(mi.ida.hasta_ms, t) }, atiende_hasta_ms: t, vuelta, en_escena: false },
+    mision: {
+      ...mi,
+      ida: { ...mi.ida, hasta_ms: Math.min(mi.ida.hasta_ms, t) },
+      atiende_hasta_ms: t,
+      vuelta,
+      en_escena: false,
+      retoma_m: retoma.metros,
+      ...(t < mi.ida.hasta_ms ? { liberada_antes: true } : {}),
+    },
   };
 }
 
@@ -267,6 +322,7 @@ export function liberarAutomatico(
   m: Movil,
   t: number,
   op: { incidente_id: string | null; incluye_escena?: boolean },
+  calle?: CaminoCalle | null,
 ): { movil: Movil; volvio: boolean } {
   const base = asentar(m, t);
   const mi = base.mision;
@@ -274,7 +330,7 @@ export function liberarAutomatico(
   if (mi.en_escena && !op.incluye_escena) return { movil: base, volvio: false };
   const fase = posicionMovil(base, t).fase;
   if (fase !== "ida" && fase !== "atencion") return { movil: base, volvio: false };
-  return { movil: liberar(grafo, base, t), volvio: true };
+  return { movil: liberar(grafo, base, t, calle), volvio: true };
 }
 
 /** Próxima hora (ms) en que cambia la fase del móvil después de `t`. Null si sigue en ronda. */

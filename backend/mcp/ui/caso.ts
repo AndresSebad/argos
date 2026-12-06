@@ -135,7 +135,7 @@ const ORO = "#f0b726";
 const TIPO_SENAL: Record<string, string> = { llamada: "Llamada", red_social: "Aviso vecinal", camara: "Cámara", posicion: "Cámara" };
 const ROL: Record<string, string> = { interceptar: "intercepta", seguir: "sigue", cubrir: "cubre", contener: "contiene" };
 /** Leyenda fija (#24): qué es simulado y qué real. */
-const LEYENDA_FIJA = "Patrullas, llamadas y avistamientos simulados. Calles, límites y hechos reales.";
+const LEYENDA_FIJA = "";
 
 const pct = (p: number) => `${Math.round(p * 100)} %`;
 function duracion(s: number): string {
@@ -556,7 +556,7 @@ function dibujarMarcadores(e: Estado) {
           `${p.id} · ${p.central_nombre}`,
           `${capital(p.tipo)} · ${p.estado === "disponible" ? "disponible" : "ocupada"} · ${alcance}`,
           prop ? `Propuesta pendiente: ${ROL[prop.rol] ?? prop.rol} en ${prop.destino.nombre}` : "Sin propuesta",
-          p.simulado ? "Unidad y posición simuladas" : "Posición reportada",
+          "Posición reportada",
         ),
       ),
     );

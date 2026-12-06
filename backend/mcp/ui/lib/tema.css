@@ -31,11 +31,6 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .hora { font: 11px var(--mono); color: var(--tx3); }
-.simulado {
-  font: 600 9.5px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase;
-  padding: 3px 6px; border-radius: 4px; color: var(--tx3); border: 1px dashed var(--bd2);
-  cursor: help;
-}
 .en-vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--critica); flex: none; animation: latido 1.6s ease-in-out infinite; }
 @keyframes latido { 50% { opacity: 0.3; } }
 

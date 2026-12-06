@@ -29,6 +29,8 @@ export interface Incidente {
   origen?: "prensa" | "sosafe";
   titulo?: string | null;
   lugar?: string | null;
+  /** Llamada resuelta: llegó la patrulla que se le asignó (mundo vivo). */
+  resuelto?: { unidad: string; central: string; en: string };
 }
 
 /** Denuncia real recibida por teléfono (no simulada): se marca distinto en el mapa y en las listas. */
@@ -43,6 +45,11 @@ export const esSosafe = (i: Pick<Incidente, "origen">) => i.origen === "sosafe";
 const fechaCorta = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export const ESTADOS = { nuevo: "Nuevo", en_atencion: "En atención", cerrado: "Cerrado" } as const;
+
+/** El estado como se lee en el popup: una llamada resuelta por su patrulla dice "Resuelto". */
+const textoEstado = (i: Incidente) => (i.resuelto ? "Resuelto" : ESTADOS[i.estado]);
+/** Línea de lugar, hora y estado de una llamada (se rehace si cambia el estado). */
+const lineaEstado = (i: Incidente) => `${i.comuna} · ${horaCorta.format(new Date(i.reportado_en))} · ${textoEstado(i)}`;
 
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 export const capital = (t: string) => t.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (l) => l.toUpperCase());
@@ -247,7 +254,8 @@ function popupBase(i: Incidente): mapboxgl.Popup {
     return conContenido(new mapboxgl.Popup({ offset: 12, closeButton: false, className: clase }), cont);
   }
   const l1 = document.createElement("div");
-  l1.textContent = `${i.comuna} · ${horaCorta.format(new Date(i.reportado_en))} · ${ESTADOS[i.estado]}`;
+  l1.className = "popup-estado";
+  l1.textContent = lineaEstado(i);
   const l2 = document.createElement("div");
   l2.textContent = `Gravedad ${NOMBRE_GRAVEDAD[i.gravedad].toLowerCase()} · ${i.reportado_por}`;
   cont.append(tituloPopup(i, tituloTipo(i.tipo)), l1, l2);
@@ -293,6 +301,11 @@ export class Marcadores {
       const existente = this.porId.get(i.id);
       if (existente) {
         existente.el.className = claseMarcador(i);
+        if (existente.i.estado !== i.estado || !!existente.i.resuelto !== !!i.resuelto) {
+          const popup = existente.marker.getPopup();
+          const linea = popup ? contenidoDe.get(popup)?.querySelector(".popup-estado") : null;
+          if (linea) linea.textContent = lineaEstado(i);
+        }
         existente.i = i;
         continue;
       }
