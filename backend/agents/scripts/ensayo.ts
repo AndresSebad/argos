@@ -1,6 +1,6 @@
 // Ensayo de la demo de punta a punta (#27): llamada simulada → incidente → propuestas con
 // ventana de veto (D32: salen solas si el operador no las frena) → final (captura o escape) →
-// cierre. Mide el tiempo (meta: < 3 min).
+// cierre. Mide el tiempo (meta: la persecución, hasta CONFIG.criminal.max_persecucion_s, más el cierre).
 //
 // Dos objetivos:
 //
@@ -35,10 +35,13 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { CONFIG } from "../src/config";
 import { clienteHttp, crimenDeEnsayo, esperar, registro, revisarPrivacidad } from "./comun";
 
 const MCP_PRODUCCION = "https://hack-mcp.andres-seba-ai.workers.dev/mcp";
 const META_S = 180;
+/** La persecución dura hasta CONFIG.criminal.max_persecucion_s (2 a 4 min); el cierre suma unos segundos. */
+const META_PERSECUCION_S = CONFIG.criminal.max_persecucion_s + 30;
 const PLAZO_INCIDENTE_MS = 15_000;
 
 // ─── Opciones ───────────────────────────────────────────────────────────────
@@ -62,7 +65,7 @@ function leerOpciones(argv: string[]): Opciones {
     escribir: false,
     confirmar: false,
     planB: true,
-    esperaFinalS: 90,
+    esperaFinalS: CONFIG.criminal.max_persecucion_s + 20,
     reporte: resolve(process.env.ENSAYO_REPORTE ?? ".wrangler/ensayo/reporte.md"),
   };
   const valor = (i: number) => (argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : null);
@@ -384,7 +387,7 @@ async function ensayoLocal(): Promise<void> {
 
   const total = seg(t0);
   tiempos.push({ tramo: "total (llamada → cierre)", s: total });
-  reg.registrar(`Tiempo total ${total.toFixed(0)} s (meta < ${META_S} s)`, total < META_S, [
+  reg.registrar(`Tiempo total ${total.toFixed(0)} s (meta < ${META_PERSECUCION_S} s)`, total < META_PERSECUCION_S, [
     ...tiempos.map((t) => `${t.tramo}: ${t.s.toFixed(1)} s`),
     "Incluye la espera de las respuestas del operador en la terminal.",
   ]);

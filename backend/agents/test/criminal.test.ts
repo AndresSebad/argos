@@ -14,6 +14,7 @@ import {
 } from "../src/criminal/criminal";
 import { estadoPublico, hallazgoFinal, senalTerreno } from "../src/criminal/vistas";
 import { CONFIG } from "../src/config";
+import { largoM } from "../../shared/tactico/geo";
 import type { ResumenIncidente, Unidad } from "../src/contrato";
 import { MARCA_CERCANA, proponerMasCercana } from "../src/mundo/cercana";
 import { decidirSenal } from "../src/orquestador/recepcion";
@@ -103,6 +104,16 @@ describe("sorteo del criminal (D30)", () => {
     for (let i = 0; i < 1000; i++) if (sortear(probs, 1000 + i, 0.2) === 0) primera++;
     expect(primera / 1000).toBeGreaterThan(ajustadas[0] - 0.05);
     expect(primera / 1000).toBeLessThan(ajustadas[0] + 0.05);
+  });
+
+  it("el auto va al ritmo que el motor le estima a su ruta (largo / segundos)", () => {
+    const h = trazarHuida(rutas, 7)!;
+    const r = rutas.find((x) => x.id === h.ruta_inicial)!;
+    const esperado = (largoM(r.polilinea) / r.segundos) * 3.6;
+    expect(h.velocidad_kmh).toBeCloseTo(Math.min(60, Math.max(25, esperado)), 0);
+    const sin = trazarHuida(rutas.map((x) => ({ id: x.id, probabilidad: x.probabilidad, polilinea: x.polilinea })), 7)!;
+    expect(sin.velocidad_kmh).toBeUndefined();
+    expect(velocidadDe(sin)).toBe(40);
   });
 
   it("la posición es función del tiempo y termina al final de la ruta", () => {

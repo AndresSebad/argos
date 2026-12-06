@@ -24,6 +24,8 @@ export interface RutaSorteable {
   polilinea: Polilinea;
   /** Segundos del auto de punta a punta según el motor (Mapbox). Sin ella, velocidad_auto_kmh. */
   duracion_s?: number;
+  /** Lo mismo con el nombre de RutaHuida del motor. */
+  segundos?: number;
 }
 
 /** La huida que eligió el criminal. La verdad del mundo vivo. */
@@ -180,8 +182,9 @@ export function trazarHuida(
 /** km/h de la ruta según su duración, dentro de [velocidad_min_kmh, velocidad_max_kmh]. Null sin duración o con la opción apagada. */
 function velocidadDeRuta(r: RutaSorteable, p: Partial<ParametrosCriminal>): number | null {
   const q = { ...CONFIG.criminal, ...p };
-  if (!q.velocidad_desde_ruta || !r.duracion_s || r.duracion_s <= 0) return null;
-  const kmh = (largoM(r.polilinea) / r.duracion_s) * 3.6;
+  const segundos = r.duracion_s ?? r.segundos;
+  if (!q.velocidad_desde_ruta || !segundos || segundos <= 0) return null;
+  const kmh = (largoM(r.polilinea) / segundos) * 3.6;
   return Math.round(Math.min(q.velocidad_max_kmh, Math.max(q.velocidad_min_kmh, kmh)) * 10) / 10;
 }
 
