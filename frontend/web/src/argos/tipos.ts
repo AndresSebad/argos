@@ -105,6 +105,42 @@ export interface UnidadCaso {
   simulada: boolean;
 }
 
+/**
+ * Hechos recientes cerca del caso (tabla `hechos`: prensa y redes, sin verificar), agrupados por
+ * coordenada a 3 decimales. Contexto del lugar, no señales del incidente (#26).
+ */
+export interface CapaPuntosCalientes {
+  fuente: string;
+  /** Fechas ISO de la ventana y su texto: "hechos recientes, 06/11 a 06/12/2026". */
+  periodo: { desde: string; hasta: string; texto: string };
+  radio_m: number;
+  total: number;
+  /** Los parecidos al tipo del incidente: cuentan para el término historial del motor. */
+  parecidos: number;
+  puntos: { lat: number; lon: number; n: number; tipos: string[]; ultima: string }[];
+  limites: string;
+  simulado: false;
+}
+
+/** El plan del turno que dio los sectores (#30) y el daño esperado del sector del caso (#26). */
+export interface ContextoPlanCaso {
+  plan_id: string;
+  /** "Carabineros de Chile (Ley STOP), semanas 47 a 48/2026". */
+  fuente: string;
+  periodo: string;
+  sector: {
+    id: string;
+    nombre: string;
+    comuna: CodigoComuna;
+    dano_esperado: number;
+    casos: number;
+    moviles_plan: number;
+    distancia_m: number;
+  } | null;
+  nota: string;
+  simulado: boolean;
+}
+
 /** GET /api/incidentes/:id/caso?central=X&t=ISO de hack-agents. */
 export interface VistaCaso {
   incidente_id: string;
@@ -155,6 +191,9 @@ export interface VistaCaso {
   unidades: UnidadCaso[];
   unidades_vivas: boolean;
   resultado: Resultado;
+  /** Opcionales: un hack-agents anterior a #26 no los manda. */
+  puntos_calientes?: CapaPuntosCalientes | null;
+  contexto_plan?: ContextoPlanCaso | null;
   fuente_tiempos: string;
   fuente: string;
   limites: string;

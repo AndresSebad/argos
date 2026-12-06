@@ -69,6 +69,17 @@ body { margin: 0; color: var(--tx); }
 .interruptor-capa:hover, .interruptor-capa:focus-visible { color: var(--tx); }
 .interruptor-capa[aria-pressed="true"] { color: var(--tx); border-color: var(--gold); }
 .interruptor-capa[aria-pressed="false"] .anillo { opacity: 0.4; }
+.interruptor-capa[aria-pressed="false"] .mancha-calor { opacity: 0.4; }
+/* Calor de hechos recientes (#26): el oro es solo de esta capa. */
+.mancha-calor {
+  width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none;
+  background: radial-gradient(circle, rgb(255 214 102 / 0.9) 0, rgb(240 183 38 / 0.45) 45%, rgb(240 183 38 / 0) 72%);
+}
+.leyenda li.calor { flex-basis: 100%; color: var(--tx2); }
+.contexto-lugar { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.contexto-lugar li { display: grid; gap: 2px; }
+.contexto-lugar .que { color: var(--tx); }
+.contexto-lugar .cita { font-size: 11.5px; color: var(--tx3); }
 
 /* Piezas de leyenda y listas */
 .punto { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }

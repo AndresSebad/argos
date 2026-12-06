@@ -52,6 +52,8 @@ export const COLOR = {
   rojo: "#e76a6e",
   azul: "#4c90f0",
   naranjo: "#ec9a3c",
+  /** Capa de calor de hechos recientes (#26): un solo tono, distinto de rutas y zona. */
+  oro: "#f0b726",
   borde: "#3a414b",
   fondo: "#0f1216",
 } as const;
