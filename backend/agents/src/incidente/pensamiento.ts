@@ -64,7 +64,12 @@ const pct = (p: number) => `${Math.round(p * 100)} %`;
 
 /** Quita ids internos, coordenadas, horas ISO y códigos de comuna; deja la frase legible. */
 export function textoLegible(texto: string, max = TEXTO_MAX): string {
-  let t = textoSeguro(texto)
+  // Antes de buscar patentes: "UTC 2026" calzaba con el patrón de placa ("[placa omitida]-12-06").
+  const sinFechas = texto
+    .replace(/\s*\b(?:UTC|GMT|CLST|CLT)\b/g, "")
+    .replace(/\s*\b\d{4}-\d{2}-\d{2}\b(?!T)/g, "");
+  let t = textoSeguro(sinFechas)
+    .replace(/\(\s*([^(),]+?)\s*,\s*\)/g, "($1)")
     .replace(/\s*\((?:consulta\s+)?(?:con|hal|sen|inc|ing|pro|evt|avi)_[\w-]+\)/gi, "")
     .replace(/\b(?:con|hal|sen|inc|ing|pro|evt|avi)_[a-z0-9_-]+\b:?\s*/gi, "")
     .replace(/\s*(?:\b(?:[Pp]unto|ubicación)\s*)?\(\s*-?\d{1,3}\.\d{3,},\s*-?\d{1,3}\.\d{3,}\s*\)/g, "")

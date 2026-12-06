@@ -104,6 +104,10 @@ describe("textoLegible", () => {
       "Jev estima p=0.5 en comuna Las Condes.",
     );
     expect(textoLegible("último punto conocido a 2026-12-06T13:20:42.242Z")).toBe("último punto conocido");
+    // Una fecha con zona no es una patente ("UTC 2026" calzaba con el patrón de placa).
+    expect(textoLegible("sedán gris, 13:52 UTC 2026-12-06.")).toBe("sedán gris, 13:52.");
+    expect(textoLegible("Señal (llamada,): en Kennedy con Manquehue.")).toBe("Señal (llamada): en Kennedy con Manquehue.");
+    expect(textoLegible("patente BBCL-23 vista")).toContain("[placa omitida]");
     expect(textoLegible("Unida por la regla: actualización de la misma fuente (señal sen_910jwuyvbw2m).")).toBe("Unida por la regla: actualización de la misma fuente.");
   });
 
