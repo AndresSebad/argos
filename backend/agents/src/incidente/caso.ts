@@ -102,8 +102,11 @@ export function origenCaso(v: VistaIncidente): { lat: number; lon: number; hora:
   return s ? { lat: s.lat as number, lon: s.lon as number, hora: horaDe(s), comuna: s.comuna } : null;
 }
 
-/** Capas de contexto que arma la ruta con D1 y el plan del turno (#26). */
-export type ContextoCaso = Partial<Pick<VistaCaso, "puntos_calientes" | "contexto_plan">>;
+/**
+ * Capas de contexto que arma la ruta: D1 y el plan del turno (#26), y lo que piensa Argos (las
+ * líneas de la bitácora, ver pensamiento.ts).
+ */
+export type ContextoCaso = Partial<Pick<VistaCaso, "puntos_calientes" | "contexto_plan" | "pensamiento">>;
 
 /**
  * Arma la vista del caso. `vivas`: unidades de ahora (null con `t` o si no se pudieron leer; se
@@ -288,6 +291,7 @@ export function vistaCaso(
     resultado,
     puntos_calientes: contexto.puntos_calientes ?? null,
     contexto_plan: contexto.contexto_plan ?? null,
+    pensamiento: contexto.pensamiento ?? [],
     fuente_tiempos: v.plan?.fuente_tiempos ?? "Sin plan táctico todavía",
     fuente: FUENTE_CASO,
     limites: LIMITES_CASO,

@@ -1,0 +1,1222 @@
+[
+ {
+  "id": "evt_nnsvs8jpnr",
+  "seq": 1,
+  "t": "2026-12-06T13:20:42.242Z",
+  "tipo": "incidente.abierto",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "orquestador",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "inc_ttdl3r25e7hk",
+   "version": 1,
+   "estado": "abierto",
+   "tipo": "robo_vehiculo",
+   "gravedad": 4,
+   "prioridad": "critica",
+   "arma": true,
+   "vehiculo": {
+    "marca_modelo": null,
+    "color": "gris",
+    "patente": null,
+    "descripcion": "auto"
+   },
+   "huida": {
+    "direccion": "poniente",
+    "punto": null,
+    "lat": null,
+    "lon": null,
+    "hora": null
+   },
+   "comuna_actual": "13114",
+   "ruta_probable": null,
+   "senales": [
+    "sen_910jwuyvbw2m"
+   ],
+   "procedencia": {
+    "tipo": [
+     "sen_910jwuyvbw2m"
+    ],
+    "gravedad": [
+     "sen_910jwuyvbw2m"
+    ],
+    "arma": [
+     "sen_910jwuyvbw2m"
+    ],
+    "vehiculo": [
+     "sen_910jwuyvbw2m"
+    ],
+    "huida": [
+     "sen_910jwuyvbw2m"
+    ],
+    "comuna_actual": [
+     "sen_910jwuyvbw2m"
+    ]
+   },
+   "centrales": [],
+   "origen": "llamada",
+   "fuentes_independientes": 1,
+   "abierto_en": "2026-12-06T13:20:42.242Z",
+   "actualizado_en": "2026-12-06T13:20:42.242Z",
+   "cerrado_en": null,
+   "playbook_id": null,
+   "simulada": true,
+   "confianza": 0.9
+  }
+ },
+ {
+  "id": "evt_ymzrtbkpwm",
+  "seq": 2,
+  "t": "2026-12-06T13:20:42.242Z",
+  "tipo": "senal.recibida",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "orquestador",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "sen_910jwuyvbw2m",
+   "puerta": "llamada",
+   "fuente": "llamada",
+   "url": null,
+   "extracto": "portonazo. en Kennedy con Manquehue. huyen por Kennedy hacia el poniente. sedán gris. Le quitaron el auto con un arma y huyeron por Kennedy.",
+   "comuna": "13114",
+   "comunas_posibles": [],
+   "lat": -33.398,
+   "lon": -70.571,
+   "ocurrio_en": "2026-12-06T13:20:42.242Z",
+   "recibida_en": "2026-12-06T13:20:42.242Z",
+   "confianza": 0.9,
+   "fuente_raiz": "LLA-r3p-1796563242241",
+   "clasificacion": null,
+   "datos": null,
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_jgb7d2qww6",
+  "seq": 4,
+  "t": "2026-12-06T13:20:42.242Z",
+  "tipo": "central.sumada",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "orquestador",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "central": "municipal-13114",
+   "motivo": "El incidente ocurre en Las Condes",
+   "sumada_en": "2026-12-06T13:20:42.242Z",
+   "no_confirmado": false,
+   "unidades": []
+  }
+ },
+ {
+  "id": "evt_t2dnfwu72q",
+  "seq": 5,
+  "t": "2026-12-06T13:20:42.242Z",
+  "tipo": "central.sumada",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "orquestador",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "central": "carabineros",
+   "motivo": "Hay un arma: Carabineros no tiene límite comunal",
+   "sumada_en": "2026-12-06T13:20:42.242Z",
+   "no_confirmado": true,
+   "unidades": []
+  }
+ },
+ {
+  "id": "evt_9td2w29ea2",
+  "seq": 6,
+  "t": "2026-12-06T13:20:42.242Z",
+  "tipo": "aviso.enviado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "orquestador",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "destino": "carabineros",
+   "texto": "Posible arma en robo vehiculo en Las Condes. No confirmado. Avisar es informar, no ordenar.",
+   "motivo": "Hay un arma: Carabineros no tiene límite comunal",
+   "no_confirmado": true,
+   "enviado_en": "2026-12-06T13:20:42.242Z"
+  }
+ },
+ {
+  "id": "evt_a884gfdog1iv",
+  "seq": 8,
+  "t": "2026-12-06T13:20:42.242Z",
+  "tipo": "especialista.lanzado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "playbook",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "especialista_id": "inc_ttdl3r25e7hk--patente",
+   "rol": "patente",
+   "pregunta": "¿Cuál es la patente y la descripción de gris?",
+   "plazo": "2 minutes"
+  }
+ },
+ {
+  "id": "evt_3a0u1yc7fwic",
+  "seq": 9,
+  "t": "2026-12-06T13:20:42.242Z",
+  "tipo": "especialista.lanzado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "playbook",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "especialista_id": "inc_ttdl3r25e7hk--huida",
+   "rol": "huida",
+   "pregunta": "¿Hacia dónde huyó gris y cuál es su último punto conocido?",
+   "plazo": "2 minutes"
+  }
+ },
+ {
+  "id": "evt_60qy2oy20hwn",
+  "seq": 10,
+  "t": "2026-12-06T13:20:42.242Z",
+  "tipo": "especialista.lanzado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "playbook",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "especialista_id": "inc_ttdl3r25e7hk--intercepcion",
+   "rol": "intercepcion",
+   "pregunta": "¿En qué puntos de la ruta probable una unidad llega antes que el auto?",
+   "plazo": "2 minutes"
+  }
+ },
+ {
+  "id": "evt_4khyy7waacdp",
+  "seq": 11,
+  "t": "2026-12-06T13:20:42.242Z",
+  "tipo": "especialista.lanzado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "playbook",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "especialista_id": "inc_ttdl3r25e7hk--serie",
+   "rol": "serie",
+   "pregunta": "¿Este hecho es parte de una serie con otros incidentes recientes?",
+   "plazo": "3 minutes"
+  }
+ },
+ {
+  "id": "evt_7am57e8vuxsa",
+  "seq": 12,
+  "t": "2026-12-06T13:20:42.242Z",
+  "tipo": "especialista.lanzado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "playbook",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "especialista_id": "inc_ttdl3r25e7hk--contradictor",
+   "rol": "contradictor",
+   "pregunta": "¿Qué evidencia contradice los datos del incidente o el plan?",
+   "plazo": "2 minutes"
+  }
+ },
+ {
+  "id": "evt_tvqd2xbxeo",
+  "seq": 18,
+  "t": "2026-12-06T13:20:43.762Z",
+  "tipo": "central.sumada",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "orquestador",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "central": "municipal-13132",
+   "motivo": "Tiene una propuesta sobre sus unidades",
+   "sumada_en": "2026-12-06T13:20:43.762Z",
+   "no_confirmado": true,
+   "unidades": []
+  }
+ },
+ {
+  "id": "evt_mi05ncc9j2",
+  "seq": 23,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:serie",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_kj31qt6yg8ml",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "serie",
+   "tipo": "dato",
+   "texto": "Incidente inc_ttdl3r25e7hk: robo_vehiculo, gravedad 4, arma sí, comuna 13114. Vehículo: sedán gris, auto, patente y marca/modelo desconocidos. Huida hacia el poniente por Kennedy. Llamada 2026-12-06T13:20:42.242Z, ubicación (-33.3980, -70.5710), Kennedy con Manquehue.",
+   "datos": null,
+   "evidencia": [
+    "sen_910jwuyvbw2m"
+   ],
+   "confianza": 0.9,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_obpr5j1bkh",
+  "seq": 29,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:contradictor",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_1q5z3bg40v3v",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "contradictor",
+   "tipo": "contradiccion",
+   "texto": "La señal única reporta 'sedán gris' y 'huyen por Kennedy hacia el poniente', pero la probabilidad de ambas afirmaciones es solo 0.5: no hay corroboración independiente.",
+   "datos": null,
+   "evidencia": [
+    "sen_910jwuyvbw2m",
+    "con_z6baxk99u7xf",
+    "con_e40p9ik573kf"
+   ],
+   "confianza": 0.6,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_8ax2zkmiu6",
+  "seq": 30,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:huida",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_l04l8ztg07k4",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "huida",
+   "tipo": "dato",
+   "texto": "Huida: sedán gris por Kennedy hacia el poniente; último punto conocido (-33.3980, -70.5710) a 2026-12-06T13:20:42.242Z",
+   "datos": null,
+   "evidencia": [
+    "sen_910jwuyvbw2m"
+   ],
+   "confianza": 0.85,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_bjh68tafgf",
+  "seq": 31,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:serie",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_d6r8pzwzf6rm",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "serie",
+   "tipo": "senal",
+   "texto": "Jev estima p=0.5 (consulta con_3mzjbdru13ww) para la afirmación de que este hecho es parte de una serie con otros incidentes recientes en otras comunas. Sin evidencia concluyente aún.",
+   "datos": null,
+   "evidencia": [
+    "con_3mzjbdru13ww"
+   ],
+   "confianza": 0.5,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_m382dtf53e",
+  "seq": 32,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:intercepcion",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_hcxh51ouwa1t",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "intercepcion",
+   "tipo": "pregunta",
+   "texto": "No hay plan de intercepción ni puntos de intercepción ni unidades en el expediente; no se puede comparar tiempos con tiempo_viaje.",
+   "datos": null,
+   "evidencia": [
+    "sen_910jwuyvbw2m"
+   ],
+   "confianza": 0.9,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_3uoooa9mgd",
+  "seq": 36,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:intercepcion",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_76cvz06zko1b",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "intercepcion",
+   "tipo": "dato",
+   "texto": "Señal de llamada: robo de vehículo en Kennedy con Manquehue, sedán gris, huyen por Kennedy hacia el poniente. Punto (-33.3980, -70.5710).",
+   "datos": null,
+   "evidencia": [
+    "sen_910jwuyvbw2m"
+   ],
+   "confianza": 0.8,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_5ut6eh4bcd",
+  "seq": 37,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:intercepcion",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_pghk6f4fa876",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "intercepcion",
+   "tipo": "pregunta",
+   "texto": "No hay plan de intercepción, puntos de intercepción ni unidades asignadas en el expediente. No se puede comparar tiempos de llegada con tiempo_viaje ni indicar en qué puntos una unidad llega antes que el auto.",
+   "datos": null,
+   "evidencia": [
+    "sen_910jwuyvbw2m"
+   ],
+   "confianza": 0.9,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_x26x93ql89",
+  "seq": 38,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:patente",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_58yeipgqx3na",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "patente",
+   "tipo": "pregunta",
+   "texto": "Ninguna señal trae la patente. Falta preguntarla o leerla.",
+   "datos": null,
+   "evidencia": [],
+   "confianza": 0,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_05xfpbv8rm",
+  "seq": 39,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "especialista.lanzado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "playbook",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "especialista_id": "inc_ttdl3r25e7hk--ubicacion",
+   "rol": "ubicacion",
+   "pregunta": "¿Dónde puede estar ahora el sedán gris que huyó por Kennedy hacia el poniente desde (-33.3980, -70.5710) a 2026-12-06T13:20:42.242Z?",
+   "plazo": "2 minutes"
+  }
+ },
+ {
+  "id": "evt_5ukqh5awkj",
+  "seq": 40,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:huida",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_amhm274xtrpq",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "huida",
+   "tipo": "dato",
+   "texto": "Huida: sedán gris por Kennedy hacia el poniente; último punto conocido (-33.3980, -70.5710) a 2026-12-06T13:20:42.242Z",
+   "datos": null,
+   "evidencia": [
+    "sen_910jwuyvbw2m"
+   ],
+   "confianza": 0.85,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_bbu1zrfo1d",
+  "seq": 41,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:huida",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_asgd1mma428a",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "huida",
+   "tipo": "senal",
+   "texto": "Jev: probabilidad 0.5 de que el auto gris huyó por Kennedy hacia el poniente (consulta con_z2aj1xsl2zx3)",
+   "datos": null,
+   "evidencia": [
+    "con_z2aj1xsl2zx3"
+   ],
+   "confianza": 0.5,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_min64j6cuf",
+  "seq": 42,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:huida",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_t407p1xem1ej",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "huida",
+   "tipo": "pregunta",
+   "texto": "Búsqueda dirigida 'auto gris' en comuna 13114 en curso (con_juwab9zlubmn); resultados pendientes. Sin coordenadas de destino no se puede estimar con tiempo_viaje dónde está ahora el vehículo.",
+   "datos": null,
+   "evidencia": [
+    "con_juwab9zlubmn"
+   ],
+   "confianza": 0.5,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_46w8ny4jv1",
+  "seq": 44,
+  "t": "2026-12-06T13:20:42.458Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:ubicacion",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_egw80gm61dc5",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "ubicacion",
+   "tipo": "pregunta",
+   "texto": "No hay señal posterior a la llamada de 13:20:42.242Z ni hora actual en el expediente; no se puede estimar la distancia recorrida ni la ubicación actual del sedán gris. Solo se sabe que huyó por Kennedy hacia el poniente desde (-33.3980, -70.5710).",
+   "datos": null,
+   "evidencia": [
+    "sen_910jwuyvbw2m",
+    "con_pwrpxk7phhhh"
+   ],
+   "confianza": 0.5,
+   "creado_en": "2026-12-06T13:20:42.458Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_pj0qsyk0sy",
+  "seq": 46,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "decision.tomada",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "sistema",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "propuesta_id": "pro_jyarr0tanbfl",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "central": "municipal-13132",
+   "operador": "sistema",
+   "resultado": "confirmada",
+   "cambio": null,
+   "hora": "2026-12-06T13:20:58.762Z",
+   "version_plan": 4,
+   "decidido_por": "sistema"
+  }
+ },
+ {
+  "id": "evt_6qfdomjh1c",
+  "seq": 47,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "aviso.armado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "sistema",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "avi_pro_jyarr0tanbfl_municipal-13114",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "propuesta_id": "pro_jyarr0tanbfl",
+   "origen": "municipal-13132",
+   "destino": "municipal-13114",
+   "texto": "Sin veto de Seguridad municipal de Vitacura en 15 s, Argos ejecutó: vi-r1 va a seguir a distancia en Av. Kennedy con Manquehue, llega en 2 min 49 s.",
+   "armado_en": "2026-12-06T13:20:58.762Z",
+   "entrega": "simulado_no_enviado",
+   "simulado": true
+  }
+ },
+ {
+  "id": "evt_ys80sgfkwm",
+  "seq": 48,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "aviso.armado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "sistema",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "avi_pro_jyarr0tanbfl_carabineros",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "propuesta_id": "pro_jyarr0tanbfl",
+   "origen": "municipal-13132",
+   "destino": "carabineros",
+   "texto": "Sin veto de Seguridad municipal de Vitacura en 15 s, Argos ejecutó: vi-r1 va a seguir a distancia en Av. Kennedy con Manquehue, llega en 2 min 49 s.",
+   "armado_en": "2026-12-06T13:20:58.762Z",
+   "entrega": "simulado_no_enviado",
+   "simulado": true
+  }
+ },
+ {
+  "id": "evt_hselc13q2x",
+  "seq": 49,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:ubicacion",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_a1fr8i8ikrur",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "ubicacion",
+   "tipo": "dato",
+   "texto": "Última señal disponible: llamada 13:20:42.242Z en Kennedy con Manquehue, (-33.3980, -70.5710); sedán gris que huyó por Kennedy hacia el poniente. No hay señal posterior ni ubicación del teléfono en el expediente.",
+   "datos": null,
+   "evidencia": [
+    "sen_910jwuyvbw2m",
+    "hal_1q5z3bg40v3v",
+    "hal_l04l8ztg07k4"
+   ],
+   "confianza": 0.5,
+   "creado_en": "2026-12-06T13:20:58.762Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_rrmg9167qr",
+  "seq": 50,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:ubicacion",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_v26ff92dyq7e",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "ubicacion",
+   "tipo": "pregunta",
+   "texto": "No se conoce la hora actual ni la distancia recorrida; no se puede estimar la ubicación actual del sedán. Falta una señal posterior (testigo, cámara, otro avistamiento) o la ubicación del teléfono de la víctima si fue compartida.",
+   "datos": null,
+   "evidencia": [
+    "con_pwrpxk7phhhh",
+    "hal_egw80gm61dc5"
+   ],
+   "confianza": 0.5,
+   "creado_en": "2026-12-06T13:20:58.762Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_ambnzcn7za",
+  "seq": 51,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:ubicacion",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_uhfkdujgb4rh",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "ubicacion",
+   "tipo": "senal",
+   "texto": "Jev estima p=0.5 (consulta con_pwrpxk7phhhh) para que el sedán esté ahora en algún punto de Kennedy hacia el poniente desde el origen; sin corroboración independiente, la probabilidad no supera 0.5.",
+   "datos": null,
+   "evidencia": [
+    "con_pwrpxk7phhhh"
+   ],
+   "confianza": 0.5,
+   "creado_en": "2026-12-06T13:20:58.762Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_kvew8iqvg4",
+  "seq": 52,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:ubicacion",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_e7f2wclzxif0",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "ubicacion",
+   "tipo": "descarte",
+   "texto": "No se puede usar tiempo_viaje ni puntos de intercepción: no hay destino ni unidades asignadas en el expediente.",
+   "datos": null,
+   "evidencia": [
+    "hal_hcxh51ouwa1t",
+    "hal_pghk6f4fa876"
+   ],
+   "confianza": 0.9,
+   "creado_en": "2026-12-06T13:20:58.762Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_ds5fhm9h1k",
+  "seq": 53,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "hallazgo.agregado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "especialista:ubicacion",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "hal_vlcs5jwyjcqg",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "especialista": "ubicacion",
+   "tipo": "pregunta",
+   "texto": "Búsqueda dirigida 'auto gris' en comuna 13114 lanzada (con_4yd3nbpmk8f1); los resultados llegan como señales nuevas. No se inventan avistamientos.",
+   "datos": null,
+   "evidencia": [
+    "con_4yd3nbpmk8f1"
+   ],
+   "confianza": 0.7,
+   "creado_en": "2026-12-06T13:20:58.762Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_0p5gz2azj20y",
+  "seq": 54,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "prediccion.actualizada",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "tactico",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "rutas": [
+    {
+     "id": "R1",
+     "polilinea": [],
+     "probabilidad": 0.356,
+     "duracion_s": 252,
+     "senales": [
+      "sen_910jwuyvbw2m"
+     ]
+    },
+    {
+     "id": "R2",
+     "polilinea": [],
+     "probabilidad": 0.329,
+     "duracion_s": 314,
+     "senales": [
+      "sen_910jwuyvbw2m"
+     ]
+    },
+    {
+     "id": "R3",
+     "polilinea": [],
+     "probabilidad": 0.315,
+     "duracion_s": 356,
+     "senales": [
+      "sen_910jwuyvbw2m"
+     ]
+    }
+   ],
+   "area_alcanzable": [],
+   "calculada_en": "2026-12-06T13:20:58.762Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_pwq0lx0pcjf6",
+  "seq": 56,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "plan_tactico.propuesto",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "tactico",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "version": 7,
+   "prediccion": null,
+   "zona": null,
+   "puntos": [
+    {
+     "id": "pi_1yvr4vw",
+     "incidente_id": "inc_ttdl3r25e7hk",
+     "ruta": null,
+     "lat": -33.404596,
+     "lon": -70.588501,
+     "eta_auto": 265,
+     "unidad": "cb-r2",
+     "eta_unidad": 206,
+     "margen": 59,
+     "simulada": true
+    },
+    {
+     "id": "pi_0ndzkrr",
+     "incidente_id": "inc_ttdl3r25e7hk",
+     "ruta": null,
+     "lat": -33.386207,
+     "lon": -70.538413,
+     "eta_auto": 233,
+     "unidad": "lc-r2",
+     "eta_unidad": 170,
+     "margen": 63,
+     "simulada": true
+    },
+    {
+     "id": "pi_1xldjnn",
+     "incidente_id": "inc_ttdl3r25e7hk",
+     "ruta": null,
+     "lat": -33.39739,
+     "lon": -70.569559,
+     "eta_auto": 11,
+     "unidad": null,
+     "eta_unidad": null,
+     "margen": null,
+     "simulada": true
+    },
+    {
+     "id": "pi_09jns3a",
+     "incidente_id": "inc_ttdl3r25e7hk",
+     "ruta": null,
+     "lat": -33.39739,
+     "lon": -70.569559,
+     "eta_auto": 6,
+     "unidad": null,
+     "eta_unidad": null,
+     "margen": null,
+     "simulada": true
+    },
+    {
+     "id": "pi_0dsvtud",
+     "incidente_id": "inc_ttdl3r25e7hk",
+     "ruta": null,
+     "lat": -33.39739,
+     "lon": -70.569559,
+     "eta_auto": 6,
+     "unidad": null,
+     "eta_unidad": null,
+     "margen": null,
+     "simulada": true
+    }
+   ],
+   "propuestas": [
+    "pro_1yvr4vw",
+    "pro_0ndzkrr"
+   ],
+   "cobertura_minima": [
+    "lc-r1",
+    "vi-r2"
+   ],
+   "sin_cobertura": [
+    {
+     "incidente_id": "inc_ttdl3r25e7hk",
+     "ruta": null,
+     "comuna": "13132",
+     "central": "municipal-13132",
+     "tramo": []
+    },
+    {
+     "incidente_id": "inc_ttdl3r25e7hk",
+     "ruta": null,
+     "comuna": "13132",
+     "central": "municipal-13132",
+     "tramo": []
+    },
+    {
+     "incidente_id": "inc_ttdl3r25e7hk",
+     "ruta": null,
+     "comuna": "13132",
+     "central": "municipal-13132",
+     "tramo": []
+    }
+   ],
+   "fuente_tiempos": "© Mapbox, © OpenStreetMap",
+   "calculado_en": "2026-12-06T13:20:58.762Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_6sln0rpx0v",
+  "seq": 61,
+  "t": "2026-12-06T13:20:58.762Z",
+  "tipo": "aviso.enviado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "orquestador",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "destino": "carabineros",
+   "texto": "Robo de vehículo con arma: Carabineros intercepta",
+   "motivo": "Avisar es informar: viene de una llamada. Jev 0,90, desde 0,80: el sistema avisa solo, no confirmado",
+   "no_confirmado": true,
+   "enviado_en": "2026-12-06T13:20:58.762Z"
+  }
+ },
+ {
+  "id": "evt_0xowgzckzx",
+  "seq": 63,
+  "t": "2026-12-06T13:21:03.413Z",
+  "tipo": "propuesta.creada",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "playbook",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "pro_0ndzkrr",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "central": "municipal-13114",
+   "unidad": "lc-r2",
+   "rol": "observar",
+   "destino": {
+    "lat": -33.386207,
+    "lon": -70.538413,
+    "nombre": "3300 m después de Av. Kennedy con Manquehue"
+   },
+   "ruta": [],
+   "eta": 170,
+   "margen": 63,
+   "motivo": "lc-r2 llega a 3300 m después de Av. Kennedy con Manquehue en 2 min 50 s; el auto, en 3 min 53 s (margen 1 min 3 s). Observa y reporta el paso del auto en Las Condes (hacia Acceso Kennedy por Las Condes (33 %)). Arma posible: sin interceptar.",
+   "evidencia": [
+    "sen_910jwuyvbw2m"
+   ],
+   "accion": "unidad.despachar",
+   "autonomia": "veto",
+   "estado": "pendiente",
+   "version_plan": 7,
+   "creada_en": "2026-12-06T13:21:03.413Z",
+   "vence_en": "2026-12-06T13:21:18.413Z",
+   "simulada": true
+  }
+ },
+ {
+  "id": "evt_5xh5lz8n54",
+  "seq": 64,
+  "t": "2026-12-06T13:21:18.410Z",
+  "tipo": "decision.tomada",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "sistema",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "propuesta_id": "pro_1yvr4vw",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "central": "carabineros",
+   "operador": "sistema",
+   "resultado": "confirmada",
+   "cambio": null,
+   "hora": "2026-12-06T13:21:18.410Z",
+   "version_plan": 7,
+   "decidido_por": "sistema"
+  }
+ },
+ {
+  "id": "evt_40b47wo1wb",
+  "seq": 65,
+  "t": "2026-12-06T13:21:18.410Z",
+  "tipo": "aviso.armado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "sistema",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "avi_pro_1yvr4vw_municipal-13114",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "propuesta_id": "pro_1yvr4vw",
+   "origen": "carabineros",
+   "destino": "municipal-13114",
+   "texto": "Sin veto de Carabineros en 15 s, Argos ejecutó: cb-r2 va a interceptar en Av. Kennedy con Américo Vespucio, llega en 3 min 26 s (margen 59 s).",
+   "armado_en": "2026-12-06T13:21:18.410Z",
+   "entrega": "simulado_no_enviado",
+   "simulado": true
+  }
+ },
+ {
+  "id": "evt_fy00hiis3s",
+  "seq": 66,
+  "t": "2026-12-06T13:21:18.410Z",
+  "tipo": "aviso.armado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "sistema",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "avi_pro_1yvr4vw_municipal-13132",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "propuesta_id": "pro_1yvr4vw",
+   "origen": "carabineros",
+   "destino": "municipal-13132",
+   "texto": "Sin veto de Carabineros en 15 s, Argos ejecutó: cb-r2 va a interceptar en Av. Kennedy con Américo Vespucio, llega en 3 min 26 s (margen 59 s).",
+   "armado_en": "2026-12-06T13:21:18.410Z",
+   "entrega": "simulado_no_enviado",
+   "simulado": true
+  }
+ },
+ {
+  "id": "evt_r0y0029bxr",
+  "seq": 67,
+  "t": "2026-12-06T13:21:18.413Z",
+  "tipo": "decision.tomada",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "sistema",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "propuesta_id": "pro_0ndzkrr",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "central": "municipal-13114",
+   "operador": "sistema",
+   "resultado": "confirmada",
+   "cambio": null,
+   "hora": "2026-12-06T13:21:18.413Z",
+   "version_plan": 7,
+   "decidido_por": "sistema"
+  }
+ },
+ {
+  "id": "evt_tghyvwir97",
+  "seq": 68,
+  "t": "2026-12-06T13:21:18.413Z",
+  "tipo": "aviso.armado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "sistema",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "avi_pro_0ndzkrr_carabineros",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "propuesta_id": "pro_0ndzkrr",
+   "origen": "municipal-13114",
+   "destino": "carabineros",
+   "texto": "Sin veto de Seguridad municipal de Las Condes en 15 s, Argos ejecutó: lc-r2 va a observar en 3300 m después de Av. Kennedy con Manquehue, llega en 2 min 50 s (margen 1 min 3 s).",
+   "armado_en": "2026-12-06T13:21:18.413Z",
+   "entrega": "simulado_no_enviado",
+   "simulado": true
+  }
+ },
+ {
+  "id": "evt_3it18or62g",
+  "seq": 69,
+  "t": "2026-12-06T13:21:18.413Z",
+  "tipo": "aviso.armado",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "sistema",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "id": "avi_pro_0ndzkrr_municipal-13132",
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "propuesta_id": "pro_0ndzkrr",
+   "origen": "municipal-13114",
+   "destino": "municipal-13132",
+   "texto": "Sin veto de Seguridad municipal de Las Condes en 15 s, Argos ejecutó: lc-r2 va a observar en 3300 m después de Av. Kennedy con Manquehue, llega en 2 min 50 s (margen 1 min 3 s).",
+   "armado_en": "2026-12-06T13:21:18.413Z",
+   "entrega": "simulado_no_enviado",
+   "simulado": true
+  }
+ },
+ {
+  "id": "evt_exy0vf8i2fst",
+  "seq": 71,
+  "t": "2026-12-06T13:21:03.413Z",
+  "tipo": "mensaje.emitido",
+  "incidente_id": "inc_ttdl3r25e7hk",
+  "actor": {
+   "tipo": "agente",
+   "rol": "playbook",
+   "central": null,
+   "autonomia": "solo"
+  },
+  "payload": {
+   "incidente_id": "inc_ttdl3r25e7hk",
+   "audiencia": "municipal-13114",
+   "texto": "Robo de auto / portonazo en Las Condes; vehículo gris (auto), con arma. Se propone que lc-r2 observe en 3300 m después de Av. Kennedy con Manquehue, llegando en 3 min, 1 min antes que el auto. No se indica otra unidad para cubrir ni quién se queda; total de propuestas: 3, pero solo se consigna lc-r2. Vitacura aparece sin cobertura (3 veces).\nPor qué: 1 señal(es) de llamada, 1 independiente(s) (sen_910jwuyvbw2m); hay un arma: solo Carabineros intercepta y la seguridad municipal no interviene; ruta más probable 36%; tiempos: © Mapbox, © OpenStreetMap; 3 tramo(s) sin cobertura; cada unidad la decide su propia central.",
+   "propuestas": [
+    "pro_0ndzkrr"
+   ],
+   "emitido_en": "2026-12-06T13:21:03.413Z"
+  }
+ }
+]
