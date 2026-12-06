@@ -180,6 +180,8 @@ export interface VistaCaso {
     vehiculo: { color: string | null; marca_modelo: string | null; descripcion: string | null } | null;
     huida: { direccion: string; punto: string | null } | null;
     comuna_actual: CodigoComuna | null;
+    /** Comuna donde empezó el caso. Falta con un hack-agents anterior. */
+    comuna_origen?: CodigoComuna | null;
     abierto_en: string;
     origen: Puerta;
     fuentes_independientes: number;

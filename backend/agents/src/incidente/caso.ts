@@ -244,6 +244,7 @@ export function vistaCaso(
         : null,
       huida: inc.huida ? { direccion: inc.huida.direccion, punto: inc.huida.punto === null ? null : textoSeguro(inc.huida.punto) } : null,
       comuna_actual: inc.comuna_actual,
+      comuna_origen: senales.find((s) => s.comuna !== null)?.comuna ?? null,
       abierto_en: inc.abierto_en,
       origen: inc.origen,
       fuentes_independientes: inc.fuentes_independientes,
