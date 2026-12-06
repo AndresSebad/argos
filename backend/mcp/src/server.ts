@@ -46,7 +46,7 @@ import { CORREDORES, ESCENARIO } from "./escenario";
 import { HORAS_REPLAY } from "./replay";
 import { alertasPorComuna, contarPorGravedad, type Incidente, masGraves } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
-import { hechoEnMapa, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
+import { hechoEnMapa, hechosDibujables, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
 import { ClienteAgentes, type CentralId } from "./agentes_cliente";
 import {
   CENTRALES_MUNDO,
@@ -1440,7 +1440,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       const cifrasReales = cifras?.[Math.max(0, comunasFoco.indexOf(foco?.comuna_id ?? null))];
       // Prensa y redes: al mapa solo lo que tiene punto propio; de la comuna, la lista para el agente.
       const diasHechos = args.dias_hechos ?? DIAS_HECHOS;
-      const enMapa = (await datos.hechosConPunto({ dias: diasHechos, excluir: NO_DELITOS, precisos: true }))
+      const enMapa = hechosDibujables(await datos.hechosConPunto({ dias: diasHechos, excluir: NO_DELITOS, limite: 1000 }))
         .map((f) => hechoEnMapa(f, foco))
         .filter((h) => !foco || (h.distancia_m ?? Infinity) <= foco.radio_m);
       const nombresComunasFoco = foco?.comunas?.map((c) => c.nombre) ?? (foco?.comuna ? [foco.comuna] : []);
@@ -1490,7 +1490,9 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           "`total` y `por_tipo` cuentan sucesos según ingest, que a veces no junta notas del mismo " +
           "hecho: si los títulos cuentan lo mismo (mismo lugar, fecha y víctima), dilo como uno. Sin " +
           "accidentes ni incendios. En el mapa solo las que traen un punto propio (calle, esquina, " +
-          'sector, hito); las de precision "comuna" no dicen dónde pasó, solo en qué comuna.',
+          'sector, hito) y las que nombran un lugar conocido de su comuna (su `lugar` dice "nombrado en ' +
+          'el texto": es dónde lo ubica quien publica, no una dirección); las demás de precision ' +
+          '"comuna" no dicen dónde pasó, solo en qué comuna.',
       };
       return {
         modo: foco ? "lugar" : "ciudad",

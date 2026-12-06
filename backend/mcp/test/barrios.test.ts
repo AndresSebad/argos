@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { LUGARES_CONOCIDOS, lugarConocido } from "../src/barrios";
+import { LUGARES_CONOCIDOS, lugarConocido, lugarMencionado } from "../src/barrios";
 import { normalizar } from "../src/datos";
 import { comunaEn, ubicarLugar } from "../src/lugares";
 
@@ -48,6 +48,21 @@ describe("lugarConocido", () => {
         vistos.set(a, l.nombre);
       }
     }
+  });
+});
+
+describe("lugarMencionado", () => {
+  test("encuentra el lugar dentro de un texto más largo", () => {
+    const udd = "Universidad del Desarrollo (campus Las Condes)";
+    assert.equal(lugarMencionado("Están robando en la UDD!!")?.nombre, udd);
+    assert.equal(lugarMencionado("Campus UDD San Carlos de Apoquindo")?.nombre, udd);
+    assert.equal(lugarMencionado("Universidad del Desarrollo campus San Carlos de Apoquindo")?.nombre, udd);
+    assert.equal(lugarMencionado("balacera cerca de Plaza Italia")?.nombre, "Plaza Baquedano (Plaza Italia)");
+  });
+
+  test("solo palabras completas", () => {
+    assert.equal(lugarMencionado("asaltaron a un estudiante en la calle"), null);
+    assert.equal(lugarMencionado("Cuddle"), null);
   });
 });
 
