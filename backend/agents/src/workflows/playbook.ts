@@ -41,6 +41,7 @@ import { redactarMensaje } from "../playbooks/mensajes";
 import { ajusteRutasDelAgente, ajustesAsignacion } from "../playbooks/agentes-ia";
 import { historialDelPlan } from "../historial/contexto";
 import { armarPlan } from "../playbooks/plan";
+import { depurarPlan } from "../playbooks/replan";
 import {
   ajustarPropuesta,
   audienciasDe,
@@ -105,6 +106,8 @@ interface PayloadAprobacion {
 interface SalidaCiclo {
   propuestas: Propuesta[];
   version: number;
+  /** Propuestas del plan anterior que siguen igual en su ventana de veto: no se esperan otra vez. */
+  heredadas?: string[];
 }
 
 /** Hora del registro: en un incidente simulado, la del último evento (hora simulada). */
@@ -185,6 +188,7 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
 
       let plan: PlanTactico | null = null;
       let propuestas: Propuesta[] = [];
+      let heredadas: string[] = [];
       const sumar: CentralASumar[] = [];
       if (def.plan !== "ninguno") {
         const unidades = await this.unidades(e);
@@ -204,24 +208,19 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
           nota_historial: historial.nota,
         });
         if (r) {
-          // Una unidad que ya confirmó ese rol en este incidente sigue en lo suyo: el plan nuevo
-          // le mueve el punto en el mapa, pero no le pide otra aprobación.
-          const confirmadas = new Set(
-            e.propuestas.filter((p) => p.estado === "confirmada" && p.unidad).map((p) => `${p.unidad}|${p.rol}`),
+          // Confirmadas, frenadas, del mundo vivo y la misma acción que sigue en su ventana de
+          // veto: ver playbooks/replan.ts.
+          const depurado = depurarPlan(
+            r.propuestas
+              .map((p) => ajustarPropuesta(p, def, arma))
+              .filter((p): p is Propuesta => p !== null)
+              .map((p) => conVencimiento(p, ctx)),
+            e.propuestas,
+            e.decisiones,
+            Date.now(),
           );
-          // La patrulla más cercana y el re-objetivo (MundoAgent, #38 y #43) ya piden ese móvil.
-          const delMundo = new Set(
-            e.propuestas
-              .filter((p) => esPropuestaDelMundo(p) && (p.estado === "pendiente" || p.estado === "confirmada"))
-              .map((p) => p.unidad),
-          );
-          propuestas = r.propuestas
-            .map((p) => ajustarPropuesta(p, def, arma))
-            .filter((p): p is Propuesta => p !== null)
-            .filter((p) => !(p.unidad && confirmadas.has(`${p.unidad}|${p.rol}`)))
-            // No se duplica lo que ya pidió el mundo vivo.
-            .filter((p) => !(p.unidad && delMundo.has(p.unidad)))
-            .map((p) => conVencimiento(p, ctx));
+          propuestas = depurado.propuestas;
+          heredadas = depurado.heredadas;
           // T31 (CONFIG.agentes_ia.asignacion): los ajustes del agente entran como propuestas
           // extra con aprobación, por el mismo camino. La heurística no se toca.
           if (CONFIG.agentes_ia.asignacion && propuestas.length) {
@@ -268,7 +267,7 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
       }
 
       const avisos = ciclo === 0 ? await avisosDelPlaybook(def, e, COMUNAS_ETAPA, ctx) : [];
-      return { propuestas: [...avisos, ...propuestas], version: inc.version };
+      return { propuestas: [...avisos, ...propuestas], version: inc.version, heredadas };
     });
     if (!salida) return true;
     cuenta.planes += 1;
@@ -309,9 +308,12 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
     // decidió no se vuelve a esperar.
     const porId = new Map(salida.propuestas.map((p) => [p.id, p]));
     const veredictos = new Map(resultados.map((r) => [r.propuesta_id, r.veredicto]));
+    // Las heredadas ya se esperaron en un ciclo anterior; las cierra IncidenteAgent.cerrarVentana.
+    const heredadas = new Set(salida.heredadas ?? []);
     const esperan = resultados
       .filter((r) => r.veredicto.resultado === "aprobacion" || r.veredicto.resultado === "ejecutar_con_veto")
-      .map((r) => r.propuesta_id);
+      .map((r) => r.propuesta_id)
+      .filter((id) => !heredadas.has(id));
     const veto = new Set(
       resultados.filter((r) => r.veredicto.resultado === "ejecutar_con_veto").map((r) => r.propuesta_id),
     );

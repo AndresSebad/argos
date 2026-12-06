@@ -10,6 +10,7 @@ import { elegirAlternativa, textoCambioEjecutado } from "../src/incidente/altern
 import { avisosAlDecidir } from "../src/incidente/avisos";
 import { vistaCaso } from "../src/incidente/caso";
 import { reducir } from "../src/incidente/reducir";
+import { depurarPlan } from "../src/playbooks/replan";
 import { decisionEjecuta, ejecucionAlDecidir, misionAlDecidir } from "../src/mundo/despacho";
 import { eventoPara, vistaPara } from "../src/incidente/vistas";
 import generalJson from "./fixtures/vivo/04-incidente-general.json";
@@ -213,5 +214,51 @@ describe("el sistema ejecuta al vencer la ventana", () => {
     // Por WebSocket, igual: el evento de la decisión sin la cuenta para otra central.
     const evento = { id: "e", seq: 1, t: AHORA, tipo: "decision.tomada", incidente_id: "i", actor: { tipo: "humano", rol: "operador", central: LC, autonomia: "humano" }, payload: operadora } as EventoCualquiera;
     expect(JSON.stringify(eventoPara(evento, "carabineros"))).not.toContain("operadora@muni.cl");
+  });
+});
+
+describe("el plan nuevo respeta lo que frenó el operador y la ventana en curso", () => {
+  const ahoraMs = Date.parse(AHORA);
+  const delPlan = (extra: Partial<Propuesta> = {}): Propuesta => ({
+    ...propuestaLC,
+    id: "pro_plan_1",
+    motivo: "Plan táctico: lc-r1 sigue a distancia.",
+    autonomia: "veto",
+    estado: "pendiente",
+    creada_en: AHORA,
+    vence_en: "2026-12-06T08:59:35.000Z",
+    ...extra,
+  });
+  const nueva = delPlan({ id: "pro_plan_2", creada_en: "2026-12-06T08:59:30.000Z", vence_en: "2026-12-06T08:59:45.000Z" });
+
+  it("una unidad frenada en ese rol no vuelve como otra propuesta que se ejecuta sola", () => {
+    const r = depurarPlan([nueva], [delPlan({ estado: "frenada" })], [], ahoraMs);
+    expect(r.propuestas).toEqual([]);
+  });
+
+  it("un rechazo explícito (#25, rechazada) tampoco vuelve; otro rol es otra acción", () => {
+    const previa = delPlan({ estado: "cambiada", autonomia: "aprobacion" });
+    const rechazo = { propuesta_id: previa.id, rechazada: true } as Decision;
+    expect(depurarPlan([nueva], [previa], [rechazo], ahoraMs).propuestas).toEqual([]);
+    expect(depurarPlan([{ ...nueva, rol: "interceptar" }], [previa], [rechazo], ahoraMs).propuestas).toHaveLength(1);
+  });
+
+  it("la misma acción que sigue en su ventana se mantiene: mismo ID y la cuenta no se reinicia", () => {
+    const previa = delPlan();
+    const r = depurarPlan([nueva], [previa], [], ahoraMs);
+    expect(r.heredadas).toEqual([previa.id]);
+    expect(r.propuestas[0]).toMatchObject({ id: previa.id, creada_en: previa.creada_en, vence_en: previa.vence_en });
+  });
+
+  it("otro destino (más de 25 m) o una de replay (otro reloj) es una propuesta nueva", () => {
+    const lejos = { ...nueva, destino: { ...nueva.destino, lat: nueva.destino.lat + 0.001 } };
+    expect(depurarPlan([lejos], [delPlan()], [], ahoraMs)).toMatchObject({ heredadas: [], propuestas: [{ id: "pro_plan_2" }] });
+    const replay = Date.parse("2026-12-07T12:00:00.000Z");
+    expect(depurarPlan([nueva], [delPlan()], [], replay).heredadas).toEqual([]);
+  });
+
+  it("no se duplica lo que ya pidió el mundo vivo ni lo confirmado", () => {
+    expect(depurarPlan([nueva], [{ ...propuestaLC, estado: "pendiente" }], [], ahoraMs).propuestas).toEqual([]);
+    expect(depurarPlan([nueva], [delPlan({ estado: "confirmada" })], [], ahoraMs).propuestas).toEqual([]);
   });
 });
