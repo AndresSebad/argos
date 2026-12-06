@@ -109,8 +109,8 @@ jobs:
             printf '%s' "$TREG_TOKEN" | bunx wrangler@4.171.0 secret put TREG_TOKEN --env="$WORKER_ENV"
           fi
 
-      # hack-sosafe: recolector de reportes ciudadanos (D1 `sosafe`). Buckets, migraciones y
-      # deploy; el secret del token se sube si existe, y si no queda en `degradado`.
+      # hack-sosafe: recolector de reportes ciudadanos (D1 `sosafe`). Buckets, migraciones y deploy.
+      # Sale apagado: producción tiene el cron vacío y hay que prenderlo a propósito.
       - name: Infra y migraciones de sosafe
         run: |
           make sosafe-infra
