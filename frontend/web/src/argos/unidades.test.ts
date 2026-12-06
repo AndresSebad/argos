@@ -31,3 +31,9 @@ describe("unidades", () => {
     assert.equal(siglaUnidad(""), "");
   });
 });
+
+it("las patrullas de otras comunas no repiten sigla", () => {
+  assert.equal(siglaUnidad("cb-cerr1"), "CAR CERR 1");
+  assert.equal(siglaUnidad("cb-r2"), "CAR 2");
+  assert.equal(siglaUnidad("lc-b03"), "LCO 3");
+});

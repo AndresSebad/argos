@@ -12,10 +12,12 @@ const PREFIJOS: Record<string, { sigla: string; nombre: string }> = {
 
 /** "cb-r2" → sigla y nombre de "cb" y el número 2. Null si el id no tiene la forma `<prefijo>-<letras><número>`. */
 function partes(id: string): { pref: { sigla: string; nombre: string }; numero: string } | null {
-  const m = /^([a-z]+)-[a-z]*?(\d+)$/i.exec(id.trim());
+  const m = /^([a-z]+)-([a-z]*?)(\d+)$/i.exec(id.trim());
   if (!m) return null;
   const pref = PREFIJOS[m[1].toLowerCase()];
-  return pref ? { pref, numero: String(Number(m[2])) } : null;
+  // "cb-r2" → "2"; "cb-cerr1" (patrulla de otra comuna) → "CERR 1", para que no se repitan.
+  const zona = m[2] && !/^[rb]$/i.test(m[2]) ? `${m[2].toUpperCase()} ` : "";
+  return pref ? { pref, numero: `${zona}${Number(m[3])}` } : null;
 }
 
 /** Sigla corta para la ficha del mapa: "cb-r2" → "CAR 2", "lc-r1" → "LCO 1". */
