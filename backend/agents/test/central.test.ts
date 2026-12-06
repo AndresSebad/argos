@@ -14,6 +14,7 @@ import {
   describirCentral,
   horaDecision,
   LIMITE_HISTORIAL,
+  liberarUnidad,
   pendientes,
   prepararDecision,
   puedeDecidir,
@@ -96,6 +97,19 @@ describe("unidades", () => {
     expect(actualizarUnidades(LC, [], unidad({ central: "carabineros" }))).toMatchObject({ ok: false });
     expect(actualizarUnidades(LC, [], { id: "x" })).toMatchObject({ ok: false });
     expect(actualizarUnidades(LC, [], unidad({ lat: 200 }))).toMatchObject({ ok: false });
+  });
+
+  it("libera una unidad del replay que quedó en ruta (reiniciar el mundo no se corta)", () => {
+    const enRuta = unidad({ id: "pr-m01", estado: "en_ruta" });
+    const otra = unidad({ id: "pr-m02", estado: "ocupada" });
+    const r = liberarUnidad([enRuta, otra], "pr-m01", AHORA);
+    expect(r?.unidad).toMatchObject({ id: "pr-m01", estado: "disponible", actualizada_en: AHORA, lat: enRuta.lat, lon: enRuta.lon });
+    expect(r?.unidad).not.toHaveProperty("mision");
+    expect(r?.unidades.map((u) => [u.id, u.estado])).toEqual([
+      ["pr-m01", "disponible"],
+      ["pr-m02", "ocupada"],
+    ]);
+    expect(liberarUnidad([enRuta], "lc-b03", AHORA)).toBeNull();
   });
 });
 

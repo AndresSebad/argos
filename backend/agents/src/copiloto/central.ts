@@ -106,6 +106,21 @@ export function actualizarUnidades(central: CentralId, unidades: readonly Unidad
   return { ok: true, unidades: nuevas, cambio: true };
 }
 
+/**
+ * Libera una unidad que no es del mundo vivo (la deja el replay o un GPS en `state.unidades`):
+ * queda disponible, sin misión, con la hora `ahora`. Null si esa central no la tiene.
+ * Así reiniciar el mundo no se corta en una unidad del replay que quedó en ruta.
+ */
+export function liberarUnidad(unidades: readonly Unidad[], id: string, ahora: string): { unidades: Unidad[]; unidad: Unidad } | null {
+  const i = unidades.findIndex((u) => u.id === id);
+  if (i < 0) return null;
+  const { mision: _mision, ...resto } = unidades[i];
+  const unidad: Unidad = { ...resto, estado: "disponible", actualizada_en: ahora };
+  const nuevas = [...unidades];
+  nuevas[i] = unidad;
+  return { unidades: nuevas, unidad };
+}
+
 // ─── Bandeja de propuestas ───────────────────────────────────────────────────
 
 export type ResultadoBandeja = { aceptada: true; bandeja: Propuesta[] } | { aceptada: false; motivo: string };
