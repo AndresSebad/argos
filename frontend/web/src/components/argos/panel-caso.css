@@ -153,3 +153,21 @@
 @media (prefers-reduced-motion: reduce) {
   .argos .linea-pensamiento { animation: none; }
 }
+
+/* ── Propuesta ya decidida: una línea ────────────────────────────────── */
+.argos .propuesta.compacta { padding: 5px 10px; gap: 0; }
+.argos .propuesta.compacta .quien { color: var(--tx2); font-size: 12.5px; }
+.argos .propuesta.compacta .rol { margin-right: 4px; }
+.argos .propuesta .motivo { font-size: 12.5px; }
+
+/* ── Avisos a otras centrales: plegados, con cabeza de bloque ────────── */
+.argos .avisos-caso > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px;
+  padding-bottom: 5px; border-bottom: 0.5px solid rgb(255 255 255 / 0.2);
+  font-size: 11.5px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx2);
+}
+.argos .avisos-caso > summary::-webkit-details-marker { display: none; }
+.argos .avisos-caso > summary::before { content: "▸"; color: var(--tx3); }
+.argos .avisos-caso[open] > summary::before { content: "▾"; }
+.argos .avisos-caso > summary .cuenta { color: var(--tx); letter-spacing: 0; margin-left: 0; }
+.argos .avisos-caso[open] { gap: 6px; }

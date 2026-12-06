@@ -695,13 +695,13 @@ export function esAvisoPlaybook(p: Pick<PropuestaCaso, "accion">): boolean {
 /**
  * Texto de la insignia de una propuesta. Sale de la decisión cuando la hay: lo que ejecutó el
  * sistema al vencer la ventana (D32) no es «Confirmada» y lo frenado no es «Rechazada». Un aviso
- * del playbook ya ejecutado dice «Enviado».
+ * del playbook ya ejecutado dice «Avisado» (preparado, no se envía a nadie real).
  */
 export function textoEstadoPropuesta(
   p: Pick<PropuestaCaso, "estado" | "accion">,
   d?: (Pick<DecisionCaso, "resultado" | "cambio"> & Partial<Pick<DecisionCaso, "decidido_por">>) | null,
 ): string {
-  if (esAvisoPlaybook(p) && p.estado === "confirmada") return "Enviado";
+  if (esAvisoPlaybook(p) && p.estado === "confirmada") return "Avisado";
   if (d) {
     const verbo = verboDecision(d);
     if (verbo === "Ejecutó sin veto") return "Ejecutada sin veto";

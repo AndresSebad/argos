@@ -1442,6 +1442,8 @@ export interface VistaCaso {
     vehiculo: { color: string | null; marca_modelo: string | null; descripcion: string | null } | null;
     huida: { direccion: DireccionHuida; punto: string | null } | null;
     comuna_actual: CodigoComuna | null;
+    /** Comuna de la primera señal con comuna: donde empezó el caso. Null si ninguna la trae. */
+    comuna_origen?: CodigoComuna | null;
     abierto_en: string;
     origen: Puerta;
     fuentes_independientes: number;

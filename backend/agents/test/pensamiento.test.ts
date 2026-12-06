@@ -96,6 +96,37 @@ describe("pensamientoDelCaso", () => {
     expect(l.texto).toMatch(/^El operador frena .*la unidad está en otro procedimiento/);
     expect(l.texto).not.toContain("@");
   });
+
+  it("con una unidad ya despachada a cortar, el plan no dice «Ninguna unidad llega»", () => {
+    const prop = eventos.find((e) => e.tipo === "propuesta.creada") as EventoCualquiera & { tipo: "propuesta.creada" };
+    const plan = eventos.find((e) => e.tipo === "plan_tactico.propuesto") as EventoCualquiera & { tipo: "plan_tactico.propuesto" };
+    const p: Propuesta = { ...prop.payload, rol: "interceptar", unidad: "cb-r2" };
+    const decision: Decision = {
+      propuesta_id: p.id,
+      incidente_id: p.incidente_id,
+      central: p.central,
+      operador: "sistema",
+      resultado: "confirmada",
+      rechazada: false,
+      cambio: null,
+      hora: new Date(Date.parse(prop.t) + 15_000).toISOString(),
+      version_plan: p.version_plan,
+      decidido_por: "sistema",
+    };
+    const ev = { ...prop, id: "evt_dec", seq: prop.seq + 1, t: decision.hora, tipo: "decision.tomada", payload: decision } as EventoCualquiera;
+    const sinNadie = {
+      ...plan,
+      id: "evt_plan",
+      seq: prop.seq + 2,
+      t: new Date(Date.parse(prop.t) + 60_000).toISOString(),
+      payload: { ...plan.payload, puntos: plan.payload.puntos.map((x) => ({ ...x, unidad: null, margen: null })) },
+    } as EventoCualquiera;
+    const antes = pensamientoDelCaso([sinNadie]);
+    expect(antes[0].texto).toMatch(/^Ninguna unidad llega antes que el auto/);
+    const [l] = pensamientoDelCaso([{ ...prop, payload: p } as EventoCualquiera, ev, sinNadie]);
+    expect(l.actor).toBe("plan");
+    expect(l.texto).toMatch(/^Ninguna otra unidad llega antes que el auto; cb-r2 mantiene su corte\./);
+  });
 });
 
 describe("textoLegible", () => {

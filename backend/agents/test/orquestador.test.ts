@@ -513,6 +513,21 @@ describe("recepción: actualización de una llamada y lo simulado", () => {
     expect(sinIndice.accion).toBe("abierto");
   });
 
+  it("el avistamiento de una patrulla dice qué patrulla vio el auto, no «la misma fuente»", async () => {
+    const primera = senal({ id: "sen_ll0", puerta: "llamada", fuente: "llamada", datos: null });
+    const vista = senal({
+      id: "sen_te1",
+      puerta: "monitoreo",
+      fuente: "terreno",
+      fuente_raiz: "sen_ll0",
+      extracto: "El móvil lc-r2 ve sedán gris que calza con el aviso, a unos 71 m.",
+      datos: null,
+    });
+    const plan = await decidirSenal(vista, { indice: [resumen({ id: "inc_ll", vehiculo: null })], registros: [registro(primera, "abierto", "inc_ll")] }, sinJev);
+    expect(plan.accion).toBe("unida");
+    if (plan.accion === "unida") expect(plan.razon.texto).toBe("Unida por la regla: lc-r2 ve el auto de la misma llamada.");
+  });
+
   it("lo simulado y lo real no se mezclan", () => {
     const real = senal({ id: "sen_real", simulada: false });
     const sim = senal({ id: "sen_sim", simulada: true });
