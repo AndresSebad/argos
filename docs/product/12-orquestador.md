@@ -65,8 +65,8 @@ Unir señales es el paso más importante y el más frágil. Una unión mala dupl
 
 Una señal se une a un incidente abierto si cumple **todas** estas condiciones:
 
-- Está dentro de una ventana de tiempo desde la última señal del incidente. **[POR DEFINIR]** D18.
-- Está a una distancia compatible con la ruta probable. **[POR DEFINIR]** D18.
+- Llega a 20 min o menos de la última señal del incidente (D18).
+- Queda a 3σ (1,2 km) o menos de alguna ruta probable a esa hora, y el tipo y el vehículo son compatibles (D18).
 - El tipo de hecho es compatible.
 - Si la señal describe un vehículo, la descripción coincide.
 
@@ -108,13 +108,13 @@ Cuando el investigador quiere saber si alguien vio un auto gris en una comuna, l
 | Avisar a Carabineros si hay un arma | El sistema, sin pedir permiso, con la marca **no confirmado** |
 | Enviar una unidad, cortar una ruta, cerrar el incidente | Solo una persona, en su propia central |
 
-Un aviso automático solo ocurre si el incidente viene de una llamada o tiene al menos dos fuentes independientes. Avisar es informar, no ordenar.
+Un aviso automático solo ocurre si el incidente viene de una llamada o tiene al menos dos fuentes independientes, y si Jev da 0,8 o más. Entre 0,5 y 0,8 la señal queda sin aviso automático; bajo 0,5 pasa a revisión humana (D16). Avisar es informar, no ordenar.
 
 ## Incidente compartido
 
 No hay traspaso ni aceptación. El incidente es uno solo y **todas las centrales involucradas lo ven en vivo**, con la misma información.
 
-- **Quién se suma:** el sistema suma una central cuando la ruta probable entra en su comuna o cuando llega una señal desde su comuna. Carabineros se suma si hay un arma, porque no tiene límites comunales.
+- **Quién se suma:** el sistema suma una central cuando una ruta con 30 % de probabilidad o más entra en su comuna en 3 min o menos (D19), o cuando llega una señal desde su comuna. Carabineros se suma si hay un arma, porque no tiene límites comunales.
 - **Qué ve cada central:** todo el expediente (vehículo, arma, ruta probable, evidencia) y lo que hace cada central.
 - **Quién decide:** cada operador decide solo sobre sus propias unidades. El sistema le propone a cada central lo que puede hacer en su territorio.
 - **Que nadie quede esperando al otro:** si la ruta entra en un tramo donde ninguna central tiene una unidad asignada, el sistema lo marca como **tramo sin cobertura** y se lo propone a la central de esa comuna.
@@ -290,8 +290,5 @@ Todo lo simulado lleva `simulada: true`, y el panel lo marca.
 
 ## Lo que falta definir
 
-- Umbrales de probabilidad de Jev para cada nivel de autonomía. **[POR DEFINIR]** D16.
-- Ventana de tiempo y distancia de la regla de unión. **[POR DEFINIR]** D18.
-- Cuándo se suma una central: a qué distancia o tiempo del límite. **[POR DEFINIR]** D19.
 - Los tiempos de viaje por calle salen de Mapbox con fixtures grabadas (D20).
 - Cuántas páginas trae la búsqueda por delito cada 5 min. **[POR DEFINIR]** D15.
