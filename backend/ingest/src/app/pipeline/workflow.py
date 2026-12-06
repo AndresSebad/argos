@@ -110,7 +110,12 @@ class IngestRun:
         for raw_task in plan["tasks"]:
             task = Task.model_validate(raw_task)
             try:
-                result = await self.step.do(task.step_name, lambda t=task: self._fetch(t))
+                # Las consultas de pago no se reintentan: una repetida volvería a cobrar
+                result = await self.step.do(
+                    task.step_name,
+                    lambda t=task: self._fetch(t),
+                    retries=0 if task.kind == "query" else None,
+                )
                 runs.append(SourceRun.model_validate(result))
             except Exception as exc:  # noqa: BLE001 - una fuente caída no detiene la corrida
                 logger.warning("Paso %s falló: %s", task.step_name, exc)

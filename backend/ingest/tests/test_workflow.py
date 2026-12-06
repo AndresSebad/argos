@@ -118,3 +118,18 @@ def test_publish_writes_hechos_without_texts(config):
     [fila] = hechos.filas
     assert fila[1:6] == ("maipu", "Maipú", "MAIPU", "disparos", "fiscalia")
     assert None not in fila and not any("Balacera" in str(v) for v in fila)
+
+
+def test_paid_queries_are_not_retried(config):
+    from app.pipeline.config_schema import SearchConfig
+
+    data = config.model_dump(mode="json")
+    for search in data["searches"]:
+        search["enabled"] = search["id"] == "rm-redes-violentos"
+    social = SearchConfig.model_validate(data)
+    sources = {"x": FakeSource([]), "fiscalia": FakeSource([])}
+    _, store, sink = setup(social, sources)
+    _, step = run(store, sink, sources, params={"trigger": "manual"})
+    queries = [n for n in step.names if n.startswith("query:")]
+    assert queries and all(step.retries[n] == 0 for n in queries)
+    assert all(step.retries[n] is None for n in step.names if n.startswith("fetch:"))

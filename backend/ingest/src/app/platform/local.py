@@ -99,9 +99,13 @@ class InlineStep:
 
     def __init__(self) -> None:
         self.names: list[str] = []
+        self.retries: dict[str, int | None] = {}
 
-    async def do(self, name: str, fn: Callable[[], Awaitable[Any]]) -> Any:
+    async def do(
+        self, name: str, fn: Callable[[], Awaitable[Any]], *, retries: int | None = None
+    ) -> Any:
         self.names.append(name)
+        self.retries[name] = retries
         # Igual que en Cloudflare: el resultado debe poder pasar por JSON
         return json.loads(json.dumps(await fn()))
 

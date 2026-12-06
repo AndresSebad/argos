@@ -35,7 +35,11 @@ class WorkflowLauncher(Protocol):
 class StepRunner(Protocol):
     """Un paso durable del Workflow: se reintenta y su resultado queda guardado."""
 
-    async def do(self, name: str, fn: Callable[[], Awaitable[Any]]) -> Any: ...
+    async def do(
+        self, name: str, fn: Callable[[], Awaitable[Any]], *, retries: int | None = None
+    ) -> Any:
+        """`retries=0` corre el paso una sola vez (consultas de pago); None usa el defecto."""
+        ...
 
 
 class HechosSink(Protocol):

@@ -95,8 +95,12 @@ class CloudflareStep:
     def __init__(self, step: Any) -> None:
         self._step = step
 
-    async def do(self, name: str, fn: Callable[[], Awaitable[Any]]) -> Any:
-        @self._step.do(name)
+    async def do(
+        self, name: str, fn: Callable[[], Awaitable[Any]], *, retries: int | None = None
+    ) -> Any:
+        config = None if retries is None else {"retries": {"limit": retries, "delay": "1 second"}}
+
+        @self._step.do(name, config=config)
         async def _run():
             return await fn()
 
