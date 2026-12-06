@@ -136,7 +136,7 @@ export function Argos() {
           <Leyenda
             enCaso={enCaso}
             patrullas={moviles.length}
-            vivos={incidentes.length}
+            vivos={incidentes.filter((i) => i.estado !== "cerrado").length}
             verSosafe={verSosafe}
             sosafe={reportes.length}
             calor={verCalor ? (casoActual?.puntos_calientes ?? null) : null}
