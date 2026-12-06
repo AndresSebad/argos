@@ -1,0 +1,494 @@
+// Adaptadores puros entre el contrato de hack-agents y lo que dibuja la web: textos, niveles de
+// gravedad, colores por central, GeoJSON de las capas y el cuerpo de una decisión. Sin DOM ni
+// Mapbox, para probarlos con node:test.
+
+import type {
+  CentralId,
+  CuerpoDecision,
+  DatosDecision,
+  EstadoCiudad,
+  GravedadOrquestador,
+  IncidenteTablero,
+  MovilPublico,
+  Nivel,
+  Polilinea,
+  Prioridad,
+  PropuestaCaso,
+  ReporteSosafe,
+  RolUnidad,
+  VistaCaso,
+} from "./tipos.ts";
+
+// ─── Textos ──────────────────────────────────────────────────────────────────
+
+export const TIPO_TEXTO: Readonly<Record<string, string>> = {
+  robo_vehiculo: "Robo de vehículo",
+  robo_telefono: "Robo de teléfono",
+  disparos: "Disparos",
+  secuestro: "Secuestro",
+  robo_sin_urgencia: "Robo sin urgencia",
+  nino_perdido: "Niño perdido",
+};
+
+export function textoTipo(tipo: string | null | undefined): string {
+  return (tipo && TIPO_TEXTO[tipo]) || "Incidente en curso";
+}
+
+export const ROL_TEXTO: Readonly<Record<RolUnidad, string>> = {
+  seguir: "Seguir",
+  observar: "Observar",
+  interceptar: "Interceptar",
+  cubrir: "Cubrir",
+};
+
+export const ESTADO_PROPUESTA_TEXTO: Readonly<Record<string, string>> = {
+  pendiente: "Por decidir",
+  confirmada: "Confirmada",
+  cambiada: "Cambiada",
+  vencida: "Vencida",
+  bloqueada: "Bloqueada",
+};
+
+export const ESTADO_UNIDAD_TEXTO: Readonly<Record<string, string>> = {
+  disponible: "En ronda",
+  asignada: "Asignada",
+  en_ruta: "En camino",
+  ocupada: "En escena",
+  fuera_de_servicio: "Fuera de servicio",
+};
+
+export const NIVELES: readonly Nivel[] = ["critica", "alta", "media", "baja"];
+export const NIVEL_TEXTO: Readonly<Record<Nivel, string>> = {
+  critica: "Crítica",
+  alta: "Alta",
+  media: "Media",
+  baja: "Baja",
+};
+
+/** Comunas de Santiago (código CUT → nombre). */
+export const COMUNAS: Readonly<Record<string, string>> = {
+  "13101": "Santiago", "13102": "Cerrillos", "13103": "Cerro Navia", "13104": "Conchalí",
+  "13105": "El Bosque", "13106": "Estación Central", "13107": "Huechuraba", "13108": "Independencia",
+  "13109": "La Cisterna", "13110": "La Florida", "13111": "La Granja", "13112": "La Pintana",
+  "13113": "La Reina", "13114": "Las Condes", "13115": "Lo Barnechea", "13116": "Lo Espejo",
+  "13117": "Lo Prado", "13118": "Macul", "13119": "Maipú", "13120": "Ñuñoa",
+  "13121": "Pedro Aguirre Cerda", "13122": "Peñalolén", "13123": "Providencia", "13124": "Pudahuel",
+  "13125": "Quilicura", "13126": "Quinta Normal", "13127": "Recoleta", "13128": "Renca",
+  "13129": "San Joaquín", "13130": "San Miguel", "13131": "San Ramón", "13132": "Vitacura",
+  "13201": "Puente Alto", "13401": "San Bernardo",
+};
+
+export function nombreComuna(codigo: string | null | undefined): string {
+  if (!codigo) return "Comuna sin confirmar";
+  return COMUNAS[codigo] ?? `Comuna ${codigo}`;
+}
+
+/** Colores por central: los de backend/mcp/ui/patrullas.ts. */
+export const COLOR_CENTRAL: Readonly<Record<string, string>> = {
+  "municipal-13114": "#3fc7bc",
+  "municipal-13132": "#a08cf6",
+  "municipal-13115": "#4c90f0",
+  "municipal-13123": "#ec9a3c",
+  carabineros: "#32a467",
+};
+export const COLOR_SIN_CENTRAL = "#738091";
+
+export function colorCentral(central: CentralId): string {
+  return COLOR_CENTRAL[central] ?? COLOR_SIN_CENTRAL;
+}
+
+export function nombreCentral(central: CentralId): string {
+  if (central === "general") return "Vista general";
+  if (central === "carabineros") return "Carabineros";
+  if (central === "pdi") return "PDI";
+  if (central === "samu") return "SAMU";
+  const m = /^municipal-(\d{5})$/.exec(central);
+  if (m) return `Seguridad ${nombreComuna(m[1])}`;
+  return central;
+}
+
+// ─── Gravedad ────────────────────────────────────────────────────────────────
+
+/**
+ * Prioridad y gravedad (1 a 5) de hack-agents → 4 niveles de las tarjetas. Manda la prioridad del
+ * playbook; sin ella, la gravedad. La escala está abierta (D11): cambiarla solo aquí.
+ */
+export function nivelDe(prioridad: Prioridad | null | undefined, gravedad: GravedadOrquestador | number | null | undefined): Nivel {
+  switch (prioridad) {
+    case "maxima":
+    case "critica":
+      return "critica";
+    case "alta":
+      return "alta";
+    case "media":
+    case "serie":
+      return "media";
+    case "baja":
+      return "baja";
+  }
+  if (gravedad == null) return "media";
+  if (gravedad >= 5) return "critica";
+  if (gravedad >= 4) return "alta";
+  if (gravedad >= 3) return "media";
+  return "baja";
+}
+
+const RANGO: Readonly<Record<Nivel, number>> = { critica: 0, alta: 1, media: 2, baja: 3 };
+
+// ─── Ciudad ──────────────────────────────────────────────────────────────────
+
+const CON_MISION = new Set(["asignada", "en_ruta", "ocupada"]);
+
+/** Un incidente vivo listo para la lista y el mapa de la ciudad. */
+export interface IncidenteVista {
+  id: string;
+  tipo: string;
+  nivel: Nivel;
+  comuna: string;
+  lng: number | null;
+  lat: number | null;
+  /** Hora de apertura o, si no viene, la de la última señal. */
+  desde: string;
+  pendientes: number;
+  centrales: string[];
+  resultado: "atrapado" | "escapado" | null;
+  estado: "nuevo" | "en_atencion" | "cerrado";
+  arma: boolean;
+  llamadas: number;
+  ruta: Polilinea | null;
+  ruta_p: number | null;
+  simulada: boolean;
+}
+
+export function incidenteVista(inc: IncidenteTablero, moviles: readonly MovilPublico[] = []): IncidenteVista {
+  // Sin el vínculo unidad → incidente en el tablero, cuenta una unidad con misión de una central sumada.
+  const conMision = moviles.some((m) => CON_MISION.has(m.estado) && inc.centrales.includes(m.central));
+  return {
+    id: inc.id,
+    tipo: textoTipo(inc.tipo),
+    nivel: nivelDe(inc.prioridad, inc.gravedad),
+    comuna: nombreComuna(inc.comuna_actual),
+    lng: inc.lon,
+    lat: inc.lat,
+    desde: inc.abierto_en ?? inc.ultima_senal_en,
+    pendientes: inc.pendientes.length,
+    centrales: inc.centrales.map(nombreCentral),
+    resultado: inc.resultado,
+    estado: inc.resultado ? "cerrado" : inc.en_escena.length > 0 || conMision ? "en_atencion" : "nuevo",
+    arma: inc.arma === true,
+    llamadas: inc.llamadas.length,
+    ruta: inc.ruta_principal && inc.ruta_principal.polilinea.length > 1 ? inc.ruta_principal.polilinea : null,
+    ruta_p: inc.ruta_principal?.probabilidad ?? null,
+    simulada: inc.simulada,
+  };
+}
+
+/** Abiertos antes que cerrados; después por gravedad y el más nuevo primero. */
+export function ordenarIncidentes(lista: readonly IncidenteVista[]): IncidenteVista[] {
+  return [...lista].sort(
+    (a, b) =>
+      Number(a.estado === "cerrado") - Number(b.estado === "cerrado") ||
+      RANGO[a.nivel] - RANGO[b.nivel] ||
+      Date.parse(b.desde) - Date.parse(a.desde),
+  );
+}
+
+export function porNivel<T extends { nivel?: Nivel; gravedad?: Nivel }>(lista: readonly T[]): Record<Nivel, number> {
+  const cuenta: Record<Nivel, number> = { critica: 0, alta: 0, media: 0, baja: 0 };
+  for (const x of lista) cuenta[(x.nivel ?? x.gravedad) as Nivel] += 1;
+  return cuenta;
+}
+
+export interface ResumenPatrullas {
+  total: number;
+  con_mision: number;
+  en_ronda: number;
+  por_central: { central: CentralId; nombre: string; color: string; total: number; con_mision: number }[];
+}
+
+export function resumenPatrullas(moviles: readonly MovilPublico[]): ResumenPatrullas {
+  const centrales = new Map<CentralId, { total: number; con_mision: number }>();
+  let con_mision = 0;
+  let en_ronda = 0;
+  for (const m of moviles) {
+    const mision = CON_MISION.has(m.estado);
+    if (mision) con_mision += 1;
+    if (m.estado === "disponible") en_ronda += 1;
+    const c = centrales.get(m.central) ?? { total: 0, con_mision: 0 };
+    c.total += 1;
+    if (mision) c.con_mision += 1;
+    centrales.set(m.central, c);
+  }
+  return {
+    total: moviles.length,
+    con_mision,
+    en_ronda,
+    por_central: [...centrales.entries()]
+      .map(([central, c]) => ({ central, nombre: nombreCentral(central), color: colorCentral(central), ...c }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+  };
+}
+
+export function claseMovil(estado: string): "mision" | "ronda" | "fuera" {
+  if (CON_MISION.has(estado)) return "mision";
+  if (estado === "disponible") return "ronda";
+  return "fuera";
+}
+
+export interface AlertaComuna {
+  id: string;
+  comuna: string;
+  codigo: string;
+  texto: string;
+  emitida_en: string;
+  simulada: boolean;
+}
+
+/** Alertas activas de los vigías comunales, la más nueva primero. */
+export function alertasDeVigias(ciudad: EstadoCiudad | null | undefined): AlertaComuna[] {
+  if (!ciudad) return [];
+  return ciudad.vigias
+    .flatMap((v) =>
+      v.alertas_activas.map((a) => ({
+        id: a.id,
+        comuna: nombreComuna(a.comuna ?? v.comuna),
+        codigo: a.comuna ?? v.comuna,
+        texto: a.texto,
+        emitida_en: a.emitida_en,
+        simulada: a.simulada,
+      })),
+    )
+    .sort((a, b) => Date.parse(b.emitida_en) - Date.parse(a.emitida_en));
+}
+
+// ─── GeoJSON ─────────────────────────────────────────────────────────────────
+
+type Geometria =
+  | { type: "Point"; coordinates: [number, number] }
+  | { type: "LineString"; coordinates: Polilinea }
+  | { type: "Polygon"; coordinates: Polilinea[] };
+export interface Rasgo {
+  type: "Feature";
+  id?: number;
+  properties: Record<string, string | number | boolean | null>;
+  geometry: Geometria;
+}
+export interface Coleccion {
+  type: "FeatureCollection";
+  features: Rasgo[];
+}
+
+export const VACIA: Coleccion = { type: "FeatureCollection", features: [] };
+const coleccion = (features: Rasgo[]): Coleccion => ({ type: "FeatureCollection", features });
+
+/** Ruta probable principal de cada incidente vivo (trazo punteado en la ciudad). */
+export function rutasCiudadGeo(lista: readonly IncidenteVista[]): Coleccion {
+  return coleccion(
+    lista
+      .filter((i) => i.ruta && i.estado !== "cerrado")
+      .map((i) => ({
+        type: "Feature",
+        properties: { id: i.id, p: i.ruta_p ?? 0.5 },
+        geometry: { type: "LineString", coordinates: i.ruta as Polilinea },
+      })),
+  );
+}
+
+/** Rutas probables del caso. `peso` (0 a 1) es la probabilidad relativa a la más alta. */
+export function rutasCasoGeo(caso: Pick<VistaCaso, "rutas">): Coleccion {
+  const max = Math.max(0, ...caso.rutas.map((r) => r.probabilidad));
+  return coleccion(
+    caso.rutas
+      .filter((r) => r.polilinea.length > 1)
+      .map((r, i) => ({
+        type: "Feature",
+        properties: { id: r.id, p: r.probabilidad, peso: max > 0 ? r.probabilidad / max : 1, orden: i },
+        geometry: { type: "LineString", coordinates: r.polilinea },
+      })),
+  );
+}
+
+/** Isócronas de la zona, la más grande primero (así la chica queda arriba). */
+export function zonaGeo(caso: Pick<VistaCaso, "zona">): Coleccion {
+  if (!caso.zona) return VACIA;
+  return coleccion(
+    [...caso.zona.isocronas]
+      .filter((i) => i.anillo.length >= 4)
+      .sort((a, b) => b.minutos - a.minutos)
+      .map((i) => ({
+        type: "Feature",
+        properties: { minutos: i.minutos },
+        geometry: { type: "Polygon", coordinates: [i.anillo] },
+      })),
+  );
+}
+
+export function tramosGeo(caso: Pick<VistaCaso, "sin_cobertura">): Coleccion {
+  return coleccion(
+    caso.sin_cobertura
+      .filter((s) => s.tramo.length > 1)
+      .map((s) => ({
+        type: "Feature",
+        properties: { ruta: s.ruta, comuna: nombreComuna(s.comuna), central: nombreCentral(s.central) },
+        geometry: { type: "LineString", coordinates: s.tramo },
+      })),
+  );
+}
+
+/** Lo visto: une los puntos de las señales en orden de hora. Con menos de 2 puntos no hay línea. */
+export function recorridoGeo(caso: Pick<VistaCaso, "recorrido">): Coleccion {
+  if (caso.recorrido.length < 2) return VACIA;
+  return coleccion([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: caso.recorrido } }]);
+}
+
+export function sosafeGeo(reportes: readonly ReporteSosafe[]): Coleccion {
+  return coleccion(
+    reportes.map((r, i) => ({
+      type: "Feature",
+      id: i,
+      properties: { id: r.id, tipo: r.tipo, gravedad: r.gravedad, texto: r.texto, reportado_en: r.reportado_en },
+      geometry: { type: "Point", coordinates: [r.lng, r.lat] },
+    })),
+  );
+}
+
+/** Caja [[oeste, sur], [este, norte]] de varias líneas. Sin puntos: null. */
+export function caja(lineas: readonly Polilinea[]): [[number, number], [number, number]] | null {
+  let o = Infinity;
+  let s = Infinity;
+  let e = -Infinity;
+  let n = -Infinity;
+  for (const l of lineas) {
+    for (const [lon, lat] of l) {
+      o = Math.min(o, lon);
+      e = Math.max(e, lon);
+      s = Math.min(s, lat);
+      n = Math.max(n, lat);
+    }
+  }
+  return Number.isFinite(o) ? [[o, s], [e, n]] : null;
+}
+
+/** Encuadre del caso: rutas, isócrona de 5 min (o la menor) y lo visto. */
+export function cajaCaso(caso: VistaCaso): [[number, number], [number, number]] | null {
+  const isos = caso.zona?.isocronas ?? [];
+  const zona = isos.find((i) => i.minutos === 5) ?? [...isos].sort((a, b) => a.minutos - b.minutos)[0];
+  return caja([...caso.rutas.map((r) => r.polilinea), zona?.anillo ?? [], caso.recorrido]);
+}
+
+// ─── Propuestas y decisiones ─────────────────────────────────────────────────
+
+/** Centrales para "Ver como": la general, las sumadas al incidente y las dueñas de propuestas. */
+export function centralesVerComo(caso: VistaCaso | null | undefined): CentralId[] {
+  const ids = new Set<CentralId>();
+  for (const c of caso?.incidente.centrales ?? []) ids.add(c.central);
+  for (const p of caso?.propuestas ?? []) ids.add(p.central);
+  return ["general", ...[...ids].sort((a, b) => nombreCentral(a).localeCompare(nombreCentral(b), "es"))];
+}
+
+/** Las propuestas que ve esa central: la general ve todas; una central, las suyas. Pendientes primero. */
+export function propuestasPara(caso: VistaCaso, central: CentralId): PropuestaCaso[] {
+  const lista = central === "general" ? caso.propuestas : caso.propuestas.filter((p) => p.central === central);
+  return [...lista].sort((a, b) => Number(b.estado === "pendiente") - Number(a.estado === "pendiente"));
+}
+
+/** Solo la central dueña decide, y solo lo pendiente que hack-agents marca como confirmable. */
+export function puedeDecidir(p: PropuestaCaso, central: CentralId): boolean {
+  return central !== "general" && p.central === central && p.estado === "pendiente" && p.puede_confirmar;
+}
+
+export type Accion = "confirmar" | "rechazar";
+
+/**
+ * Cuerpo de la decisión que el operador toma con un clic. hack-agents conoce "confirmada" y
+ * "cambiada": rechazar se registra como "cambiada" con el motivo ("Rechazada por el operador: …").
+ * No lleva operador: hack-web lo pone con la identidad de Cloudflare Access. Devuelve un texto de
+ * error si falta el motivo del rechazo.
+ */
+export function cuerpoDecision(accion: Accion, motivo = ""): CuerpoDecision | string {
+  if (accion === "confirmar") return { resultado: "confirmada" };
+  const porque = motivo.trim();
+  if (porque.length < 3) return "Di en pocas palabras por qué la rechazas.";
+  return { resultado: "cambiada", cambio: `Rechazada por el operador: ${porque}`.slice(0, 500) };
+}
+
+/**
+ * Normaliza un cuerpo de decisión que llega a /api/argos (worker.ts) y le pone el `operador` que
+ * sale de Cloudflare Access: el `operador` del cuerpo se ignora. Acepta también
+ * `resultado: "rechazada"` con `cambio` o `motivo`, y lo pasa a la forma de hack-agents.
+ */
+export function normalizarDecision(
+  cuerpo: unknown,
+  operador: string,
+): { ok: true; datos: DatosDecision } | { ok: false; error: string } {
+  if (!cuerpo || typeof cuerpo !== "object") return { ok: false, error: "Falta el cuerpo de la decisión (JSON)." };
+  const quien = operador.trim();
+  if (!quien) return { ok: false, error: "Falta el operador: la decisión la toma una persona identificada." };
+  const c = cuerpo as Record<string, unknown>;
+  const cambio = typeof c.cambio === "string" ? c.cambio.trim() : typeof c.motivo === "string" ? c.motivo.trim() : "";
+  switch (c.resultado) {
+    case "confirmada":
+      return { ok: true, datos: { resultado: "confirmada", operador: quien } };
+    case "cambiada":
+      if (cambio.length < 3) return { ok: false, error: "Si cambias la propuesta, di qué cambió y por qué." };
+      return { ok: true, datos: { resultado: "cambiada", operador: quien, cambio: cambio.slice(0, 500) } };
+    case "rechazada": {
+      const r = cuerpoDecision("rechazar", cambio.replace(/^Rechazada por el operador:\s*/i, ""));
+      return typeof r === "string" ? { ok: false, error: r } : { ok: true, datos: { ...r, operador: quien } };
+    }
+    default:
+      return { ok: false, error: 'resultado debe ser "confirmada", "cambiada" o "rechazada".' };
+  }
+}
+
+// ─── Tiempo ──────────────────────────────────────────────────────────────────
+
+/** "hace 3 min", "hace 2 h", "recién". */
+export function hace(iso: string | null | undefined, ahora: number): string {
+  if (!iso) return "";
+  const s = Math.round((ahora - Date.parse(iso)) / 1000);
+  if (!Number.isFinite(s)) return "";
+  if (s < 45) return "recién";
+  const min = Math.round(s / 60);
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `hace ${h} h`;
+  return `hace ${Math.round(h / 24)} d`;
+}
+
+/** 159 → "2 min 39 s"; 45 → "45 s". */
+export function duracion(segundos: number | null | undefined): string {
+  if (segundos == null || !Number.isFinite(segundos)) return "—";
+  const s = Math.max(0, Math.round(segundos));
+  const m = Math.floor(s / 60);
+  if (m === 0) return `${s} s`;
+  return s % 60 === 0 ? `${m} min` : `${m} min ${s % 60} s`;
+}
+
+/** Cuánto le queda a una propuesta: "vence en 2:10" o "vencida". */
+export function vence(iso: string | null | undefined, ahora: number): string {
+  if (!iso) return "";
+  const s = Math.round((Date.parse(iso) - ahora) / 1000);
+  if (!Number.isFinite(s)) return "";
+  if (s <= 0) return "vencida";
+  return `vence en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+const HORA = new Intl.DateTimeFormat("es-CL", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+  timeZone: "America/Santiago",
+});
+
+/** Hora de Santiago, "21:04:09". */
+export function hora(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? "—" : HORA.format(ms);
+}
+
+export function porcentaje(p: number): string {
+  return `${Math.round(p * 100)} %`;
+}

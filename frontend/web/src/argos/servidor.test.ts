@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, test } from "node:test";
+
+import { depurar, type EnvArgos, manejarArgos } from "./servidor.ts";
+import type { BaseD1 } from "./sosafe.ts";
+
+const leer = (nombre: string) => readFileSync(new URL(`../../fixtures/argos/${nombre}`, import.meta.url), "utf8");
+
+/** hack-agents falso: guarda lo que le piden y responde con `responder`. */
+function agentes(responder: (req: Request) => Response | Promise<Response>) {
+  const pedidos: { metodo: string; ruta: string; cuerpo: unknown }[] = [];
+  const env: EnvArgos = {
+    AGENTS: {
+      async fetch(req) {
+        const u = new URL(req.url);
+        pedidos.push({ metodo: req.method, ruta: u.pathname + u.search, cuerpo: req.method === "POST" ? await req.clone().json() : null });
+        return responder(req);
+      },
+    },
+  };
+  return { env, pedidos };
+}
+
+const pedir = (ruta: string, init?: RequestInit) => new Request(`https://hack-web.test${ruta}`, init);
+const silencio = async <T>(fn: () => Promise<T>) => {
+  const original = console.error;
+  console.error = () => {};
+  try {
+    return await fn();
+  } finally {
+    console.error = original;
+  }
+};
+
+describe("manejarArgos", () => {
+  test("no toca otras rutas", async () => {
+    const { env } = agentes(() => Response.json({}));
+    assert.equal(await manejarArgos(pedir("/api/health"), env), null);
+    assert.equal(await manejarArgos(pedir("/api/argosx"), env), null);
+    assert.equal(await manejarArgos(pedir("/mcp"), env), null);
+  });
+
+  test("reenvía tablero, caso (con central y t), bandeja y ciudad", async () => {
+    const { env, pedidos } = agentes(() => new Response(leer("tablero.json"), { headers: { "content-type": "application/json" } }));
+    for (const r of [
+      "/api/argos/tablero",
+      "/api/argos/incidentes/inc_aae3gne1ehs4/caso?central=municipal-13114&t=2026-12-06T09:00:00Z&otro=x",
+      "/api/argos/centrales/carabineros/bandeja",
+      "/api/argos/ciudad/",
+    ]) {
+      const res = (await manejarArgos(pedir(r), env))!;
+      assert.equal(res.status, 200, r);
+      assert.equal(res.headers.get("cache-control"), "no-store");
+    }
+    assert.deepEqual(
+      pedidos.map((p) => p.ruta),
+      [
+        "/api/tablero",
+        "/api/incidentes/inc_aae3gne1ehs4/caso?central=municipal-13114&t=2026-12-06T09%3A00%3A00Z",
+        "/api/centrales/carabineros/bandeja",
+        "/api/ciudad",
+      ],
+    );
+  });
+
+  test("borra la verdad del criminal y las patentes", async () => {
+    const sucio = {
+      incidentes: [{ id: "inc_1", vehiculo: { color: "gris", patente: "BBCL23" }, huida: { direccion: "norte" } }],
+      criminal: { posicion_ahora: [1, 2] },
+      semilla: 42,
+    };
+    const { env } = agentes(() => Response.json(sucio));
+    const res = (await manejarArgos(pedir("/api/argos/tablero"), env))!;
+    const texto = await res.text();
+    assert.doesNotMatch(texto, /patente|criminal|semilla|posicion_ahora|BBCL23/);
+    assert.deepEqual(JSON.parse(texto), { incidentes: [{ id: "inc_1", vehiculo: { color: "gris" }, huida: { direccion: "norte" } }] });
+    assert.deepEqual(depurar([{ cambio_en_m: 740, ruta_inicial: "R1", ruta_final: "R2", ok: 1 }]), [{ ok: 1 }]);
+  });
+
+  test("decisión: el operador sale de Cloudflare Access, nunca del cuerpo", async () => {
+    const { env, pedidos } = agentes(() => Response.json({ propuesta_id: "pro_1", resultado: "confirmada" }));
+    const ruta = "/api/argos/centrales/municipal-13114/propuestas/pro_c1phabnp2wpj/decision";
+    const post = (cuerpo: unknown, cabeceras: Record<string, string> = {}, e: EnvArgos = env) =>
+      manejarArgos(
+        pedir(ruta, { method: "POST", body: JSON.stringify(cuerpo), headers: { "content-type": "application/json", ...cabeceras } }),
+        e,
+      );
+    const access = { "Cf-Access-Authenticated-User-Email": "ana@muni.cl" };
+
+    const sinAccess = (await post({ resultado: "confirmada", operador: "Ana" }))!;
+    assert.equal(sinAccess.status, 401);
+    assert.match((await sinAccess.json()).error, /Cloudflare Access/);
+    assert.equal(pedidos.length, 0, "sin identidad no llega a hack-agents");
+
+    assert.equal((await post({ resultado: "rechazada", operador: "Intruso", motivo: "sin unidad" }, access))!.status, 200);
+    assert.deepEqual(pedidos[0], {
+      metodo: "POST",
+      ruta: "/api/centrales/municipal-13114/propuestas/pro_c1phabnp2wpj/decision",
+      cuerpo: { resultado: "cambiada", operador: "ana@muni.cl", cambio: "Rechazada por el operador: sin unidad" },
+    });
+
+    // Local (next dev, wrangler dev): solo con ARGOS_LOCAL=1.
+    assert.equal((await post({ resultado: "confirmada" }, {}, { ...env, ARGOS_LOCAL: "1" }))!.status, 200);
+    assert.equal((pedidos[1].cuerpo as { operador: string }).operador, "operador-local");
+    await post({ resultado: "confirmada" }, {}, { ...env, ARGOS_LOCAL: "1", ARGOS_OPERADOR_LOCAL: "Turno A" });
+    assert.equal((pedidos[2].cuerpo as { operador: string }).operador, "Turno A");
+
+    const get = (await manejarArgos(pedir(ruta), env))!;
+    assert.equal(get.status, 405);
+    const malo = (await manejarArgos(pedir(ruta, { method: "POST", body: "no es json", headers: access }), env))!;
+    assert.equal(malo.status, 400);
+  });
+
+  test("yo: el correo de Access, el operador local o 401", async () => {
+    const yo = (cabeceras: Record<string, string>, env: EnvArgos) => manejarArgos(pedir("/api/argos/yo", { headers: cabeceras }), env);
+    const conAccess = (await yo({ "Cf-Access-Authenticated-User-Email": "ana@muni.cl" }, {}))!;
+    assert.deepEqual(await conAccess.json(), { operador: "ana@muni.cl" });
+    assert.equal((await yo({}, {}))!.status, 401);
+    assert.deepEqual(await (await yo({}, { ARGOS_LOCAL: "1" }))!.json(), { operador: "operador-local" });
+  });
+
+  test("errores de hack-agents: 4xx con su texto; caída o 5xx, 502 legible", async () => {
+    const no = agentes(() => Response.json({ error: "La propuesta ya venció" }, { status: 409 }));
+    const r409 = (await manejarArgos(pedir("/api/argos/tablero"), no.env))!;
+    assert.equal(r409.status, 409);
+    assert.deepEqual(await r409.json(), { error: "La propuesta ya venció" });
+
+    const cae = agentes(() => {
+      throw new Error("connection refused");
+    });
+    const r502 = (await silencio(() => manejarArgos(pedir("/api/argos/tablero"), cae.env)))!;
+    assert.equal(r502.status, 502);
+    assert.match((await r502.json()).error, /hack-agents/);
+
+    const falla = agentes(() => new Response("boom", { status: 500 }));
+    const r500 = (await silencio(() => manejarArgos(pedir("/api/argos/ciudad"), falla.env)))!;
+    assert.equal(r500.status, 502);
+
+    const sinBinding = (await manejarArgos(pedir("/api/argos/tablero"), {}))!;
+    assert.equal(sinBinding.status, 502);
+    assert.match((await sinBinding.json()).error, /AGENTS/);
+  });
+
+  test("rutas desconocidas y métodos", async () => {
+    const { env } = agentes(() => Response.json({}));
+    assert.equal((await manejarArgos(pedir("/api/argos/dios"), env))!.status, 404);
+    assert.equal((await manejarArgos(pedir("/api/argos/tablero", { method: "POST", body: "{}" }), env))!.status, 405);
+  });
+
+  test("sosafe: lee la D1 con la ventana pedida; sin binding, lista vacía", async () => {
+    const filas = JSON.parse(leer("sosafe-filas.json"));
+    let desde: unknown = null;
+    const SOSAFE: BaseD1 = {
+      prepare: () => ({
+        bind: (...v: unknown[]) => {
+          desde = v.at(-1);
+          return { all: async <T>() => ({ results: filas as T[] }) };
+        },
+      }),
+    };
+    const ahora = Date.parse("2026-12-06T09:00:00Z");
+    const res = (await manejarArgos(pedir(`/api/argos/sosafe?desde=${ahora - 3_600_000}`), { SOSAFE }, ahora))!;
+    const lista = await res.json();
+    assert.equal(desde, "2026-12-06 08:00:00");
+    assert.equal(lista.length, 4);
+    assert.doesNotMatch(JSON.stringify(lista), /uuid|share_url|media|likes|\+56|@ejemplo/);
+    const vacia = (await manejarArgos(pedir("/api/argos/sosafe"), {}))!;
+    assert.deepEqual(await vacia.json(), []);
+  });
+});

@@ -13,8 +13,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Sala común Santiago",
-  description: "Todas las fuerzas de seguridad de Santiago trabajando como una sola",
+  title: "Argos",
+  description: "Argos: las fuerzas de seguridad de Santiago trabajando como una sola, antes y durante el delito",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

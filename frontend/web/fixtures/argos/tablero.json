@@ -1,0 +1,352 @@
+{
+ "generado_en": "2026-12-06T08:59:18.303Z",
+ "fuente": "Mundo vivo de la demo (simulado)",
+ "limites": "Posiciones simuladas de los móviles a la hora actual. Los incidentes muestran solo lo que dicen sus señales: la ruta real del auto no se publica. Tras la captura o el escape, el auto ya no existe en el mundo.",
+ "simulado": true,
+ "moviles": [
+  {
+   "id": "cb-r1",
+   "central": "carabineros",
+   "fuerza": "carabineros",
+   "comuna": "13114",
+   "lat": -33.410815,
+   "lon": -70.602589,
+   "fase": "ronda",
+   "estado": "disponible",
+   "en_escena": false,
+   "simulada": true
+  },
+  {
+   "id": "cb-r2",
+   "central": "carabineros",
+   "fuerza": "carabineros",
+   "comuna": "13132",
+   "lat": -33.389455,
+   "lon": -70.54743,
+   "fase": "ronda",
+   "estado": "disponible",
+   "en_escena": false,
+   "simulada": true
+  },
+  {
+   "id": "lb-r1",
+   "central": "municipal-13115",
+   "fuerza": "seguridad_municipal",
+   "comuna": "13115",
+   "lat": -33.372771,
+   "lon": -70.518559,
+   "fase": "ronda",
+   "estado": "disponible",
+   "en_escena": false,
+   "simulada": true
+  },
+  {
+   "id": "lb-r2",
+   "central": "municipal-13115",
+   "fuerza": "seguridad_municipal",
+   "comuna": "13115",
+   "lat": -33.361615,
+   "lon": -70.515418,
+   "fase": "ronda",
+   "estado": "disponible",
+   "en_escena": false,
+   "simulada": true
+  },
+  {
+   "id": "lc-r1",
+   "central": "municipal-13114",
+   "fuerza": "seguridad_municipal",
+   "comuna": "13114",
+   "lat": -33.411164,
+   "lon": -70.579742,
+   "fase": "ronda",
+   "estado": "disponible",
+   "en_escena": false,
+   "simulada": true
+  },
+  {
+   "id": "lc-r2",
+   "central": "municipal-13114",
+   "fuerza": "seguridad_municipal",
+   "comuna": "13114",
+   "lat": -33.377834,
+   "lon": -70.527929,
+   "fase": "ronda",
+   "estado": "disponible",
+   "en_escena": false,
+   "simulada": true
+  },
+  {
+   "id": "pr-r1",
+   "central": "municipal-13123",
+   "fuerza": "seguridad_municipal",
+   "comuna": "13123",
+   "lat": -33.428144,
+   "lon": -70.618664,
+   "fase": "ronda",
+   "estado": "disponible",
+   "en_escena": false,
+   "simulada": true
+  },
+  {
+   "id": "pr-r2",
+   "central": "municipal-13123",
+   "fuerza": "seguridad_municipal",
+   "comuna": "13123",
+   "lat": -33.427916,
+   "lon": -70.618123,
+   "fase": "ronda",
+   "estado": "disponible",
+   "en_escena": false,
+   "simulada": true
+  },
+  {
+   "id": "vi-r1",
+   "central": "municipal-13132",
+   "fuerza": "seguridad_municipal",
+   "comuna": "13132",
+   "lat": -33.402427,
+   "lon": -70.592119,
+   "fase": "ronda",
+   "estado": "disponible",
+   "en_escena": false,
+   "simulada": true
+  },
+  {
+   "id": "vi-r2",
+   "central": "municipal-13132",
+   "fuerza": "seguridad_municipal",
+   "comuna": "13132",
+   "lat": -33.385065,
+   "lon": -70.53566,
+   "fase": "ronda",
+   "estado": "disponible",
+   "en_escena": false,
+   "simulada": true
+  }
+ ],
+ "incidentes": [
+  {
+   "id": "inc_aae3gne1ehs4",
+   "tipo": "robo_vehiculo",
+   "prioridad": "critica",
+   "gravedad": 4,
+   "arma": true,
+   "comuna_actual": "13114",
+   "lat": -33.398,
+   "lon": -70.571,
+   "abierto_en": "2026-12-06T08:57:34.000Z",
+   "ultima_senal_en": "2026-12-06T08:57:34.000Z",
+   "centrales": [
+    "municipal-13114",
+    "carabineros",
+    "municipal-13132"
+   ],
+   "llamadas": [
+    "LLA-conv_mapeo_1796547454"
+   ],
+   "ruta_principal": {
+    "id": "R1",
+    "probabilidad": 0.356,
+    "duracion_s": 239,
+    "polilinea": [
+     [
+      -70.57103,
+      -33.39794
+     ],
+     [
+      -70.57097,
+      -33.39792
+     ],
+     [
+      -70.56971,
+      -33.39744
+     ],
+     [
+      -70.56903,
+      -33.3972
+     ],
+     [
+      -70.56863,
+      -33.39705
+     ],
+     [
+      -70.56812,
+      -33.39686
+     ],
+     [
+      -70.56737,
+      -33.39659
+     ],
+     [
+      -70.56637,
+      -33.39625
+     ],
+     [
+      -70.56525,
+      -33.39585
+     ],
+     [
+      -70.56455,
+      -33.39568
+     ],
+     [
+      -70.56435,
+      -33.39565
+     ],
+     [
+      -70.56414,
+      -33.39564
+     ],
+     [
+      -70.56381,
+      -33.39561
+     ],
+     [
+      -70.56335,
+      -33.3955
+     ],
+     [
+      -70.56249,
+      -33.39519
+     ],
+     [
+      -70.56168,
+      -33.39491
+     ],
+     [
+      -70.56163,
+      -33.39489
+     ],
+     [
+      -70.56153,
+      -33.39486
+     ],
+     [
+      -70.56155,
+      -33.3948
+     ],
+     [
+      -70.56157,
+      -33.39477
+     ],
+     [
+      -70.56165,
+      -33.39459
+     ],
+     [
+      -70.56172,
+      -33.39443
+     ],
+     [
+      -70.56174,
+      -33.39441
+     ],
+     [
+      -70.56176,
+      -33.39435
+     ],
+     [
+      -70.56182,
+      -33.39437
+     ],
+     [
+      -70.56303,
+      -33.3948
+     ],
+     [
+      -70.56367,
+      -33.39502
+     ],
+     [
+      -70.56407,
+      -33.39515
+     ],
+     [
+      -70.56464,
+      -33.39544
+     ],
+     [
+      -70.56486,
+      -33.39554
+     ],
+     [
+      -70.56521,
+      -33.39571
+     ],
+     [
+      -70.56593,
+      -33.39596
+     ],
+     [
+      -70.56799,
+      -33.39667
+     ],
+     [
+      -70.56868,
+      -33.39691
+     ],
+     [
+      -70.56905,
+      -33.39705
+     ],
+     [
+      -70.57101,
+      -33.3978
+     ],
+     [
+      -70.57139,
+      -33.39794
+     ],
+     [
+      -70.57331,
+      -33.39868
+     ],
+     [
+      -70.57525,
+      -33.39941
+     ],
+     [
+      -70.57734,
+      -33.40024
+     ],
+     [
+      -70.57815,
+      -33.40059
+     ],
+     [
+      -70.57886,
+      -33.40089
+     ]
+    ]
+   },
+   "rutas": 3,
+   "pendientes": [
+    {
+     "id": "pro_0btu5la",
+     "central": "carabineros",
+     "unidad": "cb-r2",
+     "rol": "interceptar",
+     "vence_en": "2026-12-06T09:00:34.615Z"
+    },
+    {
+     "id": "pro_0iso0qv",
+     "central": "carabineros",
+     "unidad": "cb-r1",
+     "rol": "interceptar",
+     "vence_en": "2026-12-06T09:00:34.615Z"
+    },
+    {
+     "id": "pro_c1phabnp2wpj",
+     "central": "municipal-13114",
+     "unidad": "lc-r1",
+     "rol": "seguir",
+     "vence_en": "2026-12-06T09:00:36.394Z"
+    }
+   ],
+   "resultado": null,
+   "en_escena": [],
+   "simulada": true
+  }
+ ]
+}
