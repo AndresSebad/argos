@@ -70,6 +70,7 @@ export function resumenDesdeIncidente(
     // El Incidente no trae las rutas con su hora: se conservan las del índice (D18).
     ...(previo?.rutas_probables ? { rutas_probables: previo.rutas_probables } : {}),
     ultima_senal_en: previo ? mayorFecha(previo.ultima_senal_en, horaUltima) : horaUltima,
+    abierto_en: inc.abierto_en,
     centrales: inc.centrales.map((c) => c.central),
     unidades_pedidas: previo?.unidades_pedidas ?? [...new Set(inc.centrales.flatMap((c) => c.unidades))],
     origen: inc.origen,
