@@ -11,7 +11,7 @@
 // todo responde 503: por defecto no entra nada.
 //
 // Privacidad (Ley 21.719): el número que llama solo se compara con la lista y no se guarda. Tampoco
-// el audio. El vehículo y la descripción pasan por `sinDatosPersonales` antes de guardarse.
+// el audio. El vehículo y la descripción se guardan como los dijo la persona, con patente si la dio.
 
 import { normalizar } from "./datos";
 import { LUGARES, type Lugar } from "./escenario";
@@ -75,22 +75,13 @@ function igualesSeguro(a: string, b: string): boolean {
 
 // ---- Datos personales ----
 
-const PATRONES_PRIVADOS: [RegExp, string][] = [
-  // Patentes chilenas: BBBB12 / BB·BB·12 / AB1234 / AB-12-34
-  [/\b[a-z]{2}[\s.·-]?[a-z]{2}[\s.·-]?\d{2}\b/gi, "[patente]"],
-  [/\b[a-z]{2}[\s.·-]?\d{2}[\s.·-]?\d{2}\b/gi, "[patente]"],
-  // RUT: 12.345.678-9 / 12345678-K
-  [/\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b/g, "[rut]"],
-  // Teléfonos: +56 9 1234 5678 / 912345678
-  [/(\+?56[\s-]?)?9[\s-]?\d{4}[\s-]?\d{4}\b/g, "[teléfono]"],
-];
-
-/** Quita patentes, RUT y teléfonos de un texto libre. */
+/**
+ * Normaliza un texto libre de la llamada. Conserva patentes, RUT, nombres y teléfonos: sirven
+ * para identificar el delito y a los autores.
+ */
 export function sinDatosPersonales(texto: string | null | undefined): string | null {
   if (!texto) return null;
-  let t = texto;
-  for (const [re, reemplazo] of PATRONES_PRIVADOS) t = t.replace(re, reemplazo);
-  return t.trim() || null;
+  return texto.trim() || null;
 }
 
 // ---- Tipo → categoría de Carabineros (para la gravedad, D11) ----
@@ -365,7 +356,7 @@ export function faltantes(c: CrimenLlamada): string[] {
   if (c.lugar.opciones?.length) f.push(`la comuna: hay varias esquinas con ese nombre (${c.lugar.opciones.join("; ")})`);
   else if (c.lugar.precision === "sin_ubicar" || c.lugar.precision === "comuna") f.push("una esquina o un punto de referencia del lugar");
   if (!c.huida) f.push("hacia dónde huyeron");
-  if (!c.vehiculo) f.push("en qué vehículo, sin patente");
+  if (!c.vehiculo) f.push("en qué vehículo y su patente");
   if (c.arma === "no_se_sabe") f.push("si vio un arma");
   return f;
 }
