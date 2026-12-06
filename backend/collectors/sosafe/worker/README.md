@@ -75,7 +75,7 @@ Todas con `Authorization: Bearer $SOSAFE_ADMIN_TOKEN`.
 
 | Ruta | |
 |---|---|
-| `GET /api/health` | `200` sano, `503` si está degradado o sin datos frescos. Para el chequeo de uptime |
+| `GET /api/health` | `503` solo si está degradado o sin frescura; `200` con `motivo` si está parado o en el tope. Para el chequeo de uptime |
 | `GET /api/estado` | Tablero: consumo, celdas por profundidad, último cron y último error |
 | `GET /api/frescura` | Último scrapeo, volumen de 24 h y 2 h, desglose por tipo |
 | `POST /api/run` | Corre una pasada ahora, sin mirar tope ni degradado |
@@ -103,7 +103,7 @@ mirando el tablero.
 | Ver si está sano | `GET /api/health`, que es lo que se apunta en un uptime check |
 | Cambiar el bbox | `make sosafe-reset-grilla ENV=preview` y la próxima corrida siembra de nuevo |
 | Tormenta de 429 | Bajar `CONCURRENCIA`/`CELDAS_POR_CORRIDA` en `wrangler.jsonc` y desplegar |
-| Aviso de caída | Apuntar un uptime check con el Bearer a `/api/health`: `200` sano, `503` degradado o sin cron |
+| Aviso de caída | Apuntar un uptime check con el Bearer a `/api/health` (503 = degradado o sin frescura) |
 
 ### Cuando el token muere
 
@@ -134,6 +134,7 @@ curl -H "authorization: Bearer dev-admin" localhost:8792/api/estado
 
 ## Antes de producción
 
+- **El cron es de un solo entorno y producción sale apagada.** Mientras producción no tenga cron, su `/api/health` va a dar `503`: es esperado.
 - **El cron es de un solo entorno.** Preview y producción comparten D1, grilla, lease y `consumo`:
   con los dos activos, cada uno pisa el `token_hash` del otro y el `degradado` flapea. Por eso el
   `wrangler.jsonc` de arriba (producción) sale con `"triggers": {"crons": []}`. Para prender

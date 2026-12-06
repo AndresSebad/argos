@@ -62,19 +62,16 @@ export default {
       // no es una caída. Los datos que no llegan hace 6 h sí son un problema.
       const minutosDatos = hace(ultimo_ok);
       const vivo = minutosCron <= cfg.cronMaxMin && minutosDatos <= cfg.frescuraMaxMin;
-      // Estar frenado a propósito o haber llegado al tope no es una caída.
+      // Frenado a propósito o en el tope se informa, pero no es una caída: el monitor no debe gritar.
+      const grave = Boolean(e.degradado) || !vivo;
       const motivo = e.parar
         ? "parado a propósito"
         : e.consumo.n >= e.consumo.tope
           ? "tope diario alcanzado"
-          : e.degradado
-            ? e.degradado.motivo
-            : !vivo
-              ? "sin cron o sin respuestas buenas"
-              : null;
+          : (e.degradado?.motivo ?? (vivo ? null : "sin cron o sin respuestas buenas"));
       return json(
-        { ...e, sano: motivo === null, motivo, minutos_cron: Math.round(minutosCron), minutos_datos: Math.round(minutosDatos) },
-        motivo === null ? 200 : 503,
+        { ...e, sano: !grave, motivo, minutos_cron: Math.round(minutosCron), minutos_datos: Math.round(minutosDatos) },
+        grave ? 503 : 200,
       );
     }
     if (url.pathname === "/api/estado") return json(await estado(env, cfg));
