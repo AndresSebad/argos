@@ -60,7 +60,7 @@ Lo único que las dos fases comparten. Su trabajo:
 
 ## La gravedad (mapeo de categorías)
 
-La Ley STOP no trae gravedad: solo 21 categorías de delito. La gravedad se define como un mapeo de las 21 categorías a 4 niveles. Está validada y cierra D11 ([08](08-decisiones-abiertas.md)).
+Los datos de Carabineros no traen gravedad: solo 21 categorías de delito. La gravedad se define como un mapeo de las 21 categorías a 4 niveles. Está validada y cierra D11 ([08](08-decisiones-abiertas.md)).
 
 | Nivel | Peso | Categorías |
 |---|---|---|
@@ -71,7 +71,7 @@ La Ley STOP no trae gravedad: solo 21 categorías de delito. La gravedad se defi
 
 Los pesos (10/6/3/1) son arbitrarios pero razonables: cada nivel es ~2x el anterior. Se pueden ajustar en backtesting.
 
-**Ejemplo real (Ley STOP, semanas 47–48/2026, con recencia):**
+**Ejemplo real (Carabineros, semanas 47–48/2026, con recencia):**
 
 | Comuna | Casos | Daño esperado | Daño por caso |
 |---|---|---|---|
@@ -82,13 +82,13 @@ Los pesos (10/6/3/1) son arbitrarios pero razonables: cada nivel es ~2x el anter
 
 ## El plan de despliegue (cómo se calcula)
 
-- **Zonas:** sectores de una comuna, si el director entrega sus casos por delito (`sectores`), o comunas con datos de Ley STOP (`comunas`, vista entre comunas o para Carabineros).
+- **Zonas:** sectores de una comuna, si el director entrega sus casos por delito (`sectores`), o comunas con datos de Carabineros (`comunas`, vista entre comunas o para Carabineros).
 - **Modelo de cobertura (supuesto, no medición):** una zona con daño esperado *D* y *p* personas cubre *D × (1 − e^(−p/escala))*. Hay rendimientos decrecientes: la primera persona en una zona rinde más que la décima. `escala` son las personas con que una zona queda cubierta al 63 %; por defecto, personas ÷ zonas.
 - **Reparto actual:** proporcional a la cantidad de casos (resto mayor, suma exacta).
 - **Nuestro plan:** asigna de a una persona donde más daño cubre. Con esta cobertura, ese reparto voraz es el óptimo.
 - **Unidades:** `plan_recursos` optimiza en unidades completas (camioneta = 2 personas); las personas que no completan una unidad se informan.
 
-**Lo que muestran los datos:** entre comunas la mezcla de delitos es parecida (2,1 a 2,9 puntos por caso), así que el plan casi no cambia la cobertura (Las Condes + Vitacura, 120 personas: 68,7 % → 69,1 %). **La ganancia está dentro de la comuna**, entre sectores con mezclas muy distintas (un sector de hurtos vs. uno con robos con violencia y armas). Ley STOP no baja a sector: por eso el plan acepta los datos de sectores que ya tiene el director en su planilla.
+**Lo que muestran los datos:** entre comunas la mezcla de delitos es parecida (2,1 a 2,9 puntos por caso), así que el plan casi no cambia la cobertura (Las Condes + Vitacura, 120 personas: 68,7 % → 69,1 %). **La ganancia está dentro de la comuna**, entre sectores con mezclas muy distintas (un sector de hurtos vs. uno con robos con violencia y armas). Carabineros no baja a sector: por eso el plan acepta los datos de sectores que ya tiene el director en su planilla.
 
 ## El ciclo de consultas
 

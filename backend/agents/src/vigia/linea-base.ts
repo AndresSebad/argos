@@ -3,7 +3,7 @@
 //
 // Orden de preferencia:
 // 1. Historia propia del vigía (conteos por día, hora y tipo), si tiene suficientes días.
-// 2. Ley STOP en D1 (casos por semana de la comuna), llevada a señales por hora con un factor.
+// 2. Casos de Carabineros en D1 (casos por semana de la comuna), llevada a señales por hora con un factor.
 // 3. Un valor por defecto.
 
 import { PARAMETROS_VIGIA } from "./parametros";
@@ -20,7 +20,7 @@ export interface ConteoHora {
 export interface LineaBase {
   /** Señales esperadas en una hora. */
   esperado: number;
-  fuente: "historia" | "ley_stop" | "defecto";
+  fuente: "historia" | "carabineros" | "defecto";
   /** Texto con la fuente y el período, para citar en la alerta. */
   detalle: string;
 }
@@ -39,7 +39,7 @@ export function diaHoraLocal(ms: number, zona: string = PARAMETROS_VIGIA.zona_ho
   return { dia: `${v("year")}-${v("month")}-${v("day")}`, hora: Number(v("hour")) % 24 };
 }
 
-/** Señales esperadas por hora según Ley STOP: casos por semana / 168 × factor. */
+/** Señales esperadas por hora según Carabineros: casos por semana / 168 × factor. */
 export function priorLeyStop(
   casosPorSemana: number | null,
   factor: number = PARAMETROS_VIGIA.linea_base.senales_por_caso,
@@ -74,8 +74,8 @@ export function lineaBase(
   if (prior !== null) {
     return {
       esperado: prior,
-      fuente: "ley_stop",
-      detalle: `Ley STOP, promedio de las últimas ${PARAMETROS_VIGIA.linea_base.semanas_ley_stop} semanas`,
+      fuente: "carabineros",
+      detalle: `Carabineros, promedio de las últimas ${PARAMETROS_VIGIA.linea_base.semanas_ley_stop} semanas`,
     };
   }
   return { esperado: parametros.defecto_por_hora, fuente: "defecto", detalle: "valor por defecto (provisional)" };

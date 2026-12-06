@@ -13,8 +13,8 @@ type Resultado = { isError?: boolean; content?: unknown[]; structuredContent?: R
 const fixtures = import.meta.glob<{ resultado: Resultado }>("./fixtures/*.json", { eager: true, import: "default" });
 
 const HOSTS: Record<Host, { nombre: string; servidor: string }> = {
-  claude: { nombre: "Claude", servidor: "Ley STOP por comuna" },
-  chatgpt: { nombre: "ChatGPT", servidor: "Ley STOP por comuna" },
+  claude: { nombre: "Claude", servidor: "Argos" },
+  chatgpt: { nombre: "ChatGPT", servidor: "Argos" },
 };
 // Medidas de referencia: la columna del chat mide ~768 px en ambos hosts de escritorio; en
 // móvil la pantalla típica es de 390 px. Cada ventana se puede achicar arrastrando la esquina.

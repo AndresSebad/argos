@@ -1,9 +1,9 @@
 // Sectores de una comuna = sus unidades vecinales (UV) oficiales, con casos ESTIMADOS.
-// Ley STOP no baja de la comuna. Mientras no tengamos los datos por sector del municipio, los casos
+// Los datos de Carabineros no bajan de la comuna. Mientras no tengamos los datos por sector del municipio, los casos
 // reales de la comuna (por semana y delito) se reparten entre sus UV según dónde suele ocurrir cada
 // delito: en la casa (hogares del Censo 2017) o en la calle comercial (establecimientos de comercio
 // y de comida del Directorio Nacional de Empresas 2017). Los totales por delito y semana son
-// exactamente los de Ley STOP; lo único modelado es el reparto dentro de la comuna.
+// exactamente los de Carabineros; lo único modelado es el reparto dentro de la comuna.
 // Datos públicos del INE generados con scripts/unidades-vecinales.ts.
 
 import type { Comuna, Datos } from "./datos";
@@ -46,7 +46,7 @@ export const BASE_POR_DELITO: Record<string, Base> = {
 };
 
 export const REPARTO_NOTA =
-  "Casos ESTIMADOS por unidad vecinal: los totales por delito y semana son los de Ley STOP para la " +
+  "Casos ESTIMADOS por unidad vecinal: los totales por delito y semana son los de Carabineros para la " +
   "comuna; el reparto entre unidades vecinales es un modelo, no un registro. Violencia " +
   "intrafamiliar y delitos sexuales se reparten según hogares (Censo 2017); hurtos, robos por " +
   "sorpresa, riñas, consumo en la vía pública y similares, según establecimientos de comercio y " +

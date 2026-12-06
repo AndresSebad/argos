@@ -29,7 +29,7 @@ export const ESCENARIOS: Escenario[] = [
     panel: "incidentes",
     titulo: "Incidentes en vivo (simulados)",
     respuesta:
-      "En la zona (500 m alrededor) hay **10 reportes en la última hora**; el más grave, un robo con violencia. Son una **demo simulada**. Lo real es de toda Ñuñoa: 322 casos en las semanas 46 a 48/2026, un 40 % menos que el año anterior (Ley STOP, Carabineros).",
+      "En la zona (500 m alrededor) hay **10 reportes en la última hora**; el más grave, un robo con violencia. Son una **demo simulada**. Lo real es de toda Ñuñoa: 322 casos en las semanas 46 a 48/2026, un 40 % menos que el año anterior (Carabineros).",
     vivo: true,
   },
   {
@@ -64,7 +64,7 @@ export const ESCENARIOS: Escenario[] = [
     panel: "mapa",
     titulo: "Mapa semáforo de comunas",
     respuesta:
-      "Rojo: subió más de 10 % frente a las mismas semanas del año anterior; verde: bajó más de 10 %. Fuente: Ley STOP, Carabineros.",
+      "Rojo: subió más de 10 % frente a las mismas semanas del año anterior; verde: bajó más de 10 %. Fuente: Carabineros.",
   },
 ];
 

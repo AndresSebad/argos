@@ -5,7 +5,7 @@
 // orquestador no ve: concentración, fuera de lo normal, señal sin incidente (CONFIG.vigia).
 // Cuando una regla se cumple, emite vigia.alerta al OrquestadorAgent y a la CentralAgent de su
 // comuna. No usa LLM ni consulta fuentes. La línea base de "fuera de lo normal" sale de su
-// propia historia o, si no tiene, de Ley STOP en D1.
+// propia historia o, si no tiene, de los casos de Carabineros en D1.
 
 import { Agent, callable } from "agents";
 import { COMUNAS_SANTIAGO } from "../config";
@@ -60,7 +60,7 @@ export class VigiaAgent extends Agent<Env, EstadoVigia> {
   };
 
   private tablasListas = false;
-  /** Casos por semana de Ley STOP (undefined: aún no se consultó). */
+  /** Casos por semana de Carabineros (undefined: aún no se consultó). */
   private casosSemana: number | null | undefined;
   private cadena: Promise<unknown> = Promise.resolve();
 
@@ -266,7 +266,7 @@ export class VigiaAgent extends Agent<Env, EstadoVigia> {
   }
 
   /**
-   * Casos por semana de la comuna en Ley STOP (promedio de las últimas semanas), desde D1.
+   * Casos por semana de la comuna según Carabineros (promedio de las últimas semanas), desde D1.
    * Null si D1 no tiene las tablas o la comuna: la línea base usa el valor por defecto.
    */
   private async casosLeyStop(): Promise<number | null> {

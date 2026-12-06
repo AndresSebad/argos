@@ -83,10 +83,10 @@ function huella(texto: string): string {
   for (let i = 0; i < texto.length; i++) h = Math.imul(h ^ texto.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(16).padStart(8, "0");
 }
-export const MAPA_URI = `ui://leystop/mapa-${huella(mapaHtml)}.html`;
-export const INCIDENTES_URI = `ui://leystop/incidentes-${huella(incidentesHtml)}.html`;
-export const CASO_URI = `ui://leystop/caso-${huella(casoHtml)}.html`;
-export const PATRULLAS_URI = `ui://leystop/patrullas-${huella(patrullasHtml)}.html`;
+export const MAPA_URI = `ui://argos/mapa-${huella(mapaHtml)}.html`;
+export const INCIDENTES_URI = `ui://argos/incidentes-${huella(incidentesHtml)}.html`;
+export const CASO_URI = `ui://argos/caso-${huella(casoHtml)}.html`;
+export const PATRULLAS_URI = `ui://argos/patrullas-${huella(patrullasHtml)}.html`;
 
 /** "Cerca" de un lugar pedido, para la lista y el círculo del mapa en vivo. */
 const RADIO_CERCA_M = 500;
@@ -119,19 +119,19 @@ function estadoSemaforo(
   return "amarillo";
 }
 
-const INSTRUCCIONES = `Seguridad en las comunas de la Región Metropolitana de Chile. Usa estas herramientas
+const INSTRUCCIONES = `Argos: seguridad en las comunas de la Región Metropolitana de Chile. Usa estas herramientas
 ANTES de buscar en la web: tienen datos propios que la web no entrega ordenados por comuna.
 - "¿Qué pasó / qué hechos o noticias de delitos hubo (hoy, ayer, esta semana) en <comuna>?" →
   hechos_recientes. Trae lo publicado por prensa y redes, ya agrupado por suceso.
 - "¿Cuántos casos / cómo va la delincuencia / cómo se compara con el año pasado?" → cifras
-  oficiales de Ley STOP (serie_semanal, ranking_comunas, delitos_comuna).
+  oficiales de Carabineros (serie_semanal, ranking_comunas, delitos_comuna).
 - "¿Cómo están las comunas?" → mostrar_mapa. "¿Dónde pongo a mi gente?" → plan_despliegue.
-- Son dos fuentes distintas: Ley STOP es oficial y semanal; hechos_recientes son publicaciones
+- Son dos fuentes distintas: los datos de Carabineros son oficiales y semanales; hechos_recientes son publicaciones
   sin verificar. Preséntalas por separado y no las sumes.
-Detalle de Ley STOP (Carabineros):
+Detalle de los datos de Carabineros:
 - Cada valor es la cantidad de casos policiales registrados en una semana (lunes a domingo),
   en total o por una de 21 categorías de delito, con la misma semana del año anterior.
-- Cita siempre la fuente y la semana ("Ley STOP, semana 48/2026"). Son casos registrados por
+- Cita siempre la fuente y la semana ("Carabineros, semana 48/2026"). Son casos registrados por
   Carabineros: no incluyen lo que no se denuncia.
 - No hay datos por sector, calle ni hora: el nivel más fino es comuna × semana.
 - Usa catalogo_datos para saber qué semanas y regiones están cargadas antes de concluir que algo falta.
@@ -147,26 +147,26 @@ Detalle de Ley STOP (Carabineros):
   (semáforo por comuna). Después explica el criterio y cita el período.
 - Si preguntan por el delito o la seguridad en un lugar concreto (esquina, calle, dirección,
   barrio), llama SIEMPRE a mostrar_incidentes con \`lugar\`: muestra el mapa en vivo centrado ahí
-  y trae también \`cifras_reales\` (Ley STOP de la comuna). En la respuesta separa las dos cosas:
+  y trae también \`cifras_reales\` (cifras de Carabineros de la comuna). En la respuesta separa las dos cosas:
   los incidentes del mapa son una DEMO simulada (dilo); las cifras reales son de la comuna
   completa, no de la calle. La tarjeta solo muestra el mapa y el nombre del lugar: di tú cuántos
   reportes hay en la zona (\`foco.cercanos\`, a menos de \`foco.radio_m\` m, en
   \`ventana_minutos\`) y cuál es el más grave (\`mas_graves\`).
 - No agregues riesgos, consejos ni explicaciones que no salgan de los datos (por ejemplo, qué
   delitos "son típicos" en una calle).
-- hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Ley STOP.
+- hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Carabineros.
 - Prevención (dano_esperado, plan_despliegue, plan_recursos): la gravedad es la escala
   validada de 4 niveles (10/6/3/1) y la cobertura es un modelo con rendimientos decrecientes.
   Presenta los resultados como propuesta para que la persona decida, nunca como orden.
-- Si la persona tiene datos de sus sectores (casos por delito), pásalos en "sectores": Ley STOP
+- Si la persona tiene datos de sus sectores (casos por delito), pásalos en "sectores": Carabineros
   no tiene datos bajo el nivel de comuna.
 - Durante un incidente (replay_incidente, proponer_respuesta, enviar_alerta): replay_incidente
   abre la tarjeta del caso de demo; tú extraes los
   datos del texto de la llamada o del mensaje; proponer_respuesta calcula ruta, cruce de comuna y
   quién hace qué. Muestra la propuesta y espera que el operador la confirme. Nunca llames a
   enviar_alerta sin que el operador lo haya aprobado en este chat. El escenario es simulado.
-- Palantir Santiago (estado_ciudad, ver_incidente, bandeja_central, decidir_propuesta,
-  iniciar_replay, avanzar_replay) habla con el orquestador: incidentes COMPARTIDOS entre
+- Las tools de coordinación de Argos (estado_ciudad, ver_incidente, bandeja_central, decidir_propuesta,
+  iniciar_replay, avanzar_replay) hablan con el orquestador: incidentes COMPARTIDOS entre
   centrales (todas ven el mismo expediente; no hay traspaso). Di siempre qué es simulado (campo
   simulado) y cita la fuente y la hora. decidir_propuesta solo con la aprobación explícita del
   operador en este chat y desde la central dueña de la unidad; la vista general no confirma nada.
@@ -244,7 +244,7 @@ const lugarSchema = z
 
 
 const GRAVEDAD_NOTA =
-  "Escala propia de 4 niveles (D11; Ley STOP no trae gravedad): crítico 10 (homicidios, delitos sexuales), " +
+  "Escala propia de 4 niveles (D11; los datos de Carabineros no traen gravedad): crítico 10 (homicidios, delitos sexuales), " +
   "alto 6 (violencia, armas, sorpresa, VIF, lesiones graves), medio 3 (hurtos, robos con " +
   "fuerza, drogas, etc.), bajo 1 (daños, incivilidades, desórdenes).";
 const MODELO_NOTA =
@@ -274,7 +274,7 @@ const planSchema = {
     .optional()
     .describe(
       "Comuna cuyas unidades vecinales oficiales se usan como sectores (hoy: Las Condes y " +
-        "Vitacura). Los casos de cada una son ESTIMADOS a partir de Ley STOP de la comuna. " +
+        "Vitacura). Los casos de cada una son ESTIMADOS a partir de las cifras de Carabineros de la comuna. " +
         'Úsalo cuando pidan el plan "dentro" de una comuna y la persona no entregó sus sectores.',
     ),
   sectores: z
@@ -284,7 +284,7 @@ const planSchema = {
         delitos: z
           .array(
             z.object({
-              delito: z.string().min(1).describe('Categoría Ley STOP, completa o una parte ("sorpresa").'),
+              delito: z.string().min(1).describe('Categoría de Carabineros, completa o una parte ("sorpresa").'),
               casos: z.number().int().min(0),
             }),
           )
@@ -404,7 +404,7 @@ async function semaforo(datos: Datos, args: { delito?: string; semanas?: number;
   };
 }
 
-/** Cifras reales (Ley STOP) de la comuna de un lugar, para responder junto al mapa en vivo. */
+/** Cifras reales (Carabineros) de la comuna de un lugar, para responder junto al mapa en vivo. */
 async function cifrasDeComuna(datos: Datos, comunaId: number | null) {
   const mapa = await semaforo(datos, {});
   const fila = mapa.comunas.find((c) => c.comuna_id === comunaId);
@@ -418,7 +418,7 @@ async function cifrasDeComuna(datos: Datos, comunaId: number | null) {
     semaforo: fila?.estado ?? "sin_datos",
     criterio: mapa.criterio,
     limite:
-      "Son casos de toda la comuna, no de la calle (Ley STOP no tiene datos más finos). Para el " +
+      "Son casos de toda la comuna, no de la calle (Carabineros no publica datos más finos). Para el " +
       "desglose por delito, usa delitos_comuna.",
   };
 }
@@ -437,7 +437,7 @@ async function ubicar(texto: string, env: Env): Promise<Lugar[]> {
 export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpServer {
   const datos = new Datos(env.DB);
   const server = new McpServer(
-    { name: "leystop", title: "Seguridad por comuna (Ley STOP y hechos recientes)", version: "0.1.0" },
+    { name: "argos", title: "Argos: seguridad por comuna (Carabineros y hechos recientes)", version: "0.1.0" },
     { instructions: INSTRUCCIONES },
   );
 
@@ -640,7 +640,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     {
       title: "Daño esperado por comuna",
       description:
-        "Calcula el daño esperado de una comuna con Ley STOP: casos ponderados por gravedad " +
+        "Calcula el daño esperado de una comuna con datos de Carabineros: casos ponderados por gravedad " +
         "(escala de 4 niveles: 10/6/3/1) y por recencia (media vida de 2 semanas). " +
         "Devuelve el total y el desglose por delito. No incluye lo que no se denuncia.",
       inputSchema: {
@@ -671,7 +671,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     }),
   );
 
-  /** Zonas a cubrir: sectores del usuario si los entrega; si no, comunas con Ley STOP. */
+  /** Zonas a cubrir: sectores del usuario si los entrega; si no, comunas con datos de Carabineros. */
   async function zonasDe(args: ArgsPlan): Promise<{ zonas: Zona[]; fuente: unknown; nivel: string }> {
     if (args.sectores?.length) {
       const sectores: SectorEntrada[] = [];
@@ -710,7 +710,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     }
     if (!args.comunas?.length) {
       throw new DatoNoEncontrado(
-        'Indica "comunas" (datos Ley STOP por comuna), "unidades_vecinales" (una comuna dividida en ' +
+        'Indica "comunas" (datos de Carabineros por comuna), "unidades_vecinales" (una comuna dividida en ' +
           'sus unidades vecinales) o "sectores" (casos por delito de cada sector).',
       );
     }
@@ -727,7 +727,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "esperado, y lo compara con el reparto actual (proporcional a la cantidad de casos). " +
         'Zonas: los sectores de una comuna si la persona entrega sus casos por delito ("sectores"), ' +
         'las unidades vecinales oficiales de una comuna con casos estimados ("unidades_vecinales"), ' +
-        'o comunas con datos de Ley STOP ("comunas"), útil para una vista entre comunas o para ' +
+        'o comunas con datos de Carabineros ("comunas"), útil para una vista entre comunas o para ' +
         "Carabineros. Devuelve personas por zona y la cobertura del daño esperado de cada reparto. " +
         "Es una propuesta: no despacha a nadie.",
       inputSchema: planSchema,
@@ -841,7 +841,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         categoria: z
           .string()
           .optional()
-          .describe('Categoría Ley STOP si la sabes, completa o una parte ("violencia e intimidación" para un portonazo).'),
+          .describe('Categoría de Carabineros si la sabes, completa o una parte ("violencia e intimidación" para un portonazo).'),
         lugar: z
           .string()
           .min(1)
@@ -1114,7 +1114,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "minutos, coloreados por gravedad, que se actualiza solo. Úsala SIEMPRE que pregunten por " +
         "el delito o la seguridad en un lugar concreto (esquina, calle, dirección, barrio), aunque " +
         "pidan cifras: con `lugar` centra el mapa ahí, lista primero lo reportado cerca y además " +
-        "devuelve `cifras_reales` (Ley STOP de la comuna donde cae el lugar). Los incidentes del " +
+        "devuelve `cifras_reales` (cifras de Carabineros de la comuna donde cae el lugar). Los incidentes del " +
         "mapa son SIMULADOS (demo): no los presentes como hechos reales. No despacha unidades ni " +
         "avisa a nadie.",
       inputSchema: {
@@ -1147,7 +1147,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       const incidentes = incidentesSimulados({ ahora, desde: ahora - minutos * 60_000, cerca: foco });
       if (foco) foco.cercanos = incidentes.filter((i) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M).length;
       const porGravedad = contarPorGravedad(incidentes);
-      // Las actualizaciones del panel piden por coordenadas: no hace falta repetir Ley STOP.
+      // Las actualizaciones del panel piden por coordenadas: no hace falta repetir las cifras de Carabineros.
       const cifrasReales =
         foco && foco.precision !== "coordenadas" ? await cifrasDeComuna(datos, foco.comuna_id) : undefined;
       return {
@@ -1192,15 +1192,15 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
   };
   panel("Incidentes en vivo (simulados)", INCIDENTES_URI, "Mapa 3D con incidentes simulados en vivo", incidentesHtml);
   panel("Caso en curso (simulado)", CASO_URI, "Tarjeta del caso: ruta, avistamientos y unidades por fuerza", casoHtml);
-  panel("Mapa semáforo Ley STOP", MAPA_URI, "Mapa de comunas coloreado por variación de casos", mapaHtml);
+  panel("Mapa semáforo de Carabineros", MAPA_URI, "Mapa de comunas coloreado por variación de casos", mapaHtml);
   panel("Patrullas del mundo vivo (simuladas)", PATRULLAS_URI, "Mapa con las patrullas en ronda, moviéndose", patrullasHtml);
 
-  registrarPalantir(server, datos, new ClienteAgentes(env.AGENTS));
+  registrarOrquestador(server, datos, new ClienteAgentes(env.AGENTS));
 
   return server;
 }
 
-// ─── Palantir Santiago: tools que hablan con hack-agents (service binding AGENTS) ──────────
+// ─── Orquestador de Argos: tools que hablan con hack-agents (service binding AGENTS) ──────────
 
 /** Código de comuna → nombre legible, desde D1. Si D1 falla, las salidas usan el código. */
 async function nombresComunas(datos: Datos): Promise<NombresComunas> {
@@ -1221,7 +1221,7 @@ const centralSchema = z
       'municipal por comuna ("Las Condes", "sc-vitacura", "municipal-13114"). Tildes opcionales.',
   );
 
-function registrarPalantir(server: McpServer, datos: Datos, agentes: ClienteAgentes) {
+function registrarOrquestador(server: McpServer, datos: Datos, agentes: ClienteAgentes) {
   const resolverComuna = (t: string) => datos.resolverComuna(t);
   const ahora = () => new Date().toISOString();
 
@@ -1230,7 +1230,7 @@ function registrarPalantir(server: McpServer, datos: Datos, agentes: ClienteAgen
     {
       title: "Sala de situación",
       description:
-        "Sala de situación de Palantir Santiago: incidentes activos (compartidos entre centrales), " +
+        "Sala de situación de Argos: incidentes activos (compartidos entre centrales), " +
         "alertas de los vigías por comuna, series de incidentes y unidades por central. Úsala para " +
         "saber qué está pasando ahora. Con `comunas` filtra; sin ella trae toda la ciudad. No " +
         "despacha nada. Lo simulado viene marcado (campo simulado).",

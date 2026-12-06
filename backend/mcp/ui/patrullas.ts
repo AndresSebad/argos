@@ -51,7 +51,7 @@ const NOMBRE_CENTRAL: Record<string, string> = {
 const COMUNAS_D23 = new Set([13114, 13132, 13115, 13123]);
 
 const CADA_MS = 2_500;
-const app: App = crearApp("leystop-patrullas");
+const app: App = crearApp("argos-patrullas");
 
 let mapa: mapboxgl.Map | undefined;
 let estiloListo = false;

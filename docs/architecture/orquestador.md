@@ -29,7 +29,7 @@ Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada a
 | Dónde | Qué guarda |
 |---|---|
 | SQLite de cada agente | Su estado y su bitácora |
-| D1 | Todas las Señales (la ontología común), URLs ya vistas, hechos cerrados (para prevención) y Ley STOP |
+| D1 | Todas las Señales (la ontología común), URLs ya vistas, hechos cerrados (para prevención) y los casos de Carabineros |
 | R2 | Audio, escenarios de replay, perfiles de zona y la matriz de tiempos |
 | Queue `senales` | Entrega cada Señal nueva al orquestador y al vigía de su comuna |
 

@@ -41,7 +41,7 @@ const ESTADOS: { estado: Estado; nombre: string }[] = [
 
 const fmt = new Intl.NumberFormat("es-CL");
 
-const app: App = crearApp("leystop-mapa");
+const app: App = crearApp("argos-mapa");
 
 let mapa: mapboxgl.Map | undefined;
 const porId = new Map<number, Comuna>();

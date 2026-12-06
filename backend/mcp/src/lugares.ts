@@ -16,7 +16,7 @@ import { DatoNoEncontrado, normalizar } from "./datos";
 export const FUENTE_LUGAR = {
   nombre: "Mapbox (geocodificación y calles de Mapbox Streets / OpenStreetMap)",
   nota:
-    "Ubicación aproximada para centrar el mapa. Ley STOP no tiene datos por calle: lo más fino " +
+    "Ubicación aproximada para centrar el mapa. Carabineros no publica datos por calle: lo más fino " +
     "es la comuna completa.",
 } as const;
 

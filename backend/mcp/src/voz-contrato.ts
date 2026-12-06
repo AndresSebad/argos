@@ -42,7 +42,7 @@ export interface CrimenLlamada {
   /** Cuántas veces el agente lo registró o corrigió en la llamada. */
   version: number;
   tipo: string;
-  /** Categoría Ley STOP inferida del tipo, si calza (para la gravedad). */
+  /** Categoría de Carabineros inferida del tipo, si calza (para la gravedad). */
   categoria: string | null;
   /** Escala D11: 10, 6, 3 o 1. Null si el tipo no calza con ninguna categoría. */
   gravedad: number | null;

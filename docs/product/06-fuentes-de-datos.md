@@ -6,7 +6,7 @@ Todas las fuentes implementan el mismo contrato ([base.py](../../backend/orchest
 
 | Fuente | Tipo | Estado | Dónde | Notas |
 |---|---|---|---|---|
-| Ley STOP (Carabineros) | Oficial | Hecha | `backend/collectors/leystop` → D1 del MCP | Casos registrados por comuna × semana y 21 categorías. Es la fuente del MCP hoy. Sin sector, calle ni hora. Resuelve en parte D4 |
+| Carabineros (portal Ley STOP) | Oficial | Hecha | `backend/collectors/leystop` → D1 del MCP | Casos registrados por comuna × semana y 21 categorías. Es la fuente del MCP hoy. Sin sector, calle ni hora. Resuelve en parte D4 |
 | TikTok | Red social | Hecha | `orchestrator/.../sources/tiktok.py` | Vía treg.to |
 | Instagram | Red social | Hecha | `instagram.py` | Vía treg.to |
 | Facebook | Red social | Hecha | `facebook.py` | Vía treg.to |
@@ -17,7 +17,7 @@ Todas las fuentes implementan el mismo contrato ([base.py](../../backend/orchest
 | Prensa | Medios | Pendiente | | **[POR DEFINIR]** Qué medios y cómo (RSS, buscador, scraping) |
 | PDI | Oficial | Pendiente | | **[POR DEFINIR]** Revisar qué publica de forma abierta |
 
-**Brecha:** las fuentes del orchestrator y el pipeline de `backend/ingest` (R2/Iceberg) todavía no llegan al MCP. Hoy el MCP solo lee Ley STOP.
+**Brecha:** las fuentes del orchestrator y el pipeline de `backend/ingest` (R2/Iceberg) todavía no llegan al MCP. Hoy el MCP solo lee los datos de Carabineros.
 
 ## Prioridad sugerida
 

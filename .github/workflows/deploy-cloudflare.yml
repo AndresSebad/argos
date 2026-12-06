@@ -110,4 +110,4 @@ jobs:
           fi
 
       # hack-leystop no se despliega: Carabineros no responde a Cloudflare (HTTP 522).
-      # Ley STOP se carga desde un computador con `make leystop-sync`.
+      # Los datos de Carabineros se cargan desde un computador con `make leystop-sync`.

@@ -1,7 +1,7 @@
 # Puerta de voz
 
 Hay dos formas de atender la llamada. Las dos registran el crimen con la misma lógica (`armarCrimen`:
-categoría Ley STOP, gravedad D11, esquina o geocodificador, sin datos personales) en D1
+categoría de Carabineros, gravedad D11, esquina o geocodificador, sin datos personales) en D1
 `crimenes_llamada`, y las dos se leen desde el MCP con la tool `llamadas_recientes`.
 
 ## Opción A: solo Twilio (funciona en cuenta trial)

@@ -8,7 +8,7 @@ import { pesos, repartir, unidadesDe, UNIDADES_VECINALES } from "../src/sectores
 const LAS_CONDES = 13114;
 const VITACURA = 13132;
 
-// Ley STOP, Las Condes, semanas 47 y 48 de 2026 (ids 206 y 207): los casos del pitch.
+// Carabineros, Las Condes, semanas 47 y 48 de 2026 (ids 206 y 207): los casos del pitch.
 const FILAS = [
   { semana_id: 206, delito: "HURTOS", casos: 58 },
   { semana_id: 207, delito: "HURTOS", casos: 34 },
@@ -55,7 +55,7 @@ describe("unidades vecinales (datos INE)", () => {
   });
 });
 
-describe("reparto de Ley STOP entre unidades vecinales", () => {
+describe("reparto de los casos de Carabineros entre unidades vecinales", () => {
   const uvs = unidadesDe(LAS_CONDES);
 
   test("los pesos de cada delito suman 1", () => {
@@ -64,7 +64,7 @@ describe("reparto de Ley STOP entre unidades vecinales", () => {
     }
   });
 
-  test("los totales por delito y semana son exactamente los de Ley STOP", () => {
+  test("los totales por delito y semana son exactamente los de Carabineros", () => {
     const porUV = repartir(FILAS, uvs);
     for (const f of FILAS) {
       const suma = porUV.flat().filter((x) => x.semana_id === f.semana_id && x.delito === f.delito).reduce((s, x) => s + x.casos, 0);

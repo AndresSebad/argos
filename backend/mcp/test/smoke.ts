@@ -35,8 +35,8 @@ const init = await rpc("initialize", {
   capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } },
   clientInfo: { name: "smoke", version: "0" },
 });
-check(init.serverInfo?.name === "leystop", `initialize: ${init.serverInfo?.name} ${init.serverInfo?.version}`);
-check(init.instructions?.includes("Ley STOP"), "el servidor entrega instrucciones");
+check(init.serverInfo?.name === "argos", `initialize: ${init.serverInfo?.name} ${init.serverInfo?.version}`);
+check(init.instructions?.includes("Carabineros"), "el servidor entrega instrucciones");
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
@@ -49,17 +49,17 @@ check(
   tools.every((t: any) => t.title && t.annotations?.readOnlyHint === !ESCRITURA.has(t.name)),
   `todas con title; solo ${[...ESCRITURA].join(", ")} no son de solo lectura`,
 );
-// Las URI de los paneles llevan una huella del HTML (ui://leystop/mapa-<huella>.html).
+// Las URI de los paneles llevan una huella del HTML (ui://argos/mapa-<huella>.html).
 const uriDe = (nombre: string) => tools.find((t: any) => t.name === nombre)?._meta?.ui?.resourceUri as string | undefined;
 const URI_MAPA = uriDe("mostrar_mapa");
 const URI_INCIDENTES = uriDe("mostrar_incidentes");
-check(/^ui:\/\/leystop\/mapa-[0-9a-f]{8}\.html$/.test(URI_MAPA ?? ""), `mostrar_mapa apunta al recurso UI (${URI_MAPA})`);
-check(/^ui:\/\/leystop\/incidentes-[0-9a-f]{8}\.html$/.test(URI_INCIDENTES ?? ""), `mostrar_incidentes apunta al recurso UI (${URI_INCIDENTES})`);
+check(/^ui:\/\/argos\/mapa-[0-9a-f]{8}\.html$/.test(URI_MAPA ?? ""), `mostrar_mapa apunta al recurso UI (${URI_MAPA})`);
+check(/^ui:\/\/argos\/incidentes-[0-9a-f]{8}\.html$/.test(URI_INCIDENTES ?? ""), `mostrar_incidentes apunta al recurso UI (${URI_INCIDENTES})`);
 const URI_CASO = uriDe("replay_incidente");
 check(uriDe("ver_ciudad") === URI_INCIDENTES, "ver_ciudad abre la tarjeta de incidentes");
-check(/^ui:\/\/leystop\/caso-[0-9a-f]{8}\.html$/.test(URI_CASO ?? ""), `replay_incidente abre la tarjeta del caso (${URI_CASO})`);
+check(/^ui:\/\/argos\/caso-[0-9a-f]{8}\.html$/.test(URI_CASO ?? ""), `replay_incidente abre la tarjeta del caso (${URI_CASO})`);
 const URI_PATRULLAS = uriDe("patrullas");
-check(/^ui:\/\/leystop\/patrullas-[0-9a-f]{8}\.html$/.test(URI_PATRULLAS ?? ""), `patrullas abre el panel de patrullas (${URI_PATRULLAS})`);
+check(/^ui:\/\/argos\/patrullas-[0-9a-f]{8}\.html$/.test(URI_PATRULLAS ?? ""), `patrullas abre el panel de patrullas (${URI_PATRULLAS})`);
 const { resources } = await rpc("resources/list");
 check([URI_MAPA, URI_INCIDENTES, URI_CASO, URI_PATRULLAS].every((u) => resources.some((r: any) => r.uri === u)), "resources/list publica las mismas URI");
 
@@ -96,9 +96,9 @@ check(vistaDelito.delito === "ROBOS POR SORPRESA" && vistaDelito.periodo.semanas
 const enVivo = (await llamar("mostrar_incidentes", { lugar: "Duble Almeyda con Pedro de Valdivia" })).structuredContent;
 check(enVivo.simulado && enVivo.foco?.precision === "esquina" && enVivo.foco.comuna === "Ñuñoa" && enVivo.foco.cercanos > 0, `mostrar_incidentes con lugar: ${enVivo.foco?.nombre} (${enVivo.foco?.lng}, ${enVivo.foco?.lat}) → ${enVivo.foco?.cercanos} reportes simulados a menos de ${enVivo.foco?.radio_m} m`);
 const reales = enVivo.cifras_reales;
-check(reales?.comuna === "ÑUÑOA" && reales.casos > 0 && reales.fuente?.nombre?.includes("Ley STOP"), `cifras reales junto al mapa: ${reales?.comuna} ${reales?.casos} casos vs ${reales?.casos_anno_anterior} (${reales?.variacion_pct} %), ${reales?.periodo?.texto}`);
+check(reales?.comuna === "ÑUÑOA" && reales.casos > 0 && reales.fuente?.nombre?.includes("Carabineros"), `cifras reales junto al mapa: ${reales?.comuna} ${reales?.casos} casos vs ${reales?.casos_anno_anterior} (${reales?.variacion_pct} %), ${reales?.periodo?.texto}`);
 const porCoords = (await llamar("mostrar_incidentes", { lugar: `${enVivo.foco.lng},${enVivo.foco.lat}` })).structuredContent;
-check(porCoords.foco.cercanos === enVivo.foco.cercanos && !porCoords.cifras_reales, "actualizar por coordenadas da los mismos incidentes cercanos (sin repetir Ley STOP)");
+check(porCoords.foco.cercanos === enVivo.foco.cercanos && !porCoords.cifras_reales, "actualizar por coordenadas da los mismos incidentes cercanos (sin repetir las cifras de Carabineros)");
 const noExiste = await llamar("mostrar_incidentes", { lugar: "Calle Inventada Falsa con Otra Que No Existe" });
 check(noExiste.isError && /No encontré/.test(noExiste.content[0].text), `lugar inexistente: "${noExiste.content[0].text.slice(0, 60)}…"`);
 
@@ -114,10 +114,10 @@ check(vivo.simulado === true && vivo.total === vivo.incidentes.length && vivo.to
 const otraVez = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
 check(otraVez.incidentes[0]?.id === vivo.incidentes[0]?.id, "los incidentes simulados son estables entre llamadas");
 const recursoVivo = await rpc("resources/read", { uri: URI_INCIDENTES });
-const viejo = await rpc("resources/read", { uri: "ui://leystop/incidentes.html" });
+const viejo = await rpc("resources/read", { uri: "ui://argos/incidentes.html" });
 check(viejo.contents?.[0]?.text === recursoVivo.contents[0].text, "la URI anterior (sin huella) sigue sirviendo el panel");
 // Un chat abierto antes de un deploy pide la huella de entonces (Claude: "Unable to reach").
-const otraHuella = await rpc("resources/read", { uri: "ui://leystop/incidentes-00000000.html" });
+const otraHuella = await rpc("resources/read", { uri: "ui://argos/incidentes-00000000.html" });
 check(otraHuella.contents?.[0]?.text === recursoVivo.contents[0].text, "una huella anterior sigue sirviendo el panel");
 check(/content="pk\./.test(recursoVivo.contents[0].text), `recurso incidentes: ${recursoVivo.contents[0].text.length} bytes`);
 const recursoCaso = await rpc("resources/read", { uri: URI_CASO });
@@ -177,7 +177,7 @@ check(enviada.structuredContent?.destinatarios?.length === 2, `enviar_alerta: ${
 const error = await llamar("serie_semanal", { comunas: ["San"] });
 check(error.isError && /varias comunas/.test(error.content[0].text), `nombre ambiguo: "${error.content[0].text.slice(0, 70)}…"`);
 
-// Palantir Santiago (hack-agents por service binding AGENTS).
+// Argos (hack-agents por service binding AGENTS).
 const sinConfirmarDecision = await llamar("decidir_propuesta", {
   confirmado_por_operador: false,
   central: "vitacura",

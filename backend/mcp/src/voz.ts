@@ -91,7 +91,7 @@ export function sinDatosPersonales(texto: string | null | undefined): string | n
   return t.trim() || null;
 }
 
-// ---- Tipo → categoría Ley STOP (para la gravedad, D11) ----
+// ---- Tipo → categoría de Carabineros (para la gravedad, D11) ----
 
 const CATEGORIAS: [string[], string][] = [
   [["homicidio", "asesinato", "femicidio"], "HOMICIDIOS Y FEMICIDIOS"],

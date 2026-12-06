@@ -1,6 +1,6 @@
 # hack-agents
 
-El orquestador de Palantir Santiago: un Worker de Cloudflare con todos los agentes (Durable
+El orquestador de Argos: un Worker de Cloudflare con todos los agentes (Durable
 Objects con el SDK `agents`), los workflows de ingesta y de playbook, la Queue `senales` y los
 crons de las rondas.
 

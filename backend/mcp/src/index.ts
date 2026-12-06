@@ -8,7 +8,7 @@ export default {
   fetch(request: Request, env: Env & TwilioEnv, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/mcp/health") {
-      return Promise.resolve(Response.json({ ok: true, servidor: "leystop" }));
+      return Promise.resolve(Response.json({ ok: true, servidor: "argos" }));
     }
     // Puerta de voz con Twilio (D29): "A call comes in" del número y los pasos de la conversación.
     // Funciona en cuentas trial (<Gather input="speech">). Va antes del enrutador de ElevenLabs.

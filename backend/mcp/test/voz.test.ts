@@ -188,7 +188,7 @@ describe("privacidad", () => {
 });
 
 describe("tipo y ubicación", () => {
-  test("categoría Ley STOP desde el tipo", () => {
+  test("categoría de Carabineros desde el tipo", () => {
     assert.equal(categoriaDe("Portonazo"), "ROBOS CON VIOLENCIA E INTIMIDACIÓN");
     assert.equal(categoriaDe("un motochorro"), "ROBOS POR SORPRESA");
     assert.equal(categoriaDe("me robaron el auto"), null);
