@@ -66,10 +66,17 @@ export default {
       const frenado = e.parar || e.consumo.n >= e.consumo.tope;
       const vivo = minutosCron <= cfg.cronMaxMin && (frenado || minutosDatos <= cfg.frescuraMaxMin);
       const grave = Boolean(e.degradado) || !vivo;
-      // El degradado manda en el texto: es lo que hay que arreglar primero.
+      // El orden del texto es el orden en que hay que arreglar: degradado, cron muerto, y recién
+      // después lo que es a propósito. Un 503 parado siempre es por el cron.
       const motivo =
         e.degradado?.motivo ??
-        (e.parar ? "parado a propósito" : e.consumo.n >= e.consumo.tope ? "tope diario alcanzado" : vivo ? null : "sin cron o sin respuestas buenas");
+        (!vivo
+          ? "sin cron o sin respuestas buenas"
+          : e.parar
+            ? "parado a propósito"
+            : e.consumo.n >= e.consumo.tope
+              ? "tope diario alcanzado"
+              : null);
       return json(
         { ...e, sano: !grave, motivo, minutos_cron: Math.round(minutosCron), minutos_datos: Math.round(minutosDatos) },
         grave ? 503 : 200,
