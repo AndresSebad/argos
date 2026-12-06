@@ -615,6 +615,10 @@ export interface ArgsDecidir {
   resultado: ResultadoEntrada;
   cambio?: string;
   operador?: string;
+  /** Unidad nueva (opcional): la unidad que el operador elige al cambiar. */
+  cambio_unidad?: string;
+  /** Punto nuevo (opcional): el punto que el operador elige al cambiar. */
+  cambio_punto?: string;
 }
 
 /** Operador por defecto cuando el chat no trae la cuenta del operador. */

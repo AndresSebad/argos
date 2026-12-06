@@ -1706,10 +1706,13 @@ function registrarOrquestador(server: McpServer, datos: Datos, agentes: ClienteA
       title: "Decidir una propuesta",
       description:
         "Registra la decisión del operador sobre UNA propuesta de su bandeja: aprobarla o " +
-        "cambiarla (con el cambio y el motivo). Úsala SOLO después de que el operador lo dijo " +
-        "explícitamente en este chat, con confirmado_por_operador = true y la central dueña de " +
-        "la unidad; sin eso no hace nada. La vista general no decide. Nunca la llames por tu " +
-        "cuenta ni para varias propuestas a la vez sin aprobación de cada una.",
+        "cambiarla (con el cambio y el motivo). Con resultado = \"cambiar\" y SIN cambio_unidad " +
+        "ni cambio_punto: devuelve las opciones de cambio (otra unidad u otro punto) con su ETA " +
+        "y margen recalculados, sin decidir nada. Con cambio_unidad o cambio_punto (la opción " +
+        "elegida): registra el cambio y la versión cambiada es la que se ejecuta. Úsala SOLO " +
+        "después de que el operador lo dijo explícitamente en este chat, con confirmado_por_operador " +
+        "= true y la central dueña de la unidad; sin eso no hace nada. La vista general no decide. " +
+        "Nunca la llames por tu cuenta ni para varias propuestas a la vez sin aprobación de cada una.",
       inputSchema: {
         confirmado_por_operador: z
           .boolean()
@@ -1723,6 +1726,16 @@ function registrarOrquestador(server: McpServer, datos: Datos, agentes: ClienteA
           .max(500)
           .optional()
           .describe('Obligatorio si resultado = "cambiar": qué cambia y por qué.'),
+        cambio_unidad: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Unidad nueva (opcional): la unidad que el operador elige al cambiar. Sin ella, cambiar devuelve las opciones.'),
+        cambio_punto: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Punto nuevo (opcional): el punto de intercepción (id) que el operador elige al cambiar. Sin él, cambiar devuelve las opciones.'),
         operador: z
           .string()
           .min(1)
@@ -1739,6 +1752,8 @@ function registrarOrquestador(server: McpServer, datos: Datos, agentes: ClienteA
         propuesta_id: string;
         resultado: "aprobar" | "cambiar";
         cambio?: string;
+        cambio_unidad?: string;
+        cambio_punto?: string;
         operador?: string;
       }) => {
         // La confirmación se revisa antes de tocar hack-agents.
@@ -1747,6 +1762,83 @@ function registrarOrquestador(server: McpServer, datos: Datos, agentes: ClienteA
         exigirCentralQueDecide(central);
         const bandeja = await agentes.bandeja(central.id);
         const { propuesta, datos: decision } = validarDecision(args, central, args.propuesta_id, bandeja);
+
+        // Cambiar sin opción elegida: devuelve las opciones con su margen, sin decidir nada.
+        if (args.resultado === "cambiar" && !args.cambio_unidad && !args.cambio_punto) {
+          const alt = await agentes.alternativas(propuesta.incidente_id, central.id, propuesta.id);
+          return {
+            propuesta: {
+              id: propuesta.id,
+              incidente_id: propuesta.incidente_id,
+              unidad: propuesta.unidad,
+              rol: propuesta.rol,
+              destino: propuesta.destino,
+            },
+            central,
+            alternativas: {
+              original: alt.original,
+              unidades: alt.unidades,
+              puntos: alt.puntos,
+              opciones: alt.opciones,
+              fuente: alt.fuente,
+              limites: alt.limites,
+              avisos: alt.avisos,
+              transcurrido_s: alt.transcurrido_s,
+            },
+            nota:
+              "El operador quiere cambiar la propuesta. Muestra las opciones (otra unidad o otro punto) con su ETA y margen, " +
+              "y pregunta cuál elige. Vuelve a llamar con cambio_unidad o cambio_punto (la opción elegida) para ejecutar el cambio.",
+            simulado: { simulado: propuesta.simulada, simulados: propuesta.simulada ? 1 : 0, total: 1, texto: propuesta.simulada ? "Propuesta simulada (replay de demo)." : "Propuesta en vivo." },
+            periodo: { texto: "en la ventana de veto", hora: new Date().toISOString() },
+            limites: LIMITES_AGENTES,
+            fuente: FUENTE_AGENTES,
+          };
+        }
+
+        // Con opción elegida: registra el cambio. La versión cambiada es la que se ejecuta.
+        if (args.resultado === "cambiar") {
+          const alt = await agentes.alternativas(propuesta.incidente_id, central.id, propuesta.id);
+          const unidad = args.cambio_unidad ?? alt.original.unidad;
+          const punto = args.cambio_punto ?? alt.original.punto;
+          const elegida = alt.opciones.find((o) => o.unidad === unidad && o.punto === punto) ?? null;
+          const texto =
+            args.cambio?.trim() ||
+            (elegida ? `${unidad} → ${punto} (ETA ${elegida.eta_unidad_s} s, margen ${elegida.margen_s ?? "—"} s)` : "Cambiar la propuesta");
+          const registrada = await agentes.decidir(central.id, propuesta.id, {
+            ...decision,
+            cambio: texto,
+          });
+          return {
+            decision: registrada,
+            propuesta: {
+              id: propuesta.id,
+              incidente_id: propuesta.incidente_id,
+              unidad: propuesta.unidad,
+              rol: propuesta.rol,
+              destino: propuesta.destino,
+            },
+            central,
+            alternativas: {
+              original: alt.original,
+              unidades: alt.unidades,
+              puntos: alt.puntos,
+              opciones: alt.opciones,
+              fuente: alt.fuente,
+              limites: alt.limites,
+              avisos: alt.avisos,
+              transcurrido_s: alt.transcurrido_s,
+            },
+            nota:
+              "El operador cambió la propuesta: la versión cambiada es la que se ejecuta. El sistema solo la registra en el incidente compartido " +
+              "y avisa a las demás centrales sumadas." +
+              (propuesta.simulada ? " La unidad y la propuesta son SIMULADAS: no se mueve nada real." : ""),
+            simulado: { simulado: propuesta.simulada, simulados: propuesta.simulada ? 1 : 0, total: 1, texto: propuesta.simulada ? "Propuesta simulada (replay de demo)." : "Propuesta en vivo." },
+            periodo: { texto: `decidida al ${registrada.hora}`, hora: registrada.hora },
+            limites: LIMITES_AGENTES,
+            fuente: FUENTE_AGENTES,
+          };
+        }
+
         const registrada = await agentes.decidir(central.id, propuesta.id, decision);
         return {
           decision: registrada,
