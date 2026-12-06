@@ -18,6 +18,8 @@
 //      lectura en el orden de la demo. Con --escribir (y un aviso): iniciar_replay (REINICIA la
 //      demo para TODAS las centrales), avanzar_replay, decidir_propuesta y cerrar_caso, cada
 //      decisión con la confirmación del operador. No lo uses contra producción durante la demo.
+//      Contra producción, seguir con las escrituras se responde en la terminal: --confirmar no
+//      alcanza.
 //
 // Variables: AGENTS_URL (por defecto http://localhost:8790), ARGOS_WEB_URL (igual que --web),
 // ENSAYO_REPORTE (por defecto .wrangler/ensayo/reporte.md). Salida: 0 si todo bien, 1 si algo
@@ -94,8 +96,13 @@ async function preguntarOperador(pregunta: string): Promise<boolean> {
     console.log(`      ¿${pregunta}? → sí (--confirmar)`);
     return true;
   }
+  return preguntarEnTerminal(pregunta);
+}
+
+/** Pregunta en la terminal, aunque venga --confirmar. Sin terminal, la respuesta es "no". */
+async function preguntarEnTerminal(pregunta: string): Promise<boolean> {
   if (!process.stdin.isTTY) {
-    console.log(`      ¿${pregunta}? → no (sin terminal; usa --confirmar en un ensayo desatendido)`);
+    console.log(`      ¿${pregunta}? → no (sin terminal; --confirmar da el "sí" en un ensayo local desatendido)`);
     return false;
   }
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -104,6 +111,15 @@ async function preguntarOperador(pregunta: string): Promise<boolean> {
     return r === "s" || r === "si" || r === "sí";
   } finally {
     rl.close();
+  }
+}
+
+/** ¿La URL es el MCP de producción? Compara el host, no el texto (con o sin "/" final). */
+function esProduccion(url: string | null): boolean {
+  try {
+    return !!url && new URL(url).host === new URL(MCP_PRODUCCION).host;
+  } catch {
+    return false;
   }
 }
 
@@ -544,8 +560,11 @@ async function escribirMcp(mcp: ReturnType<typeof clienteMcp>, publicadas: Set<s
     "AVISO: iniciar_replay REINICIA la demo para TODAS las centrales del MCP " +
       `${opciones.mcp}: archiva los incidentes simulados y borra lo simulado de bandejas y vigías.`,
   );
-  if (opciones.mcp === MCP_PRODUCCION) console.log("AVISO: es PRODUCCIÓN. No lo corras mientras alguien ensaya o presenta.");
-  if (!(await preguntarOperador("Sigues con las escrituras"))) {
+  const produccion = esProduccion(opciones.mcp);
+  if (produccion) console.log("AVISO: es PRODUCCIÓN. No lo corras mientras alguien ensaya o presenta.");
+  // Contra producción, --confirmar no basta: la persona responde en la terminal.
+  const seguir = produccion ? await preguntarEnTerminal("Sigues con las escrituras en PRODUCCIÓN") : await preguntarOperador("Sigues con las escrituras");
+  if (!seguir) {
     reg.registrar("Escrituras", false, ["El operador no siguió: no se escribió nada."], { aviso: true });
     return;
   }
