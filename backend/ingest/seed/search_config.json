@@ -79,6 +79,318 @@
       "lon": -70.5758,
       "radius_km": 7,
       "priority": 2
+    },
+    {
+      "id": "alhue",
+      "name": "Alhué",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "buin",
+      "name": "Buin",
+      "aliases": [
+        "Buín"
+      ],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "calera-de-tango",
+      "name": "Calera de Tango",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "cerro-navia",
+      "name": "Cerro Navia",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "colina",
+      "name": "Colina",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "conchali",
+      "name": "Conchalí",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "curacavi",
+      "name": "Curacaví",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "el-bosque",
+      "name": "El Bosque",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "el-monte",
+      "name": "El Monte",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "huechuraba",
+      "name": "Huechuraba",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "independencia",
+      "name": "Independencia",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "isla-de-maipo",
+      "name": "Isla de Maipo",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "la-cisterna",
+      "name": "La Cisterna",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "la-granja",
+      "name": "La Granja",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "la-pintana",
+      "name": "La Pintana",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "la-reina",
+      "name": "La Reina",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "lampa",
+      "name": "Lampa",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "lo-barnechea",
+      "name": "Lo Barnechea",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "lo-espejo",
+      "name": "Lo Espejo",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "lo-prado",
+      "name": "Lo Prado",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "macul",
+      "name": "Macul",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "maria-pinto",
+      "name": "María Pinto",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "melipilla",
+      "name": "Melipilla",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "padre-hurtado",
+      "name": "Padre Hurtado",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "paine",
+      "name": "Paine",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "pedro-aguirre-cerda",
+      "name": "Pedro Aguirre Cerda",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "penaflor",
+      "name": "Peñaflor",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "penalolen",
+      "name": "Peñalolén",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "pirque",
+      "name": "Pirque",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "pudahuel",
+      "name": "Pudahuel",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "quilicura",
+      "name": "Quilicura",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "quinta-normal",
+      "name": "Quinta Normal",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "recoleta",
+      "name": "Recoleta",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "renca",
+      "name": "Renca",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "san-bernardo",
+      "name": "San Bernardo",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "san-joaquin",
+      "name": "San Joaquín",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "san-jose-de-maipo",
+      "name": "San José de Maipo",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "san-miguel",
+      "name": "San Miguel",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "san-pedro",
+      "name": "San Pedro",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "san-ramon",
+      "name": "San Ramón",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "talagante",
+      "name": "Talagante",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "tiltil",
+      "name": "Tiltil",
+      "aliases": [
+        "Til Til"
+      ],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "vitacura",
+      "name": "Vitacura",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
+    },
+    {
+      "id": "nunoa",
+      "name": "Ñuñoa",
+      "aliases": [],
+      "radius_km": 3,
+      "priority": 3
     }
   ],
   "crime_types": [
@@ -89,7 +401,10 @@
         "homicidio",
         "asesinato",
         "asesinado",
-        "femicidio"
+        "femicidio",
+        "homicidios",
+        "asesinada",
+        "asesinados"
       ],
       "category": "violento",
       "base_severity": 5
@@ -101,7 +416,12 @@
         "balacera",
         "disparos",
         "baleado",
-        "arma de fuego"
+        "arma de fuego",
+        "balaceras",
+        "baleada",
+        "baleados",
+        "disparo",
+        "tiroteo"
       ],
       "category": "violento",
       "base_severity": 5
@@ -113,7 +433,11 @@
         "portonazo",
         "encerrona",
         "robo de vehiculo",
-        "robo de auto"
+        "robo de auto",
+        "portonazos",
+        "encerronas",
+        "robo de vehiculos",
+        "auto robado"
       ],
       "category": "violento",
       "base_severity": 4
@@ -125,7 +449,13 @@
         "robo con violencia",
         "asalto",
         "turbazo",
-        "intimidacion"
+        "intimidacion",
+        "robo con intimidacion",
+        "robos violentos",
+        "asaltos",
+        "asaltado",
+        "asaltada",
+        "turbazos"
       ],
       "category": "violento",
       "base_severity": 4
@@ -137,7 +467,9 @@
         "robo en domicilio",
         "robo en casa",
         "escalamiento",
-        "robo en lugar habitado"
+        "robo en lugar habitado",
+        "robo en vivienda",
+        "robos en domicilios"
       ],
       "category": "propiedad",
       "base_severity": 3
@@ -148,7 +480,10 @@
       "keywords": [
         "robo a local",
         "saqueo",
-        "robo en supermercado"
+        "robo en supermercado",
+        "robo a locales",
+        "saqueos",
+        "robo en farmacia"
       ],
       "category": "propiedad",
       "base_severity": 3
@@ -161,7 +496,10 @@
         "colision",
         "atropello",
         "volcamiento",
-        "accidente de transito"
+        "accidente de transito",
+        "choques",
+        "atropellado",
+        "atropellada"
       ],
       "category": "vial",
       "base_severity": 3
@@ -174,7 +512,9 @@
         "barricada",
         "incendio",
         "riña",
-        "rina"
+        "rina",
+        "barricadas",
+        "desorden"
       ],
       "category": "orden_publico",
       "base_severity": 2
@@ -220,47 +560,55 @@
       "id": "rm-redes-violentos",
       "communes": [
         "santiago",
+        "providencia",
         "las-condes",
-        "cerrillos"
+        "cerrillos",
+        "estacion-central",
+        "maipu",
+        "la-florida",
+        "puente-alto"
       ],
       "crime_types": [
         "disparos",
         "robo-vehiculo"
       ],
       "sources": [
-        "x"
+        "x",
+        "tiktok"
       ],
       "every_minutes": 60,
-      "enabled": false
+      "enabled": true
     }
   ],
   "sources": {
     "fiscalia": {
       "mode": "feed",
-      "lookback_hours": 48,
+      "lookback_hours": 720,
       "limit": 200
     },
     "transporte_informa": {
       "mode": "feed",
-      "lookback_hours": 24,
+      "lookback_hours": 720,
       "limit": 200
     },
     "cmf": {
-      "mode": "feed"
+      "mode": "feed",
+      "lookback_hours": 720
     },
     "csirt": {
-      "mode": "feed"
+      "mode": "feed",
+      "lookback_hours": 720
     },
     "x": {
       "mode": "query",
-      "max_queries_per_run": 3,
+      "max_queries_per_run": 16,
       "combos_per_query": 1,
       "lookback_hours": 6,
       "limit": 30
     },
     "tiktok": {
       "mode": "query",
-      "max_queries_per_run": 3,
+      "max_queries_per_run": 16,
       "combos_per_query": 1,
       "lookback_hours": 6,
       "limit": 30
@@ -278,6 +626,11 @@
       "combos_per_query": 1,
       "lookback_hours": 6,
       "limit": 30
+    },
+    "prensa": {
+      "mode": "feed",
+      "lookback_hours": 168,
+      "limit": 300
     }
   }
 }

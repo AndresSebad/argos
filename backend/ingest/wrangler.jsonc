@@ -9,7 +9,7 @@
   "vars": {
     "APP_ENV": "production",
     "HTTP_TIMEOUT": "40",
-    "SEVERITY_MODEL": "rules",
+    "SEVERITY_MODEL": "none",
     "BASIN_SQL_BUCKET": "hack-ingest",
     "BASIN_SQL_TABLE": "default.incidents"
   },
@@ -24,7 +24,7 @@
   ],
   "r2_buckets": [{ "binding": "INGEST_BUCKET", "bucket_name": "hack-ingest" }],
   // "stream" es el id que devuelve `wrangler basin pipelines setup` (ver infra/setup.sh)
-  "pipelines": [{ "binding": "INCIDENTS_STREAM", "stream": "1f7826b3f77b4455b5d7c54f359eb826" }],
+  "pipelines": [{ "binding": "INCIDENTS_STREAM", "stream": "c40664dbd30741f5b3a2f0bb9b23221e" }],
   "ai": { "binding": "AI" },
   // Misma D1 que lee hack-mcp (tabla `hechos`)
   "d1_databases": [
@@ -36,7 +36,7 @@
       "vars": {
         "APP_ENV": "preview",
         "HTTP_TIMEOUT": "40",
-        "SEVERITY_MODEL": "rules",
+        "SEVERITY_MODEL": "none",
         "BASIN_SQL_BUCKET": "hack-ingest-preview",
         "BASIN_SQL_TABLE": "default.incidents"
       },
@@ -50,7 +50,7 @@
       ],
       "r2_buckets": [{ "binding": "INGEST_BUCKET", "bucket_name": "hack-ingest-preview" }],
       "pipelines": [
-        { "binding": "INCIDENTS_STREAM", "stream": "522788624c6f43919731b80225aab8ce" }
+        { "binding": "INCIDENTS_STREAM", "stream": "893b815e79614370a76b36e0b32371d2" }
       ],
       "ai": { "binding": "AI" },
       "d1_databases": [

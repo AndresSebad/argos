@@ -16,8 +16,8 @@ wrangler workflows trigger (manual)        POST /api/ingest/run (manual)
           ├─ query:{fuente}:{n}     fuentes con buscador: lotes de comuna × delito
           │      └─ dedupe contra state/seen/ y escribe raw/
           ├─ match:{n}              comuna (declarada, coordenadas o texto) × delito (palabras clave)
-          ├─ classify:{n}           SEVERITY_MODEL: rules (defecto) | jev | clef | clef-flash
-          ├─ publish                filas -> stream INCIDENTS_STREAM -> Parquet en R2
+          ├─ classify:{n}           SEVERITY_MODEL: none (defecto: gravedad null) | rules | jev | clef | clef-flash
+          ├─ publish                filas -> D1 del MCP (tabla hechos) y stream INCIDENTS_STREAM -> Parquet en R2
           └─ checkpoint             cursores, búsquedas, seen y runs/{id}/summary.json
 ```
 
@@ -25,6 +25,8 @@ Cada paso es durable. Los pasos se pasan claves de R2 y no datos (máximo 1 MiB 
 Un lock en `state/lock.json` (30 min) evita dos corridas a la vez.
 
 ## Configuración de búsqueda
+
+Comunas: las 52 de la Región Metropolitana.
 
 `seed/search_config.json`, validada por `app/pipeline/config_schema.py`:
 
@@ -51,6 +53,16 @@ Se cambia sin deploy con `PUT /api/ingest/config` (sube `version` y guarda histo
 `incidents` tiene una fila por ítem × comuna × tipo de delito y no lleva nombres, RUT ni
 patentes (eso queda solo en `raw/`).
 
+## Gravedad y MCP
+
+Con `SEVERITY_MODEL=none` (hoy) `severity`, `confidence` y `requires_patrol` van vacíos: se
+llenarán cuando se integre Jev. Cada fila también se guarda en la D1 que lee `hack-mcp`
+(tabla `hechos`, sin títulos ni enlaces) y la tool `hechos_recientes` la consulta. Si el stream
+de Basin rechaza filas, la D1 igual queda escrita y el resumen lo dice en `sink_error`.
+
+Para cambiar el esquema del stream: `make ingest-stream-reset ENV=preview|production` y
+copiar el id nuevo en `wrangler.jsonc`.
+
 ## API
 
 Sin URL pública; se alcanza por service binding. Escritura con `Authorization: Bearer $INGEST_ADMIN_TOKEN`.
@@ -70,11 +82,13 @@ El servicio reusa `backend/orchestrator/src/app/{sources,clients,utils}` sin mov
 `make ingest-sync-sources` los copia a `src/app/` (ignorados por git). Todos los targets
 `ingest-*` lo hacen solos.
 
-- Feed: todo lo de `sources/registry.py` salvo `autoseguro` (solo genera un enlace manual).
+- Feed: todo lo de `sources/registry.py` salvo `autoseguro` (solo genera un enlace manual):
+  Fiscalía, CMF, CSIRT, Transporte Informa y prensa (RSS de La Tercera, ADN Radio y Cooperativa).
+  Se miran los últimos 30 días (7 en prensa); lo ya visto no se repite.
 - Query: `x`, `tiktok`, `instagram` y `facebook` vía treg, solo si hay `TREG_TOKEN`. Una
   llamada por combinación comuna × delito, con las palabras clave unidas con OR. Cada llamada
-  cuesta hasta USD 0,05, así que la búsqueda `rm-redes-violentos` del seed viene apagada y
-  con tope de 3 consultas por corrida.
+  cuesta hasta USD 0,05 y **no se reintenta**. La búsqueda `rm-redes-violentos` del seed usa X y
+  TikTok en 8 comunas × 2 delitos = 16 consultas por red: hasta USD 1,60 por corrida.
 
 ## Local
 

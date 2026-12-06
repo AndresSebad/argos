@@ -45,7 +45,24 @@ Las corridas se pueden cortar y retomar: lo que ya está en `data/raw/` no se vu
 Código de salida `3`: el WAF bloqueó la IP (ver abajo). Hay que esperar horas antes de
 volver a correr el mismo comando.
 
-## En Cloudflare (Worker `hack-leystop`)
+## Cargar en el MCP (lo que se usa hoy)
+
+Carabineros no responde a Cloudflare (la prueba del 06/12/2026 dio HTTP 522), así que el
+recolector corre en un computador y carga la D1 del MCP:
+
+```bash
+make leystop-sync                 # preview: últimas 4 semanas de la RM
+make leystop-sync ENV=production  # la D1 `leystop` que usa hack-mcp
+make leystop-sync ULTIMAS=8
+```
+
+`export-d1` reemplaza las tablas de Ley STOP de la D1 con lo que haya en `data/`; la tabla
+`hechos` (la escribe ingest) no se toca. Si la D1 tiene semanas que no están en `data/`, se
+pierden: usa `ULTIMAS` para cubrirlas.
+
+## En Cloudflare (Worker `hack-leystop`, sin uso)
+
+No se despliega: Carabineros no responde desde Cloudflare. Queda el código por si eso cambia.
 
 Corre a mano como un Workflow. Baja la semana más reciente de la Región Metropolitana con
 el perfil `propio`, guarda el JSON crudo en el bucket de ingest (`leystop/`) y publica las filas

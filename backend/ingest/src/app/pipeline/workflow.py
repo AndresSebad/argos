@@ -154,7 +154,9 @@ class IngestRun:
         published = await self.step.do(
             "publish", lambda: self._publish(match_keys, classified_keys)
         )
-        summary.rows_published = published
+        summary.rows_published = published["rows"]
+        summary.hechos_saved = published["hechos"]
+        summary.sink_error = published["sink_error"]
 
         await self.step.do("checkpoint", lambda: self._checkpoint(plan, runs))
         if summary.failed_sources:
@@ -300,7 +302,14 @@ class IngestRun:
         key = f"runs/{self.run_id}/classified-{n}.jsonl"
         return await self.store.put_jsonl(key, results)
 
-    async def _publish(self, match_keys: list[str], classified_keys: list[str]) -> int:
+    async def _publish(
+        self, match_keys: list[str], classified_keys: list[str]
+    ) -> dict[str, Any]:
+        """Primero la D1 del MCP (idempotente), después el stream de Basin.
+
+        Si el stream rechaza las filas (por ejemplo, un esquema viejo con campos obligatorios),
+        se anota en el resumen y la corrida sigue: reintentar no lo arreglaría.
+        """
         config = await self._config()
         crimes = {c.id: c for c in config.crime_types}
         results: dict[str, SeverityResult] = {}
@@ -333,7 +342,7 @@ class IngestRun:
                             longitude=record["longitude"],
                             occurred_at=record["occurred_at"],
                             ingested_at=record["ingested_at"],
-                            base_severity=crime.base_severity if crime else result.severity,
+                            base_severity=crime.base_severity if crime else (result.severity or 0),
                             severity=result.severity,
                             confidence=result.confidence,
                             requires_patrol=result.requires_patrol,
@@ -342,12 +351,20 @@ class IngestRun:
                             raw_key=record["raw_key"],
                         ).model_dump(mode="json")
                     )
-        for chunk in _chunks(rows, PUBLISH_BATCH):
-            await self.sink.send(chunk)
+        hechos = 0
         if self.hechos is not None and rows:
             names = {c.id: c.name for c in config.communes}
-            await self.hechos.save(filas_hechos(rows, names))
-        return len(rows)
+            filas = filas_hechos(rows, names)
+            await self.hechos.save(filas)
+            hechos = len(filas)
+        sink_error = None
+        try:
+            for chunk in _chunks(rows, PUBLISH_BATCH):
+                await self.sink.send(chunk)
+        except Exception as exc:  # noqa: BLE001 - el stream es una copia; la D1 ya quedó
+            logger.warning("El stream rechazó filas: %s", exc)
+            sink_error = f"{type(exc).__name__}: {exc}"[:500]
+        return {"rows": len(rows), "hechos": hechos, "sink_error": sink_error}
 
     async def _checkpoint(self, plan: dict[str, Any], runs: list[SourceRun]) -> bool:
         now = self.now()

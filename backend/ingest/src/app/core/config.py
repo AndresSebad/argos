@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(_PROJECT_ROOT / ".env")
 
-SEVERITY_MODELS = {"rules", "jev", "clef", "clef-flash"}
+SEVERITY_MODELS = {"none", "rules", "jev", "clef", "clef-flash"}
 
 
 def _require(name: str) -> str:
@@ -35,7 +35,7 @@ class Settings:
         self.app_env: str = _require("APP_ENV")
         self.http_timeout: float = _require_float("HTTP_TIMEOUT")
 
-        self.severity_model: str = _optional("SEVERITY_MODEL", "rules").lower()
+        self.severity_model: str = _optional("SEVERITY_MODEL", "none").lower()
         if self.severity_model not in SEVERITY_MODELS:
             raise RuntimeError(f"SEVERITY_MODEL must be one of {sorted(SEVERITY_MODELS)}")
 

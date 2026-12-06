@@ -13,12 +13,13 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS hechos (
     comuna_busqueda TEXT NOT NULL,
     tipo TEXT NOT NULL,
     fuente TEXT NOT NULL,
-    gravedad INTEGER NOT NULL,
+    gravedad INTEGER,
     fecha TEXT NOT NULL,
     PRIMARY KEY (item_id, comuna_id, tipo)
 )"""
 
-INSERT = "INSERT OR REPLACE INTO hechos VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+# gravedad null se manda como -1: Pyodide convierte None en `undefined`, que D1 rechaza
+INSERT = "INSERT OR REPLACE INTO hechos VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, -1), ?)"
 
 
 def _busqueda(texto: str) -> str:
@@ -28,7 +29,7 @@ def _busqueda(texto: str) -> str:
 
 
 def filas_hechos(rows: list[dict[str, Any]], comunas: dict[str, str]) -> list[tuple[Any, ...]]:
-    """De filas de incidentes a filas de `hechos`. Sin nulos: D1 no acepta `undefined`."""
+    """De filas de incidentes a filas de `hechos`. Sin None: D1 no acepta `undefined`."""
     filas = []
     for row in rows:
         nombre = comunas.get(row["commune_id"], row["commune_id"])
@@ -40,7 +41,7 @@ def filas_hechos(rows: list[dict[str, Any]], comunas: dict[str, str]) -> list[tu
                 _busqueda(nombre),
                 row["crime_type_id"],
                 row["source"],
-                row["severity"],
+                -1 if row["severity"] is None else row["severity"],
                 row["occurred_at"] or row["ingested_at"],
             )
         )

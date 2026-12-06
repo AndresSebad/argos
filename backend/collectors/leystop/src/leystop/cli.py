@@ -94,6 +94,12 @@ def _parser() -> argparse.ArgumentParser:
         help="Además vuelve a bajar las N semanas más recientes",
     )
     u.add_argument("--niveles", nargs="+", choices=NIVELES, default=list(NIVELES))
+    u.add_argument(
+        "--ultimas",
+        type=int,
+        metavar="N",
+        help="Solo las N semanas más recientes (sin esto, todo lo que falte del histórico)",
+    )
     _arg_region(u)
 
     d = sub.add_parser("build-db", help="Arma la base SQLite desde los JSON crudos")
@@ -181,6 +187,8 @@ async def _run(args: argparse.Namespace) -> int:
                 catalogo.semanas = await obtener_semanas(client)
                 catalogo.guardar(_catalogo_path(data_dir))
                 ids = catalogo.semana_ids()
+                if args.ultimas:
+                    ids = sorted(ids)[-args.ultimas :]
                 recientes = sorted(ids, reverse=True)[: args.refrescar]
                 resumen = await collect(
                     client,

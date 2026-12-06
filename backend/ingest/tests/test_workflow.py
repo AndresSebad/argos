@@ -117,6 +117,7 @@ def test_publish_writes_hechos_without_texts(config):
     )
     [fila] = hechos.filas
     assert fila[1:6] == ("maipu", "Maipú", "MAIPU", "disparos", "fiscalia")
+    assert fila[6] == 5  # RulesClassifier; con SEVERITY_MODEL=none va -1 (null en D1)
     assert None not in fila and not any("Balacera" in str(v) for v in fila)
 
 
@@ -133,3 +134,59 @@ def test_paid_queries_are_not_retried(config):
     queries = [n for n in step.names if n.startswith("query:")]
     assert queries and all(step.retries[n] == 0 for n in queries)
     assert all(step.retries[n] is None for n in step.names if n.startswith("fetch:"))
+
+
+def test_none_classifier_publishes_null_priority(config):
+    from app.classifiers import build_classifier
+    from app.repositories.hechos import filas_hechos
+
+    sources = {"fiscalia": FakeSource([make_item("fiscalia", "Balacera en Maipú deja heridos")])}
+    _, store, sink = setup(config, sources)
+    asyncio.run(
+        IngestRun(
+            InlineStep(),
+            store,
+            sink,
+            build_classifier("none", None),
+            run_id="run-n",
+            params={"trigger": "manual"},
+            sources_factory=lambda client: sources,
+            now=lambda: NOW,
+        ).run()
+    )
+    [row] = sink.rows
+    assert (row["severity"], row["confidence"], row["requires_patrol"]) == (None, None, None)
+    assert row["base_severity"] == 5 and row["classifier"] == "none"
+    assert filas_hechos(sink.rows, {"maipu": "Maipú"})[0][6] == -1
+
+
+def test_stream_rejection_keeps_hechos_and_finishes(config):
+    class BrokenSink:
+        async def send(self, rows):
+            raise RuntimeError("required field severity is missing")
+
+    class Hechos:
+        def __init__(self):
+            self.filas = []
+
+        async def save(self, filas):
+            self.filas.extend(filas)
+
+    sources = {"fiscalia": FakeSource([make_item("fiscalia", "Balacera en Maipú deja heridos")])}
+    _, store, _ = setup(config, sources)
+    hechos = Hechos()
+    summary = asyncio.run(
+        IngestRun(
+            InlineStep(),
+            store,
+            BrokenSink(),
+            RulesClassifier(now=NOW),
+            run_id="run-b",
+            params={"trigger": "manual"},
+            sources_factory=lambda client: sources,
+            now=lambda: NOW,
+            hechos=hechos,
+        ).run()
+    )
+    assert summary["status"] == "ok" and summary["hechos_saved"] == len(hechos.filas) == 1
+    assert "severity" in summary["sink_error"]

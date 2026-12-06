@@ -44,10 +44,11 @@ export function variacion(actual: number | null, anterior: number | null): numbe
 export class DatoNoEncontrado extends Error {}
 
 export const FUENTE_HECHOS = {
-  nombre: "Publicaciones recolectadas por ingest (fuentes web y redes sociales)",
+  nombre: "Publicaciones recolectadas por ingest (prensa, fuentes web y redes sociales)",
   nota:
     "Son publicaciones sin verificar, no delitos confirmados: un mismo suceso puede aparecer " +
-    "varias veces. gravedad va de 1 a 5 y no es la escala del daño esperado. " +
+    "varias veces. gravedad_maxima viene vacía (null) hasta que se integre el clasificador; " +
+    "cuando exista irá de 1 a 5 y no es la escala del daño esperado. " +
     "No sumar con las cifras de Ley STOP.",
 } as const;
 
@@ -107,7 +108,7 @@ export class Datos {
         tipo: string;
         fuente: string;
         publicaciones: number;
-        gravedad_maxima: number;
+        gravedad_maxima: number | null;
         ultima_fecha: string;
       }>();
     return results;

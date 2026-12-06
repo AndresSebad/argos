@@ -15,6 +15,9 @@ from app.sources.registry import build_sources, search_all
 FIXTURES = Path(__file__).parent / "fixtures"
 ROUTES = {
     "fiscaliadechile.cl/index.php/rss.xml": "fiscalia.xml",
+    "latercera.com/arc/outboundfeeds/rss": "prensa_latercera.xml",
+    "adnradio.cl/arc/outboundfeeds/rss": "prensa_adn.xml",
+    "cooperativa.cl/noticias/site/tax/port/all/rss": "prensa_cooperativa.xml",
     "transporteinforma.cl/noticias/cortes": "transporte_article.html",
     "transporteinforma.cl/noticias/ultimo": "missing.html",
     "transporteinforma.cl/noticias/": "transporte.html",
@@ -22,7 +25,7 @@ ROUTES = {
     "csirt.gob.cl/sitemap.xml": "csirt_sitemap.xml",
     "csirt.gob.cl/alertas/": "csirt_alert.html",
 }
-NAMES = ["cmf", "csirt", "fiscalia", "transporte_informa"]
+NAMES = ["cmf", "csirt", "fiscalia", "prensa", "transporte_informa"]
 
 
 def _saved(request: httpx.Request) -> httpx.Response:
@@ -198,3 +201,15 @@ def test_communes_are_normalized():
     communes = {item.commune for item in _search("transporte_informa", limit=100) if item.commune}
     assert communes
     assert all(commune != commune.upper() for commune in communes)
+
+
+def test_prensa_reads_every_outlet_and_survives_one_down():
+    items = _search("prensa", limit=100)
+    assert {item.metadata["medio"] for item in items} == {"La Tercera", "ADN Radio", "Cooperativa"}
+    assert _search("prensa", query="Curacaví")
+
+    def handler(request):
+        return httpx.Response(503) if "adnradio" in str(request.url) else _saved(request)
+
+    rest = _search("prensa", handler=handler, limit=100)
+    assert rest and "ADN Radio" not in {item.metadata["medio"] for item in rest}

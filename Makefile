@@ -9,7 +9,7 @@ INGEST := backend/ingest
 .PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview diagrams \
 	mcp-dev mcp-db-local mcp-db-remote \
 	ingest-sync-sources ingest-dev ingest-test ingest-cf-dev ingest-deploy ingest-deploy-preview \
-	ingest-infra ingest-seed leystop-infra leystop-deploy leystop-deploy-preview leystop-run
+	ingest-infra ingest-seed ingest-stream-reset leystop-sync leystop-infra leystop-deploy leystop-deploy-preview leystop-run
 
 help: ## Mostrar comandos disponibles
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -106,6 +106,19 @@ ingest-seed: ## Subir la config inicial al bucket R2 (BUCKET=hack-ingest|hack-in
 	cd $(INGEST) && bunx wrangler@4.171.0 r2 object put \
 		"$(or $(BUCKET),hack-ingest)/config/search_config.json" \
 		--file seed/search_config.json --content-type application/json --remote
+
+ingest-stream-reset: ## Rehace el stream de incidents con el esquema actual (ENV=preview|production)
+	$(INGEST)/infra/reset-stream.sh $(or $(ENV),preview)
+
+# --- Ley STOP desde este computador (Carabineros no responde a Cloudflare) ---
+
+leystop-sync: ## Baja las últimas semanas de la RM y las carga en la D1 del MCP (ENV=preview|production, ULTIMAS=4)
+	cd $(LEYSTOP) && uv run leystop --perfil propio update --region 13 --niveles COMUNA \
+		--ultimas $(or $(ULTIMAS),4)
+	cd $(LEYSTOP) && uv run leystop build-db && uv run leystop export-d1
+	cd $(MCP) && bunx wrangler d1 execute \
+		$(if $(filter production,$(ENV)),leystop,leystop-preview --env=preview) \
+		--remote --yes --file ../collectors/leystop/data/leystop_d1.sql
 
 # --- Recolector Ley STOP en Cloudflare (leystop-infra solo crea preview) ---
 

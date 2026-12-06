@@ -7,7 +7,7 @@ from app.pipeline.config_schema import SearchConfig, SourcePolicy
 from app.pipeline.planner import PlanState, SearchState, build_plan, build_query, query_input
 from tests.conftest import NOW
 
-SOURCES = ["cmf", "csirt", "fiscalia", "transporte_informa"]
+SOURCES = ["cmf", "csirt", "fiscalia", "prensa", "transporte_informa"]
 
 
 def test_seed_is_valid(config):
@@ -37,11 +37,20 @@ def test_feed_sources_are_fetched_once_regardless_of_communes(config):
 
 
 def test_searches_respect_frequency(config):
-    state = PlanState(searches={"rm-propiedad-vial": SearchState(last_run_at=NOW)})
+    state = PlanState(
+        searches={
+            "rm-propiedad-vial": SearchState(last_run_at=NOW),
+            "rm-redes-violentos": SearchState(last_run_at=NOW),
+        }
+    )
     plan = build_plan(config, state, SOURCES, NOW + timedelta(minutes=15))
     assert plan.due_search_ids == ["rm-violentos"]
     forced = build_plan(config, state, SOURCES, NOW + timedelta(minutes=15), force=True)
-    assert set(forced.due_search_ids) == {"rm-violentos", "rm-propiedad-vial"}
+    assert set(forced.due_search_ids) == {
+        "rm-violentos",
+        "rm-propiedad-vial",
+        "rm-redes-violentos",
+    }
 
 
 def test_query_sources_are_batched_and_rotated(config):
@@ -52,10 +61,10 @@ def test_query_sources_are_batched_and_rotated(config):
         search.sources = ["fiscalia"]
     plan = build_plan(config, PlanState(), ["fiscalia"], NOW)
     queries = [t for t in plan.tasks if t.kind == "query"]
-    # 8 comunas x 8 delitos = 64 combinaciones; presupuesto 2 x 3 = 6
+    # 52 comunas x 8 delitos = 416 combinaciones; presupuesto 2 x 3 = 6
     assert len(queries) == 2
     assert sum(len(t.combos) for t in queries) == 6
-    assert plan.skipped_combos["fiscalia"] == 58
+    assert plan.skipped_combos["fiscalia"] == 410
     # Primero las comunas de prioridad 1
     first = {c.commune_id for t in queries for c in t.combos}
     assert first <= {"santiago", "las-condes", "cerrillos"}
@@ -75,16 +84,20 @@ def test_build_query(config):
 
 
 def test_social_search_is_one_combo_per_call(config):
-    config.searches[-1].enabled = True
-    plan = build_plan(config, PlanState(), ["x"], NOW)
+    plan = build_plan(config, PlanState(), ["x", "tiktok"], NOW)
+    for source in ("x", "tiktok"):
+        queries = [t for t in plan.tasks if t.source == source]
+        # 8 comunas x 2 delitos = 16 combinaciones = max_queries_per_run: todas en una corrida
+        assert len(queries) == 16
+        assert all(len(t.combos) == 1 for t in queries)
+        assert source not in plan.skipped_combos
     queries = [t for t in plan.tasks if t.source == "x"]
-    assert len(queries) == 3  # max_queries_per_run, 6 combinaciones en total
-    assert plan.skipped_combos["x"] == 3
     data = query_input(config, queries[0])
     assert data.commune in {"Santiago", "Las Condes", "Cerrillos"}
     assert data.query.startswith("(") and " OR " in data.query
 
 
 def test_disabled_social_search_costs_nothing(config):
+    config.searches[-1].enabled = False
     plan = build_plan(config, PlanState(), [*SOURCES, "x"], NOW)
     assert not [t for t in plan.tasks if t.source == "x"]

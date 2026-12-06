@@ -61,11 +61,12 @@ class Match(BaseModel):
 
 class SeverityResult(BaseModel):
     item_id: str
-    severity: int = Field(ge=1, le=5)
+    # None mientras no haya clasificador (SEVERITY_MODEL=none)
+    severity: int | None = Field(default=None, ge=1, le=5)
     severity_probs: dict[int, float] = Field(default_factory=dict)
     category: str
-    requires_patrol: float = Field(ge=0, le=1)
-    confidence: float = Field(ge=0, le=1)
+    requires_patrol: float | None = Field(default=None, ge=0, le=1)
+    confidence: float | None = Field(default=None, ge=0, le=1)
     classifier: str
     classifier_version: str
     rule_floor: int | None = None
@@ -89,9 +90,9 @@ class IncidentRow(BaseModel):
     occurred_at: str | None  # ISO 8601 UTC
     ingested_at: str  # ISO 8601 UTC
     base_severity: int
-    severity: int
-    confidence: float
-    requires_patrol: float
+    severity: int | None
+    confidence: float | None
+    requires_patrol: float | None
     classifier: str
     classifier_version: str
     raw_key: str
@@ -119,5 +120,9 @@ class RunSummary(BaseModel):
     items_new: int = 0
     items_matched: int = 0
     rows_published: int = 0
+    # Filas guardadas en la D1 del MCP (tabla `hechos`)
+    hechos_saved: int = 0
+    # El stream de Basin rechazó filas: la D1 igual quedó escrita
+    sink_error: str | None = None
     failed_sources: list[str] = Field(default_factory=list)
     reason: str | None = None
