@@ -4,8 +4,9 @@
 // tool cada pocos segundos. Un clic en una línea le pregunta al agente.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
-import { ESTILO_MAPBOX, configBase } from "./lib/estilo";
-import { $, aplicarFuentes, capital, crearApp, linea, textoDeError, token, seguirTamano } from "./lib/tarjeta";
+import { ESTILO_MAPBOX, FUENTE_MAPA, configBase } from "./lib/estilo";
+import { $, aplicarFuentes, capital, crearApp, fila, textoDeError, token, seguirTamano } from "./lib/tarjeta";
+import { armarMarco, contenidoPopup, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
 import { dibujarSalidas, prepararInterruptorSalidas } from "./lib/interruptor-salidas";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
@@ -61,27 +62,42 @@ let centralFiltro: string | undefined;
 const marcadores = new Map<string, mapboxgl.Marker>();
 let temporizador: ReturnType<typeof setInterval> | undefined;
 
+const marco = armarMarco({ icono: "auto", enVivo: true, abrir: "Ver las unidades", cerrar: "Ocultar las unidades" });
+const leyenda = document.createElement("ul");
+leyenda.className = "leyenda";
+marco.arriba.append(leyenda);
+const lista = document.createElement("ol");
+lista.className = "pie-lista";
+lista.setAttribute("aria-label", "Unidades");
+marco.cuerpo.append(lista);
+
+function avisar(texto: string) {
+  const a = $("aviso");
+  a.textContent = texto;
+  a.hidden = false;
+}
+
 // ---------- mapa ----------
 
 function crearMapa() {
   if (!token.startsWith("pk.")) {
-    $("titulo").textContent = "Falta el token de Mapbox (MAPBOX_TOKEN en el servidor).";
+    avisar("Falta el token de Mapbox (MAPBOX_TOKEN en el servidor).");
     return;
   }
   mapboxgl.accessToken = token;
   mapa = new mapboxgl.Map({
     container: "mapa",
+    localFontFamily: FUENTE_MAPA,
     style: ESTILO_MAPBOX,
     config: configBase({ show3dObjects: false }),
     center: [-70.585, -33.395] as [number, number],
     zoom: 11.5,
     pitch: 0,
     bearing: 0,
-    attributionControl: false,
-    cooperativeGestures: true, // dentro del chat, la rueda no debe secuestrar el scroll
+    ...OPCIONES_MAPA,
   });
   seguirTamano(mapa);
-  mapa.addControl(new mapboxgl.AttributionControl({ compact: true }));
+  conectarNorte(mapa);
   mapa.on("error", (ev) => console.error("mapbox:", ev.error?.message ?? ev));
   mapa.on("style.load", () => {
     estiloListo = true;
@@ -110,14 +126,15 @@ function dibujarComunas() {
 }
 
 function popupPatrulla(p: Patrulla): mapboxgl.Popup {
-  const cont = document.createElement("div");
-  const t = document.createElement("strong");
-  t.textContent = `${p.id} · ${NOMBRE_CENTRAL[p.central] ?? p.central_nombre}`;
-  const d = document.createElement("div");
-  d.textContent = `${capital(p.estado_texto)} · ${p.comuna ? `comuna ${p.comuna}` : "sin límite comunal"}`;
-  cont.append(t, d);
-  return new mapboxgl.Popup({ offset: 12, closeButton: false, maxWidth: "240px" }).setDOMContent(cont);
+  const cont = contenidoPopup(
+    `${p.id} · ${NOMBRE_CENTRAL[p.central] ?? p.central_nombre}`,
+    `${capital(p.estado_texto)} · ${p.comuna ? `comuna ${p.comuna}` : "sin límite comunal"}`,
+    p.simulado ? "Posición simulada" : "Posición reportada",
+  );
+  return new mapboxgl.Popup({ offset: 14, closeButton: false, maxWidth: "240px" }).setDOMContent(cont);
 }
+
+const enMision = (u: Patrulla) => u.estado === "en_ruta" || u.estado === "ocupada";
 
 function dibujarMarcadores() {
   if (!mapa || !estiloListo || !resultado) return;
@@ -132,55 +149,91 @@ function dibujarMarcadores() {
     const existente = marcadores.get(u.id);
     if (existente) {
       existente.setLngLat([u.lon, u.lat]);
-      const el = existente.getElement();
-      el.classList.toggle("mision", u.estado === "en_ruta" || u.estado === "ocupada");
-      el.classList.toggle("ronda", u.estado === "disponible");
+      existente.getElement().firstElementChild?.classList.toggle("mision", enMision(u));
       continue;
     }
+    // Mapbox pone sus clases en el elemento del marcador: las nuestras van en un hijo.
     const el = document.createElement("div");
-    el.className = "patrulla";
-    el.style.setProperty("--central", COLOR_CENTRAL[u.central] ?? "#738091");
-    el.textContent = u.id;
+    const etiqueta = document.createElement("div");
+    etiqueta.className = `etiqueta patrulla${enMision(u) ? " mision" : ""}`;
+    etiqueta.style.setProperty("--fuerza", COLOR_CENTRAL[u.central] ?? "#738091");
+    etiqueta.textContent = u.id;
+    el.append(etiqueta);
     const marker = new mapboxgl.Marker({ element: el }).setLngLat([u.lon, u.lat]).setPopup(popupPatrulla(u)).addTo(mapa);
     marcadores.set(u.id, marker);
   }
 }
 
+/** Primer encuadre: todas las unidades, sin que las tapen la pila de arriba ni el pie. */
+function encuadrar(r: Resultado) {
+  if (!mapa || !r.unidades.length) return;
+  const lngs = r.unidades.map((u) => u.lon);
+  const lats = r.unidades.map((u) => u.lat);
+  mapa.fitBounds(
+    [
+      [Math.min(...lngs), Math.min(...lats)],
+      [Math.max(...lngs), Math.max(...lats)],
+    ],
+    {
+      padding: { top: marco.arriba.offsetTop + marco.arriba.offsetHeight + 24, bottom: marco.pie.offsetHeight + 30, left: 40, right: 40 },
+      maxZoom: 14,
+      duration: 0,
+    },
+  );
+}
+
 // ---------- textos ----------
 
-function lineas(r: Resultado) {
-  const ol = $("lineas");
-  ol.replaceChildren();
-  const mision = r.unidades.filter((u) => u.estado === "en_ruta" || u.estado === "ocupada");
-  if (mision.length) {
-    ol.append(
-      linea(
-        app,
-        { principal: `${mision.length} con misión`, resto: mision.map((u) => `${u.id} (${u.estado_texto})`).join(" · ") },
-        "¿Qué está haciendo cada patrulla con misión?",
-      ),
-    );
-  }
-  ol.append(
-    linea(
-      app,
-      { principal: `${r.en_ronda} en ronda`, resto: `${r.total} unidades · ${r.simulado.total} simuladas` },
-      "¿Dónde están las patrullas ahora?",
-    ),
+function dibujarLeyenda(r: Resultado) {
+  const centrales = [...new Set(r.unidades.map((u) => u.central))];
+  leyenda.replaceChildren(
+    ...centrales.map((c) => {
+      const li = document.createElement("li");
+      const cuadro = document.createElement("span");
+      cuadro.className = "cuadro";
+      cuadro.style.setProperty("--fuerza", COLOR_CENTRAL[c] ?? "#738091");
+      const n = document.createElement("b");
+      n.textContent = String(r.unidades.filter((u) => u.central === c).length);
+      li.append(cuadro, NOMBRE_CENTRAL[c] ?? c, n);
+      return li;
+    }),
   );
-  const fuente = document.createElement("li");
-  fuente.className = "fuente";
-  fuente.textContent = `${r.fuente.nombre} · ${r.simulado.texto}`;
-  ol.append(fuente);
+}
+
+/** Pie: primero las unidades con misión, después las en ronda; cada fila pregunta por esa unidad. */
+function listaUnidades(r: Resultado) {
+  const orden = [...r.unidades].sort((a, b) => Number(enMision(b)) - Number(enMision(a)) || a.id.localeCompare(b.id));
+  lista.replaceChildren(
+    ...orden.map((u) => {
+      const cuadro = document.createElement("span");
+      cuadro.className = "cuadro";
+      cuadro.style.setProperty("--fuerza", COLOR_CENTRAL[u.central] ?? "#738091");
+      return fila(
+        app,
+        { icono: cuadro, tipo: u.id, detalle: `${NOMBRE_CENTRAL[u.central] ?? u.central_nombre} · ${u.estado_texto}`, clase: enMision(u) ? "alerta" : undefined },
+        `¿Qué está haciendo la patrulla ${u.id}?`,
+      );
+    }),
+  );
+  marco.marcarVacio(orden.length === 0);
+  const mision = r.unidades.filter(enMision).length;
+  marco.nota.textContent = `${r.en_ronda} en ronda · ${mision} con misión. ${r.fuente.nombre}. ${r.simulado.texto}`;
 }
 
 function render(r: Resultado) {
   resultado = r;
-  $("hora").textContent = new Date(r.actualizado_en).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  $("titulo").textContent = centralFiltro ? `¿Dónde están las patrullas de ${capital(centralFiltro)}?` : "¿Dónde están las patrullas?";
+  marco.hora.textContent = new Date(r.actualizado_en).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  marco.titulo.textContent = centralFiltro ? `¿Dónde están las patrullas de ${capital(centralFiltro)}?` : "¿Dónde están las patrullas?";
+  dibujarLeyenda(r);
+  listaUnidades(r);
+  const nuevo = !mapa;
   if (!mapa) crearMapa();
+  if (nuevo) {
+    encuadrar(r);
+    // Otra vez al cargar: el iframe puede no tener su tamaño final al crear el mapa.
+    mapa?.once("load", () => resultado && encuadrar(resultado));
+  }
   dibujarMarcadores();
-  lineas(r);
 }
 
 async function actualizar() {
@@ -199,14 +252,14 @@ app.addEventListener("toolinput", (params) => {
 });
 app.addEventListener("toolresult", (resultado) => {
   if (resultado.isError || !resultado.structuredContent) {
-    $("titulo").textContent = textoDeError(resultado);
+    avisar(textoDeError(resultado));
     return;
   }
   try {
     render(resultado.structuredContent as unknown as Resultado);
   } catch (error) {
     console.error("patrullas:", error);
-    $("titulo").textContent = "No se pudo dibujar el mapa.";
+    avisar("No se pudo dibujar el mapa.");
   }
   temporizador ??= setInterval(() => void actualizar(), CADA_MS);
 });

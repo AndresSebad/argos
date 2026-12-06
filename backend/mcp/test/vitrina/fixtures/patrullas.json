@@ -1,0 +1,139 @@
+{
+  "grabado_en": "2026-12-06T09:43:16.164Z",
+  "desde": "muestra simulada a mano (forma de src/patrullas.ts)",
+  "tool": "patrullas",
+  "argumentos": {},
+  "resultado": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"total\":9,\"con_mision\":2}"
+      }
+    ],
+    "structuredContent": {
+      "actualizado_en": "2026-12-06T09:43:16.164Z",
+      "total": 9,
+      "unidades": [
+        {
+          "id": "LC-M12",
+          "central": "municipal-13114",
+          "central_nombre": "Seguridad Ciudadana de Las Condes",
+          "comuna": "LAS CONDES",
+          "lat": -33.401,
+          "lon": -70.5685,
+          "estado": "en_ruta",
+          "estado_texto": "asignada, en ruta",
+          "actualizada_en": "2026-12-06T09:43:16.164Z",
+          "simulado": true
+        },
+        {
+          "id": "LC-M07",
+          "central": "municipal-13114",
+          "central_nombre": "Seguridad Ciudadana de Las Condes",
+          "comuna": "LAS CONDES",
+          "lat": -33.40872,
+          "lon": -70.56728,
+          "estado": "disponible",
+          "estado_texto": "en ronda",
+          "actualizada_en": "2026-12-06T09:43:16.164Z",
+          "simulado": true
+        },
+        {
+          "id": "LC-B03",
+          "central": "municipal-13114",
+          "central_nombre": "Seguridad Ciudadana de Las Condes",
+          "comuna": "LAS CONDES",
+          "lat": -33.4152,
+          "lon": -70.5531,
+          "estado": "disponible",
+          "estado_texto": "en ronda",
+          "actualizada_en": "2026-12-06T09:43:16.164Z",
+          "simulado": true
+        },
+        {
+          "id": "VI-M04",
+          "central": "municipal-13132",
+          "central_nombre": "Seguridad Ciudadana de Vitacura",
+          "comuna": "VITACURA",
+          "lat": -33.3925,
+          "lon": -70.5912,
+          "estado": "disponible",
+          "estado_texto": "en ronda",
+          "actualizada_en": "2026-12-06T09:43:16.164Z",
+          "simulado": true
+        },
+        {
+          "id": "VI-M02",
+          "central": "municipal-13132",
+          "central_nombre": "Seguridad Ciudadana de Vitacura",
+          "comuna": "VITACURA",
+          "lat": -33.3851,
+          "lon": -70.5768,
+          "estado": "disponible",
+          "estado_texto": "en ronda",
+          "actualizada_en": "2026-12-06T09:43:16.164Z",
+          "simulado": true
+        },
+        {
+          "id": "LB-M01",
+          "central": "municipal-13115",
+          "central_nombre": "Seguridad Ciudadana de Lo Barnechea",
+          "comuna": "LO BARNECHEA",
+          "lat": -33.3532,
+          "lon": -70.5185,
+          "estado": "disponible",
+          "estado_texto": "en ronda",
+          "actualizada_en": "2026-12-06T09:43:16.164Z",
+          "simulado": true
+        },
+        {
+          "id": "PR-M05",
+          "central": "municipal-13123",
+          "central_nombre": "Seguridad Ciudadana de Providencia",
+          "comuna": "PROVIDENCIA",
+          "lat": -33.4263,
+          "lon": -70.6119,
+          "estado": "disponible",
+          "estado_texto": "en ronda",
+          "actualizada_en": "2026-12-06T09:43:16.164Z",
+          "simulado": true
+        },
+        {
+          "id": "CB-P1",
+          "central": "carabineros",
+          "central_nombre": "Carabineros",
+          "comuna": null,
+          "lat": -33.4071,
+          "lon": -70.5794,
+          "estado": "disponible",
+          "estado_texto": "en ronda",
+          "actualizada_en": "2026-12-06T09:43:16.164Z",
+          "simulado": true
+        },
+        {
+          "id": "CB-P2",
+          "central": "carabineros",
+          "central_nombre": "Carabineros",
+          "comuna": null,
+          "lat": -33.3966,
+          "lon": -70.5998,
+          "estado": "ocupada",
+          "estado_texto": "asignada, en atención",
+          "actualizada_en": "2026-12-06T09:43:16.164Z",
+          "simulado": true
+        }
+      ],
+      "con_mision": 2,
+      "en_ronda": 7,
+      "simulado": {
+        "simulado": true,
+        "simulados": 9,
+        "total": 9,
+        "texto": "Posiciones simuladas (mundo vivo de la demo)."
+      },
+      "fuente": {
+        "nombre": "Mundo vivo de Argos (hack-agents)"
+      }
+    }
+  }
+}

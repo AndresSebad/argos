@@ -24,29 +24,19 @@
     <link rel="stylesheet" href="./caso.css" />
   </head>
   <body>
-    <!-- Tarjeta: "¿cómo va el caso?" (replay_incidente). Ruta, avistamientos y unidades por fuerza. -->
-    <main class="tarjeta" aria-live="polite">
-      <header class="titulo">
-        <span class="en-vivo" aria-hidden="true"></span>
-        <h1 id="titulo">Cargando…</h1>
-        <span id="hora" class="hora"></span>
-        <span class="simulado" title="Escenario de demo: eventos, textos y unidades simulados">Simulado</span>
-      </header>
+    <!-- Tarjeta: "¿cómo va el caso?" (estado_caso). Rutas probables, zona, patrullas por fuerza,
+         intercepciones y tramos sin cobertura; en el pie, las propuestas por central, las rutas
+         con su explicación y la bitácora. El marco (hora y línea de tiempo, leyenda, logo, pie)
+         lo arma lib/marco.ts. -->
+    <main id="tarjeta" class="tarjeta caso" aria-live="polite">
       <div class="lienzo">
-        <div id="mapa" class="mapa" role="img" aria-label="Mapa del caso: ruta, avistamientos y unidades"></div>
-        <ul class="leyenda">
-          <li><span class="cuadro" style="--fuerza: var(--nu)"></span>SC Las Condes</li>
-          <li><span class="cuadro" style="--fuerza: var(--pr)"></span>SC Vitacura</li>
-          <li><span class="cuadro" style="--fuerza: var(--ca)"></span>Carabineros</li>
-          <li><span class="trazo"></span>ruta <span class="trazo prevista"></span>prevista</li>
-        </ul>
+        <div id="mapa" class="mapa" role="img" aria-label="Mapa del caso: rutas probables, zona de búsqueda y unidades"></div>
         <!-- Capa de salidas (#17): apagada por defecto, ver lib/interruptor-salidas.ts. -->
         <button id="interruptor-salidas" class="interruptor-capa" type="button" aria-pressed="false">
           <span class="punto salida" aria-hidden="true"></span>Salidas
         </button>
       </div>
-      <ol id="lineas" class="lineas"></ol>
-      <div id="chips" class="chips"></div>
+      <p id="aviso" class="aviso" hidden></p>
     </main>
     <script type="module" src="./caso.ts"></script>
   </body>

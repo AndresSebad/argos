@@ -3,6 +3,7 @@
 // no abre cajones: le pregunta al agente (app.sendMessage), que responde con otra tarjeta.
 import { App, applyHostFonts, type McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import mapboxgl from "./mapbox";
+import { icono, type Icono } from "./iconos";
 
 export type Gravedad = "critica" | "alta" | "media" | "baja";
 export const GRAVEDADES: Gravedad[] = ["critica", "alta", "media", "baja"];
@@ -33,7 +34,7 @@ export interface Incidente {
 /** Denuncia real recibida por teléfono (no simulada): se marca distinto en el mapa y en las listas. */
 export const esLlamada = (i: Pick<Incidente, "reportado_por">) => i.reportado_por === "Llamada a la central";
 
-/** Publicado en prensa o redes (sin verificar): anillo hueco en el mapa, 📰 en las listas. */
+/** Publicado en prensa o redes (sin verificar): anillo hueco en el mapa, ícono de prensa en las listas. */
 export const esHecho = (i: Pick<Incidente, "origen">) => i.origen === "prensa";
 
 const fechaCorta = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -123,6 +124,50 @@ export function linea(app: App, partes: { punto?: string; principal: string; res
   return li;
 }
 
+/**
+ * Fila del cuerpo del pie (ver lib/marco.ts): punto o ícono, tipo en blanco, detalle en gris y
+ * hora a la derecha. Con `pregunta`, es un botón que se la hace al agente; sin ella, solo texto.
+ */
+export function fila(
+  app: App,
+  partes: { punto?: string; icono?: HTMLElement | null; tipo: string; detalle?: string; cuando?: string; clase?: string; fecha?: string },
+  pregunta?: string,
+): HTMLLIElement {
+  const li = document.createElement("li");
+  const b = document.createElement(pregunta ? "button" : "div");
+  if (b instanceof HTMLButtonElement) {
+    b.type = "button";
+    b.title = `Preguntar: ${pregunta}`;
+    b.addEventListener("click", () => void preguntar(app, pregunta!));
+  }
+  b.className = `fila ${partes.clase ?? ""}`;
+  if (partes.punto) {
+    const p = document.createElement("span");
+    p.className = `punto ${partes.punto}`;
+    b.append(p);
+  }
+  const tipo = document.createElement("span");
+  tipo.className = "tipo";
+  if (partes.icono) tipo.append(partes.icono);
+  tipo.append(partes.tipo);
+  b.append(tipo);
+  if (partes.detalle) {
+    const d = document.createElement("span");
+    d.className = "detalle";
+    d.textContent = partes.detalle;
+    b.append(d);
+  }
+  if (partes.cuando) {
+    const c = document.createElement("time");
+    c.className = "cuando";
+    if (partes.fecha) c.dateTime = partes.fecha;
+    c.textContent = partes.cuando;
+    b.append(c);
+  }
+  li.append(b);
+  return li;
+}
+
 export function chip(app: App, texto: string, pregunta: string, clase = ""): HTMLButtonElement {
   const b = document.createElement("button");
   b.type = "button";
@@ -147,12 +192,23 @@ export function leyendaGravedad(ul: HTMLElement, conteo: Record<Gravedad, number
   }
 }
 
+/** Línea con ícono sobre el título de un popup (de dónde viene el dato). */
+function etiquetaPopup(nombre: Icono, texto: string): HTMLElement {
+  const d = document.createElement("div");
+  d.className = "popup-etiqueta";
+  d.append(icono(nombre), texto);
+  return d;
+}
+
+/** Ícono que distingue el origen de un incidente en listas (llamada real, prensa) o nada. */
+export function iconoDe(i: Pick<Incidente, "reportado_por" | "origen">): HTMLSpanElement | null {
+  return esLlamada(i) ? icono("llamada") : esHecho(i) ? icono("prensa") : null;
+}
+
 function popup(i: Incidente): mapboxgl.Popup {
   const cont = document.createElement("div");
   if (esHecho(i)) {
-    const cab = document.createElement("div");
-    cab.className = "popup-hecho";
-    cab.textContent = `📰 ${i.tipo} · prensa y redes, sin verificar`;
+    const cab = etiquetaPopup("prensa", `${i.tipo} · prensa y redes, sin verificar`);
     const t = document.createElement("strong");
     t.textContent = i.titulo ?? i.tipo;
     const l1 = document.createElement("div");
@@ -168,10 +224,7 @@ function popup(i: Incidente): mapboxgl.Popup {
   l2.textContent = `Gravedad ${NOMBRE_GRAVEDAD[i.gravedad].toLowerCase()} · ${i.reportado_por}`;
   cont.append(t, l1, l2);
   if (esLlamada(i)) {
-    const real = document.createElement("div");
-    real.className = "popup-llamada";
-    real.textContent = "📞 Denuncia real por teléfono";
-    cont.prepend(real);
+    cont.prepend(etiquetaPopup("llamada", "Denuncia real por teléfono"));
   }
   // La clase con la gravedad deja a cada tarjeta marcar el título (punto de color en la del lugar).
   return new mapboxgl.Popup({ offset: 12, closeButton: false, className: `popup-${i.gravedad}` }).setDOMContent(cont);
@@ -205,6 +258,7 @@ export class Marcadores {
       const caja = document.createElement("div");
       const el = document.createElement("div");
       el.className = claseMarcador(i) + (this.primera ? "" : " llegando");
+      if (esLlamada(i)) el.append(icono("llamada"));
       el.setAttribute("aria-label", `${esLlamada(i) ? "Llamada: " : esHecho(i) ? "En prensa: " : ""}${i.tipo}, ${i.comuna}`);
       caja.append(el);
       // Las llamadas reales encima de los simulados.

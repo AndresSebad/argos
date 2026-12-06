@@ -3,33 +3,33 @@
 //   incidentes abiertos más graves. Solo llamadas reales a la central.
 // - lugar (`mostrar_incidentes` con `lugar`): ¿qué pasa cerca de X? Radio del lugar (500 m o el
 //   del barrio), lo más grave cerca y las cifras de Carabineros de la comuna. Solo llamadas reales.
-// Se actualiza sola cada pocos segundos llamando a la misma tool. Un clic en una línea le
-// pregunta al agente (sendMessage); no hay listas ni cajones sobre el mapa.
+// Se actualiza sola cada pocos segundos llamando a la misma tool. Las dos usan el marco común
+// (lib/marco.ts): hora arriba, pie con el título y la lista; un clic en una fila le pregunta al
+// agente (sendMessage).
 import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import { ESTILO_MAPBOX, FUENTE_MAPA, capaEdificios, configBase } from "./lib/estilo";
 import {
   $,
   aplicarFuentes,
-  capital,
   crearApp,
   esHecho,
   esLlamada,
+  fila,
   type Gravedad,
   hace,
   ESTADOS,
   GRAVEDADES,
   horaCorta,
+  iconoDe,
   type Incidente,
   leyendaGravedad,
-  linea,
-  preguntar,
   seguirTamano,
   Marcadores,
-  NOMBRE_GRAVEDAD,
   textoDeError,
   token,
 } from "./lib/tarjeta";
+import { armarMarco, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -85,6 +85,17 @@ let cifras: CifrasReales | undefined;
 let alertas: Alerta[] = [];
 let temporizador: ReturnType<typeof setInterval> | undefined;
 
+const marco = armarMarco({ icono: "escudo", enVivo: true, abrir: "Ver los incidentes", cerrar: "Ocultar los incidentes" });
+// Leyenda de gravedad (solo en la ciudad): bajo la hora.
+const leyenda = document.createElement("ul");
+leyenda.className = "leyenda";
+leyenda.hidden = true;
+marco.arriba.append(leyenda);
+const lista = document.createElement("ol");
+lista.className = "pie-lista";
+lista.setAttribute("aria-label", "Incidentes");
+marco.cuerpo.append(lista);
+
 const sinTildes = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 // ---------- mapa ----------
@@ -108,8 +119,7 @@ function encuadrarFoco(m: mapboxgl.Map, f: Foco) {
   // Sin tamaño todavía (pestaña oculta, iframe sin medir): no hay nada que encuadrar.
   if (el.clientWidth < 100 || el.clientHeight < 100) return;
   // Abajo, el pie flota sobre el mapa: el círculo va encima de él.
-  const pie = document.getElementById("pie");
-  const tapado = pie && !pie.hidden ? pie.offsetHeight + 12 : 0;
+  const tapado = marco.pie.offsetHeight + 12;
   const caja = { x0: 12, y0: 24, x1: el.clientWidth - 12, y1: el.clientHeight - 12 - tapado };
   const medir = () => {
     const pts = anillo.map((p) => m.project(p));
@@ -145,10 +155,7 @@ function crearMapa() {
     zoom: foco ? 15 : 10.6,
     pitch: foco ? 55 : 0,
     bearing: foco ? -18 : 0,
-    attributionControl: false,
-    // En el lugar el pie tapa la parte de abajo: el logo de Mapbox va arriba a la derecha.
-    logoPosition: foco ? "top-right" : "bottom-left",
-    cooperativeGestures: true, // dentro del chat, la rueda no debe secuestrar el scroll
+    ...OPCIONES_MAPA,
   });
   seguirTamano(mapa);
   if (foco) {
@@ -163,19 +170,11 @@ function crearMapa() {
     });
     mapa.once("load", reencuadrar);
     mapa.on("resize", reencuadrar);
+    marco.alCambiar(reencuadrar);
   }
   if (import.meta.env.DEV) (window as unknown as { mapa?: mapboxgl.Map }).mapa = mapa; // para depurar en la vitrina
-  // Botón "volver al norte": la flecha sigue al norte mientras el mapa gira; al tocarlo, gira el
-  // mapa al norte sin cambiar la inclinación.
-  const flecha = document.querySelector<SVGElement>("#norte svg");
-  const orientar = () => flecha && (flecha.style.transform = `rotate(${-45 - (mapa?.getBearing() ?? 0)}deg)`);
-  orientar();
-  mapa.on("rotate", orientar);
-  $("norte").onclick = () => mapa?.easeTo({ bearing: 0, duration: 600 });
+  conectarNorte(mapa);
   marcadores = new Marcadores(mapa);
-  // Sin botón de atribución en el lugar (decisión de diseño). Mapbox y OpenStreetMap la exigen:
-  // volver a ponerla antes de mostrar el mapa en público.
-  if (!foco) mapa.addControl(new mapboxgl.AttributionControl({ compact: true }));
   mapa.on("error", (ev) => console.error("mapbox:", ev.error?.message ?? ev));
   mapa.on("style.load", () => {
     estiloListo = true;
@@ -236,108 +235,71 @@ function dibujarAlertas() {
 
 // ---------- textos ----------
 
-const variacion = (v: number | null) => (v == null ? "" : ` (${v > 0 ? "+" : ""}${v.toLocaleString("es-CL")} % vs. año anterior)`);
-
-function lineasCiudad(r: Resultado) {
-  const ol = $("lineas");
-  ol.replaceChildren();
+/** Ciudad: las comunas en alerta y los incidentes abiertos más graves. */
+function listaCiudad(r: Resultado) {
+  const filas: HTMLLIElement[] = [];
   if (alertas.length) {
-    const texto = alertas.map((a) => `${a.comuna} ${a.abiertos}`).join(" · ");
-    ol.append(
-      linea(
+    filas.push(
+      fila(
         app,
-        { principal: `Alerta: ${texto}`, resto: "abiertos", clase: "alerta" },
+        { tipo: "Alerta", detalle: `${alertas.map((a) => `${a.comuna} ${a.abiertos}`).join(" · ")} abiertos`, clase: "alerta" },
         `¿Qué está pasando en ${alertas[0].comuna} ahora?`,
       ),
     );
   }
-  const graves = r.mas_graves ?? [];
-  if (!graves.length) {
-    const li = document.createElement("li");
-    li.className = "fuente";
-    li.textContent = `Sin incidentes abiertos en los últimos ${r.ventana_minutos} min.`;
-    ol.append(li);
-  }
   const ahora = Date.parse(r.generado_en);
-  for (const i of graves) {
-    ol.append(
-      linea(
+  for (const i of r.mas_graves ?? []) {
+    filas.push(
+      fila(
         app,
         {
           punto: i.gravedad,
-          principal: esLlamada(i) ? `📞 ${i.tipo}` : i.tipo,
-          resto: esLlamada(i) ? `${i.comuna} · llamada real` : i.comuna,
+          icono: iconoDe(i),
+          tipo: i.tipo,
+          detalle: esLlamada(i) ? `${i.comuna} · llamada real` : i.comuna,
           cuando: hace(i.reportado_en, ahora),
-          clase: esLlamada(i) ? "llamada" : undefined,
+          fecha: i.reportado_en,
         },
         `¿Qué más pasa cerca del ${i.tipo.toLowerCase()} en ${i.comuna}? (${i.lng.toFixed(5)},${i.lat.toFixed(5)})`,
       ),
     );
   }
+  lista.replaceChildren(...filas);
+  marco.marcarVacio(filas.length === 0);
+  marco.nota.textContent = filas.length
+    ? `${r.fuente.nombre}. Últimos ${r.ventana_minutos} min.`
+    : `Sin incidentes abiertos en los últimos ${r.ventana_minutos} min. ${r.fuente.nombre}.`;
 }
 
-/** Pie del lugar (flota sobre el mapa): ícono y título; abre la lista de la zona (el círculo). */
-function pieLugar(r: Resultado) {
-  const f = foco!;
-  // Sin resumen: cuántos hay y el más grave lo dice el agente en el chat (ver instrucciones del servidor).
-  $("pie-titulo").textContent = `Incidentes en ${f.nombre}`;
-  listaLugar(r, f);
-}
-
-// La lista de la zona empieza cerrada; el chevrón o el resumen la abren y cierran. El estado se
-// mantiene en las actualizaciones.
-let listaAbierta = false;
-function alternarLista() {
-  const ol = $("pie-lista");
-  if (!ol.children.length) return;
-  listaAbierta = !listaAbierta;
-  ol.hidden = !listaAbierta;
-  $("tarjeta").classList.toggle("lista-abierta", listaAbierta);
-  $("pie-abrir").setAttribute("aria-expanded", String(listaAbierta));
-  $("pie-abrir").title = listaAbierta ? "Ocultar los incidentes" : "Ver los incidentes de la zona";
-}
-$("pie-abrir").addEventListener("click", alternarLista);
-
-/** Todos los incidentes dentro del círculo, del más grave al más leve y, a igual gravedad, el más reciente primero. */
+/** Lugar: todos los incidentes dentro del círculo, del más grave al más leve y, a igual gravedad, el más reciente primero. */
 function listaLugar(r: Resultado, f: Foco) {
-  const ol = $("pie-lista");
-  const scroll = ol.scrollTop; // se actualiza cada pocos segundos: no saltar al inicio
+  const scroll = marco.cuerpo.scrollTop; // se actualiza cada pocos segundos: no saltar al inicio
   // Llamadas primero, después lo publicado en prensa; dentro de cada una, por gravedad y hora.
   const enZona = [...r.incidentes, ...(r.hechos_en_mapa ?? [])]
     .filter((i) => (i.distancia_m ?? Infinity) <= f.radio_m)
     .sort((a, b) => Number(esLlamada(b)) - Number(esLlamada(a)) || GRAVEDADES.indexOf(a.gravedad) - GRAVEDADES.indexOf(b.gravedad) || Date.parse(b.reportado_en) - Date.parse(a.reportado_en));
-  ol.replaceChildren(
-    ...enZona.map((i) => {
-      const li = document.createElement("li");
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `fila-incidente${i.estado === "cerrado" ? " cerrado" : ""}`;
-      const pregunta = esHecho(i)
-        ? `¿Qué se sabe de "${i.titulo ?? i.tipo}" (${i.comuna})?`
-        : `¿Qué más se sabe del ${i.tipo.toLowerCase()} a ${Math.round(i.distancia_m ?? 0)} m de ${f.nombre}? (${i.lng.toFixed(5)},${i.lat.toFixed(5)})`;
-      b.title = `Preguntar: ${pregunta}`;
-      b.addEventListener("click", () => void preguntar(app, pregunta));
-      const punto = document.createElement("span");
-      punto.className = `punto ${i.gravedad}`;
-      const tipo = document.createElement("span");
-      tipo.className = "tipo";
-      tipo.textContent = esLlamada(i) ? `📞 ${i.tipo}` : esHecho(i) ? `📰 ${i.tipo}` : i.tipo;
-      const detalle = document.createElement("span");
-      detalle.className = "detalle";
-      detalle.textContent = `a ${Math.round(i.distancia_m ?? 0)} m · ${esHecho(i) ? "en prensa, sin verificar" : ESTADOS[i.estado]}`;
-      const cuando = document.createElement("time");
-      cuando.className = "cuando";
-      cuando.dateTime = i.reportado_en;
-      // Lo de prensa puede ser de días atrás: fecha y no solo hora.
-      cuando.textContent = (esHecho(i) ? diaCorto : horaCorta).format(new Date(i.reportado_en));
-      b.append(punto, tipo, detalle, cuando);
-      li.append(b);
-      return li;
-    }),
+  lista.replaceChildren(
+    ...enZona.map((i) =>
+      fila(
+        app,
+        {
+          punto: i.gravedad,
+          icono: iconoDe(i),
+          tipo: i.tipo,
+          detalle: `a ${Math.round(i.distancia_m ?? 0)} m · ${esHecho(i) ? "en prensa, sin verificar" : ESTADOS[i.estado]}`,
+          // Lo de prensa puede ser de días atrás: fecha y no solo hora.
+          cuando: (esHecho(i) ? diaCorto : horaCorta).format(new Date(i.reportado_en)),
+          fecha: i.reportado_en,
+          clase: i.estado === "cerrado" ? "cerrado" : undefined,
+        },
+        esHecho(i)
+          ? `¿Qué se sabe de "${i.titulo ?? i.tipo}" (${i.comuna})?`
+          : `¿Qué más se sabe del ${i.tipo.toLowerCase()} a ${Math.round(i.distancia_m ?? 0)} m de ${f.nombre}? (${i.lng.toFixed(5)},${i.lat.toFixed(5)})`,
+      ),
+    ),
   );
-  ol.hidden = !listaAbierta || enZona.length === 0;
-  $("tarjeta").classList.toggle("lista-vacia", enZona.length === 0);
-  ol.scrollTop = scroll;
+  marco.marcarVacio(enZona.length === 0);
+  marco.cuerpo.scrollTop = scroll;
 }
 
 function render(r: Resultado) {
@@ -345,25 +307,22 @@ function render(r: Resultado) {
   if (r.foco) foco = { ...r.foco, nombre: foco?.nombre ?? r.foco.nombre };
   if (r.cifras_reales) cifras = r.cifras_reales;
   alertas = r.alertas ?? [];
-  $("hora").textContent = horaCorta.format(new Date(r.generado_en));
-  // Lugar: sin leyenda ni líneas; la hora arriba a la izquierda y el pie con título y resumen.
-  $("tarjeta").classList.toggle("modo-lugar", foco != null);
-  $("pie").hidden = foco == null;
-  $("leyenda").hidden = foco != null;
-  $("lineas").hidden = foco != null;
+  marco.hora.textContent = horaCorta.format(new Date(r.generado_en));
+  // Lugar: sin leyenda (cuántos hay y el más grave lo dice el agente en el chat). Ciudad: leyenda de gravedad.
+  leyenda.hidden = foco != null;
   if (foco) {
     $("mapa").setAttribute("aria-label", `Incidentes cerca de ${foco.nombre}`);
+    marco.titulo.textContent = `Incidentes en ${foco.nombre}`;
+    listaLugar(r, foco); // antes de crear el mapa: el encuadre mide el pie
   } else {
     $("mapa").setAttribute("aria-label", "Incidentes abiertos en la ciudad");
-    leyendaGravedad($("leyenda"), r.por_gravedad);
+    marco.titulo.textContent = alertas.length ? `Incidentes abiertos · ${alertas.length === 1 ? "1 comuna" : `${alertas.length} comunas`} en alerta` : "Incidentes abiertos en la ciudad";
+    leyendaGravedad(leyenda, r.por_gravedad);
+    listaCiudad(r);
   }
-  if (foco) pieLugar(r); // antes de crear el mapa: el encuadre mide el pie
   if (!mapa) crearMapa();
   marcadores?.sincronizar([...r.incidentes, ...(r.hechos_en_mapa ?? [])]);
-  if (!foco) {
-    dibujarAlertas();
-    lineasCiudad(r);
-  }
+  if (!foco) dibujarAlertas();
 }
 
 // ---------- en vivo ----------

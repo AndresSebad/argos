@@ -1,15 +1,15 @@
 {
-  "grabado_en": "2026-12-06T05:47:10.140Z",
-  "desde": "https://hack-mcp.andres-seba-ai.workers.dev/mcp",
-  "tool": "replay_incidente",
+  "grabado_en": "2026-12-06T09:39:03.425Z",
+  "desde": "local (src/caso.ts, rutas de fixtures)",
+  "tool": "estado_caso",
   "argumentos": {
-    "hasta": "21:07"
+    "hora": "21:07"
   },
   "resultado": {
     "content": [
       {
         "type": "text",
-        "text": "{\"simulado\":true,\"modo\":\"replay\",\"generado_en\":\"2026-12-06T00:07:00.000Z\",\"ventana_minutos\":3,\"total\":2,\"por_gravedad\":{\"critica\":1,\"alta\":0,\"media\":1,\"baja\":0},\"incidentes\":[{\"id\":\"replay-portonazo-kennedy-2107\",\"tipo\":\"Aviso vecinal: auto gris a alta velocidad\",\"gravedad\":\"media\",\"comuna\":\"Las Condes\",\"lng\":-70.57817,\"lat\":-33.40223,\"reportado_en\":\"2026-12-06T00:07:00.000Z\",\"reportado_por\":\"Publicación en un grupo de vecinos de Facebook (simulada, sin autor)\",\"estado\":\"nuevo\"},{\"id\":\"replay-portonazo-kennedy-2104\",\"tipo\":\"Portonazo con arma a la vista\",\"gravedad\":\"critica\",\"comuna\":\"Las Condes\",\"lng\":-70.57118,\"lat\":-33.39793,\"reportado_en\":\"2026-12-06T00:04:00.000Z\",\"reportado_por\":\"Llamada a la central de Las Condes (transcripción simulada)\",\"estado\":\"en_atencion\"}],\"escenario\":{\"id\":\"portonazo-kennedy\",\"nombre\":\"Portonazo en Las Condes con huida hacia Vitacura\",\"hora\":\"21:07\",\"siguiente\":\"21:09\",\"horas\":[\"21:04\",\"21:07\",\"21:09\"],\"eventos\":[{\"hora\":\"21:04\",\"tipo\":\"llamada\",\"fuente\":\"Llamada a la central de Las Condes (transcripción simulada)\",\"texto\":\"Acaban de hacer un portonazo acá en Kennedy con Manquehue. Eran dos tipos, uno tenía una pistola, la vi clarito. Se fueron en un auto gris, tipo sedán, por Kennedy hacia el poniente.\",\"lugar\":\"Av. Kennedy con Manquehue\"},{\"hora\":\"21:07\",\"tipo\":\"red_social\",\"fuente\":\"Publicación en un grupo de vecinos de Facebook (simulada, sin autor)\",\"texto\":\"Ojo vecinos, un auto gris pasó volando por Kennedy a la altura del Parque Arauco, casi choca.\",\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\"}],\"posicion\":{\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\",\"comuna\":\"LAS CONDES\",\"lng\":-70.57817,\"lat\":-33.40223,\"hora\":\"21:07\"},\"ruta\":{\"corredor\":\"Av. Kennedy al poniente y Alonso de Córdova hacia Av. Vitacura\",\"recorrida\":[[-70.57118,-33.39793],[-70.57817,-33.40223]],\"prevista\":[[-70.57817,-33.40223],[-70.58448,-33.40348],[-70.59404,-33.40195],[-70.59565,-33.40307]],\"puntos\":[{\"lugar\":\"Av. Kennedy con Manquehue\",\"comuna\":\"LAS CONDES\",\"lng\":-70.57118,\"lat\":-33.39793,\"minutos\":0,\"hora_estimada\":\"21:04\"},{\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\",\"comuna\":\"LAS CONDES\",\"lng\":-70.57817,\"lat\":-33.40223,\"minutos\":1.6,\"hora_estimada\":\"21:06\"},{\"lugar\":\"Av. Kennedy con Alonso de Córdova\",\"comuna\":\"LAS CONDES\",\"lng\":-70.58448,\"lat\":-33.40348,\"minutos\":2.7,\"hora_estimada\":\"21:07\"},{\"lugar\":\"Alonso de Córdova con Av. Vitacura\",\"comuna\":\"VITACURA\",\"lng\":-70.59404,\"lat\":-33.40195,\"minutos\":4.5,\"hora_estimada\":\"21:09\"},{\"lugar\":\"Av. Vitacura a la altura del 3600\",\"comuna\":\"VITACURA\",\"lng\":-70.59565,\"lat\":-33.40307,\"minutos\":4.9,\"hora_estimada\":\"21:09\"}]},\"cruce\":{\"lugar\":\"Alonso de Córdova con Av. Vitacura\",\"comuna\":\"VITACURA\",\"hora_estimada\":\"21:09\"},\"comunas\":[13114,13132],\"unidades\":[{\"id\":\"LC-M12\",\"fuerza\":\"sc-las-condes\",\"tipo\":\"camioneta\",\"jurisdiccion\":\"LAS CONDES\",\"estado\":\"disponible\",\"lng\":-70.5685,\"lat\":-33.401,\"fuerza_nombre\":\"Seguridad Ciudadana\"},{\"id\":\"LC-M07\",\"fuerza\":\"sc-las-condes\",\"tipo\":\"camioneta\",\"jurisdiccion\":\"LAS CONDES\",\"estado\":\"disponible\",\"lng\":-70.56728,\"lat\":-33.40872,\"fuerza_nombre\":\"Seguridad Ciudadana\"},{\"id\":\"LC-B03\",\"fuerza\":\"sc-las-condes\",\"tipo\":\"motocicleta\",\"jurisdiccion\":\"LAS CONDES\",\"estado\":\"ocupada\",\"lng\":-70.575,\"lat\":-33.405,\"fuerza_nombre\":\"Seguridad Ciudadana\"},{\"id\":\"VI-M04\",\"fuerza\":\"sc-vitacura\",\"tipo\":\"camioneta\",\"jurisdiccion\":\"VITACURA\",\"estado\":\"disponible\",\"lng\":-70.58336,\"lat\":-33.39721,\"fuerza_nombre\":\"Seguridad Ciudadana\"},{\"id\":\"VI-M02\",\"fuerza\":\"sc-vitacura\",\"tipo\":\"camioneta\",\"jurisdiccion\":\"VITACURA\",\"estado\":\"disponible\",\"lng\":-70.5985,\"lat\":-33.4005,\"fuerza_nombre\":\"Seguridad Ciudadana\"},{\"id\":\"CB-P1\",\"fuerza\":\"carabineros\",\"tipo\":\"patrulla\",\"jurisdiccion\":\"region\",\"estado\":\"disponible\",\"lng\":-70.575,\"lat\":-33.41,\"fuerza_nombre\":\"Carabineros\"},{\"id\":\"CB-P2\",\"fuerza\":\"carabineros\",\"tipo\":\"patrulla\",\"jurisdiccion\":\"region\",\"estado\":\"disponible\",\"lng\":-70.59,\"lat\":-33.398,\"fuerza_nombre\":\"Carabineros\"}],\"centrales\":[{\"id\":\"sc-las-condes\",\"nombre\":\"Central de monitoreo de Seguridad Ciudadana de Las Condes\",\"fuerza\":\"Seguridad Ciudadana\",\"jurisdiccion\":\"LAS CONDES\"},{\"id\":\"sc-vitacura\",\"nombre\":\"Central de monitoreo de Seguridad Ciudadana de Vitacura\",\"fuerza\":\"Seguridad Ciudadana\",\"jurisdiccion\":\"VITACURA\"},{\"id\":\"carabineros\",\"nombre\":\"Central de Carabineros del sector\",\"fuerza\":\"Carabineros\",\"jurisdiccion\":\"region\"}],\"supuestos\":\"Tiempos estimados con 40 km/h para el vehículo huyendo, 50 km/h para las unidades y distancia por calles = 1.3 × línea recta. La ruta es la más probable según el corredor indicado, no una certeza.\"},\"fuente\":{\"nombre\":\"Escenario simulado del equipo (modo replay)\",\"nota\":\"Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas.\"}}"
+        "text": "{\"tool\":\"estado_caso\",\"simulado\":true,\"escenario\":{\"id\":\"las-condes-vitacura\",\"nombre\":\"Portonazo en Las Condes con huida hacia Vitacura\",\"hora\":\"21:07\",\"siguiente\":\"21:09\",\"horas\":[\"21:04\",\"21:07\",\"21:09\"]},\"periodo\":{\"fecha\":\"2026-12-05\",\"desde\":\"21:04\",\"hasta\":\"21:07\",\"texto\":\"2026-12-05, de 21:04 a 21:07 (hora de Chile, escenario simulado)\"},\"incidente\":{\"tipo\":\"Portonazo con arma a la vista\",\"lugar\":\"Av. Kennedy con Manquehue\",\"comuna\":\"LAS CONDES\",\"hora\":\"21:04\",\"arma\":\"si\",\"huida\":\"poniente\"},\"rutas\":[{\"id\":\"R1\",\"hacia\":\"Acceso Kennedy por El Salto\",\"probabilidad\":0.453,\"probabilidad_inicial\":0.399,\"minutos\":2.5,\"metros\":1051,\"explicacion\":\"Llega a Acceso Kennedy por El Salto en 2,5 min, coincide con «hacia el poniente».\",\"senales\":[\"evento-1\",\"evento-2\"]},{\"id\":\"R2\",\"hacia\":\"Acceso Kennedy por Costanera Sur\",\"probabilidad\":0.319,\"probabilidad_inicial\":0.325,\"minutos\":4.4,\"metros\":3023,\"explicacion\":\"Llega a Acceso Kennedy por Costanera Sur en 4,4 min, coincide con «hacia el poniente».\",\"senales\":[\"evento-1\"]},{\"id\":\"R3\",\"hacia\":\"Acceso Costanera Norte por Los Conquistadores\",\"probabilidad\":0.228,\"probabilidad_inicial\":0.276,\"minutos\":7.1,\"metros\":5724,\"explicacion\":\"Llega a Acceso Costanera Norte por Los Conquistadores en 7,1 min, coincide con «hacia el poniente».\",\"senales\":[\"evento-1\"]}],\"zona\":{\"resumen\":\"Desde la señal evento-1 de las 21:04:00 pasaron 3 min: zona de 5 min.\",\"ultimo_avistamiento\":{\"lat\":-33.39793,\"lon\":-70.57118,\"hora\":\"2026-12-05T21:04:00-03:00\",\"senal_id\":\"evento-1\"},\"velocidad_kmh\":22},\"posicion_estimada\":{\"lat\":-33.400889,\"lon\":-70.578859},\"propuestas\":[{\"id\":\"pro_05jgs76\",\"unidad\":\"LC-M12\",\"central\":\"sc-las-condes\",\"central_nombre\":\"Seguridad Ciudadana de Las Condes\",\"rol\":\"seguir\",\"accion\":\"unidad.despachar\",\"destino\":{\"lat\":-33.40223,\"lon\":-70.57817,\"nombre\":\"Último punto conocido del auto\"},\"eta_s\":207,\"margen_s\":null,\"motivo\":\"LC-M12 llega al último punto conocido del auto en 3 min 27 s. Sigue a distancia por hacia Acceso Kennedy por El Salto (45 %), observa y reporta. Arma posible: sin interceptar.\",\"estado\":\"pendiente\",\"requiere_confirmacion\":true,\"vence_en\":\"2026-12-06T00:10:00.000Z\",\"simulado\":true}],\"patrullas\":[{\"id\":\"LC-M12\",\"central\":\"sc-las-condes\",\"estado\":\"disponible\",\"propuesta\":\"pro_05jgs76\"},{\"id\":\"LC-M07\",\"central\":\"sc-las-condes\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"LC-B03\",\"central\":\"sc-las-condes\",\"estado\":\"ocupada\",\"propuesta\":null},{\"id\":\"VI-M04\",\"central\":\"sc-vitacura\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"VI-M02\",\"central\":\"sc-vitacura\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"CB-P1\",\"central\":\"carabineros\",\"estado\":\"disponible\",\"propuesta\":null},{\"id\":\"CB-P2\",\"central\":\"carabineros\",\"estado\":\"disponible\",\"propuesta\":null}],\"centrales_a_sumar\":[{\"central\":\"municipal-13132\",\"motivo\":\"La ruta R1 (45 %) va por el límite con Vitacura desde el inicio. Regla D19: ruta con ≥30 % que cruza en ≤3 min.\",\"nombre\":\"Seguridad Ciudadana de Vitacura\"},{\"central\":\"municipal-13114\",\"motivo\":\"El auto está en Las Condes.\",\"nombre\":\"Seguridad Ciudadana de Las Condes\"},{\"central\":\"carabineros\",\"motivo\":\"Hay un arma: se suma Carabineros (regla D19).\",\"nombre\":\"Central de Carabineros del sector\"}],\"tramos_sin_cobertura\":[{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R2\",\"comuna\":\"13132\",\"central\":\"municipal-13132\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R2\",\"comuna\":\"13114\",\"central\":\"municipal-13114\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R3\",\"comuna\":\"13114\",\"central\":\"municipal-13114\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R3\",\"comuna\":\"13132\",\"central\":\"municipal-13132\"},{\"incidente_id\":\"caso-las-condes-vitacura\",\"ruta\":\"R3\",\"comuna\":\"13123\",\"central\":\"municipal-13123\"}],\"bitacora\":[{\"hora\":\"21:04\",\"tipo\":\"senal\",\"fuente\":\"Llamada a la central de Las Condes (transcripción simulada)\",\"texto\":\"Acaban de hacer un portonazo acá en Kennedy con Manquehue. Eran dos tipos, uno tenía una pistola, la vi clarito. Se fueron en un auto gris, tipo sedán, por Kennedy hacia el poniente.\",\"lugar\":\"Av. Kennedy con Manquehue\",\"senal\":\"evento-1\"},{\"hora\":\"21:07\",\"tipo\":\"senal\",\"fuente\":\"Publicación en un grupo de vecinos de Facebook (simulada, sin autor)\",\"texto\":\"Ojo vecinos, un auto gris pasó volando por Kennedy a la altura del Parque Arauco, casi choca.\",\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\",\"senal\":\"evento-2\"},{\"hora\":\"21:07\",\"tipo\":\"motor\",\"fuente\":\"Motor táctico (planTactico)\",\"texto\":\"La señal de las 21:07 queda a 160 m de R1 y a 410 m de R2. R1 pasa de 40 % a 45 %.\",\"lugar\":\"Av. Kennedy a la altura de Parque Arauco\",\"senal\":\"evento-2\"},{\"hora\":\"21:07\",\"tipo\":\"plan\",\"fuente\":\"Motor táctico (planTactico)\",\"texto\":\"Plan a las 21:07: 3 rutas probables, 1 propuesta pendiente de aprobación. Desde la señal evento-1 de las 21:04:00 pasaron 3 min: zona de 5 min..\",\"lugar\":null,\"senal\":null}],\"supuestos\":{\"nota\":\"Tiempos por calle de Mapbox (© Mapbox, © OpenStreetMap): el vehículo va al tiempo de Mapbox y una unidad en emergencia tarda 0,6 × ese tiempo. Sin ruta de Mapbox, respaldo en línea recta × 1,3 a 40 km/h (se avisa). La ruta es la más probable según el corredor indicado, no una certeza.\",\"notas\":[\"Velocidad del auto estimada con los dos últimos avistamientos: 22 km/h.\",\"Sin plan de turno: la cobertura mínima deja una unidad por comuna involucrada.\",\"Arma posible: solo Carabineros intercepta; la seguridad municipal sigue y observa a distancia.\",\"Rutas por calle hasta las salidas (autopista o límite comunal): son probables, no una certeza.\"],\"arma\":\"Se deduce del texto de la llamada (menciona pistola o arma). Si no lo dice, se trata como desconocida.\"},\"fuente\":{\"nombre\":\"Escenario simulado del equipo (modo replay)\",\"nota\":\"Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas.\"},\"fuentes\":{\"escenario\":{\"nombre\":\"Escenario simulado del equipo (modo replay)\",\"nota\":\"Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas.\"},\"tiempos\":\"© Mapbox, © OpenStreetMap\",\"limites_comunales\":\"Límites comunales de la BCN\"},\"limites\":[\"Escenario SIMULADO de demo: unidades, eventos y textos inventados; esquinas y calles reales.\",\"Sin estado: se recalcula desde el escenario a la hora pedida. No guarda decisiones; las propuestas quedan pendientes de la central dueña de cada unidad.\",\"Las patrullas están en su posición inicial del escenario, no en la ronda del mundo vivo. Para el expediente vivo usa ver_incidente; para las patrullas en ronda, patrullas.\",\"No despacha ni avisa a nadie. Para avisar, el operador confirma y se usa enviar_alerta.\"],\"siguiente_paso\":\"Resume en 2 o 3 frases lo nuevo (la ruta más probable y su probabilidad, la zona y qué unidad se propone) y di que es simulado. Para otra hora, vuelve a llamar con `hora`. Nada se despacha sin la aprobación del operador.\"}"
       }
     ],
     "structuredContent": {
@@ -26,7 +26,7 @@
       },
       "incidentes": [
         {
-          "id": "replay-portonazo-kennedy-2107",
+          "id": "replay-las-condes-vitacura-2107",
           "tipo": "Aviso vecinal: auto gris a alta velocidad",
           "gravedad": "media",
           "comuna": "Las Condes",
@@ -37,7 +37,7 @@
           "estado": "nuevo"
         },
         {
-          "id": "replay-portonazo-kennedy-2104",
+          "id": "replay-las-condes-vitacura-2104",
           "tipo": "Portonazo con arma a la vista",
           "gravedad": "critica",
           "comuna": "Las Condes",
@@ -49,7 +49,7 @@
         }
       ],
       "escenario": {
-        "id": "portonazo-kennedy",
+        "id": "las-condes-vitacura",
         "nombre": "Portonazo en Las Condes con huida hacia Vitacura",
         "hora": "21:07",
         "siguiente": "21:09",
@@ -125,39 +125,39 @@
               "comuna": "LAS CONDES",
               "lng": -70.57817,
               "lat": -33.40223,
-              "minutos": 1.6,
-              "hora_estimada": "21:06"
+              "minutos": 3,
+              "hora_estimada": "21:07"
             },
             {
               "lugar": "Av. Kennedy con Alonso de Córdova",
               "comuna": "LAS CONDES",
               "lng": -70.58448,
               "lat": -33.40348,
-              "minutos": 2.7,
-              "hora_estimada": "21:07"
+              "minutos": 5.2,
+              "hora_estimada": "21:09"
             },
             {
               "lugar": "Alonso de Córdova con Av. Vitacura",
               "comuna": "VITACURA",
               "lng": -70.59404,
               "lat": -33.40195,
-              "minutos": 4.5,
-              "hora_estimada": "21:09"
+              "minutos": 8.6,
+              "hora_estimada": "21:13"
             },
             {
               "lugar": "Av. Vitacura a la altura del 3600",
               "comuna": "VITACURA",
               "lng": -70.59565,
               "lat": -33.40307,
-              "minutos": 4.9,
-              "hora_estimada": "21:09"
+              "minutos": 9,
+              "hora_estimada": "21:13"
             }
           ]
         },
         "cruce": {
           "lugar": "Alonso de Córdova con Av. Vitacura",
           "comuna": "VITACURA",
-          "hora_estimada": "21:09"
+          "hora_estimada": "21:13"
         },
         "comunas": [
           13114,
@@ -165,73 +165,117 @@
         ],
         "unidades": [
           {
+            "lng": -70.5685,
+            "lat": -33.401,
             "id": "LC-M12",
             "fuerza": "sc-las-condes",
             "tipo": "camioneta",
             "jurisdiccion": "LAS CONDES",
             "estado": "disponible",
-            "lng": -70.5685,
-            "lat": -33.401,
+            "ronda": [
+              "apoquindo-vespucio",
+              "apoquindo-manquehue",
+              "kennedy-manquehue",
+              "kennedy-alonso-cordova"
+            ],
             "fuerza_nombre": "Seguridad Ciudadana"
           },
           {
+            "lng": -70.56728,
+            "lat": -33.40872,
             "id": "LC-M07",
             "fuerza": "sc-las-condes",
             "tipo": "camioneta",
             "jurisdiccion": "LAS CONDES",
             "estado": "disponible",
-            "lng": -70.56728,
-            "lat": -33.40872,
+            "ronda": [
+              "apoquindo-manquehue",
+              "apoquindo-magallanes",
+              "apoquindo-oriente",
+              "kennedy-manquehue"
+            ],
             "fuerza_nombre": "Seguridad Ciudadana"
           },
           {
+            "lng": -70.575,
+            "lat": -33.405,
             "id": "LC-B03",
             "fuerza": "sc-las-condes",
             "tipo": "motocicleta",
             "jurisdiccion": "LAS CONDES",
             "estado": "ocupada",
-            "lng": -70.575,
-            "lat": -33.405,
+            "ronda": [
+              "apoquindo-manquehue",
+              "apoquindo-magallanes",
+              "apoquindo-oriente",
+              "kennedy-manquehue"
+            ],
             "fuerza_nombre": "Seguridad Ciudadana"
           },
           {
+            "lng": -70.58336,
+            "lat": -33.39721,
             "id": "VI-M04",
             "fuerza": "sc-vitacura",
             "tipo": "camioneta",
             "jurisdiccion": "VITACURA",
             "estado": "disponible",
-            "lng": -70.58336,
-            "lat": -33.39721,
+            "ronda": [
+              "alonso-cordova-vitacura",
+              "vitacura-vespucio",
+              "vitacura-los-conquistadores",
+              "kennedy-los-conquistadores",
+              "kennedy-vespucio"
+            ],
             "fuerza_nombre": "Seguridad Ciudadana"
           },
           {
+            "lng": -70.5985,
+            "lat": -33.4005,
             "id": "VI-M02",
             "fuerza": "sc-vitacura",
             "tipo": "camioneta",
             "jurisdiccion": "VITACURA",
             "estado": "disponible",
-            "lng": -70.5985,
-            "lat": -33.4005,
+            "ronda": [
+              "manquehue-juan-xxiii",
+              "santa-maria-pasteur",
+              "costanera-santa-maria",
+              "vitacura-oriente"
+            ],
             "fuerza_nombre": "Seguridad Ciudadana"
           },
           {
+            "lng": -70.575,
+            "lat": -33.41,
             "id": "CB-P1",
             "fuerza": "carabineros",
             "tipo": "patrulla",
             "jurisdiccion": "region",
             "estado": "disponible",
-            "lng": -70.575,
-            "lat": -33.41,
+            "ronda": [
+              "kennedy-vespucio",
+              "apoquindo-vespucio",
+              "apoquindo-tobalaba",
+              "vitacura-tajamar",
+              "vitacura-los-conquistadores"
+            ],
             "fuerza_nombre": "Carabineros"
           },
           {
+            "lng": -70.59,
+            "lat": -33.398,
             "id": "CB-P2",
             "fuerza": "carabineros",
             "tipo": "patrulla",
             "jurisdiccion": "region",
             "estado": "disponible",
-            "lng": -70.59,
-            "lat": -33.398,
+            "ronda": [
+              "kennedy-manquehue",
+              "manquehue-juan-xxiii",
+              "vitacura-oriente",
+              "kennedy-las-condes"
+            ],
             "fuerza_nombre": "Carabineros"
           }
         ],
@@ -255,12 +299,2733 @@
             "jurisdiccion": "region"
           }
         ],
-        "supuestos": "Tiempos estimados con 40 km/h para el vehículo huyendo, 50 km/h para las unidades y distancia por calles = 1.3 × línea recta. La ruta es la más probable según el corredor indicado, no una certeza."
+        "supuestos": "Tiempos por calle de Mapbox (© Mapbox, © OpenStreetMap): el vehículo va al tiempo de Mapbox y una unidad en emergencia tarda 0,6 × ese tiempo. Sin ruta de Mapbox, respaldo en línea recta × 1,3 a 40 km/h (se avisa). La ruta es la más probable según el corredor indicado, no una certeza."
       },
       "fuente": {
         "nombre": "Escenario simulado del equipo (modo replay)",
         "nota": "Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas."
-      }
+      },
+      "tool": "estado_caso",
+      "hora": "21:07",
+      "periodo": {
+        "fecha": "2026-12-05",
+        "desde": "21:04",
+        "hasta": "21:07",
+        "texto": "2026-12-05, de 21:04 a 21:07 (hora de Chile, escenario simulado)"
+      },
+      "incidente": {
+        "tipo": "Portonazo con arma a la vista",
+        "lugar": "Av. Kennedy con Manquehue",
+        "comuna": "LAS CONDES",
+        "hora": "21:04",
+        "arma": "si",
+        "huida": "poniente"
+      },
+      "rutas": [
+        {
+          "id": "R1",
+          "hacia": "Acceso Kennedy por El Salto",
+          "salida": {
+            "id": "acceso-kennedy-el-salto",
+            "nombre": "Acceso Kennedy por El Salto",
+            "tipo": "autopista",
+            "lat": -33.40089,
+            "lon": -70.57886,
+            "comuna": "Vitacura",
+            "comuna_vecina": null
+          },
+          "probabilidad": 0.453,
+          "probabilidad_inicial": 0.399,
+          "minutos": 2.5,
+          "metros": 1051,
+          "explicacion": "Llega a Acceso Kennedy por El Salto en 2,5 min, coincide con «hacia el poniente».",
+          "senales": [
+            "evento-1",
+            "evento-2"
+          ],
+          "linea": [
+            [
+              -70.571122,
+              -33.397916
+            ],
+            [
+              -70.571254,
+              -33.397544
+            ],
+            [
+              -70.57122,
+              -33.39742
+            ],
+            [
+              -70.571207,
+              -33.397355
+            ],
+            [
+              -70.571188,
+              -33.397301
+            ],
+            [
+              -70.571168,
+              -33.397261
+            ],
+            [
+              -70.571124,
+              -33.397216
+            ],
+            [
+              -70.571073,
+              -33.397183
+            ],
+            [
+              -70.571025,
+              -33.39716
+            ],
+            [
+              -70.570952,
+              -33.397134
+            ],
+            [
+              -70.570845,
+              -33.397098
+            ],
+            [
+              -70.570723,
+              -33.397071
+            ],
+            [
+              -70.57066,
+              -33.397063
+            ],
+            [
+              -70.570621,
+              -33.397062
+            ],
+            [
+              -70.570582,
+              -33.397067
+            ],
+            [
+              -70.570545,
+              -33.397077
+            ],
+            [
+              -70.570511,
+              -33.397094
+            ],
+            [
+              -70.570482,
+              -33.397115
+            ],
+            [
+              -70.570457,
+              -33.397141
+            ],
+            [
+              -70.570439,
+              -33.397171
+            ],
+            [
+              -70.570428,
+              -33.397203
+            ],
+            [
+              -70.570424,
+              -33.397237
+            ],
+            [
+              -70.570429,
+              -33.39727
+            ],
+            [
+              -70.570441,
+              -33.397303
+            ],
+            [
+              -70.57046,
+              -33.397332
+            ],
+            [
+              -70.5705,
+              -33.397374
+            ],
+            [
+              -70.570617,
+              -33.397463
+            ],
+            [
+              -70.571075,
+              -33.397633
+            ],
+            [
+              -70.571437,
+              -33.397771
+            ],
+            [
+              -70.57145,
+              -33.397776
+            ],
+            [
+              -70.571679,
+              -33.397868
+            ],
+            [
+              -70.57188,
+              -33.397962
+            ],
+            [
+              -70.572057,
+              -33.398048
+            ],
+            [
+              -70.572224,
+              -33.39812
+            ],
+            [
+              -70.572497,
+              -33.398224
+            ],
+            [
+              -70.572649,
+              -33.398282
+            ],
+            [
+              -70.573008,
+              -33.398418
+            ],
+            [
+              -70.573073,
+              -33.398443
+            ],
+            [
+              -70.573295,
+              -33.398524
+            ],
+            [
+              -70.573371,
+              -33.398553
+            ],
+            [
+              -70.573525,
+              -33.398615
+            ],
+            [
+              -70.57366,
+              -33.398665
+            ],
+            [
+              -70.574052,
+              -33.398811
+            ],
+            [
+              -70.574538,
+              -33.398991
+            ],
+            [
+              -70.574664,
+              -33.399037
+            ],
+            [
+              -70.575083,
+              -33.399192
+            ],
+            [
+              -70.575404,
+              -33.399314
+            ],
+            [
+              -70.575817,
+              -33.399476
+            ],
+            [
+              -70.575972,
+              -33.399532
+            ],
+            [
+              -70.576231,
+              -33.399635
+            ],
+            [
+              -70.576527,
+              -33.39978
+            ],
+            [
+              -70.576636,
+              -33.399837
+            ],
+            [
+              -70.576845,
+              -33.399959
+            ],
+            [
+              -70.57705,
+              -33.400082
+            ],
+            [
+              -70.577341,
+              -33.400242
+            ],
+            [
+              -70.578151,
+              -33.400592
+            ],
+            [
+              -70.578859,
+              -33.400889
+            ]
+          ]
+        },
+        {
+          "id": "R2",
+          "hacia": "Acceso Kennedy por Costanera Sur",
+          "salida": {
+            "id": "acceso-kennedy-costanera-sur",
+            "nombre": "Acceso Kennedy por Costanera Sur",
+            "tipo": "autopista",
+            "lat": -33.40791,
+            "lon": -70.59825,
+            "comuna": "Las Condes",
+            "comuna_vecina": null
+          },
+          "probabilidad": 0.319,
+          "probabilidad_inicial": 0.325,
+          "minutos": 4.4,
+          "metros": 3023,
+          "explicacion": "Llega a Acceso Kennedy por Costanera Sur en 4,4 min, coincide con «hacia el poniente».",
+          "senales": [
+            "evento-1"
+          ],
+          "linea": [
+            [
+              -70.571122,
+              -33.397916
+            ],
+            [
+              -70.571254,
+              -33.397544
+            ],
+            [
+              -70.57122,
+              -33.39742
+            ],
+            [
+              -70.571207,
+              -33.397355
+            ],
+            [
+              -70.571188,
+              -33.397301
+            ],
+            [
+              -70.571168,
+              -33.397261
+            ],
+            [
+              -70.571124,
+              -33.397216
+            ],
+            [
+              -70.571073,
+              -33.397183
+            ],
+            [
+              -70.571025,
+              -33.39716
+            ],
+            [
+              -70.570952,
+              -33.397134
+            ],
+            [
+              -70.570845,
+              -33.397098
+            ],
+            [
+              -70.570723,
+              -33.397071
+            ],
+            [
+              -70.57066,
+              -33.397063
+            ],
+            [
+              -70.570621,
+              -33.397062
+            ],
+            [
+              -70.570582,
+              -33.397067
+            ],
+            [
+              -70.570545,
+              -33.397077
+            ],
+            [
+              -70.570511,
+              -33.397094
+            ],
+            [
+              -70.570482,
+              -33.397115
+            ],
+            [
+              -70.570457,
+              -33.397141
+            ],
+            [
+              -70.570439,
+              -33.397171
+            ],
+            [
+              -70.570428,
+              -33.397203
+            ],
+            [
+              -70.570424,
+              -33.397237
+            ],
+            [
+              -70.570429,
+              -33.39727
+            ],
+            [
+              -70.570441,
+              -33.397303
+            ],
+            [
+              -70.57046,
+              -33.397332
+            ],
+            [
+              -70.5705,
+              -33.397374
+            ],
+            [
+              -70.570617,
+              -33.397463
+            ],
+            [
+              -70.571075,
+              -33.397633
+            ],
+            [
+              -70.571437,
+              -33.397771
+            ],
+            [
+              -70.57145,
+              -33.397776
+            ],
+            [
+              -70.571679,
+              -33.397868
+            ],
+            [
+              -70.57188,
+              -33.397962
+            ],
+            [
+              -70.572057,
+              -33.398048
+            ],
+            [
+              -70.572224,
+              -33.39812
+            ],
+            [
+              -70.572497,
+              -33.398224
+            ],
+            [
+              -70.572649,
+              -33.398282
+            ],
+            [
+              -70.573008,
+              -33.398418
+            ],
+            [
+              -70.573073,
+              -33.398443
+            ],
+            [
+              -70.573295,
+              -33.398524
+            ],
+            [
+              -70.573371,
+              -33.398553
+            ],
+            [
+              -70.573525,
+              -33.398615
+            ],
+            [
+              -70.57366,
+              -33.398665
+            ],
+            [
+              -70.574052,
+              -33.398811
+            ],
+            [
+              -70.574538,
+              -33.398991
+            ],
+            [
+              -70.574664,
+              -33.399037
+            ],
+            [
+              -70.575083,
+              -33.399192
+            ],
+            [
+              -70.575404,
+              -33.399314
+            ],
+            [
+              -70.575817,
+              -33.399476
+            ],
+            [
+              -70.575972,
+              -33.399532
+            ],
+            [
+              -70.576231,
+              -33.399635
+            ],
+            [
+              -70.576527,
+              -33.39978
+            ],
+            [
+              -70.576636,
+              -33.399837
+            ],
+            [
+              -70.576845,
+              -33.399959
+            ],
+            [
+              -70.57705,
+              -33.400082
+            ],
+            [
+              -70.577341,
+              -33.400242
+            ],
+            [
+              -70.578151,
+              -33.400592
+            ],
+            [
+              -70.578859,
+              -33.400889
+            ],
+            [
+              -70.579731,
+              -33.401264
+            ],
+            [
+              -70.58034,
+              -33.401525
+            ],
+            [
+              -70.583368,
+              -33.402791
+            ],
+            [
+              -70.58353,
+              -33.402866
+            ],
+            [
+              -70.583689,
+              -33.402949
+            ],
+            [
+              -70.583902,
+              -33.403071
+            ],
+            [
+              -70.584277,
+              -33.4033
+            ],
+            [
+              -70.58457,
+              -33.403461
+            ],
+            [
+              -70.584798,
+              -33.403581
+            ],
+            [
+              -70.585082,
+              -33.403707
+            ],
+            [
+              -70.585366,
+              -33.403826
+            ],
+            [
+              -70.585672,
+              -33.403936
+            ],
+            [
+              -70.585935,
+              -33.404022
+            ],
+            [
+              -70.586256,
+              -33.404119
+            ],
+            [
+              -70.586847,
+              -33.40427
+            ],
+            [
+              -70.5879,
+              -33.404478
+            ],
+            [
+              -70.588121,
+              -33.404522
+            ],
+            [
+              -70.589113,
+              -33.404716
+            ],
+            [
+              -70.589419,
+              -33.404782
+            ],
+            [
+              -70.589745,
+              -33.404861
+            ],
+            [
+              -70.590006,
+              -33.404929
+            ],
+            [
+              -70.590332,
+              -33.405029
+            ],
+            [
+              -70.590664,
+              -33.40514
+            ],
+            [
+              -70.591346,
+              -33.405379
+            ],
+            [
+              -70.592968,
+              -33.405982
+            ],
+            [
+              -70.59645,
+              -33.407207
+            ],
+            [
+              -70.598247,
+              -33.407907
+            ]
+          ]
+        },
+        {
+          "id": "R3",
+          "hacia": "Acceso Costanera Norte por Los Conquistadores",
+          "salida": {
+            "id": "acceso-costanera-norte-los-conquistadores",
+            "nombre": "Acceso Costanera Norte por Los Conquistadores",
+            "tipo": "autopista",
+            "lat": -33.42197,
+            "lon": -70.61781,
+            "comuna": "Providencia",
+            "comuna_vecina": null
+          },
+          "probabilidad": 0.228,
+          "probabilidad_inicial": 0.276,
+          "minutos": 7.1,
+          "metros": 5724,
+          "explicacion": "Llega a Acceso Costanera Norte por Los Conquistadores en 7,1 min, coincide con «hacia el poniente».",
+          "senales": [
+            "evento-1"
+          ],
+          "linea": [
+            [
+              -70.571122,
+              -33.397916
+            ],
+            [
+              -70.571254,
+              -33.397544
+            ],
+            [
+              -70.57122,
+              -33.39742
+            ],
+            [
+              -70.571207,
+              -33.397355
+            ],
+            [
+              -70.571188,
+              -33.397301
+            ],
+            [
+              -70.571168,
+              -33.397261
+            ],
+            [
+              -70.571124,
+              -33.397216
+            ],
+            [
+              -70.571073,
+              -33.397183
+            ],
+            [
+              -70.571025,
+              -33.39716
+            ],
+            [
+              -70.570952,
+              -33.397134
+            ],
+            [
+              -70.570845,
+              -33.397098
+            ],
+            [
+              -70.570723,
+              -33.397071
+            ],
+            [
+              -70.57066,
+              -33.397063
+            ],
+            [
+              -70.570621,
+              -33.397062
+            ],
+            [
+              -70.570582,
+              -33.397067
+            ],
+            [
+              -70.570545,
+              -33.397077
+            ],
+            [
+              -70.570511,
+              -33.397094
+            ],
+            [
+              -70.570482,
+              -33.397115
+            ],
+            [
+              -70.570457,
+              -33.397141
+            ],
+            [
+              -70.570439,
+              -33.397171
+            ],
+            [
+              -70.570428,
+              -33.397203
+            ],
+            [
+              -70.570424,
+              -33.397237
+            ],
+            [
+              -70.570429,
+              -33.39727
+            ],
+            [
+              -70.570441,
+              -33.397303
+            ],
+            [
+              -70.57046,
+              -33.397332
+            ],
+            [
+              -70.5705,
+              -33.397374
+            ],
+            [
+              -70.570617,
+              -33.397463
+            ],
+            [
+              -70.571075,
+              -33.397633
+            ],
+            [
+              -70.571437,
+              -33.397771
+            ],
+            [
+              -70.57145,
+              -33.397776
+            ],
+            [
+              -70.571679,
+              -33.397868
+            ],
+            [
+              -70.57188,
+              -33.397962
+            ],
+            [
+              -70.572057,
+              -33.398048
+            ],
+            [
+              -70.572224,
+              -33.39812
+            ],
+            [
+              -70.572497,
+              -33.398224
+            ],
+            [
+              -70.572649,
+              -33.398282
+            ],
+            [
+              -70.573008,
+              -33.398418
+            ],
+            [
+              -70.573073,
+              -33.398443
+            ],
+            [
+              -70.573295,
+              -33.398524
+            ],
+            [
+              -70.573371,
+              -33.398553
+            ],
+            [
+              -70.573525,
+              -33.398615
+            ],
+            [
+              -70.57366,
+              -33.398665
+            ],
+            [
+              -70.574052,
+              -33.398811
+            ],
+            [
+              -70.574538,
+              -33.398991
+            ],
+            [
+              -70.574664,
+              -33.399037
+            ],
+            [
+              -70.575083,
+              -33.399192
+            ],
+            [
+              -70.575404,
+              -33.399314
+            ],
+            [
+              -70.575817,
+              -33.399476
+            ],
+            [
+              -70.575972,
+              -33.399532
+            ],
+            [
+              -70.576231,
+              -33.399635
+            ],
+            [
+              -70.576527,
+              -33.39978
+            ],
+            [
+              -70.576636,
+              -33.399837
+            ],
+            [
+              -70.576845,
+              -33.399959
+            ],
+            [
+              -70.57705,
+              -33.400082
+            ],
+            [
+              -70.577341,
+              -33.400242
+            ],
+            [
+              -70.578151,
+              -33.400592
+            ],
+            [
+              -70.578859,
+              -33.400889
+            ],
+            [
+              -70.579731,
+              -33.401264
+            ],
+            [
+              -70.58034,
+              -33.401525
+            ],
+            [
+              -70.583368,
+              -33.402791
+            ],
+            [
+              -70.58353,
+              -33.402866
+            ],
+            [
+              -70.583689,
+              -33.402949
+            ],
+            [
+              -70.583902,
+              -33.403071
+            ],
+            [
+              -70.584277,
+              -33.4033
+            ],
+            [
+              -70.58457,
+              -33.403461
+            ],
+            [
+              -70.584798,
+              -33.403581
+            ],
+            [
+              -70.585082,
+              -33.403707
+            ],
+            [
+              -70.585366,
+              -33.403826
+            ],
+            [
+              -70.585672,
+              -33.403936
+            ],
+            [
+              -70.585935,
+              -33.404022
+            ],
+            [
+              -70.586256,
+              -33.404119
+            ],
+            [
+              -70.586847,
+              -33.40427
+            ],
+            [
+              -70.5879,
+              -33.404478
+            ],
+            [
+              -70.588121,
+              -33.404522
+            ],
+            [
+              -70.589113,
+              -33.404716
+            ],
+            [
+              -70.589419,
+              -33.404782
+            ],
+            [
+              -70.589745,
+              -33.404861
+            ],
+            [
+              -70.590006,
+              -33.404929
+            ],
+            [
+              -70.590332,
+              -33.405029
+            ],
+            [
+              -70.590664,
+              -33.40514
+            ],
+            [
+              -70.591346,
+              -33.405379
+            ],
+            [
+              -70.592968,
+              -33.405982
+            ],
+            [
+              -70.59645,
+              -33.407207
+            ],
+            [
+              -70.598247,
+              -33.407907
+            ],
+            [
+              -70.598381,
+              -33.407951
+            ],
+            [
+              -70.598594,
+              -33.408016
+            ],
+            [
+              -70.598777,
+              -33.408064
+            ],
+            [
+              -70.598944,
+              -33.408095
+            ],
+            [
+              -70.599111,
+              -33.408114
+            ],
+            [
+              -70.599292,
+              -33.408127
+            ],
+            [
+              -70.599729,
+              -33.40814
+            ],
+            [
+              -70.599763,
+              -33.408141
+            ],
+            [
+              -70.599786,
+              -33.408141
+            ],
+            [
+              -70.600776,
+              -33.408176
+            ],
+            [
+              -70.601398,
+              -33.40821
+            ],
+            [
+              -70.601866,
+              -33.408231
+            ],
+            [
+              -70.602325,
+              -33.408244
+            ],
+            [
+              -70.602538,
+              -33.408248
+            ],
+            [
+              -70.602892,
+              -33.408254
+            ],
+            [
+              -70.603261,
+              -33.40826
+            ],
+            [
+              -70.603665,
+              -33.408266
+            ],
+            [
+              -70.603917,
+              -33.408277
+            ],
+            [
+              -70.604072,
+              -33.40829
+            ],
+            [
+              -70.604193,
+              -33.408304
+            ],
+            [
+              -70.604399,
+              -33.408337
+            ],
+            [
+              -70.604611,
+              -33.408378
+            ],
+            [
+              -70.60481,
+              -33.408435
+            ],
+            [
+              -70.605004,
+              -33.408502
+            ],
+            [
+              -70.605173,
+              -33.408574
+            ],
+            [
+              -70.60537,
+              -33.408672
+            ],
+            [
+              -70.605555,
+              -33.40878
+            ],
+            [
+              -70.60575,
+              -33.408909
+            ],
+            [
+              -70.605896,
+              -33.409024
+            ],
+            [
+              -70.606065,
+              -33.409162
+            ],
+            [
+              -70.606209,
+              -33.409286
+            ],
+            [
+              -70.606327,
+              -33.409401
+            ],
+            [
+              -70.60642,
+              -33.409508
+            ],
+            [
+              -70.606501,
+              -33.409614
+            ],
+            [
+              -70.606576,
+              -33.409728
+            ],
+            [
+              -70.606662,
+              -33.409884
+            ],
+            [
+              -70.606737,
+              -33.410039
+            ],
+            [
+              -70.606803,
+              -33.410208
+            ],
+            [
+              -70.606842,
+              -33.410327
+            ],
+            [
+              -70.606879,
+              -33.410445
+            ],
+            [
+              -70.606913,
+              -33.410595
+            ],
+            [
+              -70.606937,
+              -33.410732
+            ],
+            [
+              -70.606964,
+              -33.410899
+            ],
+            [
+              -70.606982,
+              -33.411059
+            ],
+            [
+              -70.607009,
+              -33.411354
+            ],
+            [
+              -70.607053,
+              -33.41184
+            ],
+            [
+              -70.607054,
+              -33.411846
+            ],
+            [
+              -70.607137,
+              -33.412414
+            ],
+            [
+              -70.607189,
+              -33.412715
+            ],
+            [
+              -70.607328,
+              -33.413416
+            ],
+            [
+              -70.607442,
+              -33.413898
+            ],
+            [
+              -70.607575,
+              -33.414452
+            ],
+            [
+              -70.607649,
+              -33.414733
+            ],
+            [
+              -70.607716,
+              -33.414956
+            ],
+            [
+              -70.607787,
+              -33.41515
+            ],
+            [
+              -70.60788,
+              -33.415377
+            ],
+            [
+              -70.607949,
+              -33.415527
+            ],
+            [
+              -70.608039,
+              -33.415687
+            ],
+            [
+              -70.60815,
+              -33.415878
+            ],
+            [
+              -70.608425,
+              -33.416321
+            ],
+            [
+              -70.60861,
+              -33.416561
+            ],
+            [
+              -70.608832,
+              -33.41681
+            ],
+            [
+              -70.60932,
+              -33.417326
+            ],
+            [
+              -70.609349,
+              -33.417354
+            ],
+            [
+              -70.609918,
+              -33.417959
+            ],
+            [
+              -70.610147,
+              -33.41819
+            ],
+            [
+              -70.610315,
+              -33.418353
+            ],
+            [
+              -70.610492,
+              -33.418511
+            ],
+            [
+              -70.610636,
+              -33.418633
+            ],
+            [
+              -70.610784,
+              -33.41875
+            ],
+            [
+              -70.610961,
+              -33.418888
+            ],
+            [
+              -70.611246,
+              -33.419088
+            ],
+            [
+              -70.611863,
+              -33.419526
+            ],
+            [
+              -70.61226,
+              -33.419794
+            ],
+            [
+              -70.612484,
+              -33.419951
+            ],
+            [
+              -70.612694,
+              -33.420091
+            ],
+            [
+              -70.612968,
+              -33.420261
+            ],
+            [
+              -70.613197,
+              -33.4204
+            ],
+            [
+              -70.613413,
+              -33.420517
+            ],
+            [
+              -70.613634,
+              -33.420628
+            ],
+            [
+              -70.61383,
+              -33.420725
+            ],
+            [
+              -70.614043,
+              -33.420814
+            ],
+            [
+              -70.614484,
+              -33.420983
+            ],
+            [
+              -70.614731,
+              -33.421069
+            ],
+            [
+              -70.615002,
+              -33.421156
+            ],
+            [
+              -70.615316,
+              -33.421247
+            ],
+            [
+              -70.615677,
+              -33.421357
+            ],
+            [
+              -70.616764,
+              -33.421664
+            ],
+            [
+              -70.617313,
+              -33.421824
+            ],
+            [
+              -70.617808,
+              -33.42197
+            ]
+          ]
+        }
+      ],
+      "zona": {
+        "resumen": "Desde la señal evento-1 de las 21:04:00 pasaron 3 min: zona de 5 min.",
+        "ultimo_avistamiento": {
+          "lat": -33.39793,
+          "lon": -70.57118,
+          "hora": "2026-12-05T21:04:00-03:00",
+          "senal_id": "evento-1"
+        },
+        "velocidad_kmh": 22,
+        "isocronas": [
+          {
+            "minutos": 2,
+            "poligono": [
+              [
+                [
+                  -70.57118,
+                  -33.390391
+                ],
+                [
+                  -70.569431,
+                  -33.390536
+                ],
+                [
+                  -70.567749,
+                  -33.390965
+                ],
+                [
+                  -70.566198,
+                  -33.391662
+                ],
+                [
+                  -70.56484,
+                  -33.392599
+                ],
+                [
+                  -70.563725,
+                  -33.393742
+                ],
+                [
+                  -70.562896,
+                  -33.395045
+                ],
+                [
+                  -70.562386,
+                  -33.396459
+                ],
+                [
+                  -70.562213,
+                  -33.39793
+                ],
+                [
+                  -70.562386,
+                  -33.399401
+                ],
+                [
+                  -70.562896,
+                  -33.400815
+                ],
+                [
+                  -70.563725,
+                  -33.402118
+                ],
+                [
+                  -70.56484,
+                  -33.403261
+                ],
+                [
+                  -70.566198,
+                  -33.404198
+                ],
+                [
+                  -70.567749,
+                  -33.404895
+                ],
+                [
+                  -70.569431,
+                  -33.405324
+                ],
+                [
+                  -70.57118,
+                  -33.405469
+                ],
+                [
+                  -70.572929,
+                  -33.405324
+                ],
+                [
+                  -70.574611,
+                  -33.404895
+                ],
+                [
+                  -70.576162,
+                  -33.404198
+                ],
+                [
+                  -70.57752,
+                  -33.403261
+                ],
+                [
+                  -70.578635,
+                  -33.402118
+                ],
+                [
+                  -70.579464,
+                  -33.400815
+                ],
+                [
+                  -70.579974,
+                  -33.399401
+                ],
+                [
+                  -70.580147,
+                  -33.39793
+                ],
+                [
+                  -70.579974,
+                  -33.396459
+                ],
+                [
+                  -70.579464,
+                  -33.395045
+                ],
+                [
+                  -70.578635,
+                  -33.393742
+                ],
+                [
+                  -70.57752,
+                  -33.392599
+                ],
+                [
+                  -70.576162,
+                  -33.391662
+                ],
+                [
+                  -70.574611,
+                  -33.390965
+                ],
+                [
+                  -70.572929,
+                  -33.390536
+                ],
+                [
+                  -70.57118,
+                  -33.390391
+                ]
+              ]
+            ]
+          },
+          {
+            "minutos": 5,
+            "poligono": [
+              [
+                [
+                  -70.57118,
+                  -33.379083
+                ],
+                [
+                  -70.566807,
+                  -33.379445
+                ],
+                [
+                  -70.562602,
+                  -33.380518
+                ],
+                [
+                  -70.558726,
+                  -33.382259
+                ],
+                [
+                  -70.555329,
+                  -33.384603
+                ],
+                [
+                  -70.552541,
+                  -33.387459
+                ],
+                [
+                  -70.55047,
+                  -33.390718
+                ],
+                [
+                  -70.549194,
+                  -33.394253
+                ],
+                [
+                  -70.548763,
+                  -33.39793
+                ],
+                [
+                  -70.549194,
+                  -33.401607
+                ],
+                [
+                  -70.55047,
+                  -33.405142
+                ],
+                [
+                  -70.552541,
+                  -33.408401
+                ],
+                [
+                  -70.555329,
+                  -33.411257
+                ],
+                [
+                  -70.558726,
+                  -33.413601
+                ],
+                [
+                  -70.562602,
+                  -33.415342
+                ],
+                [
+                  -70.566807,
+                  -33.416415
+                ],
+                [
+                  -70.57118,
+                  -33.416777
+                ],
+                [
+                  -70.575553,
+                  -33.416415
+                ],
+                [
+                  -70.579758,
+                  -33.415342
+                ],
+                [
+                  -70.583634,
+                  -33.413601
+                ],
+                [
+                  -70.587031,
+                  -33.411257
+                ],
+                [
+                  -70.589819,
+                  -33.408401
+                ],
+                [
+                  -70.59189,
+                  -33.405142
+                ],
+                [
+                  -70.593166,
+                  -33.401607
+                ],
+                [
+                  -70.593597,
+                  -33.39793
+                ],
+                [
+                  -70.593166,
+                  -33.394253
+                ],
+                [
+                  -70.59189,
+                  -33.390718
+                ],
+                [
+                  -70.589819,
+                  -33.387459
+                ],
+                [
+                  -70.587031,
+                  -33.384603
+                ],
+                [
+                  -70.583634,
+                  -33.382259
+                ],
+                [
+                  -70.579758,
+                  -33.380518
+                ],
+                [
+                  -70.575553,
+                  -33.379445
+                ],
+                [
+                  -70.57118,
+                  -33.379083
+                ]
+              ]
+            ]
+          },
+          {
+            "minutos": 10,
+            "poligono": [
+              [
+                [
+                  -70.57118,
+                  -33.360236
+                ],
+                [
+                  -70.562434,
+                  -33.360961
+                ],
+                [
+                  -70.554023,
+                  -33.363106
+                ],
+                [
+                  -70.546272,
+                  -33.366589
+                ],
+                [
+                  -70.539478,
+                  -33.371276
+                ],
+                [
+                  -70.533903,
+                  -33.376988
+                ],
+                [
+                  -70.52976,
+                  -33.383505
+                ],
+                [
+                  -70.527208,
+                  -33.390576
+                ],
+                [
+                  -70.526347,
+                  -33.39793
+                ],
+                [
+                  -70.527208,
+                  -33.405284
+                ],
+                [
+                  -70.52976,
+                  -33.412355
+                ],
+                [
+                  -70.533903,
+                  -33.418872
+                ],
+                [
+                  -70.539478,
+                  -33.424584
+                ],
+                [
+                  -70.546272,
+                  -33.429271
+                ],
+                [
+                  -70.554023,
+                  -33.432754
+                ],
+                [
+                  -70.562434,
+                  -33.434899
+                ],
+                [
+                  -70.57118,
+                  -33.435624
+                ],
+                [
+                  -70.579926,
+                  -33.434899
+                ],
+                [
+                  -70.588337,
+                  -33.432754
+                ],
+                [
+                  -70.596088,
+                  -33.429271
+                ],
+                [
+                  -70.602882,
+                  -33.424584
+                ],
+                [
+                  -70.608457,
+                  -33.418872
+                ],
+                [
+                  -70.6126,
+                  -33.412355
+                ],
+                [
+                  -70.615152,
+                  -33.405284
+                ],
+                [
+                  -70.616013,
+                  -33.39793
+                ],
+                [
+                  -70.615152,
+                  -33.390576
+                ],
+                [
+                  -70.6126,
+                  -33.383505
+                ],
+                [
+                  -70.608457,
+                  -33.376988
+                ],
+                [
+                  -70.602882,
+                  -33.371276
+                ],
+                [
+                  -70.596088,
+                  -33.366589
+                ],
+                [
+                  -70.588337,
+                  -33.363106
+                ],
+                [
+                  -70.579926,
+                  -33.360961
+                ],
+                [
+                  -70.57118,
+                  -33.360236
+                ]
+              ]
+            ]
+          }
+        ],
+        "area_alcanzable": [
+          [
+            [
+              -70.57118,
+              -33.379083
+            ],
+            [
+              -70.566807,
+              -33.379445
+            ],
+            [
+              -70.562602,
+              -33.380518
+            ],
+            [
+              -70.558726,
+              -33.382259
+            ],
+            [
+              -70.555329,
+              -33.384603
+            ],
+            [
+              -70.552541,
+              -33.387459
+            ],
+            [
+              -70.55047,
+              -33.390718
+            ],
+            [
+              -70.549194,
+              -33.394253
+            ],
+            [
+              -70.548763,
+              -33.39793
+            ],
+            [
+              -70.549194,
+              -33.401607
+            ],
+            [
+              -70.55047,
+              -33.405142
+            ],
+            [
+              -70.552541,
+              -33.408401
+            ],
+            [
+              -70.555329,
+              -33.411257
+            ],
+            [
+              -70.558726,
+              -33.413601
+            ],
+            [
+              -70.562602,
+              -33.415342
+            ],
+            [
+              -70.566807,
+              -33.416415
+            ],
+            [
+              -70.57118,
+              -33.416777
+            ],
+            [
+              -70.575553,
+              -33.416415
+            ],
+            [
+              -70.579758,
+              -33.415342
+            ],
+            [
+              -70.583634,
+              -33.413601
+            ],
+            [
+              -70.587031,
+              -33.411257
+            ],
+            [
+              -70.589819,
+              -33.408401
+            ],
+            [
+              -70.59189,
+              -33.405142
+            ],
+            [
+              -70.593166,
+              -33.401607
+            ],
+            [
+              -70.593597,
+              -33.39793
+            ],
+            [
+              -70.593166,
+              -33.394253
+            ],
+            [
+              -70.59189,
+              -33.390718
+            ],
+            [
+              -70.589819,
+              -33.387459
+            ],
+            [
+              -70.587031,
+              -33.384603
+            ],
+            [
+              -70.583634,
+              -33.382259
+            ],
+            [
+              -70.579758,
+              -33.380518
+            ],
+            [
+              -70.575553,
+              -33.379445
+            ],
+            [
+              -70.57118,
+              -33.379083
+            ]
+          ]
+        ]
+      },
+      "posicion_estimada": {
+        "lat": -33.400889,
+        "lon": -70.578859
+      },
+      "patrullas": [
+        {
+          "id": "LC-M12",
+          "central": "sc-las-condes",
+          "central_nombre": "Seguridad Ciudadana de Las Condes",
+          "fuerza": "Seguridad Ciudadana",
+          "tipo": "camioneta",
+          "estado": "disponible",
+          "jurisdiccion": "LAS CONDES",
+          "lng": -70.5685,
+          "lat": -33.401,
+          "propuesta": "pro_05jgs76",
+          "simulado": true
+        },
+        {
+          "id": "LC-M07",
+          "central": "sc-las-condes",
+          "central_nombre": "Seguridad Ciudadana de Las Condes",
+          "fuerza": "Seguridad Ciudadana",
+          "tipo": "camioneta",
+          "estado": "disponible",
+          "jurisdiccion": "LAS CONDES",
+          "lng": -70.56728,
+          "lat": -33.40872,
+          "propuesta": null,
+          "simulado": true
+        },
+        {
+          "id": "LC-B03",
+          "central": "sc-las-condes",
+          "central_nombre": "Seguridad Ciudadana de Las Condes",
+          "fuerza": "Seguridad Ciudadana",
+          "tipo": "motocicleta",
+          "estado": "ocupada",
+          "jurisdiccion": "LAS CONDES",
+          "lng": -70.575,
+          "lat": -33.405,
+          "propuesta": null,
+          "simulado": true
+        },
+        {
+          "id": "VI-M04",
+          "central": "sc-vitacura",
+          "central_nombre": "Seguridad Ciudadana de Vitacura",
+          "fuerza": "Seguridad Ciudadana",
+          "tipo": "camioneta",
+          "estado": "disponible",
+          "jurisdiccion": "VITACURA",
+          "lng": -70.58336,
+          "lat": -33.39721,
+          "propuesta": null,
+          "simulado": true
+        },
+        {
+          "id": "VI-M02",
+          "central": "sc-vitacura",
+          "central_nombre": "Seguridad Ciudadana de Vitacura",
+          "fuerza": "Seguridad Ciudadana",
+          "tipo": "camioneta",
+          "estado": "disponible",
+          "jurisdiccion": "VITACURA",
+          "lng": -70.5985,
+          "lat": -33.4005,
+          "propuesta": null,
+          "simulado": true
+        },
+        {
+          "id": "CB-P1",
+          "central": "carabineros",
+          "central_nombre": "Central de Carabineros del sector",
+          "fuerza": "Carabineros",
+          "tipo": "patrulla",
+          "estado": "disponible",
+          "jurisdiccion": "region",
+          "lng": -70.575,
+          "lat": -33.41,
+          "propuesta": null,
+          "simulado": true
+        },
+        {
+          "id": "CB-P2",
+          "central": "carabineros",
+          "central_nombre": "Central de Carabineros del sector",
+          "fuerza": "Carabineros",
+          "tipo": "patrulla",
+          "estado": "disponible",
+          "jurisdiccion": "region",
+          "lng": -70.59,
+          "lat": -33.398,
+          "propuesta": null,
+          "simulado": true
+        }
+      ],
+      "propuestas": [
+        {
+          "id": "pro_05jgs76",
+          "unidad": "LC-M12",
+          "central": "sc-las-condes",
+          "central_nombre": "Seguridad Ciudadana de Las Condes",
+          "rol": "seguir",
+          "accion": "unidad.despachar",
+          "destino": {
+            "lat": -33.40223,
+            "lon": -70.57817,
+            "nombre": "Último punto conocido del auto"
+          },
+          "ruta": [
+            [
+              -70.5685,
+              -33.401
+            ],
+            [
+              -70.57817,
+              -33.40223
+            ]
+          ],
+          "eta_s": 207,
+          "margen_s": null,
+          "motivo": "LC-M12 llega al último punto conocido del auto en 3 min 27 s. Sigue a distancia por hacia Acceso Kennedy por El Salto (45 %), observa y reporta. Arma posible: sin interceptar.",
+          "evidencia": [
+            "evento-1",
+            "evento-2"
+          ],
+          "estado": "pendiente",
+          "requiere_confirmacion": true,
+          "vence_en": "2026-12-06T00:10:00.000Z",
+          "simulado": true
+        }
+      ],
+      "intercepciones": [
+        {
+          "id": "pi_0lz3jfc",
+          "incidente_id": "caso-las-condes-vitacura",
+          "ruta": "R2",
+          "lat": -33.405135,
+          "lon": -70.590648,
+          "eta_auto": 30,
+          "unidad": null,
+          "eta_unidad": null,
+          "margen": null,
+          "simulada": true
+        },
+        {
+          "id": "pi_0n0yg2t",
+          "incidente_id": "caso-las-condes-vitacura",
+          "ruta": "R2",
+          "lat": -33.406209,
+          "lon": -70.593612,
+          "eta_auto": 57,
+          "unidad": null,
+          "eta_unidad": null,
+          "margen": null,
+          "simulada": true
+        },
+        {
+          "id": "pi_1pjx4hs",
+          "incidente_id": "caso-las-condes-vitacura",
+          "ruta": "R3",
+          "lat": -33.406209,
+          "lon": -70.593612,
+          "eta_auto": 20,
+          "unidad": null,
+          "eta_unidad": null,
+          "margen": null,
+          "simulada": true
+        },
+        {
+          "id": "pi_1ym8ajr",
+          "incidente_id": "caso-las-condes-vitacura",
+          "ruta": "R3",
+          "lat": -33.408118,
+          "lon": -70.599168,
+          "eta_auto": 62,
+          "unidad": null,
+          "eta_unidad": null,
+          "margen": null,
+          "simulada": true
+        },
+        {
+          "id": "pi_1a541l7",
+          "incidente_id": "caso-las-condes-vitacura",
+          "ruta": "R3",
+          "lat": -33.408985,
+          "lon": -70.605847,
+          "eta_auto": 109,
+          "unidad": null,
+          "eta_unidad": null,
+          "margen": null,
+          "simulada": true
+        }
+      ],
+      "tramos_sin_cobertura": [
+        {
+          "incidente_id": "caso-las-condes-vitacura",
+          "ruta": "R2",
+          "comuna": "13132",
+          "central": "municipal-13132",
+          "tramo": [
+            [
+              -70.590648,
+              -33.405135
+            ],
+            [
+              -70.590664,
+              -33.40514
+            ],
+            [
+              -70.591346,
+              -33.405379
+            ],
+            [
+              -70.592968,
+              -33.405982
+            ],
+            [
+              -70.593612,
+              -33.406209
+            ]
+          ]
+        },
+        {
+          "incidente_id": "caso-las-condes-vitacura",
+          "ruta": "R2",
+          "comuna": "13114",
+          "central": "municipal-13114",
+          "tramo": [
+            [
+              -70.593612,
+              -33.406209
+            ],
+            [
+              -70.59645,
+              -33.407207
+            ],
+            [
+              -70.598247,
+              -33.407907
+            ]
+          ]
+        },
+        {
+          "incidente_id": "caso-las-condes-vitacura",
+          "ruta": "R3",
+          "comuna": "13114",
+          "central": "municipal-13114",
+          "tramo": [
+            [
+              -70.593612,
+              -33.406209
+            ],
+            [
+              -70.59645,
+              -33.407207
+            ],
+            [
+              -70.598247,
+              -33.407907
+            ],
+            [
+              -70.598381,
+              -33.407951
+            ],
+            [
+              -70.598594,
+              -33.408016
+            ],
+            [
+              -70.598777,
+              -33.408064
+            ],
+            [
+              -70.598944,
+              -33.408095
+            ],
+            [
+              -70.599111,
+              -33.408114
+            ],
+            [
+              -70.599292,
+              -33.408127
+            ],
+            [
+              -70.599729,
+              -33.40814
+            ],
+            [
+              -70.599763,
+              -33.408141
+            ],
+            [
+              -70.599786,
+              -33.408141
+            ],
+            [
+              -70.599825,
+              -33.408142
+            ]
+          ]
+        },
+        {
+          "incidente_id": "caso-las-condes-vitacura",
+          "ruta": "R3",
+          "comuna": "13132",
+          "central": "municipal-13132",
+          "tramo": [
+            [
+              -70.599168,
+              -33.408118
+            ],
+            [
+              -70.599292,
+              -33.408127
+            ],
+            [
+              -70.599729,
+              -33.40814
+            ],
+            [
+              -70.599763,
+              -33.408141
+            ],
+            [
+              -70.599786,
+              -33.408141
+            ],
+            [
+              -70.600776,
+              -33.408176
+            ],
+            [
+              -70.601398,
+              -33.40821
+            ],
+            [
+              -70.601866,
+              -33.408231
+            ],
+            [
+              -70.602325,
+              -33.408244
+            ],
+            [
+              -70.602538,
+              -33.408248
+            ],
+            [
+              -70.602892,
+              -33.408254
+            ],
+            [
+              -70.603261,
+              -33.40826
+            ],
+            [
+              -70.603665,
+              -33.408266
+            ],
+            [
+              -70.603917,
+              -33.408277
+            ],
+            [
+              -70.604072,
+              -33.40829
+            ],
+            [
+              -70.604193,
+              -33.408304
+            ],
+            [
+              -70.604399,
+              -33.408337
+            ],
+            [
+              -70.604611,
+              -33.408378
+            ],
+            [
+              -70.60481,
+              -33.408435
+            ],
+            [
+              -70.605004,
+              -33.408502
+            ],
+            [
+              -70.605173,
+              -33.408574
+            ],
+            [
+              -70.605217,
+              -33.408596
+            ]
+          ]
+        },
+        {
+          "incidente_id": "caso-las-condes-vitacura",
+          "ruta": "R3",
+          "comuna": "13123",
+          "central": "municipal-13123",
+          "tramo": [
+            [
+              -70.605847,
+              -33.408985
+            ],
+            [
+              -70.605896,
+              -33.409024
+            ],
+            [
+              -70.606065,
+              -33.409162
+            ],
+            [
+              -70.606209,
+              -33.409286
+            ],
+            [
+              -70.606327,
+              -33.409401
+            ],
+            [
+              -70.60642,
+              -33.409508
+            ],
+            [
+              -70.606501,
+              -33.409614
+            ],
+            [
+              -70.606576,
+              -33.409728
+            ],
+            [
+              -70.606662,
+              -33.409884
+            ],
+            [
+              -70.606737,
+              -33.410039
+            ],
+            [
+              -70.606803,
+              -33.410208
+            ],
+            [
+              -70.606842,
+              -33.410327
+            ],
+            [
+              -70.606879,
+              -33.410445
+            ],
+            [
+              -70.606913,
+              -33.410595
+            ],
+            [
+              -70.606937,
+              -33.410732
+            ],
+            [
+              -70.606964,
+              -33.410899
+            ],
+            [
+              -70.606982,
+              -33.411059
+            ],
+            [
+              -70.607009,
+              -33.411354
+            ],
+            [
+              -70.607053,
+              -33.41184
+            ],
+            [
+              -70.607054,
+              -33.411846
+            ],
+            [
+              -70.607137,
+              -33.412414
+            ],
+            [
+              -70.607189,
+              -33.412715
+            ],
+            [
+              -70.607328,
+              -33.413416
+            ],
+            [
+              -70.607442,
+              -33.413898
+            ],
+            [
+              -70.607575,
+              -33.414452
+            ],
+            [
+              -70.607649,
+              -33.414733
+            ],
+            [
+              -70.607716,
+              -33.414956
+            ],
+            [
+              -70.607787,
+              -33.41515
+            ],
+            [
+              -70.60788,
+              -33.415377
+            ],
+            [
+              -70.607949,
+              -33.415527
+            ],
+            [
+              -70.608039,
+              -33.415687
+            ],
+            [
+              -70.60815,
+              -33.415878
+            ],
+            [
+              -70.608425,
+              -33.416321
+            ],
+            [
+              -70.60861,
+              -33.416561
+            ],
+            [
+              -70.608832,
+              -33.41681
+            ],
+            [
+              -70.60932,
+              -33.417326
+            ],
+            [
+              -70.609349,
+              -33.417354
+            ],
+            [
+              -70.609918,
+              -33.417959
+            ],
+            [
+              -70.610147,
+              -33.41819
+            ],
+            [
+              -70.610315,
+              -33.418353
+            ],
+            [
+              -70.610492,
+              -33.418511
+            ],
+            [
+              -70.610636,
+              -33.418633
+            ],
+            [
+              -70.610784,
+              -33.41875
+            ],
+            [
+              -70.610961,
+              -33.418888
+            ],
+            [
+              -70.611246,
+              -33.419088
+            ],
+            [
+              -70.611863,
+              -33.419526
+            ],
+            [
+              -70.61226,
+              -33.419794
+            ],
+            [
+              -70.612484,
+              -33.419951
+            ],
+            [
+              -70.612694,
+              -33.420091
+            ],
+            [
+              -70.612968,
+              -33.420261
+            ],
+            [
+              -70.613197,
+              -33.4204
+            ],
+            [
+              -70.613413,
+              -33.420517
+            ],
+            [
+              -70.613634,
+              -33.420628
+            ],
+            [
+              -70.61383,
+              -33.420725
+            ],
+            [
+              -70.614043,
+              -33.420814
+            ],
+            [
+              -70.614484,
+              -33.420983
+            ],
+            [
+              -70.614731,
+              -33.421069
+            ],
+            [
+              -70.615002,
+              -33.421156
+            ],
+            [
+              -70.615316,
+              -33.421247
+            ],
+            [
+              -70.615677,
+              -33.421357
+            ],
+            [
+              -70.616764,
+              -33.421664
+            ],
+            [
+              -70.617313,
+              -33.421824
+            ],
+            [
+              -70.617808,
+              -33.42197
+            ]
+          ]
+        }
+      ],
+      "centrales_a_sumar": [
+        {
+          "central": "municipal-13132",
+          "motivo": "La ruta R1 (45 %) va por el límite con Vitacura desde el inicio. Regla D19: ruta con ≥30 % que cruza en ≤3 min.",
+          "nombre": "Seguridad Ciudadana de Vitacura"
+        },
+        {
+          "central": "municipal-13114",
+          "motivo": "El auto está en Las Condes.",
+          "nombre": "Seguridad Ciudadana de Las Condes"
+        },
+        {
+          "central": "carabineros",
+          "motivo": "Hay un arma: se suma Carabineros (regla D19).",
+          "nombre": "Central de Carabineros del sector"
+        }
+      ],
+      "senales": [
+        {
+          "id": "evento-1",
+          "tipo": "llamada",
+          "hora": "21:04",
+          "lugar": "Av. Kennedy con Manquehue",
+          "lng": -70.57118,
+          "lat": -33.39793,
+          "direccion": "poniente",
+          "confianza": 0.9,
+          "confianza_por_defecto": true,
+          "fuente": "Llamada a la central de Las Condes (transcripción simulada)",
+          "efecto": null,
+          "explicacion": null
+        },
+        {
+          "id": "evento-2",
+          "tipo": "red_social",
+          "hora": "21:07",
+          "lugar": "Av. Kennedy a la altura de Parque Arauco",
+          "lng": -70.57817,
+          "lat": -33.40223,
+          "direccion": null,
+          "confianza": 0.4,
+          "confianza_por_defecto": true,
+          "fuente": "Publicación en un grupo de vecinos de Facebook (simulada, sin autor)",
+          "efecto": "aplicada",
+          "explicacion": "La señal de las 21:07 queda a 160 m de R1 y a 410 m de R2. R1 pasa de 40 % a 45 %."
+        }
+      ],
+      "bitacora": [
+        {
+          "hora": "21:04",
+          "tipo": "senal",
+          "fuente": "Llamada a la central de Las Condes (transcripción simulada)",
+          "texto": "Acaban de hacer un portonazo acá en Kennedy con Manquehue. Eran dos tipos, uno tenía una pistola, la vi clarito. Se fueron en un auto gris, tipo sedán, por Kennedy hacia el poniente.",
+          "lugar": "Av. Kennedy con Manquehue",
+          "senal": "evento-1"
+        },
+        {
+          "hora": "21:07",
+          "tipo": "senal",
+          "fuente": "Publicación en un grupo de vecinos de Facebook (simulada, sin autor)",
+          "texto": "Ojo vecinos, un auto gris pasó volando por Kennedy a la altura del Parque Arauco, casi choca.",
+          "lugar": "Av. Kennedy a la altura de Parque Arauco",
+          "senal": "evento-2"
+        },
+        {
+          "hora": "21:07",
+          "tipo": "motor",
+          "fuente": "Motor táctico (planTactico)",
+          "texto": "La señal de las 21:07 queda a 160 m de R1 y a 410 m de R2. R1 pasa de 40 % a 45 %.",
+          "lugar": "Av. Kennedy a la altura de Parque Arauco",
+          "senal": "evento-2"
+        },
+        {
+          "hora": "21:07",
+          "tipo": "plan",
+          "fuente": "Motor táctico (planTactico)",
+          "texto": "Plan a las 21:07: 3 rutas probables, 1 propuesta pendiente de aprobación. Desde la señal evento-1 de las 21:04:00 pasaron 3 min: zona de 5 min..",
+          "lugar": null,
+          "senal": null
+        }
+      ],
+      "supuestos": {
+        "nota": "Tiempos por calle de Mapbox (© Mapbox, © OpenStreetMap): el vehículo va al tiempo de Mapbox y una unidad en emergencia tarda 0,6 × ese tiempo. Sin ruta de Mapbox, respaldo en línea recta × 1,3 a 40 km/h (se avisa). La ruta es la más probable según el corredor indicado, no una certeza.",
+        "plan": {
+          "fuente_rutas": "© Mapbox, © OpenStreetMap",
+          "proveedor_rutas": "fixtures",
+          "etas_con_matriz": 0,
+          "etas_total": 4,
+          "velocidad_auto_kmh": 22,
+          "velocidad_estimada": true,
+          "factor_unidad_emergencia": 0.6,
+          "pesos": {
+            "escape": 1,
+            "direccion": 1.5,
+            "historial": 0.5
+          },
+          "sigma_m": 400,
+          "radio_candidatas_m": 6000,
+          "sumar_central": {
+            "prob_min": 0.3,
+            "minutos_al_limite": 3,
+            "carabineros_si_arma": true
+          },
+          "avisos": [
+            "Sin hechos del historial: el término historial vale 0 en todas las rutas.",
+            "No hay fixture para la isócronas de 2, 5, 10 min desde -70.57118,-33.39793 (clave isocronas-7d4909acb011449a). Grábala con bun run rutas:grabar o usa RUTAS_PROVEEDOR=mapbox. Zona en círculos de 25 km/h (respaldo).",
+            "Sin matriz de rutas para algunas unidades: su ETA es línea recta × 1.35 a 40 km/h.",
+            "0 de 4 unidades con ETA de la matriz de rutas."
+          ]
+        },
+        "confianza_por_tipo": {
+          "llamada": 0.9,
+          "camara": 0.85,
+          "patrulla": 0.9,
+          "vecino": 0.6,
+          "red_social": 0.4,
+          "otro": 0.5
+        },
+        "arma": "Se deduce del texto de la llamada (menciona pistola o arma). Si no lo dice, se trata como desconocida.",
+        "notas": [
+          "Velocidad del auto estimada con los dos últimos avistamientos: 22 km/h.",
+          "Sin plan de turno: la cobertura mínima deja una unidad por comuna involucrada.",
+          "Arma posible: solo Carabineros intercepta; la seguridad municipal sigue y observa a distancia.",
+          "Rutas por calle hasta las salidas (autopista o límite comunal): son probables, no una certeza."
+        ]
+      },
+      "origen_datos": {
+        "calles": "real",
+        "limites_comunales": "real",
+        "unidades": "simulado",
+        "avistamientos": "simulado"
+      },
+      "fuentes": {
+        "escenario": {
+          "nombre": "Escenario simulado del equipo (modo replay)",
+          "nota": "Basado en el caso de la frontera Las Condes–Vitacura que contó Joaquín Lavín. Unidades, eventos y textos son simulados. Esquinas reales; posiciones de unidades inventadas."
+        },
+        "tiempos": "© Mapbox, © OpenStreetMap",
+        "limites_comunales": "Límites comunales de la BCN"
+      },
+      "limites": [
+        "Escenario SIMULADO de demo: unidades, eventos y textos inventados; esquinas y calles reales.",
+        "Sin estado: se recalcula desde el escenario a la hora pedida. No guarda decisiones; las propuestas quedan pendientes de la central dueña de cada unidad.",
+        "Las patrullas están en su posición inicial del escenario, no en la ronda del mundo vivo. Para el expediente vivo usa ver_incidente; para las patrullas en ronda, patrullas.",
+        "No despacha ni avisa a nadie. Para avisar, el operador confirma y se usa enviar_alerta."
+      ],
+      "siguiente_paso": "Resume en 2 o 3 frases lo nuevo (la ruta más probable y su probabilidad, la zona y qué unidad se propone) y di que es simulado. Para otra hora, vuelve a llamar con `hora`. Nada se despacha sin la aprobación del operador."
     }
   }
 }

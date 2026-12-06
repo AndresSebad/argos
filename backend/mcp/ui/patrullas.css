@@ -1,9 +1,4 @@
-/* Solo lo propio de la tarjeta de patrullas; lo común está en lib/tema.css. */
-.patrulla {
-  font: 600 9px/1 var(--mono); color: var(--b0); background: var(--central);
-  padding: 3px 5px; border-radius: 3px; cursor: pointer;
-  box-shadow: 0 0 0 1.5px var(--b0);
-}
-.patrulla.mision { opacity: 0.55; box-shadow: 0 0 0 1.5px var(--b0), 0 0 0 3px rgb(231 106 110 / 0.35); }
-.patrulla.ronda { animation: patrulla-latido 2.4s ease-in-out infinite; }
-@keyframes patrulla-latido { 50% { opacity: 0.75; } }
+/* Solo lo propio de la tarjeta de patrullas; lo común está en lib/tema.css (.etiqueta). */
+.patrulla.mision { opacity: 0.6; }
+.patrulla.mision::after { content: "misión"; color: var(--red); font-weight: 400; }
+.cuadro { width: 9px; height: 9px; background: var(--fuerza); display: inline-block; flex: none; }

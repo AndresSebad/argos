@@ -5,7 +5,8 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 // srcdoc (así lo monta el host) y nunca termina de cargar.
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import { ESTILO_MAPBOX, FUENTE_MAPA, configBase } from "./lib/estilo";
-import { $, aplicarFuentes, capital, crearApp, linea, textoDeError, token, seguirTamano } from "./lib/tarjeta";
+import { $, aplicarFuentes, capital, crearApp, fila, textoDeError, token, seguirTamano } from "./lib/tarjeta";
+import { armarMarco, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -46,6 +47,21 @@ const app: App = crearApp("argos-mapa");
 let mapa: mapboxgl.Map | undefined;
 const porId = new Map<number, Comuna>();
 
+// Marco común: el período en la caja de la hora (sin punto en vivo: son cifras semanales), la
+// leyenda y el detalle de la comuna bajo el puntero debajo, y en el pie las que más subieron.
+const marco = armarMarco({ icono: "cifras", abrir: "Ver las comunas que más subieron", cerrar: "Ocultar las comunas" });
+const leyenda = document.createElement("ul");
+leyenda.className = "leyenda";
+const detalleCaja = document.createElement("div");
+detalleCaja.id = "detalle";
+detalleCaja.className = "detalle caja";
+detalleCaja.hidden = true;
+marco.arriba.append(leyenda, detalleCaja);
+const lista = document.createElement("ol");
+lista.className = "pie-lista";
+lista.setAttribute("aria-label", "Comunas que más subieron");
+marco.cuerpo.append(lista);
+
 function color(estado: Estado | "borde" | "fondo"): string {
   return getComputedStyle(document.documentElement).getPropertyValue(`--${estado}`).trim();
 }
@@ -53,6 +69,12 @@ function color(estado: Estado | "borde" | "fondo"): string {
 function variacionTexto(v: number | null): string {
   if (v == null) return "–";
   return `${v > 0 ? "+" : ""}${v.toLocaleString("es-CL")} %`;
+}
+
+function avisar(texto: string) {
+  const a = $("aviso");
+  a.textContent = texto;
+  a.hidden = false;
 }
 
 // ---------- mapa ----------
@@ -81,12 +103,12 @@ function crearMapa() {
     ...(sinMapaBase ? {} : { config: configBase({ show3dObjects: false }) }),
     // Abre encuadrado en Gran Santiago: las comunas rurales son enormes y taparían la ciudad.
     bounds: GRAN_SANTIAGO,
-    fitBoundsOptions: { padding: 12 },
-    attributionControl: false,
-    cooperativeGestures: true, // dentro del chat, la rueda no debe secuestrar el scroll
+    // Abajo flota el pie: que no tape las comunas del sur.
+    fitBoundsOptions: { padding: { top: 12, left: 12, right: 12, bottom: 70 } },
+    ...OPCIONES_MAPA,
   });
   seguirTamano(mapa);
-  mapa.addControl(new mapboxgl.AttributionControl({ compact: true }));
+  conectarNorte(mapa);
   // Al cambiar de estilo (tema) se borran las capas propias: se vuelven a agregar.
   mapa.on("style.load", agregarCapas);
   mapa.on("error", (ev) => {
@@ -184,8 +206,7 @@ function mostrarDetalle(id: number) {
 // ---------- textos ----------
 
 function dibujarLeyenda(r: Resultado) {
-  const ul = $("leyenda");
-  ul.replaceChildren();
+  leyenda.replaceChildren();
   for (const { estado, nombre } of ESTADOS) {
     const li = document.createElement("li");
     const punto = document.createElement("span");
@@ -194,7 +215,7 @@ function dibujarLeyenda(r: Resultado) {
     const n = document.createElement("b");
     n.textContent = String(r.resumen[estado]);
     li.append(n);
-    ul.append(li);
+    leyenda.append(li);
   }
 }
 
@@ -202,44 +223,45 @@ function render(r: Resultado) {
   porId.clear();
   for (const c of r.comunas) porId.set(c.comuna_id, c);
   const delito = r.delito === "TOTAL" ? "casos" : capital(r.delito).toLowerCase();
-  $("titulo").textContent = `¿Dónde subieron los ${delito}? Comunas de la RM`;
-  $("hora").textContent = r.periodo.texto;
+  marco.titulo.textContent = `¿Dónde subieron los ${delito}? Comunas de la RM`;
+  marco.hora.textContent = r.periodo.texto;
   dibujarLeyenda(r);
-  // Debajo: las comunas que más subieron (un clic pregunta por el detalle) y el criterio.
-  const ol = $("lineas");
-  ol.replaceChildren();
+  // En el pie: las comunas que más subieron (un clic pregunta por el detalle); el criterio y la
+  // fuente, fijos bajo el título.
   const subieron = r.comunas
     .filter((c) => c.estado === "rojo" && c.variacion_pct != null)
     .sort((a, b) => b.variacion_pct! - a.variacion_pct!)
-    .slice(0, 3);
-  if (subieron.length) {
-    ol.append(
-      linea(
+    .slice(0, 5);
+  lista.replaceChildren(
+    ...subieron.map((c) =>
+      fila(
         app,
-        { punto: "rojo", principal: "Más subieron:", resto: subieron.map((c) => `${capital(c.comuna)} ${variacionTexto(c.variacion_pct)}`).join(" · ") },
-        `¿Qué delitos explican el alza en ${capital(subieron[0].comuna)}?`,
+        { punto: "rojo", tipo: capital(c.comuna), detalle: `${fmt.format(c.casos)} casos`, cuando: variacionTexto(c.variacion_pct) },
+        `¿Qué delitos explican el alza en ${capital(c.comuna)}?`,
       ),
-    );
-  }
-  const f = document.createElement("li");
-  f.className = "fuente";
-  f.textContent = `${r.criterio} Fuente: ${r.fuente.nombre}, ${r.periodo.texto}.`;
-  f.title = f.textContent;
-  ol.append(f);
+    ),
+  );
+  // Fija: solo la fuente. El criterio va al final del cuerpo (se abre con el chevrón).
+  const criterio = document.createElement("li");
+  criterio.className = "criterio";
+  criterio.textContent = r.criterio;
+  lista.append(criterio);
+  marco.marcarVacio(false);
+  marco.nota.textContent = `Fuente: ${r.fuente.nombre}, ${r.periodo.texto}.`;
   if (!mapa) crearMapa();
   else pintar();
 }
 
 app.addEventListener("toolresult", (resultado) => {
   if (resultado.isError || !resultado.structuredContent) {
-    $("titulo").textContent = textoDeError(resultado);
+    avisar(textoDeError(resultado));
     return;
   }
   try {
     render(resultado.structuredContent as unknown as Resultado);
   } catch (error) {
     console.error("mapa:", error);
-    $("titulo").textContent = "No se pudo dibujar el mapa.";
+    avisar("No se pudo dibujar el mapa.");
   }
 });
 app.addEventListener("hostcontextchanged", aplicarFuentes);
