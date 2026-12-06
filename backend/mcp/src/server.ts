@@ -29,10 +29,11 @@ import {
 } from "./prevencion";
 import { comunasConUnidades, FUENTE_UV, REPARTO_NOTA, zonasDeUnidadesVecinales } from "./sectores";
 import { TIPOS_RECURSO, unidadesPorTurno, type Fuerza, type TipoRecurso } from "./recursos";
-import { armarAlertas, proponer, resolverLugar } from "./durante";
+import { armarAlertas, LugarAmbiguo, proponer, resolverLugar, TIPOS_SENAL, type SenalEntrada } from "./durante";
+import { estadoCaso, ESCENARIOS, resumenCaso } from "./caso";
 import { clienteRutasMcp } from "./motor_tactico";
 import { CORREDORES, ESCENARIO } from "./escenario";
-import { estadoReplay, HORAS_REPLAY } from "./replay";
+import { HORAS_REPLAY } from "./replay";
 import { alertasPorComuna, contarPorGravedad, FUENTE_SIMULADA, incidentesSimulados, masGraves } from "./simulado";
 import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
 import { ClienteAgentes, type CentralId } from "./agentes_cliente";
@@ -138,7 +139,7 @@ Detalle de los datos de Carabineros:
 - Las tools con mapa muestran una tarjeta que responde UNA pregunta. Elige la que corresponde:
   · "¿cómo está la ciudad / qué pasa ahora / dónde miro primero?" → ver_ciudad.
   · "¿qué pasa en / cerca de <lugar>?" → mostrar_incidentes con \`lugar\`.
-  · "¿cómo va el caso?" o una hora del caso → replay_incidente (con \`hasta\`).
+  · "¿cómo va el caso?" o una hora del caso → estado_caso (con \`hora\`).
   · "¿cómo están / dónde subieron las comunas?" → mostrar_mapa.
   La tarjeta ya muestra el mapa y lo principal: responde con 2 o 3 frases que agreguen algo
   (no repitas la tarjeta) y cita la fuente. Los clics en la tarjeta llegan como mensajes de la
@@ -160,11 +161,15 @@ Detalle de los datos de Carabineros:
   Presenta los resultados como propuesta para que la persona decida, nunca como orden.
 - Si la persona tiene datos de sus sectores (casos por delito), pásalos en "sectores": Carabineros
   no tiene datos bajo el nivel de comuna.
-- Durante un incidente (replay_incidente, proponer_respuesta, enviar_alerta): replay_incidente
-  abre la tarjeta del caso de demo; tú extraes los
-  datos del texto de la llamada o del mensaje; proponer_respuesta calcula ruta, cruce de comuna y
-  quién hace qué. Muestra la propuesta y espera que el operador la confirme. Nunca llames a
-  enviar_alerta sin que el operador lo haya aprobado en este chat. El escenario es simulado.
+- Durante un incidente (estado_caso, proponer_respuesta, enviar_alerta): estado_caso abre la
+  tarjeta del caso de demo a una hora (rutas probables, zona, patrullas, propuestas y bitácora);
+  replay_incidente es su nombre anterior. Si te cuentan un incidente ("portonazo en Kennedy con
+  Manquehue, huyeron al poniente en un sedán gris, uno con pistola"), tú extraes los datos y
+  llamas a proponer_respuesta (lugar, huida, vehículo, arma; y \`senales\` si llegaron
+  avistamientos después): calcula rutas probables, cruce de comuna y quién hace qué. Si el lugar
+  es ambiguo, la tool devuelve opciones: pregunta cuál. Muestra la propuesta y espera que el
+  operador la confirme. Ninguna de las dos despacha ni avisa: nunca llames a enviar_alerta sin
+  que el operador lo haya aprobado en este chat. El escenario es simulado.
 - Las tools de coordinación de Argos (estado_ciudad, ver_incidente, bandeja_central, decidir_propuesta,
   iniciar_replay, avanzar_replay) hablan con el orquestador: incidentes COMPARTIDOS entre
   centrales (todas ven el mismo expediente; no hay traspaso). Di siempre qué es simulado (campo
@@ -814,30 +819,100 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
 
   // ---- Durante: incidente en vivo (escenario simulado, modo replay) ----
 
-  // MCP App: tarjeta del caso (ruta, avistamientos, unidades por fuerza).
+  // MCP App: el caso a una hora (#23). estado_caso es la tool; replay_incidente, su alias (el
+  // nombre anterior), con la misma salida y el mismo panel.
+  const DESCRIPCION_CASO =
+    "Abre el panel del caso de demo (portonazo en Las Condes con huida hacia Vitacura) a una hora " +
+    "y devuelve todo lo que el panel dibuja: rutas probables con su trazado por calle y " +
+    "probabilidad, zona de búsqueda (isócronas), patrullas de Seguridad Ciudadana de ambas comunas " +
+    "y de Carabineros, propuestas por central (pendientes de aprobación), intercepciones, tramos " +
+    "sin cobertura y la bitácora (qué señal llegó y cómo movió las rutas). Úsala cuando pregunten " +
+    "cómo va el caso o qué pasaba a una hora; para otro momento vuelve a llamarla con otra hora. " +
+    "Se calcula cada vez desde el escenario: no guarda estado ni ve el mundo vivo (para el " +
+    "expediente vivo, ver_incidente; para las patrullas en ronda, patrullas). Todo es SIMULADO " +
+    "(unidades, eventos y textos; las calles y límites comunales son reales): dilo al mostrarlo. " +
+    "Solo lee: no despacha ni avisa a nadie.";
+  const horaCaso = z
+    .string()
+    .regex(/^\d{1,2}:\d{2}$/)
+    .optional();
+  const casoSeguro = (cliente = clienteRutasMcp(env)) =>
+    async (args: { escenario?: string; hora?: string; hasta?: string }) => {
+      try {
+        const estado = await estadoCaso({ escenario: args.escenario, hora: args.hora ?? args.hasta, cliente });
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify(resumenCaso(estado)) }],
+          structuredContent: estado as unknown as Record<string, unknown>,
+        };
+      } catch (error) {
+        return fallar(error);
+      }
+    };
+
   registerAppTool(
     server,
-    "replay_incidente",
+    "estado_caso",
     {
-      title: "Replay del incidente (simulado)",
-      description:
-        "Abre el mapa 3D con el escenario de demo (portonazo en Las Condes con huida hacia " +
-        "Vitacura) hasta una hora dada: los eventos que llegaron (llamada transcrita, aviso de " +
-        "vecinos, cámara), la ruta recorrida y la prevista, el límite comunal, y las unidades de " +
-        "Seguridad Ciudadana de ambas comunas y de Carabineros. Para ver otro momento, vuelve a " +
-        "llamarla con `hasta`. Todo es SIMULADO: dilo al mostrarlo. No despacha a nadie.",
+      title: "Estado del caso (simulado)",
+      description: DESCRIPCION_CASO,
       inputSchema: {
-        hasta: z
+        escenario: z
           .string()
-          .regex(/^\d{1,2}:\d{2}$/)
           .optional()
-          .describe(`Hora del replay, "HH:MM" (default: el primer evento). Eventos: ${HORAS_REPLAY.join(", ")}.`),
+          .describe(
+            `Escenario por id o parte del nombre ("las condes", "portonazo"). Default: el único, ${ESCENARIOS.map((e) => e.id).join(", ")}.`,
+          ),
+        hora: horaCaso.describe(
+          `Hora del caso, "HH:MM" (default: el primer evento). Cada evento es una señal: ${HORAS_REPLAY.join(", ")}.`,
+        ),
       },
       annotations: SOLO_LECTURA,
       _meta: { ui: { resourceUri: CASO_URI } },
     },
-    seguro(async (args: { hasta?: string }) => estadoReplay(args.hasta ?? HORAS_REPLAY[0])),
+    casoSeguro(),
   );
+
+  registerAppTool(
+    server,
+    "replay_incidente",
+    {
+      title: "Replay del incidente (alias de estado_caso)",
+      description:
+        "Nombre anterior de estado_caso: misma salida y mismo panel, con la hora en `hasta`. " +
+        "Prefiere estado_caso. Todo es SIMULADO. Solo lee: no despacha ni avisa a nadie.",
+      inputSchema: {
+        hasta: horaCaso.describe(`Hora del replay, "HH:MM" (default: el primer evento). Eventos: ${HORAS_REPLAY.join(", ")}.`),
+      },
+      annotations: SOLO_LECTURA,
+      _meta: { ui: { resourceUri: CASO_URI } },
+    },
+    casoSeguro(),
+  );
+
+  const senalSchema = z.object({
+    tipo: z
+      .enum(TIPOS_SENAL)
+      .describe("De dónde viene: llamada, camara, patrulla (una unidad lo vio), vecino, red_social u otro."),
+    hora: z
+      .string()
+      .regex(/^\d{1,2}:\d{2}(:\d{2})?$/)
+      .optional()
+      .describe('Hora en que se vio, "HH:MM", del mismo día del incidente.'),
+    lugar: z
+      .string()
+      .optional()
+      .describe('Dónde se vio ("Kennedy con Alonso de Córdova", "parque arauco") o "lng,lat". Tildes opcionales.'),
+    lng: z.number().min(-76).max(-66).optional().describe("Longitud, si la señal trae coordenadas."),
+    lat: z.number().min(-56).max(-17).optional().describe("Latitud, si la señal trae coordenadas."),
+    huida: z.string().optional().describe('Hacia dónde iba ("hacia el norte", "al poniente").'),
+    confianza: z
+      .number()
+      .min(0)
+      .max(1)
+      .optional()
+      .describe("0 a 1. Sin esto: llamada 0,9, cámara 0,85, patrulla 0,9, vecino 0,6, red social 0,4, otro 0,5."),
+    fuente: z.string().max(200).optional().describe('Para citarla ("Cámara municipal de Las Condes"). Sin nombres de personas.'),
+  });
 
   server.registerTool(
     "proponer_respuesta",
@@ -845,11 +920,15 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       title: "Proponer respuesta a un incidente",
       description:
         "Recibe un incidente que TÚ extrajiste del texto (tipo, lugar, huida, vehículo, arma) y " +
-        "propone qué hacer: qué unidad sigue, si se avisa a Carabineros y quién corta la ruta, y " +
-        "si el vehículo va a cruzar a otra comuna, qué central se suma al incidente y qué unidad lo " +
-        "espera. Calcula ruta probable y tiempos. Solo propone: no despacha ni avisa a nadie; " +
-        "para eso el operador debe confirmar y se usa enviar_alerta. No incluyas nombres, RUT ni " +
-        "patentes.",
+        "propone qué hacer: rutas probables de huida con su probabilidad y explicación, zona de " +
+        "búsqueda, qué unidad sigue, quién corta la ruta (con arma, solo Carabineros), tramos sin " +
+        "cobertura y, si el vehículo va a cruzar a otra comuna, qué central se suma al incidente. " +
+        "Si después llegaron avistamientos (cámara, patrulla, vecinos), pásalos en `senales`: " +
+        "mueven las probabilidades y la zona. Úsala apenas tengas lugar y algo de la huida. Si el " +
+        "lugar es ambiguo devuelve `opciones` (pregunta cuál); si no lo ubica, los lugares conocidos. " +
+        "Solo propone: no despacha ni avisa a nadie; para eso el operador debe confirmar y se usa " +
+        "enviar_alerta. Unidades y escenario SIMULADOS; calles y límites comunales reales. No " +
+        "incluyas nombres, RUT ni patentes.",
       inputSchema: {
         tipo: z.string().min(1).describe('Qué pasó, en palabras simples ("portonazo", "robo a transeúnte").'),
         categoria: z
@@ -859,45 +938,75 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         lugar: z
           .string()
           .min(1)
-          .describe('Dónde ocurrió ("Kennedy con Manquehue"). Si no se reconoce, la tool devuelve los lugares conocidos.'),
+          .describe(
+            'Dónde ocurrió: esquina ("kennedy con manquehue", "Av. Kennedy y Manquehue"), lugar ("parque arauco") ' +
+              'o "lng,lat". Tildes opcionales. Si es ambiguo, la tool devuelve las opciones.',
+          ),
         huida: z
           .string()
           .optional()
-          .describe('Hacia dónde huye ("por Kennedy hacia el poniente"). Sin esto no hay ruta ni cruce.'),
+          .describe('Hacia dónde huye ("por Kennedy hacia el poniente", "al norte", "hacia el oeste"). Sin esto, las rutas reparten la probabilidad y no hay cruce.'),
         vehiculo: z.string().optional().describe('Descripción del vehículo sin patente ("sedán gris").'),
         personas: z.number().int().min(1).max(20).optional().describe("Cuántas personas participaron."),
         arma: z.enum(["si", "no", "no_se_sabe"]).describe("¿Se vio un arma?"),
-        hora: z.string().regex(/^\d{1,2}:\d{2}$/).optional().describe('Hora del hecho, "HH:MM".'),
+        hora: z.string().regex(/^\d{1,2}:\d{2}$/).optional().describe('Hora del hecho, "HH:MM" (Chile). Sin esto, ahora.'),
+        senales: z
+          .array(senalSchema)
+          .max(20)
+          .optional()
+          .describe("Opcional: avistamientos posteriores a la llamada, en cualquier orden. Cada uno con hora y lugar o coordenadas."),
       },
       annotations: SOLO_LECTURA,
     },
-    seguro(
-      async (args: {
-        tipo: string;
-        categoria?: string;
-        lugar: string;
-        huida?: string;
-        vehiculo?: string;
-        personas?: number;
-        arma: "si" | "no" | "no_se_sabe";
-        hora?: string;
-      }) => {
+    async (args: {
+      tipo: string;
+      categoria?: string;
+      lugar: string;
+      huida?: string;
+      vehiculo?: string;
+      personas?: number;
+      arma: "si" | "no" | "no_se_sabe";
+      hora?: string;
+      senales?: SenalEntrada[];
+    }) => {
+      try {
         const categoria = args.categoria ? await datos.resolverDelito(args.categoria) : undefined;
         resolverLugar(args.lugar); // falla temprano con las opciones si no lo ubica
         const propuesta = await proponer({ ...args, categoria }, { cliente: clienteRutasMcp(env) });
-        return {
+        return responder({
           ...propuesta,
+          simulado: true,
           requiere_confirmacion: true,
+          periodo: {
+            hora: args.hora ?? null,
+            texto: `Incidente de ${args.hora ? `las ${args.hora}` : "ahora"} (hora de Chile)${args.senales?.length ? ` con ${args.senales.length} señales posteriores` : ""}.`,
+          },
           siguiente_paso:
-            "Muestra la propuesta al operador. Si la aprueba, llama a enviar_alerta con " +
-            "confirmado_por_operador = true y las centrales indicadas.",
+            "Muestra la propuesta al operador: la ruta más probable y su probabilidad, quién sigue y quién corta. " +
+            "Si la aprueba, llama a enviar_alerta con confirmado_por_operador = true y las centrales indicadas. " +
+            "Para ver el caso de demo en el mapa, estado_caso.",
           supuestos: propuesta.supuestos,
           gravedad_nota: GRAVEDAD_NOTA,
           rutas_conocidas: propuesta.ruta_conocida ? undefined : CORREDORES.map((c) => c.nombre),
           fuente: ESCENARIO.fuente,
-        };
-      },
-    ),
+        });
+      } catch (error) {
+        if (error instanceof LugarAmbiguo) {
+          // No es un error: falta precisar. Se devuelven las opciones para preguntar.
+          return responder({
+            requiere_aclaracion: true,
+            campo: error.campo,
+            entrada: error.entrada,
+            opciones: error.opciones,
+            mensaje: error.message,
+            siguiente_paso: "Pregunta al operador cuál de las opciones es y vuelve a llamar con ese lugar.",
+            simulado: true,
+            fuente: ESCENARIO.fuente,
+          });
+        }
+        return fallar(error);
+      }
+    },
   );
 
   server.registerTool(
@@ -1083,7 +1192,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "alta, media, baja), los 3 más graves y las comunas con 3 o más incidentes abiertos " +
         "(alertas). Úsala cuando pregunten cómo está la ciudad, qué está pasando ahora o dónde " +
         "mirar primero. Para un lugar concreto usa mostrar_incidentes con `lugar`; para el caso " +
-        "en curso, replay_incidente. Los incidentes son SIMULADOS (demo), salvo los reportados por " +
+        "en curso, estado_caso. Los incidentes son SIMULADOS (demo), salvo los reportados por " +
         "\"Llamada a la central\" (llamadas recibidas): dilo. No despacha a nadie.",
       inputSchema: {
         minutos: z

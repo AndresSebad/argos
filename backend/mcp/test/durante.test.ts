@@ -7,6 +7,8 @@ import {
   direccionDe,
   distanciaM,
   FaltaConfirmacion,
+  LugarAmbiguo,
+  normalizarLugar,
   proponer,
   resolverCorredor,
   resolverLugar,
@@ -77,6 +79,24 @@ describe("resolverLugar", () => {
 
   test("si no lo ubica, devuelve los lugares conocidos", () => {
     assert.throws(() => resolverLugar("Plaza de Armas"), /Lugares conocidos/);
+  });
+
+  test("tolera \"Av.\", \"y\" y \"esquina\" en vez de \"con\"", () => {
+    assert.equal(normalizarLugar("Av. Kennedy y Manquehue"), "KENNEDY CON MANQUEHUE");
+    assert.equal(resolverLugar("Av. Kennedy y Manquehue").id, "kennedy-manquehue");
+    assert.equal(resolverLugar("kennedy esquina alonso de córdova").id, "kennedy-alonso-cordova");
+  });
+
+  test("si es ambiguo, devuelve las opciones en vez de adivinar", () => {
+    assert.throws(
+      () => resolverLugar("kennedy"),
+      (e: unknown) => e instanceof LugarAmbiguo && e.opciones.length === 3 && e.opciones.every((o) => o.id.startsWith("kennedy")),
+    );
+  });
+
+  test("acepta coordenadas en texto, en cualquier orden", () => {
+    assert.equal(resolverLugar("-70.5955,-33.403").comuna, "VITACURA");
+    assert.equal(resolverLugar("-33.403, -70.5955").comuna, "VITACURA");
   });
 
   test("con coordenadas usa la comuna del lugar más cercano", () => {
@@ -197,6 +217,9 @@ describe("proponer usa el mismo planTactico que hack-agents", async () => {
     assert.equal(direccionDe("por Kennedy hacia el poniente"), "poniente");
     assert.equal(direccionDe("se fue al nororiente"), "nororiente");
     assert.equal(direccionDe("no se sabe"), null);
+    assert.equal(direccionDe("huyeron al oeste"), "poniente");
+    assert.equal(direccionDe("hacia el noreste"), "nororiente");
+    assert.equal(direccionDe("HACIA EL NORTE"), "norte");
   });
 
   test("trae rutas probables que suman 1, zona, D19 y supuestos con fuente", () => {
@@ -212,6 +235,44 @@ describe("proponer usa el mismo planTactico que hack-agents", async () => {
 
   test("con arma, en el plan ninguna unidad municipal intercepta", () => {
     for (const x of p.plan!.propuestas) if (x.central !== "carabineros") assert.notEqual(x.rol, "interceptar");
+  });
+});
+
+describe("proponer con señales posteriores (#23)", async () => {
+  const sin = await proponer(PORTONAZO);
+  const con = await proponer({
+    ...PORTONAZO,
+    senales: [
+      { tipo: "red_social", hora: "21:07", lugar: "parque arauco", fuente: "Grupo de vecinos (simulado)" },
+      { tipo: "camara", hora: "21:09", lugar: "Kennedy con Alonso de Cordova", huida: "hacia el norte" },
+    ],
+  });
+
+  test("sin señales la entrada de antes sigue igual", () => {
+    assert.deepEqual(sin.senales, []);
+  });
+
+  test("cada señal entra al motor con su confianza por defecto y su efecto", () => {
+    assert.equal(con.senales.length, 2);
+    assert.equal(con.senales[0].confianza, 0.4);
+    assert.equal(con.senales[1].confianza, 0.85);
+    assert.equal(con.senales[1].direccion, "norte");
+    assert.ok(con.senales.every((s) => s.efecto && s.explicacion));
+  });
+
+  test("las señales mueven las probabilidades y la zona parte del último avistamiento confiable", () => {
+    assert.notDeepEqual(
+      con.plan!.rutas.map((r) => r.probabilidad),
+      sin.plan!.rutas.map((r) => r.probabilidad),
+    );
+    assert.match(con.plan!.zona ?? "", /21:09/);
+  });
+
+  test("una señal con lugar ambiguo pide precisarlo", async () => {
+    await assert.rejects(
+      proponer({ ...PORTONAZO, senales: [{ tipo: "camara", hora: "21:09", lugar: "kennedy" }] }),
+      (e: unknown) => e instanceof LugarAmbiguo && e.campo === "senales[0].lugar",
+    );
   });
 });
 

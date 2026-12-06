@@ -40,7 +40,7 @@ check(init.instructions?.includes("Carabineros"), "el servidor entrega instrucci
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 26, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 27, `tools: ${nombres.join(", ")}`);
 check(nombres.every((n: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), "nombres ASCII (los hosts lo exigen)");
 // Las únicas que cambian algo: la alerta simulada, la decisión del operador, el replay de demo,
 // la llamada al denunciante y las dos tools que mueven el mundo vivo.
@@ -55,9 +55,10 @@ const URI_MAPA = uriDe("mostrar_mapa");
 const URI_INCIDENTES = uriDe("mostrar_incidentes");
 check(/^ui:\/\/argos\/mapa-[0-9a-f]{8}\.html$/.test(URI_MAPA ?? ""), `mostrar_mapa apunta al recurso UI (${URI_MAPA})`);
 check(/^ui:\/\/argos\/incidentes-[0-9a-f]{8}\.html$/.test(URI_INCIDENTES ?? ""), `mostrar_incidentes apunta al recurso UI (${URI_INCIDENTES})`);
-const URI_CASO = uriDe("replay_incidente");
+const URI_CASO = uriDe("estado_caso");
+check(uriDe("replay_incidente") === URI_CASO, "replay_incidente (alias) abre el mismo panel que estado_caso");
 check(uriDe("ver_ciudad") === URI_INCIDENTES, "ver_ciudad abre la tarjeta de incidentes");
-check(/^ui:\/\/argos\/caso-[0-9a-f]{8}\.html$/.test(URI_CASO ?? ""), `replay_incidente abre la tarjeta del caso (${URI_CASO})`);
+check(/^ui:\/\/argos\/caso-[0-9a-f]{8}\.html$/.test(URI_CASO ?? ""), `estado_caso abre la tarjeta del caso (${URI_CASO})`);
 const URI_PATRULLAS = uriDe("patrullas");
 check(/^ui:\/\/argos\/patrullas-[0-9a-f]{8}\.html$/.test(URI_PATRULLAS ?? ""), `patrullas abre el panel de patrullas (${URI_PATRULLAS})`);
 const { resources } = await rpc("resources/list");
@@ -161,6 +162,23 @@ check(
   `replay_incidente: ${replay?.incidentes?.length} eventos a las ${replay?.escenario?.hora}, siguiente ${replay?.escenario?.siguiente}, ${replay?.escenario?.unidades?.length} unidades`,
 );
 
+// estado_caso (#23): el escenario de T02 a una hora, con geometría para el panel (#24).
+const caso = (await llamar("estado_caso", { escenario: "las condes", hora: "21:09" })).structuredContent;
+check(
+  caso?.simulado === true && caso.escenario?.hora === "21:09" && caso.rutas?.length > 0 && caso.rutas.every((x: any) => x.linea?.length >= 2 && x.probabilidad > 0),
+  `estado_caso 21:09: ${caso?.rutas?.map((x: any) => `${x.id} ${Math.round(x.probabilidad * 100)} % hacia ${x.hacia}`).join("; ")}`,
+);
+check(
+  caso?.zona?.isocronas?.length > 0 && caso.patrullas?.length === 7 && caso.propuestas?.every((x: any) => x.estado === "pendiente" && x.requiere_confirmacion),
+  `estado_caso: zona "${caso?.zona?.resumen}", ${caso?.patrullas?.length} patrullas, propuestas ${caso?.propuestas?.map((x: any) => `${x.unidad}:${x.rol}`).join(", ")}`,
+);
+check(
+  caso?.bitacora?.filter((b: any) => b.tipo === "senal").length === 3 && caso.periodo?.hasta === "21:09" && caso.fuente?.nombre && caso.supuestos && caso.limites?.length,
+  `estado_caso bitácora: ${caso?.bitacora?.length} entradas; período ${caso?.periodo?.texto}`,
+);
+const casoMal = await llamar("estado_caso", { escenario: "maipu" });
+check(casoMal.isError && /Escenarios:/.test(casoMal.content[0].text), "estado_caso con escenario desconocido devuelve los escenarios");
+
 const propuesta = await llamar("proponer_respuesta", {
   tipo: "portonazo",
   categoria: "violencia e intimidacion",
@@ -174,6 +192,37 @@ const pr = propuesta.structuredContent;
 check(
   pr?.cruce?.comuna === "VITACURA" && pr?.centrales?.length === 3,
   `proponer_respuesta: cruce a ${pr?.cruce?.comuna} ~${pr?.cruce?.hora_estimada}; ${pr?.acciones?.map((a: any) => `${a.accion}:${a.unidad ?? "-"}`).join(", ")}`,
+);
+
+// El prompt «portonazo en Kennedy con Manquehue, huyeron al poniente en un sedán gris, uno con
+// pistola», con los campos que extrae el modelo (sin hora ni categoría).
+const prompt = (await llamar("proponer_respuesta", {
+  tipo: "portonazo",
+  lugar: "Kennedy con Manquehue",
+  huida: "al poniente",
+  vehiculo: "sedán gris",
+  arma: "si",
+})).structuredContent;
+check(
+  prompt?.plan?.rutas?.length > 0 && prompt.acciones?.some((a: any) => a.unidad) && prompt.requiere_confirmacion === true,
+  `prompt del portonazo: rutas ${prompt?.plan?.rutas?.map((x: any) => `${x.hacia} ${Math.round(x.probabilidad * 100)} %`).join("; ")}; unidades ${prompt?.acciones?.filter((a: any) => a.unidad).map((a: any) => `${a.accion}:${a.unidad}`).join(", ")}`,
+);
+const conSenales = (await llamar("proponer_respuesta", {
+  tipo: "portonazo",
+  lugar: "kennedy y manquehue",
+  huida: "hacia el oeste",
+  arma: "si",
+  hora: "21:04",
+  senales: [{ tipo: "camara", hora: "21:09", lugar: "kennedy con alonso de cordova", huida: "hacia el norte", fuente: "Cámara municipal (simulada)" }],
+})).structuredContent;
+check(
+  conSenales?.senales?.length === 1 && conSenales.senales[0].efecto && /21:09/.test(conSenales.plan?.zona ?? ""),
+  `proponer_respuesta con senales: ${conSenales?.senales?.[0]?.efecto} → ${conSenales?.senales?.[0]?.explicacion}`,
+);
+const ambiguo = await llamar("proponer_respuesta", { tipo: "portonazo", lugar: "kennedy", arma: "no_se_sabe" });
+check(
+  !ambiguo.isError && ambiguo.structuredContent?.requiere_aclaracion && ambiguo.structuredContent.opciones?.length > 1,
+  `lugar ambiguo: opciones ${ambiguo.structuredContent?.opciones?.map((o: any) => o.nombre).join("; ")}`,
 );
 
 const alerta = { centrales: ["sc-vitacura", "carabineros"], resumen: "Portonazo con arma", tipo: "portonazo", lugar: "Kennedy con Manquehue", arma: "si" };

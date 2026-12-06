@@ -8,15 +8,23 @@ const DELITO = params.get("delito") ?? undefined;
 // ?lugar=Dublé Almeyda con Pedro de Valdivia abre el mapa en vivo centrado en ese lugar.
 const LUGAR = params.get("lugar") ?? undefined;
 // ?panel=ciudad abre la tarjeta de la ciudad (ver_ciudad); ?lugar=... la de un lugar
-// (mostrar_incidentes); ?panel=caso (o replay) la del caso de demo (replay_incidente, &hasta=21:07);
+// (mostrar_incidentes); ?panel=caso (o replay) la del caso de demo (estado_caso, &hora=21:07);
+// ?panel=propuesta hace el flujo de un incidente contado en el chat: proponer_respuesta con lo que
+// extrae el modelo (&args={...} o el portonazo de la demo) y luego el panel del caso;
 // por defecto, el semáforo (mostrar_mapa).
 const PANEL = params.get("panel");
-const REPLAY = PANEL === "caso" || PANEL === "replay";
+const PROPUESTA = PANEL === "propuesta";
+const REPLAY = PANEL === "caso" || PANEL === "replay" || PROPUESTA;
 const CIUDAD = PANEL === "ciudad" || (PANEL === "incidentes" && LUGAR == null);
 const PATRULLAS = PANEL === "patrullas" || PANEL === "mundo";
 const EN_VIVO = LUGAR != null;
-const TOOL = REPLAY ? "replay_incidente" : CIUDAD ? "ver_ciudad" : EN_VIVO ? "mostrar_incidentes" : PATRULLAS ? "patrullas" : "mostrar_mapa";
-const HASTA = params.get("hasta") ?? undefined;
+const TOOL = REPLAY ? "estado_caso" : CIUDAD ? "ver_ciudad" : EN_VIVO ? "mostrar_incidentes" : PATRULLAS ? "patrullas" : "mostrar_mapa";
+const HASTA = params.get("hora") ?? params.get("hasta") ?? undefined;
+// Lo que el modelo del host extrae del prompt de la demo (#23). Este host no tiene modelo.
+const PROMPT = "portonazo en Kennedy con Manquehue, huyeron al poniente en un sedán gris, uno con pistola";
+const ARGS_PROMPT = params.get("args")
+  ? JSON.parse(params.get("args")!)
+  : { tipo: "portonazo", lugar: "Kennedy con Manquehue", huida: "al poniente", vehiculo: "sedán gris", arma: "si", hora: "21:04" };
 let id = 0;
 
 const registro = document.getElementById("registro")!;
@@ -43,8 +51,10 @@ async function rpc(method: string, p?: unknown): Promise<any> {
 }
 
 const CENTRAL = params.get("central") ?? undefined;
-const argumentos = REPLAY ? (HASTA ? { hasta: HASTA } : {}) : CIUDAD ? {} : EN_VIVO ? { lugar: LUGAR } : PATRULLAS ? (CENTRAL ? { central: CENTRAL } : {}) : DELITO ? { delito: DELITO } : {};
-const pedido = REPLAY
+const argumentos = REPLAY ? (HASTA ? { hora: HASTA } : PROPUESTA ? { hora: ARGS_PROMPT.hora ?? "21:04" } : {}) : CIUDAD ? {} : EN_VIVO ? { lugar: LUGAR } : PATRULLAS ? (CENTRAL ? { central: CENTRAL } : {}) : DELITO ? { delito: DELITO } : {};
+const pedido = PROPUESTA
+  ? PROMPT
+  : REPLAY
   ? "¿cómo va el caso?"
   : CIUDAD
     ? "¿cómo está la ciudad ahora?"
@@ -55,6 +65,22 @@ const pedido = REPLAY
         : "¿cómo están las comunas? muéstramelo";
 document.getElementById("pedido")!.textContent =
   `Usuario: ${pedido} → tools/call ${TOOL} ${JSON.stringify(argumentos)}`;
+
+if (PROPUESTA) {
+  // Paso 1 del chat: el modelo llama a proponer_respuesta con lo que extrajo del prompt.
+  const p = await rpc("tools/call", { name: "proponer_respuesta", arguments: ARGS_PROMPT });
+  const pr = p.structuredContent;
+  const resumen = p.isError
+    ? `ERROR ${p.content?.[0]?.text}`
+    : `rutas: ${pr.plan?.rutas?.map((r: any) => `${r.hacia} ${Math.round(r.probabilidad * 100)} %`).join("; ")}\n` +
+      `unidades: ${pr.acciones?.filter((a: any) => a.unidad).map((a: any) => `${a.accion} ${a.unidad} (${a.fuerza})`).join("; ")}\n` +
+      `cruce: ${pr.cruce ? `${pr.cruce.comuna} ~${pr.cruce.hora_estimada}` : "no"} · requiere_confirmacion: ${pr.requiere_confirmacion}`;
+  document.getElementById("pedido")!.textContent =
+    `Usuario: ${PROMPT}\n→ tools/call proponer_respuesta ${JSON.stringify(ARGS_PROMPT)}\n${resumen}\n→ tools/call ${TOOL} ${JSON.stringify(argumentos)}`;
+  (document.getElementById("pedido")! as HTMLElement).style.whiteSpace = "pre-wrap";
+  log(`proponer_respuesta → ${resumen.replace(/\n/g, " | ")}`);
+  (window as unknown as { propuesta: unknown }).propuesta = pr;
+}
 
 const resultado = await rpc("tools/call", { name: TOOL, arguments: argumentos });
 const { tools } = await rpc("tools/list");
