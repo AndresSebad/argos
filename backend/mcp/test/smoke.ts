@@ -130,6 +130,13 @@ check(
   prensa?.sosafe?.fuente?.nombre?.includes("SoSafe") && Array.isArray(prensa.sosafe_en_mapa) && prensa.sosafe_en_mapa.every((r) => r.origen === "sosafe" && !("uuid" in r)),
   `SoSafe en el lugar: ${prensa?.sosafe?.en_el_mapa} en el radio, ${prensa?.sosafe?.en_la_comuna?.total} en la comuna (${JSON.stringify(prensa?.sosafe?.en_la_comuna?.por_tipo ?? {}).slice(0, 80)})`,
 );
+const vecinos = await llamar("reportes_sosafe", { comuna: "las condes", horas: 168 });
+const primero = vecinos.structuredContent?.reportes?.[0];
+const uno = primero ? await llamar("reportes_sosafe", { id: primero.id }) : undefined;
+check(
+  !vecinos.isError && vecinos.structuredContent?.reportes?.every((r) => r.comuna === "Las Condes" && "texto" in r && r.lat) && (!primero || uno?.structuredContent?.reporte?.id === primero.id),
+  `reportes_sosafe en Las Condes: ${vecinos.structuredContent?.total} en 7 días; abre ${primero?.id ?? "(ninguno)"}: "${(primero?.texto ?? "").slice(0, 40)}"`,
+);
 const balazos = await llamar("hechos_recientes", { comuna: "ñuñoa", tipo: "balazos", dias: 30 });
 check(!balazos.isError && balazos.structuredContent?.tipos?.[0] === "disparos", `hechos_recientes "balazos" en Ñuñoa → disparos: ${balazos.structuredContent?.hechos_totales} hechos`);
 const reales = enVivo.cifras_reales;

@@ -141,6 +141,9 @@ function comunaPorNombre(nombre: string): { id: number; nombre: string } | null 
   return comunas.features.find((f) => normalizar(f.properties.nombre) === normalizar(nombre))?.properties ?? null;
 }
 
+/** Nombres de las comunas cargadas en ui/geo (las de la RM). */
+export const nombresComunas = (): string[] => comunas.features.map((f) => f.properties.nombre);
+
 /** Comuna (de las cargadas en ui/geo) que contiene el punto. */
 export function comunaEn(p: Punto): { id: number; nombre: string } | null {
   for (const f of comunas.features) {

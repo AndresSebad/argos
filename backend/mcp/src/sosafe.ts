@@ -6,6 +6,7 @@
 // Diferencias con la web: acá no entran accidentes (el mapa es de delitos) y sí "Encerrona" y
 // "Robo a casa", que aparecen en los datos. Solo se dibuja lo que cae en una comuna de la RM.
 
+import { DatoNoEncontrado, normalizar } from "./datos";
 import { comunaEn } from "./lugares";
 import { distanciaM } from "./geo";
 import type { Gravedad } from "./simulado";
@@ -28,6 +29,8 @@ export const TIPOS_SOSAFE: Readonly<Record<string, Gravedad>> = {
 };
 
 export const HORAS_SOSAFE = 48;
+/** Lo más atrás que se puede pedir (una semana). */
+export const HORAS_SOSAFE_MAX = 168;
 const MAXIMO_REPORTES = 500;
 const MAXIMO_TEXTO = 140;
 
@@ -106,9 +109,13 @@ export type ReporteEnMapa = NonNullable<ReturnType<typeof reporteEnMapa>>;
  * Reportes de seguridad de las últimas `horas`, del más reciente al más antiguo. Sin binding, sin
  * tabla o con error: [] (es un complemento, nunca rompe la tool).
  */
-export async function leerSosafe(db: D1Database | undefined, horas: number, cerca?: { lng: number; lat: number }): Promise<ReporteEnMapa[]> {
-  if (!db) return [];
-  const tipos = Object.keys(TIPOS_SOSAFE);
+export async function leerSosafe(
+  db: D1Database | undefined,
+  horas: number,
+  cerca?: { lng: number; lat: number },
+  tipos: string[] = Object.keys(TIPOS_SOSAFE),
+): Promise<ReporteEnMapa[]> {
+  if (!db || !tipos.length) return [];
   const desde = new Date(Date.now() - horas * 3_600_000).toISOString().slice(0, 19).replace("T", " ");
   try {
     const { results } = await db
@@ -124,4 +131,52 @@ export async function leerSosafe(db: D1Database | undefined, horas: number, cerc
     console.warn("sosafe: no se pudo leer la D1", error);
     return [];
   }
+}
+
+/** Un reporte por id ("sosafe-123" o "123"). Si no existe o no es de seguridad: null. */
+export async function leerReporteSosafe(db: D1Database | undefined, id: string, cerca?: { lng: number; lat: number }) {
+  if (!db) return null;
+  const n = id.trim().replace(/^sosafe-/i, "");
+  if (!/^\d+$/.test(n)) return null;
+  try {
+    const fila = await db
+      .prepare("SELECT id, type_name, description, lat, lng, created_at FROM reports WHERE id = ?")
+      .bind(Number(n))
+      .first<FilaSosafe>();
+    return fila ? reporteEnMapa(fila, cerca) : null;
+  } catch (error) {
+    console.warn("sosafe: no se pudo leer el reporte", error);
+    return null;
+  }
+}
+
+/**
+ * Tipos de SoSafe que nombra el texto, sin tildes ni mayúsculas: "robo" -> los cuatro robos,
+ * "encerronas" -> Encerrona, "sospechoso" -> Actividad sospechosa. Si no calza ninguno, el error
+ * lista los tipos.
+ */
+export function resolverTiposSosafe(texto: string): string[] {
+  const palabras = normalizar(texto).split(/[^A-Z0-9]+/).filter((w) => w.length >= 3);
+  const raiz = (w: string) => w.replace(/(ES|S)$/, "").slice(0, 6);
+  const tipos = Object.keys(TIPOS_SOSAFE).filter((t) => {
+    const delTipo = normalizar(t).split(/[^A-Z0-9]+/).map(raiz);
+    return palabras.some((w) => delTipo.includes(raiz(w)));
+  });
+  if (!tipos.length) {
+    throw new DatoNoEncontrado(`No reconozco el tipo "${texto}" en SoSafe. Tipos: ${Object.keys(TIPOS_SOSAFE).join(", ")}.`);
+  }
+  return tipos;
+}
+
+/**
+ * Reportes de la comuna que nombra `texto` (nombre o parte, sin tildes). Si la parte calza con
+ * varias comunas y ninguna exacta, el error lista las opciones.
+ */
+export function filtrarPorComuna(reportes: ReporteEnMapa[], texto: string, todas: string[]): ReporteEnMapa[] {
+  const q = normalizar(texto);
+  const exacta = todas.find((c) => normalizar(c) === q);
+  const opciones = exacta ? [exacta] : todas.filter((c) => normalizar(c).includes(q));
+  if (!opciones.length) throw new DatoNoEncontrado(`No encontré la comuna "${texto}" en la Región Metropolitana.`);
+  if (opciones.length > 1) throw new DatoNoEncontrado(`"${texto}" puede ser: ${opciones.join(", ")}. Pregunta cuál.`);
+  return reportes.filter((r) => normalizar(r.comuna) === normalizar(opciones[0]));
 }

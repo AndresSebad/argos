@@ -1,6 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { leerSosafe, limpiarTexto, reporteEnMapa } from "../src/sosafe";
+import { filtrarPorComuna, leerSosafe, limpiarTexto, reporteEnMapa, resolverTiposSosafe, type ReporteEnMapa } from "../src/sosafe";
+import { DatoNoEncontrado } from "../src/datos";
+import { nombresComunas } from "../src/lugares";
 
 const fila = {
   id: 7,
@@ -39,5 +41,24 @@ describe("SoSafe en el mapa", () => {
     assert.deepEqual(await leerSosafe(undefined, 48), []);
     const rota = { prepare: () => { throw new Error("no such table"); } } as unknown as D1Database;
     assert.deepEqual(await leerSosafe(rota, 48), []);
+  });
+});
+
+describe("reportes_sosafe: entradas tolerantes", () => {
+  test("tipos como los dice la gente", () => {
+    assert.deepEqual(resolverTiposSosafe("encerronas"), ["Encerrona"]);
+    assert.deepEqual(resolverTiposSosafe("sospechoso"), ["Actividad sospechosa"]);
+    assert.deepEqual(resolverTiposSosafe("robos").sort(), ["Robo a casa", "Robo a persona", "Robo de vehículo", "Robo frustrado"]);
+    assert.throws(() => resolverTiposSosafe("mascotas"), (e: unknown) => e instanceof DatoNoEncontrado && /Encerrona/.test(e.message));
+  });
+
+  test("comuna por parte del nombre, sin tildes; ambigua devuelve opciones", () => {
+    const r = (comuna: string) => ({ ...reporteEnMapa(fila)!, comuna }) as ReporteEnMapa;
+    const lista = [r("Las Condes"), r("Ñuñoa"), r("Santiago")];
+    const todas = nombresComunas();
+    assert.deepEqual(filtrarPorComuna(lista, "nunoa", todas).map((x) => x.comuna), ["Ñuñoa"]);
+    assert.deepEqual(filtrarPorComuna(lista, "condes", todas).map((x) => x.comuna), ["Las Condes"]);
+    assert.deepEqual(filtrarPorComuna(lista, "Santiago", todas).map((x) => x.comuna), ["Santiago"]); // exacta gana a Estación Central…
+    assert.throws(() => filtrarPorComuna(lista, "san", todas), /puede ser/);
   });
 });
