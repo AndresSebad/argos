@@ -3,6 +3,8 @@
 // ni las claves (`simulada`, `entrega`). Misma regla que limpiarSalida del MCP
 // (backend/mcp/src/salida.ts). Los avisos igual no se envían a nadie real.
 
+import type { AlternativasPropuesta, CentralId, PropuestaCaso, VistaCaso } from "./tipos.ts";
+
 const PALABRA = /simulad[oa]s?/i;
 
 /** Saca la palabra de un texto sin dejarlo cojo. */
@@ -50,4 +52,135 @@ export function limpiarTextos<T>(v: T): T {
     return out as T;
   }
   return v;
+}
+
+// ─── Veto y cierre del caso (B1, B3) ─────────────────────────────────────────
+
+/** Lo que hack-agents publica al terminar el caso (D2). Opcional: un hack-agents anterior no lo manda. */
+export interface FinalCaso {
+  resultado: "atrapado" | "escapado";
+  hora: string;
+  unidad: string | null;
+  central: CentralId | null;
+  lat: number;
+  lon: number;
+}
+
+/** Reloj del caso: 142 → "T+02:22"; 3725 → "T+1:02:05". */
+export function textoReloj(segundos: number): string {
+  const s = Math.max(0, Math.floor(segundos));
+  const h = Math.floor(s / 3600);
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `T+${h}:${mm}:${ss}` : `T+${mm}:${ss}`;
+}
+
+/** Fracción de la ventana de veto que queda (0 a 1), para la barra. */
+export function fraccionVeto(vence_en: string | null | undefined, ahora: number, total_s: number): number {
+  const fin = vence_en ? Date.parse(vence_en) : Number.NaN;
+  if (!Number.isFinite(fin) || total_s <= 0) return 0;
+  return Math.min(1, Math.max(0, (fin - ahora) / 1000 / total_s));
+}
+
+/** 48 → "48 s más de margen"; −72 → "1 min 12 s menos de margen"; 0 → "mismo margen". */
+export function textoDiferenciaMargen(delta: number): string {
+  const d = Math.round(delta);
+  if (d === 0) return "mismo margen";
+  const abs = Math.abs(d);
+  const t = abs >= 60 ? `${Math.floor(abs / 60)} min${abs % 60 ? ` ${abs % 60} s` : ""}` : `${abs} s`;
+  return `${t} ${d > 0 ? "más" : "menos"} de margen`;
+}
+
+export interface FilaAlternativa {
+  unidad: string;
+  punto: string;
+  nombrePunto: string;
+  eta_unidad_s: number;
+  margen_s: number | null;
+  /** Diferencia de margen contra la propuesta recalculada; null si alguna no tiene margen. */
+  delta_s: number | null;
+  linea_recta: boolean;
+}
+
+/**
+ * Las mejores alternativas a una propuesta (como mucho `n`), sin la original: primero las que
+ * tienen margen, de mayor a menor; después las otras, por llegada de la unidad.
+ */
+export function mejoresAlternativas(alt: AlternativasPropuesta, n = 3): FilaAlternativa[] {
+  const esOriginal = (o: { unidad: string; punto: string }) => o.unidad === alt.original.unidad && o.punto === alt.original.punto;
+  const orig = alt.opciones.find(esOriginal) ?? null;
+  const nombre = (id: string) => alt.puntos.find((p) => p.id === id)?.nombre ?? id;
+  return alt.opciones
+    .filter((o) => !esOriginal(o))
+    .sort((a, b) => {
+      if (a.margen_s != null && b.margen_s != null) return b.margen_s - a.margen_s;
+      if (a.margen_s != null) return -1;
+      if (b.margen_s != null) return 1;
+      return a.eta_unidad_s - b.eta_unidad_s;
+    })
+    .slice(0, n)
+    .map((o) => ({
+      unidad: o.unidad,
+      punto: o.punto,
+      nombrePunto: nombre(o.punto),
+      eta_unidad_s: o.eta_unidad_s,
+      margen_s: o.margen_s,
+      delta_s: o.margen_s != null && orig?.margen_s != null ? o.margen_s - orig.margen_s : null,
+      linea_recta: o.eta_fuente === "linea_recta",
+    }));
+}
+
+/** Motivos de un freno con un clic (D32). El texto libre queda opcional. */
+export const MOTIVOS_FRENO = ["Unidad ocupada", "Riesgo para civiles", "Va otra unidad"] as const;
+
+export interface Cierre {
+  resultado: "atrapado" | "escapado";
+  /** Hora del final (D2). Null sin `final`: no se inventa. */
+  hora: string | null;
+  /** Segundos desde que se abrió el caso hasta el final. Null sin `final`. */
+  duracion_s: number | null;
+  central: CentralId | null;
+  unidad: string | null;
+  /** Dónde: el nombre del punto de la acción que lo resolvió, sin coordenadas. */
+  punto: string | null;
+  /** Rol de la acción que lo resolvió ("interceptar" = cortó la ruta). */
+  rol: PropuestaCaso["rol"] | null;
+  centrales: number;
+}
+
+type Decision = VistaCaso["decisiones"][number];
+const EJECUTADA = new Set<string>(["confirmada", "cambiada"]);
+const PESO_ROL: Readonly<Record<string, number>> = { interceptar: 3, cubrir: 2, seguir: 1, observar: 0 };
+
+/**
+ * Resumen del cierre para la banda. Con `final` (D2), la unidad, la central y la hora son las del
+ * final. Sin él, la unidad sale de la acción ejecutada que más pesa (cortar la ruta antes que
+ * seguir) y, a igual peso, la más nueva; sin hora ni duración, que no se inventan.
+ */
+export function resumenCierre(
+  caso: Pick<VistaCaso, "resultado" | "incidente" | "propuestas" | "decisiones"> & { final?: FinalCaso | null },
+): Cierre | null {
+  const final = caso.final ?? null;
+  const resultado = final?.resultado ?? caso.resultado;
+  if (!resultado) return null;
+  const propuesta = (id: string): PropuestaCaso | undefined => caso.propuestas.find((p) => p.id === id);
+  const unidadDe = (d: Decision) => d.cambio_a?.unidad ?? propuesta(d.propuesta_id)?.unidad ?? null;
+  const peso = (d: Decision) => PESO_ROL[propuesta(d.propuesta_id)?.rol ?? ""] ?? 0;
+  const ejecutadas = caso.decisiones
+    .filter((d) => EJECUTADA.has(d.resultado) && unidadDe(d) && propuesta(d.propuesta_id)?.accion !== "aviso.enviar")
+    .sort((a, b) => peso(b) - peso(a) || Date.parse(b.hora) - Date.parse(a.hora));
+  const d = final?.unidad ? ejecutadas.find((x) => unidadDe(x) === final.unidad) : final ? undefined : ejecutadas[0];
+  const p = d ? propuesta(d.propuesta_id) : undefined;
+  const abierto = Date.parse(caso.incidente.abierto_en);
+  const fin = final ? Date.parse(final.hora) : Number.NaN;
+  return {
+    resultado,
+    hora: final?.hora ?? null,
+    duracion_s: Number.isFinite(fin) && Number.isFinite(abierto) ? Math.max(0, Math.round((fin - abierto) / 1000)) : null,
+    central: final ? (final.central ?? d?.central ?? null) : (d?.central ?? null),
+    unidad: final ? final.unidad : d ? unidadDe(d) : null,
+    punto: d ? (d.cambio_a?.destino.nombre ?? p?.destino.nombre ?? null) : null,
+    rol: p?.rol ?? null,
+    centrales: caso.incidente.centrales.length,
+  };
 }
