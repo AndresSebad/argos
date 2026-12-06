@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
@@ -8,6 +9,9 @@ const panel = process.env.PANEL ?? "mapa";
 
 export default defineConfig({
   root: "ui",
+  // mapbox-gl llega por <script> desde su CDN (ver ui/*.html): el import solo toma el global.
+  // TypeScript sigue usando los tipos del paquete.
+  resolve: { alias: [{ find: /^mapbox-gl$/, replacement: fileURLToPath(new URL("ui/lib/mapbox-global.ts", import.meta.url)) }] },
   plugins: [viteSingleFile()],
   build: {
     outDir: "../dist-ui",

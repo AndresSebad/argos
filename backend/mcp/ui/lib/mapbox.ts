@@ -5,7 +5,6 @@
 // script-src), así que el worker no arranca y el mapa queda en blanco. Si pasa eso, corremos el
 // mismo código del worker en la página, con un `self` falso que conversa por mensajes.
 // Probar con `bun run host` y ?csp=estricta&worker=no.
-import { codigoWorker } from "./captura-worker";
 import mapboxgl from "mapbox-gl";
 
 type Oyente = (e: { data: unknown }) => void;
@@ -74,6 +73,7 @@ class WorkerEnPagina {
     });
     ventana[id] = { self: falso, WorkerGlobalScope: AlcanceWorker };
 
+    const codigoWorker = (window as unknown as { __mapboxWorker?: Blob }).__mapboxWorker;
     fuente ??= codigoWorker ? codigoWorker.text() : Promise.reject(new Error("Mapbox no generó su worker"));
     void fuente.then((codigo) => {
       // Un <script> en línea (lo permite 'unsafe-inline'); eval/new Function no, por la CSP.

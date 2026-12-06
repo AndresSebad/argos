@@ -117,6 +117,8 @@ Piezas:
   o si Mapbox lo rechaza, el mapa se dibuja igual sobre un fondo liso.
 - **CSP:** el recurso declara `api.mapbox.com`, `events.mapbox.com` y `*.tiles.mapbox.com` en
   `_meta.ui.csp`, para que el host deje cargar el mapa base.
+- **Mapbox GL desde su CDN:** los paneles cargan `mapbox-gl.js` desde `api.mapbox.com` (versión en
+  `ui/*.html`); el paquete npm queda solo para los tipos. Así cada panel pesa ~500 KB y no 2 MB.
 - **`mapbox-gl` fijo en 3.25.0:** desde ~3.28 el mapa se queda en el primer cuadro dentro de un
   iframe `srcdoc` (como lo monta el host). Probar antes de subir la versión.
 - **Sin workers en algunos hosts:** Mapbox dibuja en un Web Worker `blob:`, y la CSP de algunos
