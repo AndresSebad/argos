@@ -1,16 +1,11 @@
 // Panel MCP App: recibe el resultado de `mostrar_mapa` y pinta cada comuna como semáforo
 // según la variación de casos frente al año anterior.
-import {
-  App,
-  applyDocumentTheme,
-  applyHostFonts,
-  applyHostStyleVariables,
-  type McpUiHostContext,
-} from "@modelcontextprotocol/ext-apps";
+import type { App } from "@modelcontextprotocol/ext-apps";
 // Fijado en 3.25.0: desde ~3.28 el mapa se queda en el primer cuadro dentro de un iframe
 // srcdoc (así lo monta el host) y nunca termina de cargar.
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
-import { ESTILO_MAPBOX, configBase, presetDeLuz } from "./lib/estilo";
+import { ESTILO_MAPBOX, configBase } from "./lib/estilo";
+import { $, aplicarFuentes, capital, crearApp, linea, textoDeError, token } from "./lib/tarjeta";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -44,14 +39,11 @@ const ESTADOS: { estado: Estado; nombre: string }[] = [
   { estado: "sin_datos", nombre: "Sin datos" },
 ];
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const fmt = new Intl.NumberFormat("es-CL");
 
-const token = document.querySelector<HTMLMetaElement>('meta[name="mapbox-token"]')?.content ?? "";
-const app = new App({ name: "leystop-mapa", version: "0.1.0" }, {}, { autoResize: true });
+const app: App = crearApp("leystop-mapa");
 
 let mapa: mapboxgl.Map | undefined;
-let tema: "light" | "dark" = "light";
 const porId = new Map<number, Comuna>();
 
 function color(estado: Estado | "borde" | "fondo"): string {
@@ -61,10 +53,6 @@ function color(estado: Estado | "borde" | "fondo"): string {
 function variacionTexto(v: number | null): string {
   if (v == null) return "–";
   return `${v > 0 ? "+" : ""}${v.toLocaleString("es-CL")} %`;
-}
-
-function capital(texto: string): string {
-  return texto.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (l) => l.toUpperCase());
 }
 
 // ---------- mapa ----------
@@ -89,14 +77,14 @@ function crearMapa() {
     container: "mapa",
     style: estiloBase(),
     // Monocromo, plano y sin 3D: el color es solo del semáforo.
-    ...(sinMapaBase ? {} : { config: configBase(tema, { show3dObjects: false }) }),
+    ...(sinMapaBase ? {} : { config: configBase({ show3dObjects: false }) }),
     // Abre encuadrado en Gran Santiago: las comunas rurales son enormes y taparían la ciudad.
     bounds: GRAN_SANTIAGO,
-    fitBoundsOptions: { padding: 16 },
-    attributionControl: true,
+    fitBoundsOptions: { padding: 12 },
+    attributionControl: false,
     cooperativeGestures: true, // dentro del chat, la rueda no debe secuestrar el scroll
   });
-  mapa.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
+  mapa.addControl(new mapboxgl.AttributionControl({ compact: true }));
   // Al cambiar de estilo (tema) se borran las capas propias: se vuelven a agregar.
   mapa.on("style.load", agregarCapas);
   mapa.on("error", (ev) => {
@@ -200,9 +188,8 @@ function dibujarLeyenda(r: Resultado) {
     const li = document.createElement("li");
     const punto = document.createElement("span");
     punto.className = `punto ${estado}`;
-    li.append(punto, `${nombre} `);
-    const n = document.createElement("span");
-    n.className = "secundario";
+    li.append(punto, nombre);
+    const n = document.createElement("b");
     n.textContent = String(r.resumen[estado]);
     li.append(n);
     ul.append(li);
@@ -212,44 +199,50 @@ function dibujarLeyenda(r: Resultado) {
 function render(r: Resultado) {
   porId.clear();
   for (const c of r.comunas) porId.set(c.comuna_id, c);
-  const delito = r.delito === "TOTAL" ? "Total de casos" : capital(r.delito);
-  $("titulo").textContent = "Semáforo de comunas · Región Metropolitana";
-  $("subtitulo").textContent = `${delito} · ${r.periodo.texto} vs. año anterior · umbral ±${r.umbral_pct} %`;
-  $("criterio").textContent = r.criterio;
-  $("fuente").textContent = `Fuente: ${r.fuente.nombre}, ${r.periodo.texto}.`;
+  const delito = r.delito === "TOTAL" ? "casos" : capital(r.delito).toLowerCase();
+  $("titulo").textContent = `¿Dónde subieron los ${delito}? Comunas de la RM`;
+  $("hora").textContent = r.periodo.texto;
   dibujarLeyenda(r);
+  // Debajo: las comunas que más subieron (un clic pregunta por el detalle) y el criterio.
+  const ol = $("lineas");
+  ol.replaceChildren();
+  const subieron = r.comunas
+    .filter((c) => c.estado === "rojo" && c.variacion_pct != null)
+    .sort((a, b) => b.variacion_pct! - a.variacion_pct!)
+    .slice(0, 3);
+  if (subieron.length) {
+    ol.append(
+      linea(
+        app,
+        { punto: "rojo", principal: "Más subieron:", resto: subieron.map((c) => `${capital(c.comuna)} ${variacionTexto(c.variacion_pct)}`).join(" · ") },
+        `¿Qué delitos explican el alza en ${capital(subieron[0].comuna)}?`,
+      ),
+    );
+  }
+  const f = document.createElement("li");
+  f.className = "fuente";
+  f.textContent = `${r.criterio} Fuente: ${r.fuente.nombre}, ${r.periodo.texto}.`;
+  f.title = f.textContent;
+  ol.append(f);
   if (!mapa) crearMapa();
   else pintar();
 }
 
-function aplicarContexto(ctx: McpUiHostContext | undefined) {
-  if (!ctx) return;
-  if (ctx.theme) applyDocumentTheme(ctx.theme);
-  if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
-  if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
-  if (ctx.theme && ctx.theme !== tema) {
-    tema = ctx.theme;
-    // Standard cambia de día a noche sin recargar el estilo; las capas propias se mantienen.
-    if (!sinMapaBase) mapa?.setConfigProperty("basemap", "lightPreset", presetDeLuz(tema));
-  }
-}
-
 app.addEventListener("toolresult", (resultado) => {
   if (resultado.isError || !resultado.structuredContent) {
-    const texto = resultado.content?.find((c) => c.type === "text");
-    $("subtitulo").textContent = texto && "text" in texto ? String(texto.text) : "No hay datos para mostrar.";
+    $("titulo").textContent = textoDeError(resultado);
     return;
   }
   try {
     render(resultado.structuredContent as unknown as Resultado);
   } catch (error) {
     console.error("mapa:", error);
-    $("subtitulo").textContent = "No se pudo dibujar el mapa.";
+    $("titulo").textContent = "No se pudo dibujar el mapa.";
   }
 });
-app.addEventListener("hostcontextchanged", (ctx) => aplicarContexto(ctx));
+app.addEventListener("hostcontextchanged", aplicarFuentes);
 
 // Antes de conectar: decide si Mapbox puede usar workers en este host (ver lib/mapbox.ts).
 await prepararMapbox();
 await app.connect();
-aplicarContexto(app.getHostContext());
+aplicarFuentes(app.getHostContext());

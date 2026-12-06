@@ -7,11 +7,15 @@ const URL_MCP = params.get("mcp") ?? "http://localhost:8788/mcp";
 const DELITO = params.get("delito") ?? undefined;
 // ?lugar=Dublé Almeyda con Pedro de Valdivia abre el mapa en vivo centrado en ese lugar.
 const LUGAR = params.get("lugar") ?? undefined;
-// ?panel=incidentes (o ?lugar=...) abre el mapa en vivo (simulado); ?panel=replay, el caso de
-// demo de la fase durante (Las Condes → Vitacura); por defecto, el semáforo.
-const REPLAY = params.get("panel") === "replay";
-const EN_VIVO = params.get("panel") === "incidentes" || LUGAR != null;
-const TOOL = REPLAY ? "replay_incidente" : EN_VIVO ? "mostrar_incidentes" : "mostrar_mapa";
+// ?panel=ciudad abre la tarjeta de la ciudad (ver_ciudad); ?lugar=... la de un lugar
+// (mostrar_incidentes); ?panel=caso (o replay) la del caso de demo (replay_incidente, &hasta=21:07);
+// por defecto, el semáforo (mostrar_mapa).
+const PANEL = params.get("panel");
+const REPLAY = PANEL === "caso" || PANEL === "replay";
+const CIUDAD = PANEL === "ciudad" || (PANEL === "incidentes" && LUGAR == null);
+const EN_VIVO = LUGAR != null;
+const TOOL = REPLAY ? "replay_incidente" : CIUDAD ? "ver_ciudad" : EN_VIVO ? "mostrar_incidentes" : "mostrar_mapa";
+const HASTA = params.get("hasta") ?? undefined;
 let id = 0;
 
 const registro = document.getElementById("registro")!;
@@ -37,14 +41,14 @@ async function rpc(method: string, p?: unknown): Promise<any> {
   return json.result;
 }
 
-const argumentos = REPLAY ? {} : EN_VIVO ? (LUGAR ? { lugar: LUGAR } : {}) : DELITO ? { delito: DELITO } : {};
+const argumentos = REPLAY ? (HASTA ? { hasta: HASTA } : {}) : CIUDAD ? {} : EN_VIVO ? { lugar: LUGAR } : DELITO ? { delito: DELITO } : {};
 const pedido = REPLAY
-  ? "reproduce el incidente de demo"
-  : LUGAR
-  ? `¿qué delitos hay en ${LUGAR}?`
-  : EN_VIVO
-    ? "muéstrame los incidentes en vivo"
-    : "¿cómo están las comunas? muéstramelo";
+  ? "¿cómo va el caso?"
+  : CIUDAD
+    ? "¿cómo está la ciudad ahora?"
+    : LUGAR
+      ? `¿qué delitos hay en ${LUGAR}?`
+      : "¿cómo están las comunas? muéstramelo";
 document.getElementById("pedido")!.textContent =
   `Usuario: ${pedido} → tools/call ${TOOL} ${JSON.stringify(argumentos)}`;
 

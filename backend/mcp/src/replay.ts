@@ -5,7 +5,7 @@
 import { rutaDesde, sumarMinutos, SUPUESTOS_NOTA } from "./durante";
 import { capitalizar } from "./geo";
 import { CENTRALES, CORREDORES, ESCENARIO, EVENTOS, LUGARES, UNIDADES } from "./escenario";
-import type { Incidente } from "./simulado";
+import { contarPorGravedad, type Incidente } from "./simulado";
 
 function aMinutos(hora: string): number {
   const [h, m] = hora.split(":").map(Number);
@@ -53,8 +53,7 @@ export function estadoReplay(hasta?: string) {
   const iCruce = ruta.findIndex((p) => p.comuna !== origen.comuna);
   const inicio = EVENTOS[0].hora;
 
-  const porGravedad = { alta: 0, media: 0, baja: 0 };
-  for (const i of incidentes) porGravedad[i.gravedad]++;
+  const porGravedad = contarPorGravedad(incidentes);
 
   return {
     simulado: true,

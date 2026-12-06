@@ -20,25 +20,22 @@
       })();
     </script>
     <script src="https://api.mapbox.com/mapbox-gl-js/v3.25.0/mapbox-gl.js"></script>
+    <link rel="stylesheet" href="./lib/tema.css" />
     <link rel="stylesheet" href="./mapa.css" />
   </head>
   <body>
-    <main class="raiz" aria-live="polite">
-      <header class="cabecera">
-        <h1 id="titulo">Semáforo de comunas</h1>
-        <p id="subtitulo" class="secundario">Esperando datos…</p>
+    <!-- Tarjeta: "¿cómo están las comunas?" (mostrar_mapa). Semáforo de Ley STOP por comuna. -->
+    <main class="tarjeta" aria-live="polite">
+      <header class="titulo">
+        <h1 id="titulo">Cargando…</h1>
+        <span id="hora" class="hora"></span>
       </header>
-
       <div class="lienzo">
         <div id="mapa" class="mapa" role="img" aria-label="Mapa de comunas por variación de casos"></div>
         <ul id="leyenda" class="leyenda"></ul>
         <div id="detalle" class="detalle" hidden></div>
       </div>
-
-      <footer class="pie">
-        <span id="criterio" class="secundario"></span>
-        <span id="fuente" class="secundario"></span>
-      </footer>
+      <ol id="lineas" class="lineas"></ol>
     </main>
     <script type="module" src="./mapa.ts"></script>
   </body>
