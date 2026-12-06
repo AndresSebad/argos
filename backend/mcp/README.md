@@ -50,6 +50,7 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
 | `replay_incidente` | Durante (simulado): tarjeta del caso Las Condes → Vitacura a una hora (`hasta`): avistamientos, ruta recorrida y prevista, comunas y unidades por fuerza. Las otras horas se piden al agente desde la tarjeta (MCP App) |
 | `proponer_respuesta` | Durante: con el incidente que extrae el modelo, ruta probable, cruce de comuna y quién sigue, quién corta la ruta y a quién se traspasa. Solo propone |
+| `llamadas_recientes` | Durante: los crímenes que entraron por teléfono (Twilio o agente de voz), ubicados y con gravedad. Cada uno trae `propuesta_args` para `proponer_respuesta`: así la llamada se vuelve un accionable |
 | `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; el envío es simulado |
 
 Los nombres de tools son solo ASCII (`dano_esperado`, sin ñ): Claude y ChatGPT exigen

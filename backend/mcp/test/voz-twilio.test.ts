@@ -1,0 +1,172 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { armaDe, detallesDe, firmaTwilio, manejarTwilio, separarComuna, type TwilioEnv } from "../src/voz-twilio";
+import type { Almacen, DepsVoz } from "../src/voz";
+import type { CrimenLlamada } from "../src/voz-contrato";
+
+const TOKEN = "token-de-prueba";
+const NUESTRO = "+56911112222";
+const env = { DB: {} as D1Database, TWILIO_AUTH_TOKEN: TOKEN, VOZ_NUMEROS: "+56 9 1111 2222" } satisfies TwilioEnv;
+
+function memoria(): Almacen & { datos: Map<string, CrimenLlamada> } {
+  const datos = new Map<string, CrimenLlamada>();
+  return {
+    datos,
+    async obtener(id) {
+      return datos.get(id) ?? null;
+    },
+    async guardar(c) {
+      datos.set(c.id, c);
+    },
+    async recientes(n) {
+      return [...datos.values()].slice(0, n);
+    },
+  };
+}
+
+const deps = (): DepsVoz & { almacen: ReturnType<typeof memoria> } => ({
+  almacen: memoria(),
+  ahora: () => new Date("2026-12-06T21:04:00Z"),
+});
+
+/** Petición como la manda Twilio: form-urlencoded y firmada. */
+async function twilio(ruta: string, campos: Record<string, string>, opciones: { firma?: string; token?: string } = {}) {
+  const url = `https://hack-mcp.test${ruta}`;
+  const params = { CallSid: "CA123", From: NUESTRO, To: "+15550001111", ...campos };
+  const firma = opciones.firma ?? (await firmaTwilio(opciones.token ?? TOKEN, url, params));
+  return new Request(url, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": firma },
+    body: new URLSearchParams(params).toString(),
+  });
+}
+
+/** El action del <Gather> (o el <Redirect>) sin escapar, para seguir la conversación. */
+function accion(xml: string): string {
+  const m = xml.match(/<Gather[^>]* action="([^"]+)"/);
+  assert.ok(m, `no hay Gather en ${xml}`);
+  return m[1].replace(/&amp;/g, "&");
+}
+
+describe("firma de Twilio", () => {
+  test("mismo algoritmo que la documentación de Twilio (url + parámetros ordenados, HMAC-SHA1, base64)", async () => {
+    // Vector de https://www.twilio.com/docs/usage/security#validating-requests
+    const firma = await firmaTwilio("12345", "https://example.com/myapp.php?foo=1&bar=2", {
+      CallSid: "CA1234567890ABCDE",
+      Caller: "+14158675310",
+      Digits: "1234",
+      From: "+14158675310",
+      To: "+18005551212",
+    });
+    assert.equal(firma, "L/OH5YylLD5NRKLltdqwSvS0BnU=");
+  });
+
+  test("sin firma válida responde 403 y no guarda nada", async () => {
+    const d = deps();
+    const r = await manejarTwilio(await twilio("/voz/entrante", {}, { firma: "falsa" }), env, d);
+    assert.equal(r.status, 403);
+    const r2 = await manejarTwilio(await twilio("/voz/entrante", {}, { token: "otro" }), env, d);
+    assert.equal(r2.status, 403);
+  });
+});
+
+describe("puerta de voz con Twilio", () => {
+  test("sin configurar dice que la línea no está configurada y corta", async () => {
+    const r = await manejarTwilio(await twilio("/voz/entrante", {}), { DB: {} as D1Database }, deps());
+    const xml = await r.text();
+    assert.match(xml, /no está configurada/);
+    assert.match(xml, /<Hangup\/>/);
+  });
+
+  test("un número fuera de la lista blanca no entra", async () => {
+    const r = await manejarTwilio(await twilio("/voz/entrante", { From: "+56900000000" }), env, deps());
+    const xml = await r.text();
+    assert.match(xml, /no está autorizado/);
+    assert.match(xml, /<Hangup\/>/);
+    assert.doesNotMatch(xml, /<Gather/);
+  });
+
+  test("la llamada completa registra el crimen, lo ubica y lo actualiza con los detalles", async () => {
+    const d = deps();
+    let xml = await (await manejarTwilio(await twilio("/voz/entrante", {}), env, d)).text();
+    assert.match(xml, /<Gather input="speech" language="es-CL"/);
+    assert.equal(accion(xml), "/voz/twilio/que");
+
+    xml = await (await manejarTwilio(await twilio(accion(xml), { SpeechResult: "Me hicieron un portonazo." }), env, d)).text();
+    const donde = accion(xml);
+    assert.match(donde, /^\/voz\/twilio\/donde\?que=/);
+    assert.equal(d.almacen.datos.size, 0);
+
+    xml = await (
+      await manejarTwilio(await twilio(donde, { SpeechResult: "Kennedy con Manquehue, en Las Condes." }), env, d)
+    ).text();
+    const c1 = d.almacen.datos.get("LLA-CA123")!;
+    assert.ok(c1, "se guardó el crimen");
+    assert.equal(c1.fuente, "Llamada a la central (Twilio)");
+    assert.equal(c1.categoria, "ROBOS CON VIOLENCIA E INTIMIDACIÓN");
+    assert.equal(c1.gravedad, 6);
+    assert.notEqual(c1.lugar.precision, "sin_ubicar");
+    assert.equal(c1.lugar.comuna, "Las Condes");
+    assert.equal(c1.simulado, true);
+    assert.match(xml, /Registrado: Me hicieron un portonazo/);
+    assert.equal(accion(xml), "/voz/twilio/detalles");
+
+    xml = await (
+      await manejarTwilio(
+        await twilio("/voz/twilio/detalles", {
+          SpeechResult: "Se fueron en un sedán gris por Kennedy hacia el poniente, tenían una pistola.",
+        }),
+        env,
+        d,
+      )
+    ).text();
+    const c2 = d.almacen.datos.get("LLA-CA123")!;
+    assert.equal(c2.version, 2);
+    assert.equal(c2.vehiculo, "sedan gris");
+    assert.match(c2.huida ?? "", /^por kennedy hacia el poniente/);
+    assert.equal(c2.arma, "si");
+    assert.equal(c2.recibido_en, c1.recibido_en);
+    assert.match(xml, /<Hangup\/>/);
+  });
+
+  test("si no escucha nada, repite la pregunta y después corta", async () => {
+    const d = deps();
+    let xml = await (await manejarTwilio(await twilio("/voz/twilio/que", {}), env, d)).text();
+    const re = xml.match(/<Redirect method="POST">([^<]+)<\/Redirect>/)![1].replace(/&amp;/g, "&");
+    assert.equal(re, "/voz/twilio/que?intento=2");
+    xml = await (await manejarTwilio(await twilio("/voz/twilio/que?intento=3", {}), env, d)).text();
+    assert.match(xml, /No te escuché/);
+    assert.match(xml, /<Hangup\/>/);
+  });
+
+  test("escapa lo que dijo la persona dentro del TwiML", async () => {
+    const xml = await (
+      await manejarTwilio(await twilio("/voz/twilio/que", { SpeechResult: 'robo <con> "intimidación" & golpes' }), env, deps())
+    ).text();
+    assert.doesNotMatch(xml, /<con>/);
+    assert.match(accion(xml), /que=robo\+%3Ccon%3E/);
+  });
+});
+
+describe("lo que se entiende de la llamada", () => {
+  test("separa la comuna del lugar", () => {
+    assert.deepEqual(separarComuna("Kennedy con Manquehue en Las Condes."), { lugar: "Kennedy con Manquehue", comuna: "Las Condes" });
+    assert.deepEqual(separarComuna("Apoquindo y Tobalaba"), { lugar: "Apoquindo y Tobalaba", comuna: null });
+    assert.equal(separarComuna("en la comuna de Ñuñoa").comuna, "Ñuñoa");
+  });
+
+  test("arma", () => {
+    assert.equal(armaDe("tenía un cuchillo"), "si");
+    assert.equal(armaDe("no vi ningún arma"), "no");
+    assert.equal(armaDe("se fueron corriendo"), "no_se_sabe");
+    assert.equal(armaDe("se fueron corriendo", "si"), "si");
+  });
+
+  test("vehículo y huida", () => {
+    assert.deepEqual(detallesDe("en una camioneta blanca hacia Vitacura"), {
+      vehiculo: "camioneta blanca",
+      huida: "hacia vitacura",
+    });
+    assert.deepEqual(detallesDe("a pie"), { vehiculo: null, huida: null });
+  });
+});

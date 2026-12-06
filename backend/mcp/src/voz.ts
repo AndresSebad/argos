@@ -337,6 +337,7 @@ export async function armarCrimen(
   previo: CrimenLlamada | null,
   ahora: Date,
   geocodificar?: Geocodificador,
+  fuente: CrimenLlamada["fuente"] = "Llamada a la central (agente de voz ElevenLabs)",
 ): Promise<CrimenLlamada> {
   // Si el lugar no cambió, no se vuelve a geocodificar.
   const lugar =
@@ -360,7 +361,7 @@ export async function armarCrimen(
     personas: e.personas ?? null,
     arma: e.arma,
     descripcion: sinDatosPersonales(e.descripcion),
-    fuente: "Llamada a la central (agente de voz ElevenLabs)",
+    fuente,
     simulado: true,
   };
 }
