@@ -6,7 +6,7 @@ from workers import WorkflowEntrypoint, asgi, env
 
 # La config se lee de os.environ al importar la app: primero se copian vars y secrets.
 # Agrega aquí cada variable nueva.
-for _name in (
+_ENV_NAMES = (
     "APP_ENV",
     "HTTP_TIMEOUT",
     "SEVERITY_MODEL",
@@ -16,11 +16,19 @@ for _name in (
     "BASIN_SQL_BUCKET",
     "BASIN_SQL_TABLE",
     "BASIN_SQL_TOKEN",
-):
-    _value = getattr(env, _name, None)
-    if _value is not None:
-        os.environ[_name] = str(_value)
+)
 
+
+def _copy_env(bindings) -> None:
+    for name in _ENV_NAMES:
+        value = getattr(bindings, name, None)
+        if value is not None:
+            os.environ[name] = str(value)
+
+
+_copy_env(env)
+
+from app.core.config import settings
 from app.main import app
 from app.platform.cloudflare import (
     BindingAiRunner,
@@ -60,6 +68,9 @@ class IngestWorkflow(WorkflowEntrypoint):
     """Cada disparo del cron (o POST /api/ingest/run) crea una instancia."""
 
     async def run(self, event, step):
+        # Relee la config en cada corrida: lo leído al arrancar puede no traer los secrets
+        _copy_env(self.env)
+        settings.__init__()
         params = _field(event, "payload") or {"trigger": "cron"}
         run_id = str(_field(event, "instanceId") or _field(event, "instance_id") or "sin-id")
         return await run_ingest(cloudflare_platform(self.env), CloudflareStep(step), params, run_id)
