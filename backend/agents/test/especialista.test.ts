@@ -182,6 +182,24 @@ describe("privacidad", () => {
     expect(tieneDatosPersonales("Auto gris al poniente a las 21:04")).toBe(false);
   });
 
+  it("quita el nombre que viene con contexto y el teléfono fijo o dictado en grupos", () => {
+    expect(limpiarTexto("La víctima es Juana Pérez Soto, su fono 9 8765 4321")).toBe("La víctima es [persona], su fono [teléfono omitido]");
+    expect(limpiarTexto("llamó don Pedro González al 22 345 6789")).toBe("llamó [persona] al [teléfono omitido]");
+    expect(limpiarTexto("Soy Ana Rojas, el denunciante: Luis Mora, mi nombre es Rosa")).toBe("Soy [persona], el denunciante: [persona], mi nombre es [persona]");
+    expect(limpiarTexto("fono 9 876 543 21 o 2-345-6789")).toBe("fono [teléfono omitido] o [teléfono omitido]");
+  });
+
+  it("no toca calles, marcas, fechas ni folios", () => {
+    for (const t of [
+      "Portonazo en Kennedy con Manquehue, Las Condes",
+      "Toyota Yaris gris por Av. Kennedy 9001",
+      "Seguridad Ciudadana de Lo Barnechea en Alto Las Condes",
+      "folio 20261206 a las 21:30, la víctima está herida",
+    ]) {
+      expect(limpiarTexto(t)).toBe(t);
+    }
+  });
+
   it("limpia objetos y quita claves de personas", () => {
     expect(limpiarDatos({ rut: "1-9", texto: "fono 912345678", n: 3 })).toEqual({ texto: "fono [teléfono omitido]", n: 3 });
   });

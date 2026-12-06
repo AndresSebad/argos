@@ -23,6 +23,7 @@ import { Presupuesto } from "../clientes/llm";
 import type {
   AlertaVigia,
   Aviso,
+  CambioEjecutado,
   CentralSumada,
   DatosDecision,
   Decision,
@@ -33,6 +34,7 @@ import type {
   Senal,
   SugerenciaCopiloto,
   Unidad,
+  VistaIncidente,
 } from "../contrato";
 import {
   aceptaAlerta,
@@ -44,6 +46,7 @@ import {
   buscarPendiente,
   describirCentral,
   pendientes,
+  horaDecision,
   prepararDecision,
   sumarIncidente,
 } from "../copiloto/central";
@@ -64,7 +67,8 @@ import { armarSugerencia, listaParaSenal } from "../copiloto/preguntas";
 import { datosVacios, extraerPorReglas } from "../copiloto/reglas";
 import type { Env } from "../env";
 import { nuevoId } from "../ids";
-import { misionAlDecidir } from "../mundo/despacho";
+import { alternativasPropuesta, elegirAlternativa, propuestaParaCambiar } from "../incidente/alternativas";
+import { ejecucionAlDecidir } from "../mundo/despacho";
 import { armarMoviles, unidadDeMovil } from "../mundo/flota";
 import {
   asentar,
@@ -80,7 +84,7 @@ import {
   type Movil,
 } from "../mundo/rondas";
 import { incidente, orquestador } from "../stubs";
-import { cargarGrafo, clienteRutas } from "../tactico";
+import { cargarGrafo, clienteRutas, parametrosMotor } from "../tactico";
 import type { Coordenada } from "../contrato";
 
 /** Lo que se guarda de cada móvil: la ronda se vuelve a armar desde la flota. */
@@ -175,14 +179,22 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
   @callable({ description: "Confirmar o cambiar una propuesta de la bandeja" })
   async decidirPropuesta(id: string, decision: DatosDecision): Promise<Decision> {
     if (this.decidiendo.has(id)) throw new Error(`La propuesta ${id} ya se está decidiendo`);
-    // Una propuesta simulada sin `t` se decide en su hora simulada, no en la hora real.
-    const propuesta = this.state.bandeja.find((x) => x.id === id);
-    const ahora = propuesta?.simulada ? propuesta.creada_en : new Date().toISOString();
-    const r = prepararDecision(this.name, this.state, id, decision, ahora);
-    if (!r.ok) throw new Error(r.error);
-
+    // Se marca antes del primer await: dos «Cambiar» a la vez (con otra alternativa) no pasan
+    // los dos mientras se recalcula la opción con el motor.
     this.decidiendo.add(id);
+    let propuesta: Propuesta | undefined;
+    let r: Extract<ReturnType<typeof prepararDecision>, { ok: true }>;
     try {
+      // Una propuesta simulada de replay sin `t` se decide en su hora simulada; la del mundo vivo
+      // (reloj real), a la hora del clic (horaDecision).
+      propuesta = this.state.bandeja.find((x) => x.id === id);
+      const ahora = horaDecision(propuesta ?? null, new Date().toISOString());
+      // «Cambiar» con otra unidad u otro punto: se recalcula la opción con el motor y esa versión
+      // es la que se ejecuta (#25 dentro de la ventana de veto, D32).
+      const cambioA = propuesta && decision?.alternativa ? await this.recalcularAlternativa(propuesta, decision.alternativa) : null;
+      const preparada = prepararDecision(this.name, this.state, id, decision, ahora, cambioA);
+      if (!preparada.ok) throw new Error(preparada.error);
+      r = preparada;
       await (await incidente(this.env, r.decision.incidente_id)).decidir(r.decision);
     } finally {
       this.decidiendo.delete(id);
@@ -191,13 +203,25 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     const aplicado = aplicarDecision(this.state, r.decision);
     this.guardar({ bandeja: aplicado.bandeja, unidades: aplicado.unidades, decisiones: aplicado.decisiones });
     if (aplicado.unidad) await this.avisarUnidad(aplicado.unidad);
-    // Solo una confirmación mueve el móvil: un despacho, un corte o un re-objetivo (#43) lo
-    // mandan al destino de la propuesta. La interceptora queda en la escena (#42).
-    const mision = propuesta ? misionAlDecidir(propuesta, r.decision.resultado) : null;
-    if (propuesta?.unidad && mision) {
-      await this.despacharMovil(propuesta.unidad, mision.destino, mision.incidente_id ?? null, mision.propuesta_id ?? null, mision.quedarse === true);
+    // Solo una decisión que ejecuta mueve el móvil: confirmar, o cambiar (la versión cambiada).
+    // Frenar o rechazar no mueve a nadie. La interceptora queda en la escena (#42).
+    const sale = propuesta ? ejecucionAlDecidir(propuesta, r.decision) : null;
+    if (sale) {
+      const { mision } = sale;
+      await this.despacharMovil(sale.unidad, mision.destino, mision.incidente_id ?? null, mision.propuesta_id ?? null, mision.quedarse === true);
     }
     return r.decision;
+  }
+
+  /** La alternativa elegida, recalculada con el motor ahora (la misma cuenta que GET .../alternativas). */
+  private async recalcularAlternativa(p: Propuesta, elegida: { unidad: string; punto: string }): Promise<CambioEjecutado> {
+    const v = (await (await incidente(this.env, p.incidente_id)).vistaPara(this.name)) as VistaIncidente;
+    const r = propuestaParaCambiar(v, this.name, p.id);
+    if (!r.ok) throw new Error(r.error);
+    const alt = await alternativasPropuesta(v, r.propuesta, await this.unidades(), clienteRutas(this.env), parametrosMotor(), new Date().toISOString());
+    const e = elegirAlternativa(alt, elegida);
+    if (!e.ok) throw new Error(e.error);
+    return e.cambio;
   }
 
   /** La llamada en curso o la última, con la sugerencia del copiloto y la Señal emitida. */
@@ -356,7 +380,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
 
   private async cargarMoviles(): Promise<Movil[]> {
     if (this.moviles) return this.moviles;
-    const base = armarMoviles(await cargarGrafo(this.env), this.name);
+    const base = armarMoviles(await cargarGrafo(this.env), this.name, undefined, this.env.MODO === "replay");
     const guardados = (await this.ctx.storage.get<Record<string, EventosMovil>>(CLAVE_MUNDO)) ?? {};
     this.moviles = base.map((m) => ({ ...m, ...(guardados[m.unidad_id] ?? {}) }));
     return this.moviles;

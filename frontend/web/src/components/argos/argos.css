@@ -42,10 +42,6 @@ body { margin: 0; color: var(--tx); }
 .en-vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--critica); flex: none; animation: latido 1.6s ease-in-out infinite; }
 .en-vivo.apagado { background: var(--tx3); animation: none; }
 @keyframes latido { 50% { opacity: 0.3; } }
-.simulado {
-  font: 500 9.5px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase;
-  padding: 4px 6px; color: var(--tx3); border: 1px dashed var(--bd2); cursor: help;
-}
 
 /* Cuerpo: mapa a sangre y panel a la derecha */
 .cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: 0; }
@@ -95,9 +91,11 @@ body { margin: 0; color: var(--tx); }
 .cuadro.patrulla-ley { background: var(--tx2); }
 .trazo { width: 16px; height: 0; display: inline-block; flex: none; border-top: 3px solid var(--red); }
 .trazo.prevista { border-top: 2px dashed var(--red); }
-.trazo.prevista.tenue { opacity: 0.55; }
+.trazo.prevista.tenue { opacity: 0.55; border-top-width: 1.5px; }
+.trazo.prevista.favorita { border-top-width: 3px; box-shadow: 0 0 6px 1px rgb(231 106 110 / 0.45); }
 .trazo.tramo { border-top: 5px solid rgb(236 154 60 / 0.5); }
 .rombo { width: 8px; height: 8px; display: inline-block; flex: none; background: #fff; transform: rotate(45deg); }
+.rombo.hueco { background: transparent; border: 1.5px solid var(--gold); }
 
 /* Panel lateral */
 .panel {
@@ -170,6 +168,17 @@ body { margin: 0; color: var(--tx); }
 .propuesta .estado { margin-left: auto; font-size: 11px; color: var(--tx3); flex: none; }
 .propuesta .estado.pendiente { color: var(--gold); }
 .propuesta .estado.confirmada { color: var(--green); }
+.propuesta .estado.rechazada { color: var(--red); }
+.cambio { display: grid; gap: 8px; width: 100%; padding-top: 4px; }
+.cambio .recalculo { margin: 0; color: var(--tx2); }
+.cambio .recalculo b { color: var(--tx); font-weight: 500; }
+.cambio .recalculo .tarde { color: var(--red); }
+.vencidas summary { cursor: pointer; color: var(--tx3); font-size: 12px; margin: 8px 0 6px; }
+.vencidas summary .cuenta { color: var(--tx2); }
+.marca-aviso {
+  margin-left: auto; font: 500 9.5px/1 var(--sans); letter-spacing: 0.06em; padding: 3px 6px;
+  color: var(--tx3); border: 1px dashed var(--bd2); white-space: nowrap;
+}
 .propuesta .destino, .propuesta .motivo { margin: 0; color: var(--tx2); }
 .propuesta .motivo { font-size: 12px; color: var(--tx3); }
 .acciones, .rechazo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
@@ -189,6 +198,8 @@ body { margin: 0; color: var(--tx); }
 .senales li { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; align-items: baseline; color: var(--tx2); }
 .senales .cuando { color: var(--tx3); font-size: 11.5px; }
 .senales .fuente-senal { color: var(--tx); }
+.senales .union { grid-column: 1 / -1; }
+.senales.avisos .texto { grid-column: 1 / -1; }
 
 /* Marcadores sobre el mapa (las clases van en un hijo del elemento de Mapbox) */
 .marcador {
@@ -205,11 +216,57 @@ body { margin: 0; color: var(--tx); }
   content: ""; position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px;
   border-radius: 50%; border: 1.5px solid var(--critica);
 }
+/* Sin unidad todavía: tres ondas que salen del punto (C1). */
 .marcador.nuevo::after {
   content: ""; position: absolute; inset: -2px; border-radius: 50%;
-  border: 2px solid currentColor; animation: pulso 1.8s ease-out infinite;
+  animation: ondas 2.1s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
 }
-@keyframes pulso { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3); opacity: 0; } }
+@keyframes ondas {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 85%, transparent), 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent),
+      0 0 0 0 color-mix(in srgb, currentColor 30%, transparent);
+  }
+  100% { box-shadow: 0 0 0 14px transparent, 0 0 0 28px transparent, 0 0 0 42px transparent; }
+}
+
+/* Llamada entrante (C1): aviso sobre el mapa, bajo la barra. Entra en 220 ms y se va a los 8 s. */
+.llamada-entrante {
+  position: absolute; left: 10px; right: 10px; top: 10px; z-index: 6; max-width: 880px;
+  display: flex; align-items: center; gap: 14px; padding: 10px 12px 12px 14px; overflow: hidden;
+  background: #000; border: 0.5px solid rgb(233 54 42 / 0.55); border-left: 3px solid var(--critica);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.55);
+  animation: entra-aviso 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes entra-aviso { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+.llamada-entrante .rotulo {
+  display: flex; align-items: center; gap: 7px; flex: none;
+  font: 500 10.5px/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--critica);
+}
+.llamada-entrante .que { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.llamada-entrante .que b { font-size: 14.5px; font-weight: 500; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.llamada-entrante .que .arma { color: var(--red); }
+.llamada-entrante .donde { color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.llamada-entrante .cuando { display: grid; justify-items: end; gap: 2px; flex: none; font-size: 14px; color: #fff; }
+.llamada-entrante .fuente-aviso { font-size: 10.5px; color: var(--tx3); }
+.llamada-entrante .boton { flex: none; }
+.llamada-entrante .cerrar { all: unset; cursor: pointer; flex: none; padding: 0 2px; font-size: 16px; line-height: 1; color: var(--tx3); }
+.llamada-entrante .cerrar:hover, .llamada-entrante .cerrar:focus-visible { color: #fff; }
+.llamada-entrante .cuenta-atras {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--critica); transform-origin: left;
+  animation: cuenta-atras var(--aviso-ms, 8s) linear both;
+}
+@keyframes cuenta-atras { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* La fila de la llamada nueva entra con un rojo tenue que se apaga en 2 s. */
+.lineas li.entrante { animation: fila-entrante 2s ease-out both; }
+@keyframes fila-entrante {
+  0%, 25% { background: rgb(233 54 42 / 0.28); box-shadow: inset 2px 0 0 var(--critica); }
+  100% { background: transparent; box-shadow: inset 2px 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .llamada-entrante, .llamada-entrante .cuenta-atras, .lineas li.entrante, .marcador.nuevo::after { animation: none; }
+}
 
 .patrulla {
   font: 500 9px/1 var(--sans); color: var(--b0); background: var(--central);
@@ -255,5 +312,8 @@ body { margin: 0; color: var(--tx); }
   .leyenda { max-width: calc(100% - 20px); top: auto; bottom: 10px; }
   .barra { gap: 10px; }
   .migas, .operando { display: none; }
+  .llamada-entrante { flex-wrap: wrap; gap: 8px 12px; }
+  .llamada-entrante .que { flex-basis: 100%; order: 1; }
+  .llamada-entrante .boton { order: 2; }
   .controles { grid-template-columns: 1fr; }
 }

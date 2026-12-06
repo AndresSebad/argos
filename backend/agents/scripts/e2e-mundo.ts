@@ -14,6 +14,8 @@
 //  5. Corrección (versión 2, "eran tres"): actualiza el mismo incidente.
 //  6. /api/mundo/estado no trae la ruta real; /api/mundo/dios con clave sí (sin clave, 401).
 
+import { clienteHttp, crimenDeEnsayo, esperar } from "./comun";
+
 const BASE = (process.env.AGENTS_URL ?? "http://localhost:8790").replace(/\/+$/, "");
 const CLAVE_DIOS = process.env.MODO_DIOS_CLAVE ?? "e2e-dios";
 const PLAZO_MS = 15_000;
@@ -42,21 +44,8 @@ function registrar(paso: string, ok: boolean, evidencia: string[]): void {
   for (const e of evidencia) console.log(`      ${e}`);
 }
 
-async function pedir<T = any>(metodo: "GET" | "POST", ruta: string, cuerpo?: unknown, headers: Record<string, string> = {}) {
-  const res = await fetch(`${BASE}${ruta}`, {
-    method: metodo,
-    headers: { ...(cuerpo === undefined ? {} : { "content-type": "application/json" }), ...headers },
-    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
-  });
-  const texto = await res.text();
-  let datos: unknown = texto;
-  try {
-    datos = JSON.parse(texto);
-  } catch {}
-  return { estado: res.status, datos: datos as T };
-}
+const pedir = clienteHttp(BASE);
 
-const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function main(): Promise<void> {
   const salud = await pedir("GET", "/health").catch(() => null);
@@ -82,24 +71,7 @@ async function main(): Promise<void> {
   // ─── 2. Crimen por llamada ────────────────────────────────────────────────
   const conv = `conv_e2e_${Date.now()}`;
   const ahora = new Date().toISOString();
-  const crimen = {
-    id: `LLA-${conv}`,
-    conversation_id: conv,
-    recibido_en: ahora,
-    actualizado_en: ahora,
-    version: 1,
-    tipo: "portonazo",
-    categoria: "Robo violento de vehículo motorizado",
-    gravedad: 10,
-    lugar: { texto: "Kennedy con Manquehue", nombre: "Av. Kennedy con Manquehue", comuna: "Las Condes", lat: -33.398, lon: -70.571, precision: "esquina" },
-    huida: "por Kennedy hacia el poniente",
-    vehiculo: "sedán gris",
-    personas: 2,
-    arma: "si",
-    descripcion: "Le quitaron el auto con un arma y huyeron por Kennedy.",
-    fuente: "Llamada a la central (agente de voz ElevenLabs)",
-    simulado: true,
-  };
+  const crimen = crimenDeEnsayo(conv, ahora);
   const t0 = Date.now();
   const r1 = await pedir("POST", "/voz/crimen", crimen);
   registrar("POST /voz/crimen abre el crimen", r1.estado === 200 && r1.datos.estado === "nuevo" && !!r1.datos.incidente_id, [

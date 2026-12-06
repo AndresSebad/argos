@@ -13,14 +13,11 @@
 import { CONFIG } from "../config";
 import type { Propuesta, Punto, RolUnidad, TipoAccion, Unidad } from "../contrato";
 import { idDeterminista } from "../ids";
-import { conParametros, distanciaM, FUENTE_RUTAS, rolesPermitidos, type ClienteRutas } from "../tactico";
-import { parametrosDeConfig } from "../tactico";
+import { conParametros, distanciaM, FUENTE_RUTAS, REGLAS_INTERCEPCION, rolesPermitidos, type ClienteRutas, type Parametros } from "../tactico";
+import { parametrosDeConfig, parametrosMotor } from "../tactico";
 
 /** Marca de las propuestas de este módulo (va al inicio del motivo). */
 export const MARCA_CERCANA = "Patrulla más cercana";
-
-/** Velocidad supuesta de un móvil en emergencia si no hay matriz (km/h) y factor de calle. Simulado. */
-const ESTIMACION = { velocidad_kmh: 35, factor_calle: 1.4 } as const;
 
 export interface EtaUnidad {
   unidad: Unidad;
@@ -29,8 +26,18 @@ export interface EtaUnidad {
   fuente: "matriz" | "estimada";
 }
 
-/** ETA de cada unidad al punto. Sin matriz (o sin fixture), una estimación por distancia. */
-export async function etasAlPunto(cliente: ClienteRutas, unidades: readonly Unidad[], destino: Punto): Promise<EtaUnidad[]> {
+/**
+ * ETA de cada unidad al punto, con la misma cuenta que «Cambiar» (alternativas.ts, etasADestinos
+ * del motor): matriz × factor de unidad en emergencia; sin matriz (o sin fixture), línea recta ×
+ * tortuosidad a la velocidad de respaldo. Así la tarjeta, el motivo y «Cambiar» dan la misma
+ * llegada para la misma unidad y el mismo punto. Una sola matriz para todas las unidades.
+ */
+export async function etasAlPunto(
+  cliente: ClienteRutas,
+  unidades: readonly Unidad[],
+  destino: Punto,
+  p: Parametros = parametrosMotor(),
+): Promise<EtaUnidad[]> {
   if (!unidades.length) return [];
   const d: number[] = [destino.lon, destino.lat];
   let segundos: (number | null)[] | null = null;
@@ -42,9 +49,9 @@ export async function etasAlPunto(cliente: ClienteRutas, unidades: readonly Unid
   }
   return unidades.map((u, i) => {
     const s = segundos?.[i];
-    if (s !== null && s !== undefined && s >= 0) return { unidad: u, eta_s: Math.round(s), fuente: "matriz" as const };
-    const m = distanciaM([u.lon, u.lat], d) * ESTIMACION.factor_calle;
-    return { unidad: u, eta_s: Math.round(m / (ESTIMACION.velocidad_kmh / 3.6)), fuente: "estimada" as const };
+    if (s !== null && s !== undefined && s >= 0) return { unidad: u, eta_s: Math.round(s * p.factor_unidad_emergencia), fuente: "matriz" as const };
+    const m = distanciaM([u.lon, u.lat], d) * p.tortuosidad;
+    return { unidad: u, eta_s: Math.round(m / (REGLAS_INTERCEPCION.velocidad_unidad_respaldo_kmh / 3.6)), fuente: "estimada" as const };
   });
 }
 
@@ -79,11 +86,14 @@ export type ResultadoCercana =
 const MAX_INTENTOS = 3;
 
 const VIGENTE = new Set<Propuesta["estado"]>(["pendiente", "confirmada"]);
+/** Lo que decidió el operador sobre una nuestra: cambiarla o frenarla (D32). No se vuelve a proponer. */
+const DECIDIDA_POR_OPERADOR = new Set<Propuesta["estado"]>(["cambiada", "frenada"]);
 
 /**
  * La propuesta para el móvil disponible con menor ETA al crimen. Una sola por incidente: si ya
  * hay una propuesta vigente (pendiente o confirmada) sobre ese móvil, o una nuestra que el
- * operador cambió, no se propone otra.
+ * operador cambió o frenó, no se propone otra (frenar no puede volver como la misma propuesta
+ * que se ejecuta sola 15 s después).
  */
 export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCercana> {
   const candidatas = e.unidades.filter((u) => u.estado === "disponible" && rolPara(u, e.incidente.arma));
@@ -96,7 +106,7 @@ export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCe
   const previa = e.propuestas.find(
     (p) =>
       (p.unidad === mejor.unidad.id && VIGENTE.has(p.estado)) ||
-      (p.motivo.startsWith(MARCA_CERCANA) && (VIGENTE.has(p.estado) || p.estado === "cambiada")),
+      (p.motivo.startsWith(MARCA_CERCANA) && (VIGENTE.has(p.estado) || DECIDIDA_POR_OPERADOR.has(p.estado))),
   );
   if (previa) return { accion: "ya_propuesta", propuesta_id: previa.id, eta: mejor };
 
@@ -121,7 +131,7 @@ export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCe
       margen: null,
       motivo:
         `${MARCA_CERCANA}: ${mejor.unidad.id} llega en ~${minutos} min al lugar del crimen (ETA: ${fuente}). ` +
-        `Simulado. Se ejecuta en ${plazo_s} s, salvo que el operador frené o cambie.`,
+        `Simulado. Se ejecuta en ${plazo_s} s, salvo que el operador frene o cambie.`,
       evidencia: e.evidencia,
       accion,
       autonomia: "veto",

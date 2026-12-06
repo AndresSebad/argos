@@ -2,13 +2,14 @@
 //
 // Recorte del expediente de una audiencia (~15 KB en vez de ~85 KB): lo visto (señales y su
 // recorrido) y lo previsto por el motor (rutas probables, zona, puntos de intercepción), más las
-// propuestas que esperan al operador. No usa plan, hallazgos, consultas, especialistas, mensajes,
-// razones de unión ni propuesta.ruta (hoy vacía o en línea recta).
+// propuestas que esperan al operador. De las razones de unión, solo el texto y la narrativa de IA
+// por señal. No usa plan, hallazgos, consultas, especialistas, mensajes ni propuesta.ruta (hoy
+// vacía o en línea recta).
 //
 // Nunca sale: la patente (ni como campo ni en el texto) ni la ruta real del auto. Esta vista
 // solo lee el expediente; la verdad del criminal vive en MundoAgent y no llega aquí.
 
-import type { CodigoComuna, Polilinea, Unidad, VistaCaso, VistaIncidente } from "../contrato";
+import type { CodigoComuna, Polilinea, PropuestaCaso, RazonUnion, Unidad, VistaCaso, VistaIncidente } from "../contrato";
 import { limpiarTexto } from "../especialistas/privacidad";
 
 export const FUENTE_CASO = "Orquestador de Argos: expediente del incidente (simulado)";
@@ -16,8 +17,11 @@ export const FUENTE_CASO = "Orquestador de Argos: expediente del incidente (simu
 export const LIMITES_CASO =
   "Señales y recorrido: lo que se vio, en orden de hora. Rutas, zona y puntos: predicción del motor " +
   "táctico, no la ruta real del auto (esa no se publica). Rutas con 5 decimales; zona con 1 de cada 2 " +
-  "vértices. Las propuestas esperan la decisión del operador de la central dueña: nada se despacha " +
-  "solo y la vista general no confirma. Sin la placa del vehículo ni datos personales.";
+  "vértices. Despachos y cortes se ejecutan solos al terminar la ventana de veto (D32) salvo que el " +
+  "operador de la central dueña los frene o los cambie; cerrar espera al operador. La vista general " +
+  "no decide. Las vencidas van aparte. Los avisos a otras centrales se arman cuando la acción se " +
+  "ejecuta y no se envían a nadie (simulados). La cuenta del operador solo la ve su propia central. " +
+  "Sin la placa del vehículo ni datos personales.";
 
 /** Largo máximo del texto de una señal. */
 const TEXTO_MAX = 140;
@@ -38,6 +42,19 @@ export function textoSeguro(texto: string): string {
   let salida = texto;
   for (const p of PATENTES) salida = salida.replace(p, "[placa omitida]");
   return limpiarTexto(salida);
+}
+
+/** La razón de la unión de una señal, limpia (el texto del LLM puede traer una patente). */
+function unionDe(r: RazonUnion | undefined): Pick<VistaCaso["senales"][number], "union"> {
+  if (!r) return {};
+  const j = r.justificacion;
+  return {
+    union: {
+      texto: recortar(textoSeguro(r.texto)),
+      decidio: r.decidio,
+      ...(j ? { justificacion: { texto: recortar(textoSeguro(j.texto), 300), origen: j.origen, simulada: j.simulada } } : {}),
+    },
+  };
 }
 
 function recortar(texto: string, max = TEXTO_MAX): string {
@@ -85,8 +102,11 @@ export function origenCaso(v: VistaIncidente): { lat: number; lon: number; hora:
   return s ? { lat: s.lat as number, lon: s.lon as number, hora: horaDe(s), comuna: s.comuna } : null;
 }
 
-/** Capas de contexto que arma la ruta con D1 y el plan del turno (#26). */
-export type ContextoCaso = Partial<Pick<VistaCaso, "puntos_calientes" | "contexto_plan">>;
+/**
+ * Capas de contexto que arma la ruta: D1 y el plan del turno (#26), y lo que piensa Argos (las
+ * líneas de la bitácora, ver pensamiento.ts).
+ */
+export type ContextoCaso = Partial<Pick<VistaCaso, "puntos_calientes" | "contexto_plan" | "pensamiento">>;
 
 /**
  * Arma la vista del caso. `vivas`: unidades de ahora (null con `t` o si no se pudieron leer; se
@@ -125,6 +145,17 @@ export function vistaCaso(
     .sort((a, b) => b.probabilidad - a.probabilidad)
     .map((r) => ({ id: r.id, probabilidad: r.probabilidad, duracion_s: r.duracion_s ?? null, polilinea: redondearLinea(r.polilinea) }));
 
+  const giro = v.giro_ruta ?? null;
+  const giro_ruta = giro
+    ? {
+        ...giro,
+        de: { ...giro.de, polilinea: redondearLinea(giro.de.polilinea) },
+        senal: giro.senal
+          ? { ...giro.senal, lat: giro.senal.lat === null ? null : r5(giro.senal.lat), lon: giro.senal.lon === null ? null : r5(giro.senal.lon) }
+          : null,
+      }
+    : null;
+
   const zona = v.zona
     ? {
         velocidad_kmh: v.zona.velocidad_estimada,
@@ -147,7 +178,8 @@ export function vistaCaso(
   }));
 
   const confirmables = new Set(v.puede_confirmar);
-  const propuestas = v.propuestas.map((p) => ({
+  const rechazadas = new Set(v.decisiones.filter((d) => d.rechazada === true).map((d) => d.propuesta_id));
+  const todas: PropuestaCaso[] = v.propuestas.map((p) => ({
     id: p.id,
     central: p.central,
     unidad: p.unidad,
@@ -155,18 +187,24 @@ export function vistaCaso(
     destino: { lat: r5(p.destino.lat), lon: r5(p.destino.lon), nombre: p.destino.nombre === null ? null : textoSeguro(p.destino.nombre) },
     eta_s: p.eta,
     margen_s: p.margen,
-    estado: p.estado,
+    estado: rechazadas.has(p.id) ? ("rechazada" as const) : p.estado,
     vence_en: p.vence_en,
     motivo: textoSeguro(p.motivo),
     puede_confirmar: confirmables.has(p.id) && p.estado === "pendiente",
+    // Solo lo que no es despachar una unidad (aviso.enviar, corte): la vista sigue liviana.
+    ...(p.accion !== "unidad.despachar" ? { accion: p.accion } : {}),
     autonomia: p.autonomia,
     /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */
     cuenta_regresiva_s: p.autonomia === "veto" && p.vence_en ? Math.max(0, Math.round((Date.parse(p.vence_en) - Date.parse(ahora)) / 1000)) : null,
   }));
+  // Las vencidas van aparte y sin botones: ya no se pueden decidir.
+  const propuestas = todas.filter((p) => p.estado !== "vencida");
+  const propuestas_vencidas = todas.filter((p) => p.estado === "vencida");
 
   const enPlan = new Set<string>([
     ...puntos.flatMap((p) => (p.unidad ? [p.unidad] : [])),
-    ...propuestas.flatMap((p) => (p.unidad ? [p.unidad] : [])),
+    ...propuestas.filter((p) => p.estado !== "rechazada").flatMap((p) => (p.unidad ? [p.unidad] : [])),
+    ...v.decisiones.flatMap((d) => (d.cambio_a && !d.rechazada ? [d.cambio_a.unidad] : [])),
     ...inc.centrales.flatMap((c) => c.unidades),
   ]);
   const usarVivas = vivas !== null && vivas.length > 0;
@@ -219,27 +257,53 @@ export function vistaCaso(
       lat: s.lat === null ? null : r5(s.lat),
       lon: s.lon === null ? null : r5(s.lon),
       texto: recortar(textoSeguro(s.extracto)),
+      ...unionDe(v.razones_union?.[s.id]),
     })),
     recorrido,
     ultimo_avistamiento,
     rutas,
+    giro_ruta,
     zona,
     puntos,
     sin_cobertura: v.sin_cobertura.map((s) => ({ ruta: s.ruta, comuna: s.comuna, central: s.central, tramo: redondearLinea(s.tramo) })),
     propuestas,
+    propuestas_vencidas,
     decisiones: v.decisiones.map((d) => ({
       propuesta_id: d.propuesta_id,
       central: d.central,
-      resultado: d.resultado,
+      resultado: d.rechazada === true ? ("rechazada" as const) : d.resultado,
       cambio: d.cambio === null ? null : textoSeguro(d.cambio),
       hora: d.hora,
-      operador: d.operador,
+      // La cuenta del operador (a veces su correo) solo la ve su propia central. "sistema" no es una cuenta.
+      operador: d.decidido_por === "sistema" ? "sistema" : v.audiencia === d.central ? d.operador : null,
+      decidido_por: d.decidido_por ?? "operador",
+      cambio_a: d.cambio_a
+        ? {
+            ...d.cambio_a,
+            destino: {
+              lat: r5(d.cambio_a.destino.lat),
+              lon: r5(d.cambio_a.destino.lon),
+              nombre: d.cambio_a.destino.nombre === null ? null : textoSeguro(d.cambio_a.destino.nombre),
+            },
+          }
+        : null,
+    })),
+    avisos: (v.avisos_armados ?? []).map((a) => ({
+      id: a.id,
+      propuesta_id: a.propuesta_id,
+      origen: a.origen,
+      destino: a.destino,
+      texto: textoSeguro(a.texto),
+      armado_en: a.armado_en,
+      entrega: "simulado_no_enviado" as const,
+      simulado: true as const,
     })),
     unidades,
     unidades_vivas: usarVivas,
     resultado,
     puntos_calientes: contexto.puntos_calientes ?? null,
     contexto_plan: contexto.contexto_plan ?? null,
+    pensamiento: contexto.pensamiento ?? [],
     fuente_tiempos: v.plan?.fuente_tiempos ?? "Sin plan táctico todavía",
     fuente: FUENTE_CASO,
     limites: LIMITES_CASO,

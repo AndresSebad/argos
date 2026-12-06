@@ -23,7 +23,7 @@
 
 import { Agent, type Connection } from "agents";
 import { CONFIG } from "../config";
-import type { Coordenada, Expediente, Propuesta, ResumenIncidente, Senal, Tablero, Unidad } from "../contrato";
+import type { CentralId, Coordenada, Expediente, FinalCaso, Propuesta, ResumenIncidente, Senal, Tablero, Unidad } from "../contrato";
 import {
   autoEnMundo,
   revisarCriminal,
@@ -59,7 +59,7 @@ interface RegistroCrimen {
   /** Móviles que lo veían en la última revisión. */
   cerca: string[];
   /** El final y las unidades que quedaron en la escena. Tras él, el auto ya no existe. */
-  final: (FinalCriminal & { t: string; en_escena?: string[] }) | null;
+  final: (FinalCriminal & { t: string; en_escena?: string[]; punto?: { lat: number; lon: number } }) | null;
   cercana: { propuesta_id: string; unidad: string; eta_s: number } | null;
   /**
    * Final de la primera ruta del plan en la última revisión (#43). Sale del expediente (lo que
@@ -68,6 +68,18 @@ interface RegistroCrimen {
   ruta_vista?: Coordenada | null;
   /** Re-objetivos propuestos (#43). */
   reobjetivos?: string[];
+  /**
+   * Otra llamada por el mismo hecho (otro testigo): se unió a un incidente que ya tiene su auto.
+   * No arma un segundo criminal: es una señal más del mismo caso.
+   */
+  testigo_de?: string;
+}
+
+/** El lugar de la llamada (o de la última señal), sin la ruta sorteada. */
+function lugarDe(r: RegistroCrimen): { lat: number; lon: number } | undefined {
+  const { lat, lon } = r.crimen.lugar;
+  if (lat !== null && lon !== null) return { lat, lon };
+  return r.punto ?? undefined;
 }
 
 export interface ResultadoCrimen {
@@ -142,6 +154,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       cerca: previo?.cerca ?? [],
       final: previo?.final ?? null,
       cercana: previo?.cercana ?? null,
+      ...(previo?.testigo_de ? { testigo_de: previo.testigo_de } : {}),
     };
     // Se guarda antes de enviar: una repetición concurrente queda como "ignorada".
     await this.escribir(reg);
@@ -161,8 +174,15 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       console.error(`MundoAgent: el orquestador no respondió por ${senal.id}`, e);
     }
 
+    // Otra llamada por el mismo hecho: el orquestador la unió a un incidente que ya tiene su
+    // auto. Es un testigo más, no un segundo auto.
+    if (!previo && reg.incidente_id && !reg.testigo_de) {
+      const otro = await this.crimenDelIncidente(reg.incidente_id, c.id);
+      if (otro) reg.testigo_de = otro;
+    }
+
     // La huida del criminal se sortea una vez, cuando el crimen tiene lugar.
-    if (!reg.criminal && reg.punto) {
+    if (!reg.criminal && reg.punto && !reg.testigo_de) {
       try {
         const rutas = await rutasProbables(
           {
@@ -183,7 +203,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
     }
 
     await this.escribir(reg);
-    await this.revisarCercana(reg);
+    if (!reg.testigo_de) await this.revisarCercana(reg);
     await this.escribir(reg);
     await this.agendar();
 
@@ -230,10 +250,16 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       const e = (await stub.expediente()) as Expediente;
       const inc = e.incidente;
       if (!inc || inc.estado !== "abierto") return;
+      const unidades = await this.unidades();
+      // En el ensayo con arma, un móvil municipal va al lugar de la llamada.
+      // Carabineros queda disponible para el corte que proponga el playbook.
+      const municipales = this.env.MODO === "replay" && inc.simulada && inc.arma === true
+        ? unidades.filter((u) => u.mundo_vivo && u.simulada && u.fuerza === "seguridad_municipal" && u.estado === "disponible")
+        : [];
       const r = await proponerMasCercana({
         incidente: { id: inc.id, version: inc.version, arma: inc.arma, simulada: inc.simulada },
         destino: { ...reg.punto, nombre: reg.crimen.lugar.nombre ?? reg.crimen.lugar.texto },
-        unidades: await this.unidades(),
+        unidades: municipales.length ? municipales : unidades,
         propuestas: e.propuestas,
         evidencia: reg.senales,
         ahora: new Date().toISOString(),
@@ -318,8 +344,12 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       const reg = await this.leer(id);
       if (!reg?.criminal || reg.final) continue;
       const exp = reg.incidente_id ? await this.expediente(reg.incidente_id) : null;
+      // Pueden atrapar las unidades despachadas a cortar o seguir. Las que solo observan (la
+      // municipal ante un arma) lo ven y dan la señal, pero no lo detienen.
       const conMision = new Set(
-        (exp?.propuestas ?? []).filter((p: Propuesta) => p.estado === "confirmada" && p.unidad).map((p) => p.unidad as string),
+        (exp?.propuestas ?? [])
+          .filter((p: Propuesta) => p.estado === "confirmada" && p.unidad && p.rol !== "observar")
+          .map((p) => p.unidad as string),
       );
       const rev = revisarCriminal({
         huida: reg.criminal.huida,
@@ -345,6 +375,10 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       const cerrado = exp?.incidente?.estado === "cerrado";
       if (rev.final || cerrado) {
         reg.final = rev.final ? { ...rev.final, t } : { resultado: "escapado", texto: "El incidente se cerró antes del final.", t };
+        // Dónde cerró: el punto de la unidad que lo atrapó (lo que se ve en el mapa); en el
+        // escape, el lugar de la llamada (nunca la ruta sorteada).
+        const captora = rev.final?.resultado === "atrapado" ? unidades.find((u) => u.id === (rev.final as { unidad: string }).unidad) : undefined;
+        reg.final.punto = captora ? { lat: captora.lat, lon: captora.lon } : lugarDe(reg);
         if (rev.final && reg.incidente_id && !cerrado) {
           const plan = planFinal(rev.final, exp?.propuestas ?? []);
           reg.final.en_escena = plan.en_escena.map((u) => u.unidad);
@@ -436,6 +470,26 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
     return armarTablero(unidades, indice, registros, finales, bandejas.flat(), new Date().toISOString());
   }
 
+  /** Final del caso para el panel: hora, unidad captora y punto. Null si sigue o no es del mundo. */
+  async finalDe(incidenteId: string): Promise<FinalCaso | null> {
+    const lista = await this.ctx.storage.list<RegistroCrimen>({ prefix: "crimen:" });
+    for (const r of lista.values()) {
+      if (r.incidente_id !== incidenteId || !r.final) continue;
+      const f = r.final;
+      // Sin punto conocido, NaN: en JSON sale null y el panel no dibuja el rombo.
+      const punto = f.punto ?? lugarDe(r) ?? { lat: Number.NaN, lon: Number.NaN };
+      return {
+        resultado: f.resultado,
+        hora: f.t,
+        unidad: f.resultado === "atrapado" ? f.unidad : null,
+        central: f.resultado === "atrapado" ? (f.central as CentralId) : null,
+        lat: punto.lat,
+        lon: punto.lon,
+      };
+    }
+    return null;
+  }
+
   /** Final público de un incidente (atrapado o escapado), o null si sigue o no es del mundo. */
   async resultadoDe(incidenteId: string): Promise<FinalPublico["resultado"] | null> {
     const { finales } = await this.publicoDeCrimenes();
@@ -501,6 +555,15 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       }),
     );
     return listas.flat();
+  }
+
+  /** Otro crimen con su auto que ya está en ese incidente (para no armar un segundo auto). */
+  private async crimenDelIncidente(incidenteId: string, excepto: string): Promise<string | null> {
+    const lista = await this.ctx.storage.list<RegistroCrimen>({ prefix: "crimen:" });
+    for (const r of lista.values()) {
+      if (r.crimen.id !== excepto && r.incidente_id === incidenteId && !r.testigo_de) return r.crimen.id;
+    }
+    return null;
   }
 
   private async expediente(id: string): Promise<Expediente | null> {

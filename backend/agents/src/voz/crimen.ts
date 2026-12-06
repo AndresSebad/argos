@@ -17,6 +17,7 @@ import { COMUNAS_SANTIAGO, CONFIG } from "../config";
 import type { CodigoComuna, DatosExtraidos, Senal } from "../contrato";
 import { plegar, sanear, extraerPorReglas } from "../copiloto/reglas";
 import { ubicarLugar } from "../copiloto/ubicar";
+import { limpiarTexto } from "../especialistas/privacidad";
 import { idDeterminista } from "../ids";
 import { comunaDe } from "../tactico";
 
@@ -114,7 +115,8 @@ export async function senalDeCrimen(c: CrimenLlamada): Promise<Senal> {
     lon = u ? u.coord[0] : null;
   }
   const comuna = comunaDicha ?? (lat !== null && lon !== null ? comunaDe([lon, lat]) : null);
-  const extracto = sanear(textosDe(c).join(". ")).replace(/\s+/g, " ").trim();
+  // La descripción es texto libre: se limpian nombres con contexto y teléfonos antes de guardarla.
+  const extracto = limpiarTexto(sanear(textosDe(c).join(". "))).replace(/\s+/g, " ").trim();
   const max = CONFIG.copiloto.max_caracteres_extracto;
   return {
     id: await idSenalCrimen(c.id, c.version),

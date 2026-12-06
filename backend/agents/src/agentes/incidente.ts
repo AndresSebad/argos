@@ -11,11 +11,11 @@
 // replay usa el mismo camino. Anotar un evento es síncrono (sin await): el seq no se repite.
 //
 // El front se conecta con useAgent({ agent: "IncidenteAgent", name: id, query: { central } }).
-// - La vista general (sin `central`, o central=general) recibe el expediente completo por el
-//   state del SDK.
-// - Una central no recibe el state del SDK (shouldSendProtocolMessages = false), porque trae
-//   propuestas y mensajes de otras audiencias. Recibe su vista filtrada como MensajeWs
-//   { tipo: "vista" } al conectarse y después de cada evento.
+// Ninguna conexión recibe el state del SDK (shouldSendProtocolMessages = false): trae el operador
+// de cada decisión (en la web, su correo de Cloudflare Access) y las propuestas y mensajes de
+// otras audiencias. Cada una, también la vista general (sin `central`, o central=general),
+// recibe su vista (vistaPara) como MensajeWs { tipo: "vista" } al conectarse y después de cada
+// evento (#27).
 // Todas reciben cada evento nuevo como MensajeWs { tipo: "evento" }, filtrado para su
 // audiencia. Al conectarse reciben { tipo: "eventos" }.
 //
@@ -40,6 +40,7 @@ import type {
   Expediente,
   Hallazgo,
   Incidente,
+  LineaPensamiento,
   MensajeWs,
   PedidoEspecialista,
   Propuesta,
@@ -55,7 +56,9 @@ import type {
 import type { Env } from "../env";
 import { ACTORES, actorAgente, actorHumano, crearEvento, type DatosEvento, type DatosEventoCualquiera } from "../eventos";
 import { centralActiva, CONFIG } from "../config";
+import { enRelojReal } from "../copiloto/central";
 import { CENTRAL_GENERAL, eventoAprobacion, idDeterminista, nombreEspecialista, nuevoId } from "../ids";
+import { avisosAlDecidir } from "../incidente/avisos";
 import { crearIncidente } from "../incidente/fusion";
 import { SQL_CREAR_HECHOS_CERRADOS, SQL_INSERTAR_HECHO_CERRADO, valoresHechoCerrado } from "../incidente/hechos";
 import { aplicarEvento, EXPEDIENTE_VACIO, reducir, reducirHasta } from "../incidente/reducir";
@@ -79,8 +82,9 @@ import {
   type ResultadoPropuesta,
   type SumaSugerida,
 } from "../incidente/reglas";
-import { audienciaDeUri, eventoVisible, resumenDe, vistaPara } from "../incidente/vistas";
-import { misionAlDecidir } from "../mundo/despacho";
+import { pensamientoDelCaso, TIPOS_PENSAMIENTO } from "../incidente/pensamiento";
+import { audienciaDeUri, eventoPara, eventoVisible, resumenDe, vistaPara } from "../incidente/vistas";
+import { ejecucionAlDecidir } from "../mundo/despacho";
 import { central, especialista, orquestador } from "../stubs";
 import { evaluarAccion } from "../supervisor";
 import { EVENTO_REPLANIFICAR, type PayloadReplanificar } from "../workflows/playbook";
@@ -102,6 +106,7 @@ const EVENTOS_RESERVADOS: Partial<Record<TipoEvento, string>> = {
   "decision.tomada": "decidir()",
   "propuesta.creada": "proponer()",
   "aviso.enviado": "ejecutarAccion()",
+  "aviso.armado": "decidir()",
 };
 
 export class IncidenteAgent extends Agent<Env, Expediente> {
@@ -121,24 +126,24 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   }
 
   /**
-   * Solo la vista general recibe el state del SDK (el expediente completo). Una central recibe
-   * su vista filtrada como MensajeWs { tipo: "vista" }: así no ve propuestas ni mensajes de
-   * otras audiencias.
+   * Nadie recibe el state del SDK (el expediente completo, con el operador de cada decisión).
+   * Cada conexión recibe su vista como MensajeWs { tipo: "vista" }: una central no ve propuestas
+   * ni mensajes de otras audiencias, ni el operador de otra central (#27).
    */
-  shouldSendProtocolMessages(_connection: Connection, ctx: ConnectionContext): boolean {
-    return audienciaDeUri(ctx.request.url) === CENTRAL_GENERAL;
+  shouldSendProtocolMessages(_connection: Connection, _ctx: ConnectionContext): boolean {
+    return false;
   }
 
-  /** Al conectarse, la central recibe la bitácora visible para ella y, si no es la general, su vista. */
+  /** Al conectarse, cada conexión recibe la bitácora visible para ella y su vista. */
   async onConnect(connection: Connection, ctx: ConnectionContext): Promise<void> {
     const audiencia = audienciaDeUri(ctx.request.url);
-    const eventos = this.leerBitacora().filter((e) => eventoVisible(e, audiencia));
+    const eventos = this.leerBitacora()
+      .filter((e) => eventoVisible(e, audiencia))
+      .map((e) => eventoPara(e, audiencia));
     const msg: MensajeWs = { tipo: "eventos", eventos, desde_seq: 0 };
     connection.send(JSON.stringify(msg));
-    if (audiencia !== CENTRAL_GENERAL) {
-      const vista: MensajeWs = { tipo: "vista", vista: vistaPara(this.state, audiencia) };
-      connection.send(JSON.stringify(vista));
-    }
+    const vista: MensajeWs = { tipo: "vista", vista: vistaPara(this.state, audiencia) };
+    connection.send(JSON.stringify(vista));
   }
 
   /**
@@ -295,11 +300,19 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       resultados.push({ propuesta_id: p.id, veredicto });
       if (this.state.propuestas.some((x) => x.id === p.id)) continue;
 
-      const t = p.creada_en || this.ahora();
+      let t = p.creada_en || this.ahora();
       let final = propuestaSegunVeredicto(p, veredicto);
       // Con la ventana de veto (D32), la propuesta vence al terminar la ventana: el sistema la
       // ejecuta sola (o el operador frena o cambia). Sin veto, vence al plazo normal.
       if (veredicto.resultado === "ejecutar_con_veto") {
+        // En el reloj real (lo real y el mundo vivo) la ventana cuenta desde que la propuesta entra
+        // al expediente: lo que tardó el plan no se descuenta de los segundos del operador.
+        // Date.now() y no this.ahora(): en MODO replay this.ahora() es la hora del expediente.
+        const ahoraMs = Date.now();
+        if (enRelojReal(final.creada_en || t, ahoraMs) && ahoraMs > Date.parse(final.creada_en || t)) {
+          t = new Date(ahoraMs).toISOString();
+          final = { ...final, creada_en: t };
+        }
         final = { ...final, vence_en: new Date(Date.parse(final.creada_en || t) + CONFIG.autonomia.veto_s * 1000).toISOString() };
       }
 
@@ -318,6 +331,13 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
         const destino = veredicto.central_aprueba ?? p.central;
         await this.sumarInterno(destino, "Tiene una propuesta sobre sus unidades", true, t);
         await this.llamarCentral(destino, (c) => c.recibirPropuesta(final));
+        // D32: en el reloj real (lo real y el mundo vivo) la ventana cierra sola aunque nadie la
+        // espere (la patrulla más cercana y el re-objetivo no pasan por el playbook). En replay
+        // (otro reloj) cierra con la hora del escenario (revisarPlazosSimulados y el playbook).
+        if (veredicto.resultado === "ejecutar_con_veto" && final.vence_en && enRelojReal(final.creada_en || t, Date.now())) {
+          const quedan = Math.max(1, Math.ceil((Date.parse(final.vence_en) - Date.now()) / 1000));
+          await this.schedule(quedan, "cerrarVentana", { propuesta_id: final.id });
+        }
       } else {
         await this.ejecutarPropuesta(final, veredicto, t);
       }
@@ -387,11 +407,28 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   }
 
   /**
-   * El sistema ejecuta una propuesta de despacho o corte tras la ventana de veto (D32):
-   * registra la decisión (decidido_por "sistema") y mueve la unidad. Lo llama el playbook tras
-   * el timeout de la ventana. Sin unidad no mueve nada.
+   * Fin de la ventana de veto en el reloj real (D32, programado en proponer): si nadie frenó ni
+   * cambió la propuesta, el sistema la ejecuta. Si el playbook también la espera, el que llega
+   * segundo no hace nada (ejecutarAutomatico es idempotente).
    */
-  async ejecutarAutomatico(p: Propuesta): Promise<void> {
+  async cerrarVentana(datos: { propuesta_id: string }): Promise<void> {
+    const p = this.state.propuestas.find((x) => x.id === datos.propuesta_id);
+    if (!p || p.estado !== "pendiente" || p.autonomia !== "veto") return;
+    await this.ejecutarAutomatico(p);
+  }
+
+  /**
+   * El sistema ejecuta una propuesta de despacho o corte tras la ventana de veto (D32):
+   * registra la decisión (decidido_por "sistema"), arma el aviso a las otras centrales sumadas
+   * (#25, simulado, no enviado), saca la propuesta de la bandeja de la central y mueve la
+   * unidad. Lo llama el playbook tras el timeout de la ventana. Si el operador ya frenó o cambió
+   * la propuesta (o ya se ejecutó), no hace nada: un solo camino de decisión.
+   */
+  async ejecutarAutomatico(propuesta: Propuesta): Promise<void> {
+    const p = this.state.propuestas.find((x) => x.id === propuesta.id) ?? propuesta;
+    if (p.estado !== "pendiente" || this.state.decisiones.some((d) => d.propuesta_id === p.id)) return;
+    // La hora es el fin de la ventana (en la hora del escenario si es simulado).
+    const t = p.vence_en ?? p.creada_en ?? this.ahora();
     const decision: Decision = {
       propuesta_id: p.id,
       incidente_id: p.incidente_id,
@@ -399,16 +436,21 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       operador: "sistema",
       resultado: "confirmada",
       cambio: null,
-      hora: p.creada_en,
+      hora: t,
       version_plan: p.version_plan,
       decidido_por: "sistema",
     };
-    const t = p.creada_en || this.ahora();
-    this.anotar({ tipo: "decision.tomada", payload: decision, actor: actorAgente("sistema"), t });
-    const mision = misionAlDecidir(p, "confirmada");
-    if (mision && p.unidad) {
+    const actor = actorAgente("sistema");
+    this.anotar({ tipo: "decision.tomada", payload: decision, actor, t });
+    for (const aviso of avisosAlDecidir(this.state, decision, p)) {
+      this.anotar({ tipo: "aviso.armado", payload: aviso, actor, t });
+    }
+    const ejecutada = this.state.propuestas.find((x) => x.id === p.id);
+    if (ejecutada) await this.llamarCentral(p.central, (c) => c.recibirPropuesta(ejecutada));
+    const sale = ejecucionAlDecidir(p, decision);
+    if (sale) {
       await this.llamarCentral(p.central, (c) =>
-        c.despacharMovil(p.unidad!, mision.destino, p.incidente_id ?? null, p.id, mision.quedarse === true),
+        c.despacharMovil(sale.unidad, sale.mision.destino, p.incidente_id ?? null, p.id, sale.mision.quedarse === true),
       );
     }
     await this.notificarOrquestador();
@@ -431,6 +473,12 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
     const t = d.hora || this.ahora();
     const actor = d.decidido_por === "sistema" ? actorAgente("sistema") : actorHumano(d.central);
     this.anotar({ tipo: "decision.tomada", payload: d, actor, t });
+    // Cerrar el ciclo (#25): si la decisión ejecuta la acción (confirmar o cambiar; frenar o
+    // rechazar no), se arma el aviso a las otras centrales sumadas. Queda en la bitácora como
+    // simulado y no se entrega a nadie.
+    for (const aviso of avisosAlDecidir(this.state, d, v.valor.propuesta)) {
+      this.anotar({ tipo: "aviso.armado", payload: aviso, actor, t });
+    }
 
     const playbook = this.state.incidente?.playbook_id;
     if (playbook) {
@@ -441,7 +489,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
             ? `Confirmada por ${d.central}`
             : d.resultado === "frenada"
               ? (d.cambio ?? `Frenada por ${d.central}`)
-              : (d.cambio ?? `Cambiada por ${d.central}`),
+              : (d.cambio ?? (d.rechazada ? `Rechazada por ${d.central}` : `Cambiada por ${d.central}`)),
         metadata: { decision: d },
       };
       try {
@@ -545,6 +593,23 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   async estadoEn(t: string): Promise<Expediente> {
     if (Number.isNaN(Date.parse(t))) throw new Error(`Hora inválida: ${t}`);
     return reducirHasta(this.leerBitacora(), t);
+  }
+
+  /**
+   * Lo que piensa y decide Argos en el caso, para una audiencia (VistaCaso.pensamiento). Lee solo
+   * los tipos de evento que cuentan la historia (sin posiciones ni consultas) y devuelve líneas
+   * cortas, no eventos: la respuesta queda acotada. Con `t`, hasta esa hora.
+   */
+  @callable({ description: "Lo que piensa y decide Argos en el caso, por audiencia" })
+  async pensamientoPara(audiencia: Audiencia, t: string | null = null): Promise<LineaPensamiento[]> {
+    this.asegurarTablas();
+    const tipos = new Set<string>(TIPOS_PENSAMIENTO);
+    const eventos = this.sql<{ tipo: string; evento: string }>`SELECT tipo, evento FROM bitacora WHERE tipo != 'unidad.actualizada' AND tipo != 'investigacion.consulta' ORDER BY seq`
+      .filter((f) => tipos.has(f.tipo))
+      .map((f) => JSON.parse(f.evento) as EventoCualquiera)
+      .filter((e) => eventoVisible(e, audiencia))
+      .map((e) => eventoPara(e, audiencia));
+    return pensamientoDelCaso(eventos, t);
   }
 
   /** El expediente como lo ve una audiencia (una central, "carabineros" o "general"). */
@@ -692,17 +757,17 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   }
 
   /**
-   * Manda el evento a cada conexión que lo puede ver. Las centrales (no la general) reciben
-   * además su vista filtrada, porque no reciben el state del SDK.
+   * Manda el evento a cada conexión que lo puede ver y, a todas, su vista: ninguna recibe el
+   * state del SDK.
    */
   private difundir(evento: EventoCualquiera): void {
-    const msg = JSON.stringify({ tipo: "evento", evento } satisfies MensajeWs);
     const vistas = new Map<Audiencia, string>();
     for (const conexion of this.getConnections()) {
       try {
         const audiencia = audienciaDeUri(conexion.uri);
-        if (eventoVisible(evento, audiencia)) conexion.send(msg);
-        if (audiencia === CENTRAL_GENERAL) continue;
+        if (eventoVisible(evento, audiencia)) {
+          conexion.send(JSON.stringify({ tipo: "evento", evento: eventoPara(evento, audiencia) } satisfies MensajeWs));
+        }
         let vista = vistas.get(audiencia);
         if (!vista) {
           vista = JSON.stringify({ tipo: "vista", vista: vistaPara(this.state, audiencia) } satisfies MensajeWs);

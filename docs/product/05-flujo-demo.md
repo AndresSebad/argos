@@ -108,10 +108,10 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 - ✅ Mundo vivo: patrullas de las tres fuerzas en ronda por calles reales ([#37](https://github.com/AndresSebad/hack-infra-future-26/issues/37)), el crimen de la llamada entra al mundo ([#38](https://github.com/AndresSebad/hack-infra-future-26/issues/38)), el criminal sortea su ruta ([#39](https://github.com/AndresSebad/hack-infra-future-26/issues/39)) y la captura ([#42](https://github.com/AndresSebad/hack-infra-future-26/issues/42)).
 - ✅ Motor táctico: rutas probables que se actualizan con cada señal, zona de búsqueda con isócronas e intercepción con margen por unidad ([#17](https://github.com/AndresSebad/hack-infra-future-26/issues/17) a [#21](https://github.com/AndresSebad/hack-infra-future-26/issues/21)), más el agente de IA que ajusta las probabilidades de las rutas ([#45](https://github.com/AndresSebad/hack-infra-future-26/issues/45)).
 - ✅ Orquestador e incidente compartido entre centrales en `hack-agents`. La central vecina se suma según D19, con umbrales configurables (**[POR DEFINIR]**, `backend/agents/src/config.ts`).
-- ✅ El sistema propone y la persona decide: `proponer_respuesta`, `estado_caso`, `bandeja_central` y `decidir_propuesta`; los movimientos de patrullas esperan al operador ([#43](https://github.com/AndresSebad/hack-infra-future-26/issues/43)). ❌ Despacho automático con ventana de veto (D32, [#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)).
+- ✅ El sistema coordina y la persona supervisa: `proponer_respuesta`, `estado_caso`, `bandeja_central` y `decidir_propuesta`. Despacho automático con ventana de veto (D32, [#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)): la patrulla sale sola a los 15 s salvo que el operador la frene o la cambie ([#43](https://github.com/AndresSebad/hack-infra-future-26/issues/43)).
 - ✅ Panel de patrullas (`patrullas`) que se actualiza solo cada 2,5 s, y `mover_patrulla` con confirmación ([#40](https://github.com/AndresSebad/hack-infra-future-26/issues/40)).
 - ❌ Panel del caso que se actualiza solo, con rutas, zona, unidades e intercepciones ([#24](https://github.com/AndresSebad/hack-infra-future-26/issues/24)). Hoy `replay_incidente` es estático. `ver_ciudad` muestra solo las llamadas recibidas (nada inventado), y `mostrar_incidentes` muestra solo llamadas reales, prensa y redes. Ninguno de los dos muestra las patrullas ni los casos del mundo vivo.
-- ❌ Confirmar desde el panel y que eso llame a `enviar_alerta` ([#25](https://github.com/AndresSebad/hack-infra-future-26/issues/25)). La tool ya exige la confirmación del operador.
+- ✅ En el dashboard, dentro de la ventana de veto: **Frenar** con motivo (rechazo explícito) y **Cambiar** con otra unidad u otro punto y el margen recalculado (se ejecuta esa versión). Cuando la acción se ejecuta se arma el aviso a las otras centrales, marcado «aviso preparado, no se envía» ([#25](https://github.com/AndresSebad/hack-infra-future-26/issues/25)). ❌ Que ese aviso llame a `enviar_alerta`: la tool sigue aparte y exige la confirmación del operador.
 - ❌ Agentes de IA del vigía, la unión y la asignación conectados a los flujos ([#51](https://github.com/AndresSebad/hack-infra-future-26/issues/51)). Existen y están probados, pero nada los llama.
 - ❌ *Opcional:* la voz por radio a la patrulla.
 
@@ -135,3 +135,83 @@ En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. A
 - Grabación de pantalla de la demo completa.
 
 **Estado:** ✅ replay del escenario Las Condes → Vitacura con `iniciar_replay` y `avanzar_replay`; el ReplayRunner de `hack-agents` lee el mismo escenario del MCP ([#50](https://github.com/AndresSebad/hack-infra-future-26/issues/50)). ❌ Ensayo de punta a punta ([#27](https://github.com/AndresSebad/hack-infra-future-26/issues/27)) y grabación de respaldo.
+
+---
+
+## Ensayo ([#27](https://github.com/AndresSebad/hack-infra-future-26/issues/27))
+
+Guía para ensayar la demo igual cada vez, en menos de 3 minutos. Los tres ensayos seguidos y el video de respaldo los hace el equipo: se anotan en el registro del final.
+
+### Antes de empezar
+
+1. **Revisión automática (5 s, solo lectura).** En `backend/agents`: `bun run ensayo:prod`. Llama las tools de lectura del MCP de producción en el orden de la demo y revisa que cada salida traiga fuente, período y la marca de simulado, sin patentes, RUT, teléfonos ni correos. No escribe nada. Si dice «Sin restos de un replay en la sala: AVISO», hay un incidente de un replay abierto: ciérralo antes (paso 8, con `cerrar_caso`), porque una llamada en el mismo lugar puede proponer una unidad del replay, que no se mueve.
+2. **Conector.** En Claude y en ChatGPT, el conector personalizado apunta a `https://hack-mcp.andres-seba-ai.workers.dev/mcp`. Abre un chat nuevo en cada host para que tome la lista de tools actual.
+3. **Dashboard Argos.** Abre `https://hack-web.andres-seba-ai.workers.dev` en una segunda pantalla. Está detrás de Cloudflare Access: entra con el correo del equipo. La barra debe decir «Operando como …». Ese correo queda como el operador de cada decisión y solo lo ve su propia central.
+4. **Teléfono.** El teléfono que llama está en la lista blanca del número de Twilio. Prueba el altavoz.
+5. **Plan B listo.** En el computador de la demo, `hack-agents` y la web en local (ver «Plan B sin red»), ya iniciados.
+
+### Prompts y qué debe verse
+
+Escribe los prompts tal cual. Si el modelo elige otra tool, repite el prompt con el nombre de la tool al final («usa plan_despliegue»).
+
+| Paso | Prompt (Claude o ChatGPT) | Tool | Qué debe verse |
+|---|---|---|---|
+| 1. El turno | «Soy el director de seguridad de Las Condes. Tengo 120 personas para el turno de noche. ¿Dónde las pongo? Usa las unidades vecinales de Las Condes.» | `plan_despliegue` | Reparto por cantidad de casos al lado del reparto por daño esperado. Una unidad queda en un sector con pocos casos, pero graves. El modelo cita «Carabineros de Chile (Ley STOP)» con las semanas y dice que los casos por unidad vecinal son estimados |
+| 2. Patrullas | «Muéstrame las patrullas en ronda ahora.» | `patrullas` | Panel con las patrullas de Las Condes, Vitacura y Carabineros en movimiento. El modelo dice que son simuladas |
+| 3. La llamada | Un compañero llama al número desde la sala, en altavoz: «Me acaban de hacer un portonazo en Kennedy con Manquehue, en Las Condes. Eran dos, uno con pistola. Se fueron en un sedán gris por Kennedy hacia el poniente.» | (agente de voz) | La llamada termina sin errores. En el dashboard aparece el incidente con su ruta probable |
+| 4. El caso | «¿Entró alguna denuncia nueva? Arma la respuesta para la más grave.» | `llamadas_recientes` y `proponer_respuesta` | Rutas probables con su probabilidad, quién sigue, quién corta (con arma, Carabineros) y que Vitacura se suma antes del cruce. Dice «simulado» y que nada sale sin confirmación |
+| 5. La bandeja | «¿Qué propuestas tiene pendientes Seguridad Ciudadana de Las Condes?» (o la central que el caso nombra como dueña) | `bandeja_central` | La patrulla más cercana con ETA, rol y motivo, en estado pendiente. La unidad sigue en ronda |
+| 6. La ventana de veto | Nada: se deja correr la ventana (15 s). Para mostrar el control, en otro caso: clic en **Cambiar** en el dashboard (otra unidad u otro punto, con el margen) o **Frenar** con el motivo, como la central dueña | (`decidir_propuesta` si se frena o se cambia desde el chat) | La propuesta dice «se ejecuta en N s». Sin veto, la patrulla sale sola y la bitácora dice «Ejecutó sin veto · Argos (sistema)». Con un cambio, sale la versión cambiada. Frenada, no sale nada |
+| 7. Avisar | «Envía la alerta a Vitacura y Carabineros con este resumen.» Cuando el modelo pregunte, «Sí, envíala.» | `enviar_alerta` | La misma alerta para las tres centrales, marcada como envío simulado. Sin la confirmación, no envía nada |
+| 8. Cerrar | «Cierra el caso: lo detuvieron en Kennedy. Está corroborado.» Después: «¿Qué cambió en el plan del turno?» | `cerrar_caso` y `plan_despliegue` | El caso queda cerrado como hecho simulado y el plan muestra qué zona subió y por qué, aparte de las cifras de Carabineros |
+
+Si la patrulla no atrapa al auto, el paso 8 se hace igual: el cierre lo decide el operador. El auto simulado sortea su ruta (D30): a veces escapa.
+
+Con D32 ([#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)) la patrulla sale sola después de la ventana del paso 6 y el operador puede frenarla o cambiarla en ese plazo. Los pasos 3 y 4 de `bun run ensayo` lo prueban: frenar se responde en la terminal; con `--confirmar` no se frena y el ensayo espera el despacho del sistema.
+
+### Plan B sin red
+
+Si falla la llamada pero hay red, usa el replay desde el chat:
+
+| Prompt | Tool | Qué debe verse |
+|---|---|---|
+| «Inicia la demo del replay.» | `iniciar_replay` | El caso en su hora de inicio (21:04), sin eventos. Reinicia lo simulado para todas las centrales |
+| «Avanza hasta las 21:06:30.» | `avanzar_replay` | Entra la llamada del escenario y se abre el incidente |
+| «¿Cómo va el caso a las 21:07?» | `estado_caso` | Panel del caso: rutas, zona, patrullas, propuestas y bitácora. Todo simulado |
+| Pasos 5 a 8 de la tabla de arriba | | Igual que en vivo |
+
+Si no hay red, en el computador de la demo:
+
+```sh
+cd backend/agents && bun run db:local && bun run dev -- --var MODO_DIOS_CLAVE:x         # :8790, modo replay
+cd frontend/web && ARGOS_LOCAL=1 ARGOS_AGENTS_URL=http://localhost:8790 bun run dev    # :3000
+cd backend/agents && bun run ensayo -- --web http://localhost:3000                      # pregunta antes de confirmar y de cerrar
+```
+
+El ensayo local inyecta la misma llamada (portonazo con arma en Kennedy con Manquehue), espera el incidente, pregunta al operador antes de confirmar y de cerrar, y al final corre el replay de demo (`scripts/e2e.ts`). Muestra el dashboard local mientras corre. Sin red, el mapa base de Mapbox no carga: mira antes cómo se ve el dashboard así. Si eso también falla, pasa el video de respaldo.
+
+Para repetir un ensayo local desde cero, reinicia `hack-agents` con un `--persist-to` nuevo: el replay deja su incidente abierto y sus unidades en el mapa, y el ensayo lo avisa en el paso 0.
+
+### Lista: cifras con fuente y simulado dicho
+
+Revisa en cada ensayo, en la respuesta del modelo y en lo que dice quien presenta:
+
+- [ ] Cada cifra de casos dice «Carabineros de Chile (Ley STOP)» y las semanas (por ejemplo «semanas 47 a 48/2026»). Si el modelo no las dice, pídelas: «¿De qué fuente y qué semanas son esas cifras?».
+- [ ] Los casos por unidad vecinal se dicen «estimados» a partir de la cifra de la comuna.
+- [ ] Las patrullas, las propuestas, la huida del auto y el caso del replay se dicen «simulados», en voz alta.
+- [ ] La llamada se presenta como una llamada de prueba nuestra, no como una denuncia real.
+- [ ] Las calles, los límites comunales y los tiempos de ruta (Mapbox) se dicen reales.
+- [ ] Prensa y redes (`hechos_recientes`, `mostrar_incidentes`) se presentan aparte de Carabineros, sin sumar, como publicaciones sin verificar.
+- [ ] Ninguna pantalla muestra patentes, RUT, teléfonos, nombres de privados ni el correo de un operador de otra central.
+- [ ] Nada se despacha, se avisa ni se cierra sin que el operador lo diga en el chat o haga clic en el dashboard (con D32, el despacho sale solo tras la ventana de veto; el cierre sigue siendo del operador).
+- [ ] Los umbrales de cuándo se suma la central vecina (D19) siguen **[POR DEFINIR]**: si preguntan, se dice que son configurables.
+
+### Registro de ensayos
+
+| # | Fecha y hora | Host (Claude, ChatGPT o replay) | ¿Sin fallas? | Tiempo | Notas |
+|---|---|---|---|---|---|
+| 1 | | | | | |
+| 2 | | | | | |
+| 3 | | | | | |
+
+Video de respaldo: carpeta del equipo (pendiente).

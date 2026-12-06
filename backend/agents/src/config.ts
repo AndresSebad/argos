@@ -454,16 +454,39 @@ export const CONFIG = {
     prob_cambio_en_cruce: 0.1,
     /** Un móvil a esta distancia o menos del auto lo ve: emite una señal "terreno". */
     radio_avistamiento_m: 150,
-    /** Un móvil con misión confirmada a esta distancia o menos de la ruta, delante del auto, lo atrapa. */
+    /** Un móvil con misión confirmada que espera en su punto a esta distancia o menos de la ruta lo atrapa cuando el auto llega. */
     radio_atrapado_m: 80,
     /** Más lejos que esto del origen, el auto escapó. */
     radio_escape_m: 8000,
-    /** Velocidad del auto que huye, km/h. Simulado. */
-    velocidad_auto_kmh: 40,
+    /**
+     * Segundos desde la llamada sin que un móvil lo alcance: se pierde el rastro y escapó. Acota
+     * la persecución al tiempo de la demo (2 a 4 min). La captura no tiene mínimo: llega cuando el
+     * auto alcanza a la patrulla que ya espera en su punto.
+     */
+    max_persecucion_s: 240,
+    /**
+     * Velocidad del auto que huye, km/h. En el ensayo de Kennedy con Manquehue, la patrulla llega
+     * a su punto de corte unos 4 min después de la llamada: el plan suma la ventana de veto
+     * (15 s), lo que tarda en armarse y una ida por calles más larga que su ETA. A 36 km/h el
+     * auto llega a ese punto después que ella y la captura se ve en el mapa.
+     */
+    velocidad_auto_kmh: 36,
+    /**
+     * true: el auto va al ritmo que el motor le estima a su ruta (largo / duración, Mapbox), dentro
+     * de [velocidad_min_kmh, velocidad_max_kmh]. Apagado: a ese ritmo (40 a 48 km/h) el auto pasa
+     * por el punto de corte antes que la patrulla y la persecución siempre termina en escape.
+     */
+    velocidad_desde_ruta: false,
+    velocidad_min_kmh: 25,
+    velocidad_max_kmh: 60,
     /** Segundos entre revisiones mientras haya un criminal activo (sin crimen, el DO duerme). */
     revision_s: 10,
-    /** Semilla fija para todos los sorteos. Null: hash del ID del crimen. */
-    semilla: null as number | null,
+    /**
+     * Semilla de la demo: el auto toma la ruta cubierta. null = sorteo por crimen (D30). En
+     * Kennedy con Manquehue al poniente da R3 (5,7 km), sin cambio en cruces: R1 (1 km) termina
+     * antes de que llegue una patrulla.
+     */
+    semilla: 36 as number | null,
   },
 
   /**

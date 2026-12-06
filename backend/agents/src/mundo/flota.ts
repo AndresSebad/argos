@@ -20,6 +20,9 @@ export const PLAN_TURNO: PlanDespliegue = PLAN_TURNO_EMPAQUETADO;
 /** Hora cero común de todas las rondas. */
 export const EPOCA_MUNDO = Date.parse("2026-12-01T00:00:00-03:00");
 
+/** Sector de una patrulla del ensayo, cerca del corredor de la llamada de la demo. */
+const RONDA_ENSAYO = ["kennedy-alonso-cordova", "kennedy-vespucio"];
+
 export interface SectorMovil {
   unidad_id: string;
   fuerza: TipoFuerza;
@@ -81,9 +84,9 @@ export function sectoresDe(central: CentralId): SectorMovil[] {
  * Móviles en ronda de una central, con desfase estable por unidad. La ronda sale del plan del
  * turno (por defecto, PLAN_TURNO); con `plan` null, de los sectores fijos.
  */
-export function armarMoviles(grafo: Grafo, central: CentralId, plan: PlanDespliegue | null = PLAN_TURNO): Movil[] {
+export function armarMoviles(grafo: Grafo, central: CentralId, plan: PlanDespliegue | null = PLAN_TURNO, ensayo = false): Movil[] {
   return flotaDelPlan(grafo, plan).filter((s) => s.central === central).map((s) => {
-    const ronda = armarRonda(grafo, s.puntos);
+    const ronda = armarRonda(grafo, ensayo && s.unidad_id === "cb-r2" ? RONDA_ENSAYO : s.puntos);
     return {
       unidad_id: s.unidad_id,
       ronda,

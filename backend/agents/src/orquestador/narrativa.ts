@@ -7,6 +7,7 @@
 import type { EnvLLM, OpcionesChat } from "../clientes/llm";
 import { CONFIG } from "../config";
 import type { NarrativaIA, RazonUnion, ResumenIncidente, Senal } from "../contrato";
+import { textoSeguro } from "../incidente/caso";
 import { decidirUnion } from "./agente";
 
 /** Caracteres máximos de la narrativa. */
@@ -28,6 +29,10 @@ export async function narrarUnion(
     { veredicto: "unir", razon: razon.texto },
     { razonamiento: CONFIG.agentes_ia.razonamiento, timeout_ms: CONFIG.agentes_ia.timeout_ms, ...opciones },
   );
-  if (r.origen === "fallback") return null;
-  return { texto: r.justificacion.slice(0, MAX_TEXTO), origen: r.origen, simulada: r.simulada };
+  if (r.origen === "fallback") {
+    console.warn(`IA unión ${senal.id} → ${inc.id}: sin respuesta válida (fallback); vale la razón de la regla.`);
+    return null;
+  }
+  console.info(`IA unión ${senal.id} → ${inc.id}: narrativa del agente (origen ${r.origen}).`);
+  return { texto: textoSeguro(r.justificacion).slice(0, MAX_TEXTO), origen: r.origen, simulada: r.simulada };
 }
