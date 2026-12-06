@@ -291,7 +291,7 @@ describe("vista del caso (#25)", () => {
     assert.equal(textoEstadoPropuesta(rechazada, { resultado: "rechazada", cambio: "Rechazada por el operador: x" }), "Rechazada");
     const aviso = { estado: "confirmada" as const, accion: "aviso.enviar" };
     assert.equal(esAvisoPlaybook(aviso), true);
-    assert.equal(textoEstadoPropuesta(aviso, null), "Enviado");
+    assert.equal(textoEstadoPropuesta(aviso, null), "Avisado");
     assert.equal(textoEstadoPropuesta({ estado: "pendiente" as const }, null), "Por decidir");
   });
 

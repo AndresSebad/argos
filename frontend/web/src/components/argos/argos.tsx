@@ -97,7 +97,7 @@ export function Argos() {
         </button>
         <nav className="migas" aria-label="Vista">
           <span className={enCaso ? "" : "actual"}>Ciudad</span>
-          {enCaso ? <span className="actual">Caso {vista.id}</span> : null}
+          {enCaso ? <span className="actual">Caso{casoActual ? ` · ${textoTipo(casoActual.incidente.tipo)}` : ""}</span> : null}
         </nav>
         <span className="operando" title="Identidad de Cloudflare Access: queda como operador en cada decisión.">
           {yo.data ? `Operando como ${yo.data.operador}` : yo.error ? "Sin identidad de Access" : ""}

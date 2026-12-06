@@ -47,7 +47,7 @@ import {
   textoDiferenciaMargen,
   textoReloj,
 } from "@/argos/texto";
-import { colorLinea, FILAS_VISIBLES, rotuloActor, textoLinea } from "@/argos/pensamiento";
+import { colorLinea, FILAS_VISIBLES, lineasBitacora, motivoCaso, rotuloActor, textoCaso } from "@/argos/pensamiento";
 import { siglaUnidad } from "@/argos/unidades";
 import type { CapaPuntosCalientes, CentralId, ContextoPlanCaso, CuerpoDecision, LineaPensamiento, PropuestaCaso, VistaCaso } from "@/argos/tipos";
 
@@ -75,7 +75,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
     return (
       <>
         <Volver />
-        <h1 className="pregunta">¿Cómo va el caso {id}?</h1>
+        <h1 className="pregunta">¿Cómo va el caso?</h1>
         {error ? (
           <p className="aviso" role="alert">
             {error.estado === 404 ? "Ese incidente ya no está abierto o no existe." : error.message}{" "}
@@ -93,6 +93,12 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
   const propuestas = propuestasPara(caso, como);
   const vencidas = vencidasPara(caso, como);
   const avisos = avisosDelCaso(caso);
+  // Un aviso por acción: la misma propuesta avisa a varias centrales en una línea.
+  const avisosPorAccion = [
+    ...avisos
+      .reduce((m, a) => m.set(a.propuesta_id, [...(m.get(a.propuesta_id) ?? []), a]), new Map<string, typeof avisos>())
+      .values(),
+  ];
   const pendientes = propuestas.filter((p) => p.estado === "pendiente").length;
   const veh = inc.vehiculo;
   const vehiculo = veh ? [veh.descripcion, veh.marca_modelo, veh.color].filter(Boolean).join(" ") : "";
@@ -105,9 +111,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         Propuestas {como === "general" ? "de todas las centrales" : `de ${nombreCentral(como)}`}
         <span className="cuenta">{pendientes} por decidir</span>
       </h2>
-      {como === "general" && !cierre ? (
-        <p className="nota">La vista general ve todo pero no decide. Elige una central arriba para frenar o cambiar un despacho en su ventana de veto.</p>
-      ) : null}
+      {como === "general" && !cierre && pendientes ? <p className="nota">La vista general solo mira: elige una central arriba para frenar o cambiar.</p> : null}
       {propuestas.length === 0 ? <p className="vacio">Esta central no tiene propuestas vigentes en el caso.</p> : null}
       <ol className="propuestas">
         {propuestas.map((p) => (
@@ -115,6 +119,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
             key={p.id}
             p={p}
             decision={caso.decisiones.find((d) => d.propuesta_id === p.id) ?? null}
+            compacta={p.estado !== "pendiente"}
             incidente={caso.incidente_id}
             como={como}
             ahora={ahora}
@@ -150,30 +155,30 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
   );
 
   const bloqueAvisos = avisos.length ? (
-    <section className="bloque">
-      <h2>
-        Avisos a otras centrales <span className="cuenta">{avisos.length}</span>
+    <details className="bloque plegado avisos-caso">
+      <summary>
+        Avisos a otras centrales <span className="cuenta">{avisosPorAccion.length}</span>
         <span className="marca-aviso" title="Aviso preparado para las otras centrales del caso: no se envía a nadie real.">
           Preparado · no se envía
         </span>
-      </h2>
+      </summary>
       <ol className="senales avisos">
-        {avisos.map((a) => (
+        {avisosPorAccion.map(([a, ...otros]) => (
           <li key={a.id}>
             <span className="cuando">{hora(a.armado_en)}</span>
             <span className="fuente-senal">
-              {nombreCentral(a.origen)} → {nombreCentral(a.destino)}
+              {nombreCorto(a.origen)} → {[a, ...otros].map((x) => nombreCorto(x.destino)).join(", ")}
             </span>
-            <span className="texto">{a.texto}</span>
+            <span className="texto">{textoCaso(a.texto)}</span>
           </li>
         ))}
       </ol>
-      <p className="nota">
-        Se arman cuando la acción se ejecuta: el sistema al terminar la ventana de veto, o el operador al cambiarla o confirmarla. Frenar o rechazar no arma aviso.
-        No se envían a ninguna central ni a nadie real.
-      </p>
-    </section>
+      <p className="nota">Se arman cuando la acción se ejecuta. Frenar no arma aviso. No se envían a nadie real.</p>
+    </details>
   ) : null;
+  // Ya salió una unidad a cortar: la línea «Ninguna unidad llega antes que el auto» confunde.
+  const hayCorte = caso.propuestas.some((p) => p.rol === "interceptar" && (p.estado === "confirmada" || p.estado === "cambiada"));
+  const bitacora = caso.pensamiento?.length ? <Bitacora lineas={lineasBitacora(caso.pensamiento, hayCorte)} /> : null;
 
   return (
     <>
@@ -183,13 +188,15 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         <Reloj abierto={inc.abierto_en} ahora={ahora} cierre={cierre} />
       </h1>
       <p className="ficha">
-        {nombreComuna(inc.comuna_actual)} · {cierre ? "Cerrado" : NIVEL_TEXTO[nivel]}
+        {inc.comuna_origen && inc.comuna_actual && inc.comuna_origen !== inc.comuna_actual
+          ? `${nombreComuna(inc.comuna_origen)} → ${nombreComuna(inc.comuna_actual)}`
+          : nombreComuna(inc.comuna_actual ?? inc.comuna_origen ?? null)}{" "}
+        · {cierre ? "Cerrado" : NIVEL_TEXTO[nivel]}
         {inc.arma ? " · con arma" : ""}
         {vehiculo ? ` · ${vehiculo}` : ""}
         {inc.huida ? ` · huida al ${inc.huida.direccion}${inc.huida.punto ? ` por ${inc.huida.punto}` : ""}` : ""}
         {" · abierto "}
         {hace(inc.abierto_en, ahora)} por {inc.origen === "llamada" ? "llamada" : "monitoreo"}
-        <span className="id">{caso.incidente_id}</span>
       </p>
       {cierre ? <BandaCierre cierre={cierre} /> : null}
       {error ? (
@@ -200,27 +207,29 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
 
       <ChipsCentrales caso={caso} como={como} id={id} yo={yo} ahora={ahora} />
       {yo?.modo === "demo" ? (
-        <p className="nota nota-cuenta">Modo demo: tu cuenta no tiene central asignada y puede ver y decidir como cualquier central.</p>
+        <p className="nota nota-cuenta">Modo demo: decides como cualquier central.</p>
       ) : yo?.modo === "sin_asignar" ? (
         <p className="nota nota-cuenta">Tu cuenta no tiene central asignada: solo la vista general, sin decidir.</p>
       ) : null}
 
       {cierre && pendientes === 0 ? (
-        <details className="plegado">
-          <summary>
-            Propuestas{avisos.length ? " y avisos" : ""} del caso <span className="cuenta">{propuestas.length + avisos.length}</span>
-          </summary>
-          {bloquePropuestas}
-          {bloqueAvisos}
-        </details>
+        <>
+          {bitacora}
+          <details className="plegado">
+            <summary>
+              Propuestas{avisos.length ? " y avisos" : ""} del caso <span className="cuenta">{propuestas.length + avisosPorAccion.length}</span>
+            </summary>
+            {bloquePropuestas}
+            {bloqueAvisos}
+          </details>
+        </>
       ) : (
         <>
           {bloquePropuestas}
+          {bitacora}
           {bloqueAvisos}
         </>
       )}
-
-      {caso.pensamiento?.length ? <Bitacora lineas={caso.pensamiento} /> : null}
 
       <section className="bloque">
         <h2>
@@ -257,10 +266,10 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
             <li key={s.id}>
               <span className="cuando">{hora(s.hora)}</span>
               <span className="fuente-senal">{s.puerta === "llamada" ? "Llamada" : "Monitoreo"}</span>
-              <span className="texto">{s.texto}</span>
+              <span className="texto">{textoCaso(s.texto)}</span>
               {s.union ? (
                 <span className="nota union">
-                  Unida: {s.union.texto}
+                  {textoCaso(s.union.texto).replace(/^(?!Unida)/, "Unida: ")}
                   {s.union.justificacion ? ` · ${s.union.justificacion.texto} (${marcaIA(s.union.justificacion)})` : ""}
                 </span>
               ) : null}
@@ -298,7 +307,8 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
                 <span className="cuando">{hora(d.hora)}</span>
                 <span className="fuente-senal">{nombreCentral(d.central)}</span>
                 <span className="texto">
-                  {verboDecision(d)} {d.propuesta_id} · {quienDecidio(d)}
+                  {verboDecision(d)}
+                  {accionDe(caso.propuestas.find((p) => p.id === d.propuesta_id))} · {quienDecidio(d)}
                   {d.cambio && sinPrefijoRechazo(d.cambio) ? ` · ${sinPrefijoRechazo(d.cambio)}` : ""}
                 </span>
               </li>
@@ -325,7 +335,7 @@ function Bitacora({ lineas }: { lineas: LineaPensamiento[] }) {
     <li key={l.id} className={`linea-pensamiento actor-${l.actor}`} style={{ "--central": colorLinea(l) } as CSSProperties} title={`Fuente: ${l.fuente}`}>
       <span className="cuando">{hora(l.hora)}</span>
       <span className="actor">{rotuloActor(l)}</span>
-      <span className="texto">{textoLinea(l.texto)}</span>
+      <span className="texto">{l.texto}</span>
     </li>
   );
   const resto = lineas.slice(FILAS_VISIBLES);
@@ -343,7 +353,6 @@ function Bitacora({ lineas }: { lineas: LineaPensamiento[] }) {
           <ol className="pensamiento">{resto.map(fila)}</ol>
         </details>
       ) : null}
-      <p className="nota">Cada línea es un evento de la bitácora del incidente, con su hora. Pasa el cursor para ver la fuente. La cuenta del operador no se muestra.</p>
     </section>
   );
 }
@@ -440,7 +449,9 @@ function ContextoLugar({ plan, calor }: { plan: ContextoPlanCaso | null; calor: 
         {plan ? (
           <li>
             <span className="que">Plan del turno: {textoSectorPlan(plan)}</span>
-            <span className="cita">{plan.fuente}</span>
+            <span className="cita" title={plan.nota}>
+              {plan.fuente}
+            </span>
           </li>
         ) : null}
         {calor ? (
@@ -450,14 +461,12 @@ function ContextoLugar({ plan, calor }: { plan: ContextoPlanCaso | null; calor: 
                 ? "Sin hechos recientes con lugar preciso cerca del origen."
                 : `${calor.total} ${calor.total === 1 ? "hecho reciente" : "hechos recientes"} a ${numeroKm(calor.radio_m)} del origen · ${calor.parecidos} parecidos al caso${tipos.length ? ` · ${tipos.join(", ")}` : ""}`}
             </span>
-            <span className="cita">
+            <span className="cita" title={calor.limites}>
               {periodoCalor(calor)} · {calor.fuente}
             </span>
           </li>
         ) : null}
       </ul>
-      {plan ? <p className="nota">{plan.nota}</p> : null}
-      {calor ? <p className="nota">{calor.limites}</p> : null}
     </section>
   );
 }
@@ -471,6 +480,16 @@ function tiposFrecuentes(calor: CapaPuntosCalientes): string[] {
     .slice(0, 3)
     .map(([t]) => textoTipoHecho(t).toLowerCase());
 }
+
+/** « CAR 2 a interceptar» para la lista de decisiones (sin el id de la propuesta). */
+function accionDe(p: PropuestaCaso | undefined): string {
+  if (!p) return "";
+  if (esAvisoPlaybook(p)) return ` el aviso a ${nombreCentral(p.central)}`;
+  return ` ${p.unidad ? siglaUnidad(p.unidad) : "la propuesta"} a ${ROL_TEXTO[p.rol].toLowerCase()}`;
+}
+
+/** «Carabineros», «Las Condes»: el nombre de la central sin «Seguridad». */
+const nombreCorto = (c: CentralId) => nombreCentral(c).replace(/^Seguridad (?:municipal de )?/, "");
 
 const numeroKm = (m: number) => `${(m / 1000).toLocaleString("es-CL", { maximumFractionDigits: 1 })} km`;
 
@@ -489,9 +508,11 @@ function Propuesta({
   como,
   ahora,
   alDecidir,
+  compacta = false,
 }: {
   p: PropuestaCaso;
   decision: VistaCaso["decisiones"][number] | null;
+  compacta?: boolean;
   incidente: string;
   como: CentralId;
   ahora: number;
@@ -570,6 +591,27 @@ function Propuesta({
   const unidad = cambioA?.unidad ?? p.unidad;
   const destino = cambioA?.destino ?? p.destino;
   const sinOperador = !operador ?<span className="nota">Falta la identidad de Cloudflare Access: no puedes decidir.</span> : null;
+  const lugar = destino.nombre ?? `${destino.lat.toFixed(4)}, ${destino.lon.toFixed(4)}`;
+
+  // Lo ya decidido va en una línea: quién, a qué y dónde, con su estado (y el destello al salir).
+  if (compacta && !(mensaje && mensaje.ok)) {
+    return (
+      <li className={`propuesta compacta ${p.estado}`} style={{ "--central": colorCentral(p.central) } as CSSProperties} title={motivoCaso(p.motivo)}>
+        <div className="cabeza">
+          {aviso ? (
+            <span className="quien">
+              <span className="rol">Aviso</span> a {nombreCentral(p.central)}
+            </span>
+          ) : (
+            <span className="quien">
+              <span className="rol">{ROL_TEXTO[p.rol]}</span> {unidad ? <b className="sigla">{siglaUnidad(unidad)}</b> : "sin unidad"} · {lugar}
+            </span>
+          )}
+          <span className={`estado ${p.estado}${destello ? " destello" : ""}`}>{estado}</span>
+        </div>
+      </li>
+    );
+  }
 
   return (
     <li className={`propuesta ${p.estado}${corriendo ? " en-veto" : ""}${critico ? " critico" : ""}`} style={{ "--central": colorCentral(p.central) } as CSSProperties}>
@@ -604,13 +646,13 @@ function Propuesta({
         )}
       </div>
       <p className="destino">
-        {destino.nombre ?? `${destino.lat.toFixed(4)}, ${destino.lon.toFixed(4)}`}
+        {lugar}
         {cambioA ? ` · llega en ${duracion(cambioA.eta_unidad_s)} · ${textoMargen(cambioA.margen_s)}` : ""}
         {!cambioA && p.eta_s != null ? ` · llega en ${duracion(p.eta_s)}` : ""}
         {!cambioA && p.margen_s != null ? ` · margen ${duracion(p.margen_s)}` : ""}
         {p.estado === "pendiente" && !veto && p.vence_en ? ` · ${vence(p.vence_en, ahora)}` : ""}
       </p>
-      <p className="motivo">{p.motivo}</p>
+      {motivoCaso(p.motivo) ? <p className="motivo">{motivoCaso(p.motivo)}</p> : null}
       {decide && !(veto && quedan === 0) ? (
         <div className="acciones">
           {modo === "rechazo" ? (
