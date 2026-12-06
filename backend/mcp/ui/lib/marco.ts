@@ -170,6 +170,43 @@ export function conectarNorte(mapa: mapboxgl.Map) {
   document.getElementById("norte")!.onclick = () => mapa.easeTo({ bearing: 0, duration: menosMovimiento() ? 0 : 600 });
 }
 
+/**
+ * Los popups no quedan bajo el pie ni bajo la pila de arriba: el mapa tiene su propio contexto de
+ * apilado (tema.css), así que el pie los taparía. Al abrir uno (o al crecer, como cuando aparece la
+ * patrulla asignada), se corre el mapa lo justo para que quepa entre la pila y el pie.
+ */
+export function encajarPopups(mapa: mapboxgl.Map) {
+  const cont = mapa.getContainer();
+  const pie = document.getElementById("pie");
+  const arriba = document.querySelector<HTMLElement>(".marco .arriba");
+  const encajar = (popup: HTMLElement) => {
+    if (!popup.isConnected) return;
+    // A mitad de un movimiento la medida engaña: se vuelve a medir al terminar.
+    if (mapa.isMoving()) return void mapa.once("moveend", () => encajar(popup));
+    const r = popup.getBoundingClientRect();
+    const c = cont.getBoundingClientRect();
+    const tope = Math.max(c.top, arriba?.getBoundingClientRect().bottom ?? c.top) + 8;
+    const fondo = Math.min(c.bottom, pie?.getBoundingClientRect().top ?? c.bottom) - 8;
+    // Si no cabe entera, que se vea el principio (el título).
+    let dy = 0;
+    if (r.bottom > fondo) dy = Math.min(r.bottom - fondo, r.top - tope);
+    else if (r.top < tope) dy = r.top - tope;
+    if (Math.abs(dy) > 1) mapa.panBy([0, dy], { duration: menosMovimiento() ? 0 : 250 });
+  };
+  const tamanos = new ResizeObserver((entradas) => entradas.forEach((e) => encajar(e.target as HTMLElement)));
+  new MutationObserver((cambios) => {
+    for (const c of cambios) {
+      for (const n of c.addedNodes) {
+        if (n instanceof HTMLElement && n.classList.contains("mapboxgl-popup")) {
+          requestAnimationFrame(() => encajar(n));
+          tamanos.observe(n);
+        }
+      }
+      for (const n of c.removedNodes) if (n instanceof HTMLElement) tamanos.unobserve(n);
+    }
+  }).observe(cont, { childList: true });
+}
+
 /** La persona pidió menos movimiento (prefers-reduced-motion): sin vuelos ni animaciones. */
 export const menosMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 

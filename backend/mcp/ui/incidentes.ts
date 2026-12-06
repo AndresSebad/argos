@@ -33,7 +33,7 @@ import {
   textoDeError,
   token,
 } from "./lib/tarjeta";
-import { armarMarco, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
+import { armarMarco, encajarPopups, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
 import { ICONOS } from "./lib/iconos";
 import { PatrullasEnMapa } from "./incidentes-patrullas";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -200,6 +200,7 @@ function crearMapa() {
   }
   if (import.meta.env.DEV) (window as unknown as { mapa?: mapboxgl.Map }).mapa = mapa; // para depurar en la vitrina
   conectarNorte(mapa);
+  encajarPopups(mapa);
   marcadores = new Marcadores(mapa, { alTocar: (i, extra, popup) => patrullas.tocar(i, extra, popup) });
   mapa.on("error", (ev) => console.error("mapbox:", ev.error?.message ?? ev));
   mapa.on("style.load", () => {

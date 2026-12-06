@@ -6,7 +6,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import { ESTILO_MAPBOX, FUENTE_MAPA, configBase } from "./lib/estilo";
 import { $, aplicarFuentes, capital, crearApp, fila, textoDeError, token, seguirTamano } from "./lib/tarjeta";
-import { armarMarco, contenidoPopup, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
+import { armarMarco, encajarPopups, contenidoPopup, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
 import { dibujarSalidas, prepararInterruptorSalidas } from "./lib/interruptor-salidas";
 import { COLOR_CENTRAL, NOMBRE_CENTRAL } from "./lib/centrales";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -84,6 +84,7 @@ function crearMapa() {
   });
   seguirTamano(mapa);
   conectarNorte(mapa);
+  encajarPopups(mapa);
   mapa.on("error", (ev) => console.error("mapbox:", ev.error?.message ?? ev));
   mapa.on("style.load", () => {
     estiloListo = true;

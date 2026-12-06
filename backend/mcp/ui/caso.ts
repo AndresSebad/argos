@@ -20,7 +20,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import { ESTILO_MAPBOX, FUENTE_MAPA, capaEdificios, configBase } from "./lib/estilo";
 import { $, aplicarFuentes, capital, crearApp, fila, preguntar, textoDeError, token, seguirTamano } from "./lib/tarjeta";
-import { armarMarco, contenidoPopup, conectarNorte, menosMovimiento, OPCIONES_MAPA } from "./lib/marco";
+import { armarMarco, encajarPopups, contenidoPopup, conectarNorte, menosMovimiento, OPCIONES_MAPA } from "./lib/marco";
 import { ICONOS } from "./lib/iconos";
 import { dibujarSalidas, prepararInterruptorSalidas } from "./lib/interruptor-salidas";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -292,6 +292,7 @@ function crearMapa(e: Estado) {
   const m = mapa;
   seguirTamano(m);
   conectarNorte(m);
+  encajarPopups(m);
   m.on("error", (ev) => console.error("mapbox:", ev.error?.message ?? ev));
   m.on("style.load", () => {
     estiloListo = true;
