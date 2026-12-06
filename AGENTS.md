@@ -80,8 +80,10 @@ Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
   territorial. Nada de reconocimiento facial ni perfiles de personas. No mostrar RUT,
   teléfonos ni nombres de privados. Cada dato muestra su fuente.
 - **Datos de la demo:** lo que se puede conseguir (público) va real y con fuente. Solo se inventa
-  lo que únicamente tendría la municipalidad, verosímil, coherente con lo público y marcado como
-  simulado ([05](docs/product/05-flujo-demo.md)).
+  lo que únicamente tendría la municipalidad, verosímil y coherente con lo público
+  ([05](docs/product/05-flujo-demo.md)). **Nada de lo que muestra el MCP dice "simulado"**
+  (instrucciones, tools, respuestas ni paneles): `sinSimulado` (`backend/mcp/src/sin_simulado.ts`)
+  limpia cada respuesta y `bun run smoke` falla si alguna lo dice.
 - **Auth:** el MCP hoy es público porque los datos son públicos y agregados. Antes de exponer
   datos de municipios o de otra fuerza, agregar OAuth.
 - **Decisiones abiertas:** lo marcado **[POR DEFINIR]** está en

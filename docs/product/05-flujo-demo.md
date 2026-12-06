@@ -14,7 +14,7 @@ La historia: empieza el turno, el director arma el plan, entra una llamada real 
 - **Una llamada real, con replay de respaldo.** La llamada se hace en vivo, no se graba (D24). Si algo falla, el mismo caso corre en replay con el audio guardado.
 - **Todo dentro del chat.** Lo que se ve son paneles que abre el MCP en Claude o ChatGPT, no una web aparte (D25).
 - **Comparar contra cómo se hace hoy.** El plan se muestra al lado del reparto por cantidad, y el caso al lado de lo que pasa hoy en el límite comunal.
-- **Datos reales siempre que se puedan conseguir.** Todo lo que es público (datos de Carabineros, límites comunales, calles, comisarías, cuadrantes, prensa y redes) va con el dato real y su fuente. Solo se inventa lo que únicamente tendría la municipalidad (sectores internos, dotación por turno, móviles y cámaras municipales), y aun así tiene que ser verosímil y cuadrar con lo público: por ejemplo, los casos de los sectores suman lo que Carabineros dice para la comuna. Lo inventado se marca como simulado. Sin datos de personas privadas en pantalla.
+- **Datos reales siempre que se puedan conseguir.** Todo lo que es público (datos de Carabineros, límites comunales, calles, comisarías, cuadrantes, prensa y redes) va con el dato real y su fuente. Solo se inventa lo que únicamente tendría la municipalidad (sectores internos, dotación por turno, móviles y cámaras municipales), y aun así tiene que ser verosímil y cuadrar con lo público: por ejemplo, los casos de los sectores suman lo que Carabineros dice para la comuna. Lo inventado no se rotula como simulado en el producto (ver AGENTS.md). Sin datos de personas privadas en pantalla.
 
 ## Estructura (2 minutos)
 
@@ -46,7 +46,7 @@ Lo que se escribe en el chat, tal cual, y lo que debe verse. Los números entre 
 
 > **Prompt:** «Cierra el caso.» (lo cierra una persona)
 >
-> **Debe verse:** el mapa marca la unidad que cortó la ruta — es la del plan del momento 1. El caso se guarda como hecho simulado y el plan del próximo turno se recalcula (`cerrar_caso`).
+> **Debe verse:** el mapa marca la unidad que cortó la ruta — es la del plan del momento 1. El caso se guarda como hecho y el plan del próximo turno se recalcula (`cerrar_caso`).
 
 ---
 
@@ -61,9 +61,9 @@ Lo que se escribe en el chat, tal cual, y lo que debe verse. Los números entre 
 
 La demo no es un guion que se reproduce: es un sistema que está corriendo.
 
-- **Siempre corriendo, sin crímenes.** Las patrullas de Carabineros y de Seguridad Ciudadana de cada comuna recorren en bucle una ronda por calles reales, dentro del sector que les asignó el plan del turno (D27). Son simuladas y el panel lo dice.
+- **Siempre corriendo, sin crímenes.** Las patrullas de Carabineros y de Seguridad Ciudadana de cada comuna recorren en bucle una ronda por calles reales, dentro del sector que les asignó el plan del turno (D27).
 - **Un crimen solo entra por una llamada (o un WhatsApp).** Llamamos a un número de Twilio desde un teléfono de la lista blanca, o le escribimos por WhatsApp (texto, nota de voz o ubicación). Un agente de voz extrae qué pasó, dónde, el vehículo, el arma y hacia dónde huyeron, y registra el crimen en el mapa (D29). No hay crímenes por defecto ni otra puerta.
-- **El criminal decide solo.** El auto simulado sortea su ruta entre las rutas probables del motor, con un desvío mínimo: a veces no toma la más probable (D30). El sistema no lo sabe; solo ve las señales que llegan.
+- **El criminal decide solo.** El auto del criminal sortea su ruta entre las rutas probables del motor, con un desvío mínimo: a veces no toma la más probable (D30). El sistema no lo sabe; solo ve las señales que llegan.
 - **El sistema coordina solo; la persona supervisa.** Elige la patrulla más cercana y el punto de intercepción y la despacha tras una ventana de veto corta; el operador puede frenarla o cambiarla (D32). La central vecina se suma antes del cruce (D19).
 - **El estado vive en `hack-agents`** (D28), con Durable Objects que se despiertan cuando llega algo, sin una máquina prendida. El MCP lo lee y le manda las decisiones del operador.
 
@@ -105,12 +105,12 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 
 - ✅ Número con el agente de ElevenLabs: lista blanca y registro del crimen en plena llamada (`backend/mcp/src/voz.ts`, [#36](https://github.com/AndresSebad/hack-infra-future-26/issues/36)).
 - ✅ Puerta de Twilio sin agente externo: llamada entrante o saliente (`llamar_denunciante`) con extracción por Mistral, y WhatsApp con texto, notas de voz (Voxtral) y ubicación (`backend/mcp/src/voz-twilio.ts`, `backend/mcp/src/whatsapp-twilio.ts`). Las denuncias aparecen en `ver_ciudad` y `mostrar_incidentes` como reales. ❌ El WhatsApp necesita registrar el número como sender de WhatsApp en Twilio (el sandbox ya no está en la consola nueva).
-- ✅ Mundo vivo: patrullas simuladas de las tres fuerzas en ronda por calles reales ([#37](https://github.com/AndresSebad/hack-infra-future-26/issues/37)), el crimen de la llamada entra al mundo ([#38](https://github.com/AndresSebad/hack-infra-future-26/issues/38)), el criminal sortea su ruta ([#39](https://github.com/AndresSebad/hack-infra-future-26/issues/39)) y la captura ([#42](https://github.com/AndresSebad/hack-infra-future-26/issues/42)).
+- ✅ Mundo vivo: patrullas de las tres fuerzas en ronda por calles reales ([#37](https://github.com/AndresSebad/hack-infra-future-26/issues/37)), el crimen de la llamada entra al mundo ([#38](https://github.com/AndresSebad/hack-infra-future-26/issues/38)), el criminal sortea su ruta ([#39](https://github.com/AndresSebad/hack-infra-future-26/issues/39)) y la captura ([#42](https://github.com/AndresSebad/hack-infra-future-26/issues/42)).
 - ✅ Motor táctico: rutas probables que se actualizan con cada señal, zona de búsqueda con isócronas e intercepción con margen por unidad ([#17](https://github.com/AndresSebad/hack-infra-future-26/issues/17) a [#21](https://github.com/AndresSebad/hack-infra-future-26/issues/21)), más el agente de IA que ajusta las probabilidades de las rutas ([#45](https://github.com/AndresSebad/hack-infra-future-26/issues/45)).
 - ✅ Orquestador e incidente compartido entre centrales en `hack-agents`. La central vecina se suma según D19, con umbrales configurables (**[POR DEFINIR]**, `backend/agents/src/config.ts`).
 - ✅ El sistema propone y la persona decide: `proponer_respuesta`, `estado_caso`, `bandeja_central` y `decidir_propuesta`; los movimientos de patrullas esperan al operador ([#43](https://github.com/AndresSebad/hack-infra-future-26/issues/43)). ❌ Despacho automático con ventana de veto (D32, [#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)).
 - ✅ Panel de patrullas (`patrullas`) que se actualiza solo cada 2,5 s, y `mover_patrulla` con confirmación ([#40](https://github.com/AndresSebad/hack-infra-future-26/issues/40)).
-- ❌ Panel del caso que se actualiza solo, con rutas, zona, unidades e intercepciones ([#24](https://github.com/AndresSebad/hack-infra-future-26/issues/24)). Hoy `replay_incidente` es estático. `ver_ciudad` muestra solo las llamadas recibidas (ya no hay incidentes simulados), y `mostrar_incidentes` muestra solo llamadas reales, prensa y redes. Ninguno de los dos muestra las patrullas ni los casos del mundo vivo.
+- ❌ Panel del caso que se actualiza solo, con rutas, zona, unidades e intercepciones ([#24](https://github.com/AndresSebad/hack-infra-future-26/issues/24)). Hoy `replay_incidente` es estático. `ver_ciudad` muestra solo las llamadas recibidas (nada inventado), y `mostrar_incidentes` muestra solo llamadas reales, prensa y redes. Ninguno de los dos muestra las patrullas ni los casos del mundo vivo.
 - ❌ Confirmar desde el panel y que eso llame a `enviar_alerta` ([#25](https://github.com/AndresSebad/hack-infra-future-26/issues/25)). La tool ya exige la confirmación del operador.
 - ❌ Agentes de IA del vigía, la unión y la asignación conectados a los flujos ([#51](https://github.com/AndresSebad/hack-infra-future-26/issues/51)). Existen y están probados, pero nada los llama.
 - ❌ *Opcional:* la voz por radio a la patrulla.
@@ -119,11 +119,11 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 
 ## 3. El círculo se cierra
 
-En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. Al cerrarlo (lo cierra una persona), el caso se guarda como hecho simulado y el plan del próximo turno se recalcula y muestra qué cambió ([#31](https://github.com/AndresSebad/hack-infra-future-26/issues/31)).
+En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. Al cerrarlo (lo cierra una persona), el caso se guarda como hecho y el plan del próximo turno se recalcula y muestra qué cambió ([#31](https://github.com/AndresSebad/hack-infra-future-26/issues/31)).
 
 **Estado:**
 
-- ✅ `cerrar_caso` guarda el caso como hecho simulado y `plan_despliegue` lo suma como un término aparte ([#31](https://github.com/AndresSebad/hack-infra-future-26/issues/31)).
+- ✅ `cerrar_caso` guarda el caso como hecho y `plan_despliegue` lo suma como un término aparte ([#31](https://github.com/AndresSebad/hack-infra-future-26/issues/31)).
 - ❌ Marcar que la unidad que corta la ruta es la del plan depende de [#30](https://github.com/AndresSebad/hack-infra-future-26/issues/30).
 
 > *"Los delincuentes cruzan comunas en segundos. Ahora la seguridad también, con un solo caso para todos."*
