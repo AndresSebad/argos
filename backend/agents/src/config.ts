@@ -160,6 +160,39 @@ export const CONFIG = {
     } as Record<TipoFuerza, RolUnidad[]>,
   },
 
+  /**
+   * Historial de hechos (#26): la tabla `hechos` de D1 (prensa y redes, la llena ingest) para el
+   * término historial del motor (D26) y la capa de puntos calientes de la vista del caso.
+   * Solo hechos con un punto propio: precisión mejor que "comuna" (el centro de la comuna no dice
+   * dónde pasó). Valores provisionales, configurables.
+   */
+  historial: {
+    /** Días hacia atrás desde la hora del origen. Igual que historial_dias del motor de rutas. */
+    dias: 30,
+    /** Radio de lectura alrededor del origen, m: radio de candidatas (6 km, D26) + 300 m del historial. */
+    radio_m: 6300,
+    /** Filas máximas que se leen de D1 por consulta. */
+    max_filas: 500,
+    /** Puntos máximos (agrupados por coordenada) de la capa del caso. Mantiene la vista liviana. */
+    max_puntos_caso: 40,
+    /** Decimales de las coordenadas de la capa: 3 (~100 m), la precisión con que ingest las guarda. */
+    decimales: 3,
+    /** Segundos que se reusa una lectura de D1 en el mismo isolate (la web pide el caso cada 5 s). */
+    cache_s: 300,
+    /** Tipos de `hechos` que no son delitos: no van al historial ni a la capa. */
+    no_delitos: ["accidente-vial", "accidente-grave", "incendio"] as readonly string[],
+    /**
+     * Provisional: tipos de `hechos` "parecidos" a cada tipo de incidente, los que cuentan para el
+     * término historial. Un tipo sin entrada usa todos los delitos. La capa del caso muestra todos.
+     */
+    tipos_por_incidente: {
+      robo_vehiculo: ["robo-vehiculo", "robo-violento", "persecucion", "receptacion"],
+      robo_telefono: ["robo-sorpresa", "robo-violento", "hurto"],
+      disparos: ["disparos", "armas", "homicidio", "lesiones"],
+      secuestro: ["secuestro", "robo-violento", "robo-vehiculo"],
+    } as Partial<Record<TipoIncidente, readonly string[]>>,
+  },
+
   /** Orquestador: eco, unión, apertura y jefe de turno. Valores provisionales. */
   orquestador: {
     /** Eco de fuente: dos textos con esta similitud (Jaccard de palabras) son el mismo relato. */

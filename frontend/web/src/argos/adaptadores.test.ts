@@ -5,6 +5,12 @@ import { describe, test } from "node:test";
 import {
   alertasDeVigias,
   cajaCaso,
+  calorGeo,
+  detalleCalor,
+  leyendaCalor,
+  numero,
+  textoSectorPlan,
+  textoTipoHecho,
   centralesVerComo,
   cuerpoDecision,
   duracion,
@@ -26,7 +32,7 @@ import {
   vence,
   zonaGeo,
 } from "./adaptadores.ts";
-import type { EstadoCiudad, IncidenteTablero, Tablero, VistaCaso } from "./tipos.ts";
+import type { CapaPuntosCalientes, ContextoPlanCaso, EstadoCiudad, IncidenteTablero, Tablero, VistaCaso } from "./tipos.ts";
 
 const leer = <T>(nombre: string): T =>
   JSON.parse(readFileSync(new URL(`../../fixtures/argos/${nombre}`, import.meta.url), "utf8")) as T;
@@ -190,5 +196,52 @@ describe("decisiones", () => {
     assert.equal(normalizarDecision({ resultado: "cambiada" }, "ana@muni.cl").ok, false);
     assert.equal(normalizarDecision({ resultado: "despachar" }, "ana@muni.cl").ok, false);
     assert.equal(normalizarDecision(null, "ana@muni.cl").ok, false);
+  });
+});
+
+describe("contexto del lugar (#26, #30)", () => {
+  // Forma de hack-agents (src/historial/hechos.ts y src/mundo/plan.ts): datos de prueba.
+  const calor: CapaPuntosCalientes = {
+    fuente: "Publicaciones recolectadas por ingest (prensa, fuentes web y redes sociales), sin verificar.",
+    periodo: { desde: "2026-11-06", hasta: "2026-12-06", texto: "hechos recientes, 06/11 a 06/12/2026" },
+    radio_m: 6300,
+    total: 3,
+    parecidos: 2,
+    puntos: [
+      { lat: -33.398, lon: -70.571, n: 2, tipos: ["robo-vehiculo", "robo-violento"], ultima: "2026-12-05" },
+      { lat: -33.401, lon: -70.573, n: 1, tipos: ["hurto"], ultima: "2026-11-26" },
+    ],
+    limites: "Publicaciones sin verificar.",
+    simulado: false,
+  };
+  const plan: ContextoPlanCaso = {
+    plan_id: "plan-las-condes-vitacura",
+    fuente: "Carabineros de Chile (Ley STOP), semanas 47 a 48/2026",
+    periodo: "semanas 47 a 48/2026",
+    sector: { id: "13114-001", nombre: "Unidad vecinal C1 (LAS CONDES)", comuna: "13114", dano_esperado: 92.6, casos: 36.1, moviles_plan: 1, distancia_m: 1800 },
+    nota: "Casos estimados.",
+    simulado: true,
+  };
+
+  test("calorGeo: un punto por coordenada con n y tipos legibles; sin capa, vacía", () => {
+    const g = calorGeo({ puntos_calientes: calor });
+    assert.equal(g.features.length, 2);
+    assert.deepEqual(g.features[0].geometry, { type: "Point", coordinates: [-70.571, -33.398] });
+    assert.deepEqual(g.features[0].properties, { n: 2, tipos: "Robo de vehículo, Robo violento", ultima: "2026-12-05" });
+    assert.equal(calorGeo({ puntos_calientes: null }).features.length, 0);
+    assert.equal(calorGeo({}).features.length, 0, "hack-agents anterior a #26");
+  });
+
+  test("la leyenda cita período y fuente; el popup, fecha y que no está verificado", () => {
+    assert.equal(leyendaCalor(calor), "Hechos recientes, 06/11 a 06/12/2026 · 3 hechos · prensa y redes, sin verificar");
+    assert.equal(detalleCalor({ n: 1, tipos: "Hurto", ultima: "2026-11-26" }), "1 hecho · último 26/11/2026 · prensa y redes, sin verificar");
+    assert.equal(textoTipoHecho("robo-violento"), "Robo violento");
+    assert.equal(textoTipoHecho("hurto"), "Hurto");
+  });
+
+  test("el sector del plan del turno con su daño esperado", () => {
+    assert.equal(textoSectorPlan(plan), "Unidad vecinal C1 (LAS CONDES) · daño esperado 92,6 · 36,1 casos estimados · 1 móvil en el plan");
+    assert.match(textoSectorPlan({ ...plan, sector: null }), /no tiene plan del turno/);
+    assert.equal(numero(814), "814");
   });
 });

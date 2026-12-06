@@ -9,8 +9,10 @@ import { useEffect, useRef, useState } from "react";
 import {
   type Coleccion,
   cajaCaso,
+  calorGeo,
   claseMovil,
   colorCentral,
+  detalleCalor,
   duracion,
   ESTADO_UNIDAD_TEXTO,
   type IncidenteVista,
@@ -48,6 +50,8 @@ interface Props {
   /** Códigos de comuna con alertas de vigías activas. */
   alertas: string[];
   caso: VistaCaso | null;
+  /** Capa de calor del caso (hechos recientes cerca, #26). */
+  verCalor: boolean;
   foco: Foco | null;
   alAbrirCaso: (id: string) => void;
 }
@@ -113,6 +117,7 @@ function agregarCapas(m: MapaMapbox) {
   };
 
   fuente("comunas", comunas);
+  fuente("calor");
   fuente("zona");
   fuente("tramos");
   fuente("rutas-caso");
@@ -120,6 +125,49 @@ function agregarCapas(m: MapaMapbox) {
   fuente("rutas-vivas");
   fuente("sosafe");
 
+  // Puntos calientes del caso (#26): calor de un solo tono (oro) bajo todo lo demás. El mapa base
+  // sigue monocromo; el color es solo de la capa. De cerca, un punto por coordenada con su detalle.
+  capa({
+    id: "calor",
+    type: "heatmap",
+    source: "calor",
+    maxzoom: 16,
+    paint: {
+      "heatmap-weight": ["interpolate", ["linear"], ["get", "n"], 1, 0.6, 5, 1],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 11, 1.6, 15, 2.6],
+      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 11, 20, 15, 40],
+      "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0.75, 16, 0.25],
+      "heatmap-color": [
+        "interpolate",
+        ["linear"],
+        ["heatmap-density"],
+        0,
+        "rgba(240, 183, 38, 0)",
+        0.2,
+        "rgba(240, 183, 38, 0.3)",
+        0.5,
+        "rgba(240, 183, 38, 0.5)",
+        0.8,
+        "rgba(240, 183, 38, 0.7)",
+        1,
+        "rgba(255, 214, 102, 0.8)",
+      ],
+    },
+  });
+  capa({
+    id: "calor-punto",
+    type: "circle",
+    source: "calor",
+    minzoom: 13.5,
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["get", "n"], 1, 3, 5, 6],
+      "circle-color": COLOR.oro,
+      "circle-opacity": ["interpolate", ["linear"], ["zoom"], 13.5, 0, 14.5, 0.85],
+      "circle-stroke-width": 0.5,
+      "circle-stroke-color": COLOR.fondo,
+      "circle-emissive-strength": 1,
+    },
+  });
   capa({ id: "zona-area", type: "fill", source: "zona", paint: { "fill-color": COLOR.azul, "fill-opacity": 0.07, "fill-emissive-strength": 1 } });
   capa({
     id: "zona-borde",
@@ -305,6 +353,19 @@ export function MapaArgos(props: Props) {
           .addTo(m);
       };
       m.on("click", "sosafe", verReporte);
+      m.on("click", "calor-punto", (e: MapMouseEvent) => {
+        const f = m.queryRenderedFeatures(e.point, { layers: ["calor-punto"] })[0] as unknown as
+          | { geometry: { type: string; coordinates: [number, number] }; properties: { n: number; tipos: string; ultima: string } }
+          | undefined;
+        if (!f || f.geometry.type !== "Point") return;
+        popup.current?.remove();
+        popup.current = new mapboxgl.Popup({ closeButton: false, maxWidth: "260px" })
+          .setLngLat(f.geometry.coordinates)
+          .setDOMContent(contenidoPopup(f.properties.tipos || "Hecho reciente", detalleCalor(f.properties)))
+          .addTo(m);
+      });
+      m.on("mouseenter", "calor-punto", () => (m.getCanvas().style.cursor = "pointer"));
+      m.on("mouseleave", "calor-punto", () => (m.getCanvas().style.cursor = ""));
       m.on("mouseenter", "sosafe", () => (m.getCanvas().style.cursor = "pointer"));
       m.on("mouseleave", "sosafe", () => (m.getCanvas().style.cursor = ""));
       mapa.current = m;
@@ -317,7 +378,7 @@ export function MapaArgos(props: Props) {
     };
   }, [sinToken]);
 
-  const { vista, incidentes, moviles, sosafe, verSosafe, alertas, caso, foco } = props;
+  const { vista, incidentes, moviles, sosafe, verSosafe, alertas, caso, verCalor, foco } = props;
 
   // Capas de la ciudad.
   useEffect(() => {
@@ -351,6 +412,7 @@ export function MapaArgos(props: Props) {
     const m = mapa.current;
     if (!listo || !m) return;
     const c = vista === "caso" ? caso : null;
+    fijar(m, "calor", c && verCalor ? calorGeo(c) : VACIA);
     fijar(m, "zona", c ? zonaGeo(c) : VACIA);
     fijar(m, "rutas-caso", c ? rutasCasoGeo(c) : VACIA);
     fijar(m, "tramos", c ? tramosGeo(c) : VACIA);
@@ -382,7 +444,7 @@ export function MapaArgos(props: Props) {
       encuadrado.current = null;
       m.easeTo({ ...VISTA_INICIAL, pitch: 0, bearing: 0, duration: 900 });
     }
-  }, [listo, vista, caso]);
+  }, [listo, vista, caso, verCalor]);
 
   // Foco pedido desde la lista (un reporte de SoSafe).
   useEffect(() => {
