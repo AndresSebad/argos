@@ -295,8 +295,9 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
   reemplaza al anterior: sus propuestas pendientes vencen (`aprobacion.vencida`).
 - El operador de una decisión o de un cierre (en la web, el correo de Cloudflare Access) solo lo
   ve su central, en el expediente, la vista del caso y los eventos. Las demás centrales y la vista
-  general ven «operador de la central dueña» (`src/incidente/vistas.ts`). El state del SDK que
-  recibe una conexión WebSocket general todavía lo trae completo.
+  general ven «operador de la central dueña» (`src/incidente/vistas.ts`). Por eso ninguna
+  conexión WebSocket recibe el state del SDK: cada una, también la general, recibe su vista
+  (`{ tipo: "vista" }`).
 
 ## Mundo vivo (#37)
 

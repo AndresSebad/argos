@@ -11,11 +11,11 @@
 // replay usa el mismo camino. Anotar un evento es síncrono (sin await): el seq no se repite.
 //
 // El front se conecta con useAgent({ agent: "IncidenteAgent", name: id, query: { central } }).
-// - La vista general (sin `central`, o central=general) recibe el expediente completo por el
-//   state del SDK.
-// - Una central no recibe el state del SDK (shouldSendProtocolMessages = false), porque trae
-//   propuestas y mensajes de otras audiencias. Recibe su vista filtrada como MensajeWs
-//   { tipo: "vista" } al conectarse y después de cada evento.
+// Ninguna conexión recibe el state del SDK (shouldSendProtocolMessages = false): trae el operador
+// de cada decisión (en la web, su correo de Cloudflare Access) y las propuestas y mensajes de
+// otras audiencias. Cada una, también la vista general (sin `central`, o central=general),
+// recibe su vista (vistaPara) como MensajeWs { tipo: "vista" } al conectarse y después de cada
+// evento (#27).
 // Todas reciben cada evento nuevo como MensajeWs { tipo: "evento" }, filtrado para su
 // audiencia. Al conectarse reciben { tipo: "eventos" }.
 //
@@ -120,15 +120,15 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   }
 
   /**
-   * Solo la vista general recibe el state del SDK (el expediente completo). Una central recibe
-   * su vista filtrada como MensajeWs { tipo: "vista" }: así no ve propuestas ni mensajes de
-   * otras audiencias.
+   * Nadie recibe el state del SDK (el expediente completo, con el operador de cada decisión).
+   * Cada conexión recibe su vista como MensajeWs { tipo: "vista" }: una central no ve propuestas
+   * ni mensajes de otras audiencias, ni el operador de otra central (#27).
    */
-  shouldSendProtocolMessages(_connection: Connection, ctx: ConnectionContext): boolean {
-    return audienciaDeUri(ctx.request.url) === CENTRAL_GENERAL;
+  shouldSendProtocolMessages(_connection: Connection, _ctx: ConnectionContext): boolean {
+    return false;
   }
 
-  /** Al conectarse, la central recibe la bitácora visible para ella y, si no es la general, su vista. */
+  /** Al conectarse, cada conexión recibe la bitácora visible para ella y su vista. */
   async onConnect(connection: Connection, ctx: ConnectionContext): Promise<void> {
     const audiencia = audienciaDeUri(ctx.request.url);
     const eventos = this.leerBitacora()
@@ -136,10 +136,8 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       .map((e) => eventoPara(e, audiencia));
     const msg: MensajeWs = { tipo: "eventos", eventos, desde_seq: 0 };
     connection.send(JSON.stringify(msg));
-    if (audiencia !== CENTRAL_GENERAL) {
-      const vista: MensajeWs = { tipo: "vista", vista: vistaPara(this.state, audiencia) };
-      connection.send(JSON.stringify(vista));
-    }
+    const vista: MensajeWs = { tipo: "vista", vista: vistaPara(this.state, audiencia) };
+    connection.send(JSON.stringify(vista));
   }
 
   /**
@@ -654,8 +652,8 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   }
 
   /**
-   * Manda el evento a cada conexión que lo puede ver. Las centrales (no la general) reciben
-   * además su vista filtrada, porque no reciben el state del SDK.
+   * Manda el evento a cada conexión que lo puede ver y, a todas, su vista: ninguna recibe el
+   * state del SDK.
    */
   private difundir(evento: EventoCualquiera): void {
     const vistas = new Map<Audiencia, string>();
@@ -665,7 +663,6 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
         if (eventoVisible(evento, audiencia)) {
           conexion.send(JSON.stringify({ tipo: "evento", evento: eventoPara(evento, audiencia) } satisfies MensajeWs));
         }
-        if (audiencia === CENTRAL_GENERAL) continue;
         let vista = vistas.get(audiencia);
         if (!vista) {
           vista = JSON.stringify({ tipo: "vista", vista: vistaPara(this.state, audiencia) } satisfies MensajeWs);
