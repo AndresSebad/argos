@@ -6,7 +6,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
 import { ESTILO_MAPBOX, FUENTE_MAPA, configBase } from "./lib/estilo";
 import { $, aplicarFuentes, capital, crearApp, fila, textoDeError, token, seguirTamano } from "./lib/tarjeta";
-import { armarMarco, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
+import { armarMarco, encajarPopups, conectarNorte, OPCIONES_MAPA } from "./lib/marco";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
 
@@ -109,6 +109,7 @@ function crearMapa() {
   });
   seguirTamano(mapa);
   conectarNorte(mapa);
+  encajarPopups(mapa);
   // Al cambiar de estilo (tema) se borran las capas propias: se vuelven a agregar.
   mapa.on("style.load", agregarCapas);
   mapa.on("error", (ev) => {
