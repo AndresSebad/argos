@@ -481,8 +481,12 @@ export const CONFIG = {
     velocidad_max_kmh: 60,
     /** Segundos entre revisiones mientras haya un criminal activo (sin crimen, el DO duerme). */
     revision_s: 10,
-    /** Semilla de la demo: el auto toma la ruta cubierta. null = sorteo por crimen (D30). */
-    semilla: 35 as number | null,
+    /**
+     * Semilla de la demo: el auto toma la ruta cubierta. null = sorteo por crimen (D30). En
+     * Kennedy con Manquehue al poniente da R3 (5,7 km), sin cambio en cruces: R1 (1 km) termina
+     * antes de que llegue una patrulla.
+     */
+    semilla: 36 as number | null,
   },
 
   /**

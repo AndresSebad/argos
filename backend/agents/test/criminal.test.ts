@@ -96,11 +96,12 @@ describe("sorteo del criminal (D30)", () => {
     expect(semillaDe("LLA-x", 42)).toBe(42);
   });
 
-  it("semilla de la demo: el auto toma la ruta más probable (la que cubre el plan), sin cambio en cruces", () => {
+  it("semilla de la demo: el auto toma la ruta larga (hay tiempo para cortarla), sin cambio en cruces", () => {
     expect(CONFIG.criminal.semilla).not.toBeNull();
+    const larga = [...rutas].sort((a, b) => largoM(b.polilinea) - largoM(a.polilinea))[0];
     const h = trazarHuida(rutas, semillaDe("LLA-cualquiera"))!;
-    expect(h.ruta_inicial).toBe(rutas[0].id);
-    expect(h.ruta_final).toBe(rutas[0].id);
+    expect(h.ruta_inicial).toBe(larga.id);
+    expect(h.ruta_final).toBe(larga.id);
     expect(h.cambio_en_m).toBeNull();
   });
 
