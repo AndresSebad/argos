@@ -2278,15 +2278,15 @@ function registrarOrquestador(
         "despacha nada: para mover una unidad usa mover_patrulla con la confirmación del operador.",
       inputSchema: {
         central: centralSchema.optional().describe("Central a consultar (omitir para todas las del mundo)."),
-        con_rondas: z
-          .boolean()
+        ronda_de: z
+          .string()
           .optional()
-          .describe("Lo usa el panel: suma el circuito de ronda de cada patrulla (`ronda`). No hace falta para responder."),
+          .describe("Lo usa el panel: id de una patrulla para sumar su circuito de ronda (`ronda`). No hace falta para responder."),
       },
       annotations: SOLO_LECTURA,
       _meta: { ui: { resourceUri: PATRULLAS_URI } },
     },
-    seguro(async (args: { central?: string; con_rondas?: boolean }) => {
+    seguro(async (args: { central?: string; ronda_de?: string }) => {
       let centrales: CentralId[] = [...CENTRALES_MUNDO];
       if (args.central?.trim()) {
         const central = await resolverCentral(args.central, resolverComuna);
@@ -2299,7 +2299,7 @@ function registrarOrquestador(
       }
       const [nombres, llamadas] = await Promise.all([nombresComunas(datos), llamadasPorIncidente(agentes)]);
       const [{ unidades, actualizado_en }, resueltas] = await Promise.all([
-        unidadesDelMundo(agentes, centrales, nombreCentralDe(nombres), llamadas, args.con_rondas === true),
+        unidadesDelMundo(agentes, centrales, nombreCentralDe(nombres), llamadas, args.ronda_de?.trim() || undefined),
         llamadasResueltas(agentes, llamadas),
       ]);
       return {

@@ -54,7 +54,7 @@ export function resumenUnidad(
   u: Unidad,
   nombreCentral: (id: CentralId) => string,
   llamadas: LlamadasPorIncidente = new Map(),
-  conRonda = false,
+  rondaDe?: string,
 ) {
   const m = u.mision;
   return {
@@ -82,8 +82,8 @@ export function resumenUnidad(
             llega_en: m.llega_en,
           }
         : null,
-    // El circuito de la ronda, solo si se pide (lo dibuja el panel; al modelo no le sirve).
-    ...(conRonda && u.ronda?.length ? { ronda: u.ronda } : {}),
+    // El circuito de la ronda, solo de la patrulla que se pide (lo dibuja el panel; al modelo no le sirve).
+    ...(rondaDe === u.id && u.ronda?.length ? { ronda: u.ronda } : {}),
   };
 }
 
@@ -95,13 +95,13 @@ export async function unidadesDelMundo(
   centrales: readonly CentralId[],
   nombreCentral: (id: CentralId) => string,
   llamadas?: LlamadasPorIncidente,
-  conRonda = false,
+  rondaDe?: string,
 ): Promise<{ unidades: ResumenUnidad[]; actualizado_en: string }> {
   const [listas, mapa] = await Promise.all([
     Promise.all(centrales.map((c) => agentes.unidadesDe(c))),
     llamadas ?? llamadasPorIncidente(agentes),
   ]);
-  const unidades = listas.flat().map((u) => resumenUnidad(u, nombreCentral, mapa, conRonda));
+  const unidades = listas.flat().map((u) => resumenUnidad(u, nombreCentral, mapa, rondaDe));
   const actualizado = unidades.map((u) => u.actualizada_en).sort().at(-1) ?? new Date().toISOString();
   return { unidades, actualizado_en: actualizado };
 }

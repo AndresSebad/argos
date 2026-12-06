@@ -168,10 +168,12 @@ describe("posicionesIniciales", () => {
 
   it("Carabineros va a la comuna que le dio el plan entre comunas", () => {
     const comunaCb = PLAN_TURNO.carabineros.zonas.find((z) => z.nuestro_plan > 0)!.id;
-    for (const s of flotaDelPlan(grafo).filter((x) => x.fuerza === "carabineros")) {
+    // Las del resto de Santiago (FLOTA_CIUDAD) no están en el plan de D23: tienen su ronda grabada.
+    const delPlan = (x: { fuerza: string; geometria?: unknown }) => x.fuerza === "carabineros" && !x.geometria;
+    for (const s of flotaDelPlan(grafo).filter(delPlan)) {
       expect(s.sector_plan?.comuna, s.unidad_id).toBe(comunaCb);
     }
-    for (const s of flotaDelPlan(grafo, carabinerosEnVitacura()).filter((x) => x.fuerza === "carabineros")) {
+    for (const s of flotaDelPlan(grafo, carabinerosEnVitacura()).filter(delPlan)) {
       expect(s.sector_plan?.comuna, s.unidad_id).toBe("13132");
     }
   });

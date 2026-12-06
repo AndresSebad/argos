@@ -38,7 +38,7 @@ interface Patrulla {
   /** Móvil del mundo vivo: el único que se puede mandar. */
   asignable: boolean;
   mision: Mision | null;
-  /** Circuito de su ronda por calles (la tool lo trae con `con_rondas`). */
+  /** Circuito de su ronda por calles (la tool lo trae solo de la patrulla tocada, con `ronda_de`). */
   ronda?: [number, number][];
 }
 
@@ -193,7 +193,10 @@ export class PatrullasEnMapa {
   async actualizar() {
     if (document.hidden) return;
     try {
-      const r = await this.app.callServerTool({ name: "patrullas", arguments: { con_rondas: true } });
+      const r = await this.app.callServerTool({
+        name: "patrullas",
+        arguments: this.patrullaElegida ? { ronda_de: this.patrullaElegida } : {},
+      });
       if (r.isError || !r.structuredContent) {
         this.ocultar();
         return;
@@ -294,8 +297,14 @@ export class PatrullasEnMapa {
     const otra = this.patrullaElegida !== id;
     this.patrullaElegida = otra ? id : undefined;
     this.dibujar();
+    if (!otra) return;
     const u = this.unidades.find((x) => x.id === id);
-    if (otra && u) this.encuadrarPatrulla(u);
+    // Sin misión, la ronda no viene en cada vuelta: se pide al tiro y se encuadra cuando llega.
+    if (u && (u.mision?.ruta.length ?? 0) > 1) this.encuadrarPatrulla(u);
+    else void this.actualizar().then(() => {
+      const v = this.unidades.find((x) => x.id === id);
+      if (v && this.patrullaElegida === id) this.encuadrarPatrulla(v);
+    });
   }
 
   private dibujarRuta() {

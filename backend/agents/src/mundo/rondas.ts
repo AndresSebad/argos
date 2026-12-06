@@ -110,7 +110,11 @@ export function caminoEntre(grafo: Grafo, desde: Coordenada, hasta: Coordenada):
       mejor = { geometria: sinRepetidos([...c.geometria, ...[...s.geometria].reverse()]), tiempo_s: t };
     }
   }
-  return mejor ?? { geometria: [desde, hasta], tiempo_s: distanciaM(desde, hasta) / (30 / 3.6) };
+  const directo = { geometria: [desde, hasta], tiempo_s: distanciaM(desde, hasta) / (30 / 3.6) };
+  // Lejos de la red troncal (las patrullas del resto de Santiago), el camino por la red da una
+  // vuelta absurda por el oriente: mejor la línea recta. Solo pasa si Mapbox no respondió.
+  if (mejor && largoM(mejor.geometria) > 1.6 * distanciaM(desde, hasta) + 1_500) return directo;
+  return mejor ?? directo;
 }
 
 /** Ronda cerrada que pasa por los nodos en orden y vuelve al primero. */
