@@ -1,0 +1,115 @@
+import asyncio
+
+from app.classifiers import ClassifyInput, build_classifier
+from app.classifiers.jev import DecisionModelClassifier, build_request, parse_response
+from app.classifiers.rules import RulesClassifier, rule_floor
+from app.pipeline.matcher import match_item
+from app.pipeline.models import IngestItem, content_hash, make_item_id
+from tests.conftest import NOW, make_item
+
+
+def wrap(item):
+    return IngestItem(
+        item_id=make_item_id(item),
+        run_id="r1",
+        ingested_at=NOW,
+        content_hash=content_hash(item),
+        item=item,
+    )
+
+
+def test_matches_commune_and_crime_from_text(config):
+    item = wrap(make_item("fiscalia", "Portonazo en Las Condes deja un herido"))
+    matches = match_item(item, config, ["rm-violentos"])
+    assert [(m.commune_id, m.crime_type_id) for m in matches] == [("las-condes", "robo-vehiculo")]
+
+
+def test_declared_commune_and_coordinates(config):
+    declared = wrap(make_item("x", "Choque múltiple", "colisión en avenida", commune="Maipu"))
+    assert match_item(declared, config, ["rm-propiedad-vial"])[0].commune_id == "maipu"
+    located = wrap(make_item("uoct", "Atropello", "atropello", latitude=-33.496, longitude=-70.715))
+    assert match_item(located, config, ["rm-propiedad-vial"])[0].commune_id == "cerrillos"
+
+
+def test_search_limits_crime_types(config):
+    item = wrap(make_item("fiscalia", "Robo en casa en Cerrillos"))
+    assert match_item(item, config, ["rm-violentos"]) == []
+    assert match_item(item, config, ["rm-propiedad-vial"])[0].crime_type_id == "robo-domicilio"
+
+
+def test_no_commune_means_no_match(config):
+    item = wrap(make_item("cmf", "Alerta de fraude financiero", "balacera"))
+    assert match_item(item, config, ["rm-violentos"]) == []
+
+
+def test_rules_use_base_severity_and_floor(config):
+    crimes = {c.id: c for c in config.crime_types}
+    plain = wrap(make_item("fiscalia", "Robo en casa en Providencia"))
+    deadly = wrap(make_item("fiscalia", "Robo en casa termina con un fallecido"))
+    rules = RulesClassifier(now=NOW)
+    a, b = asyncio.run(
+        rules.classify(
+            [
+                ClassifyInput(plain, [crimes["robo-domicilio"]], "Providencia"),
+                ClassifyInput(deadly, [crimes["robo-domicilio"]]),
+            ]
+        )
+    )
+    assert (a.severity, a.category, a.rule_floor) == (3, "propiedad", None)
+    assert a.requires_patrol == 0.8  # reciente y con comuna
+    assert (b.severity, b.rule_floor) == (5, 5)
+    assert rule_floor("Balacera en la noche") == 4
+
+
+class FakeAi:
+    def __init__(self, response=None, fail=False):
+        self.response = response
+        self.fail = fail
+        self.calls = []
+
+    async def run(self, model, payload):
+        self.calls.append((model, payload))
+        if self.fail:
+            raise RuntimeError("503")
+        return self.response
+
+
+def test_jev_request_and_response(config):
+    crimes = {c.id: c for c in config.crime_types}
+    data = ClassifyInput(
+        wrap(make_item("x", "Encerrona en Cerrillos")), [crimes["robo-vehiculo"]], "Cerrillos"
+    )
+    request = build_request(data)
+    assert set(request["questions"]) == {"severity", "category", "requires_patrol"}
+    assert request["questions"]["severity"]["type"] == "score"
+
+    response = {
+        "model": "jev-1.13.0",
+        "answers": {
+            "severity": {"score": 5, "confidence": 0.9, "probabilities": {"5": 0.9, "4": 0.1}},
+            "category": {"choice": "violento", "confidence": 0.8},
+            "requires_patrol": {"noul": 0.85},
+        },
+    }
+    result = parse_response(data, response, "jev", "jev-1.13.0")
+    assert (result.severity, result.category, result.requires_patrol) == (5, "violento", 0.85)
+    assert result.severity_probs == {5: 0.9, 4: 0.1}
+
+    # El modelo no puede bajar más de 1 nivel la gravedad base (4 -> mínimo 3)
+    response["answers"]["severity"] = {"score": 1, "confidence": 0.6}
+    assert parse_response(data, response, "jev", "v").severity == 3
+
+
+def test_model_failure_falls_back_to_rules(config):
+    crimes = {c.id: c for c in config.crime_types}
+    data = ClassifyInput(wrap(make_item("x", "Balacera en Santiago")), [crimes["disparos"]])
+    ai = FakeAi(fail=True)
+    [result] = asyncio.run(DecisionModelClassifier(ai, "jev").classify([data]))
+    assert ai.calls[0][0] == "typesafe/jev"
+    assert result.classifier == "rules" and result.severity == 5
+
+
+def test_build_classifier():
+    assert build_classifier("rules", FakeAi()).name == "rules"
+    assert build_classifier("jev", None).name == "rules"
+    assert build_classifier("clef-flash", FakeAi()).version == "@cf/cloudflare/clef-flash"

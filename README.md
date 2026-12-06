@@ -39,15 +39,56 @@ Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagram
 │   ├── src/components/         # componentes
 │   ├── worker.ts               # entrada en Cloudflare: reparte /api/* y Next
 │   └── wrangler.jsonc
+├── backend/collectors/leystop/ # recolector de datos Ley STOP (ver su README)
+├── backend/mcp/                # servidor MCP + panel (MCP App) sobre D1 (ver su README)
 ├── backend/orchestrator/       # API (FastAPI)
 │   ├── src/app/                # código de la API
 │   ├── src/worker.py           # entrada del Python Worker
 │   ├── tests/
 │   └── wrangler.jsonc
+├── backend/ingest/             # job de ingesta y gravedad (Workflow + R2/Parquet)
 ├── docs/architecture/          # diagramas D2
 ├── Makefile
 └── hack-infra-future.code-workspace
 ```
+
+## Capa de datos (fuentes)
+
+Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contrato de
+[`app/sources/base.py`](backend/orchestrator/src/app/sources/base.py):
+
+- Crea un archivo por fuente en `backend/orchestrator/src/app/sources/` (ej. `pdi.py`).
+- Hereda de `DataSource` e implementa `async search(data: SourceInput) -> list[SourceOutput]`.
+- Solo lectura de datos: sin lógica de API, worker ni MCP.
+- Para sitios web, hereda de `WebSource` (`sources/common.py`) e implementa `_fetch()`.
+- Registra el conector en `sources/registry.py` y agrega su caso en `tests/sources/`.
+- Un criterio que no aparece en los datos devuelve `[]`; nunca se ignora.
+- No cambies `base.py` sin acordarlo con el equipo.
+
+### Redes sociales (TikTok, Instagram, Facebook)
+
+`tiktok.py`, `instagram.py` y `facebook.py` buscan contenido público a través de
+[treg.to](https://treg.to) (`clients/treg_client.py`). Requieren `TREG_TOKEN`
+(en `.env` y con `bunx wrangler secret put TREG_TOKEN --name hack-api`).
+
+| `SourceInput` | Qué hace |
+|---|---|
+| `query` (+ `commune`) | Búsqueda por palabra clave. La comuna se agrega al texto: las redes no buscan por lugar. En Instagram, cada `#hashtag` se busca aparte |
+| `plate` (sin `query`) | Busca la patente como texto |
+| `username` | Publicaciones de esa cuenta (en Facebook, página o perfil) |
+| `since` / `until` | Facebook filtra en el proveedor; TikTok e Instagram, por fecha de publicación |
+
+- Los comentarios de los primeros videos/posts salen como `SourceOutput` propios con
+  `category="comentario"` y `metadata.parent_id`.
+- `occurred_at` queda vacío: la hora de publicación no es la del hecho.
+- Se extraen patentes, teléfonos, RUT y @usuarios del texto.
+- Cada llamada tiene un tope de USD 0,05 (`X-Treg-Route-Max-Cost`).
+
+## Servicio de ingesta
+
+`backend/ingest` es un Worker aparte (`hack-ingest`) que, lanzado a mano por ahora, lee las fuentes,
+las cruza con la config de comunas y tipos de delito, asigna gravedad y guarda los incidentes
+como Parquet en R2. Detalle en [backend/ingest/README.md](backend/ingest/README.md).
 
 ## Requisitos
 

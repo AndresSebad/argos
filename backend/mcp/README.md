@@ -1,0 +1,191 @@
+# hack-mcp
+
+Servidor MCP con los datos semanales de Ley STOP por comuna, para usarlos desde Claude,
+ChatGPT o cualquier cliente MCP. Incluye un mapa semáforo (MCP App, Mapbox) que el host
+muestra dentro del chat.
+
+- **Worker de Cloudflare** (TypeScript), sin estado: `createMcpHandler` de `agents`, sin
+  Durable Objects. Transporte Streamable HTTP en `/mcp`.
+- **Datos en D1** (`leystop`), cargados desde el recolector (`leystop export-d1`).
+- **Mapa** en `ui/`, compilado a un solo HTML y servido como `ui://leystop/mapa.html`
+  (`text/html;profile=mcp-app`). Usa el puente estándar de MCP Apps, no `window.openai`, así
+  que el mismo mapa sirve en Claude y en ChatGPT. Ver [Mapa semáforo](#mapa-semáforo).
+- **URL para Claude y ChatGPT:** `https://hack-mcp.andres-seba-ai.workers.dev/mcp` (cuenta de
+  Cloudflare del equipo). `hack-web` también reenvía `/mcp` (service binding `MCP`), pero
+  está detrás de Cloudflare Access y esos clientes no pasan el login; por eso `hack-mcp`
+  tiene su propia URL pública en `workers.dev`. `hack-mcp-preview` no tiene URL pública.
+
+## Tools
+
+Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`.
+Cada panel es un recurso `ui://leystop/<panel>.html`; `bun run build:ui` compila uno por uno.
+
+| Tool | Para qué |
+|---|---|
+| `catalogo_datos` | Semanas cargadas, regiones con datos y las 21 categorías de delito |
+| `buscar_comunas` | Buscar comunas por nombre (sin importar tildes) o región |
+| `serie_semanal` | Casos por semana de 1 a 5 comunas, total o de un delito, vs. el año anterior |
+| `ranking_comunas` | Comunas de una semana ordenadas por casos o por variación |
+| `delitos_comuna` | Desglose de una comuna por delito en una semana |
+| `mostrar_mapa` | Mapa semáforo de las comunas de la RM (MCP App). Primera opción para visualizar |
+| `mostrar_incidentes` | Mapa 3D con incidentes en vivo (MCP App, **incidentes simulados**). Con `lugar` se centra en esa esquina y trae `cifras_reales` de Ley STOP de su comuna. Es la tool para cualquier pregunta por un lugar |
+| `dano_esperado` | Daño esperado de una comuna: casos × gravedad (10/6/3/1) × recencia (media vida 2 semanas) |
+| `plan_despliegue` | Reparto de las personas del turno entre zonas (sectores que entrega la persona, o comunas) que maximiza el daño cubierto, vs. el reparto por cantidad de casos |
+| `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
+| `replay_incidente` | Durante (simulado): abre el mapa 3D de incidentes con el caso Las Condes → Vitacura: eventos, ruta recorrida y prevista, límite comunal y unidades de las tres fuerzas. Botón para avanzar (MCP App) |
+| `proponer_respuesta` | Durante: con el incidente que extrae el modelo, ruta probable, cruce de comuna y quién sigue, quién corta la ruta y a quién se traspasa. Solo propone |
+| `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; el envío es simulado |
+
+Los nombres de tools son solo ASCII (`dano_esperado`, sin ñ): Claude y ChatGPT exigen
+`^[a-zA-Z0-9_-]{1,64}$`. El modelo de cobertura y la escala de gravedad son provisionales
+(D6, D11, D12) y cada respuesta lo declara; ver [11-motor.md](../../docs/product/11-motor.md).
+
+Las comunas y los delitos se pueden pasar por nombre o por parte del nombre
+("las condes", "sorpresa"). Si el nombre es ambiguo, la tool responde con las opciones.
+
+### Fase durante
+
+La extracción la hace el modelo del host (Claude o ChatGPT): lee la llamada transcrita y llena
+los campos de `proponer_respuesta`. El escenario (lugares, corredor de huida, unidades,
+centrales y eventos) está en `src/escenario.ts` y es **simulado**: las esquinas están
+geocodificadas y un test verifica que cada punto cae en su comuna según `ui/geo/comunas.json`.
+La lógica está en `src/durante.ts` y el estado del replay en `src/replay.ts`, con el mismo
+contrato de `Incidente` que `src/simulado.ts`: un solo panel (`ui/incidentes.ts`) sirve para el
+monitoreo en vivo y para el replay. En el host de prueba: `?panel=replay`. El servidor no guarda estado: `enviar_alerta` arma y devuelve la alerta, pero
+no la entrega a otras centrales. Para que otra central la reciba hace falta persistencia
+(Durable Object o D1) y OAuth antes de exponerlo.
+
+## Local
+
+```bash
+make mcp-db-local   # build-db + export-d1 + carga en la D1 local (Miniflare)
+make mcp-dev        # servidor en http://localhost:8788/mcp
+```
+
+Con el servidor corriendo:
+
+```bash
+cd backend/mcp
+bun run smoke       # prueba de humo: initialize, tools, recurso UI y cada tool
+bun run host        # host de prueba en http://localhost:5174 que muestra el mapa
+                    # (?delito=sorpresa&tema=oscuro, ?panel=incidentes para el mapa en vivo,
+                    #  ?lugar=Dublé Almeyda con Pedro de Valdivia para el mapa en vivo en esa esquina)
+```
+
+El host de prueba hace lo mismo que Claude o ChatGPT: llama `mostrar_mapa`, lee el recurso
+`ui://`, monta el iframe con sandbox y conecta el puente (`AppBridge`).
+
+También se puede probar con el inspector oficial:
+`bunx @modelcontextprotocol/inspector` → Streamable HTTP → `http://localhost:8788/mcp`.
+
+## Desplegar
+
+Las bases `leystop` y `leystop-preview` ya existen en la cuenta del equipo (la de
+`hack-web`) y sus ids están en `wrangler.jsonc`. Para desplegar:
+
+```bash
+export CLOUDFLARE_ACCOUNT_ID=659eb51bdead676dfe2b57714dcec01b   # cuenta del equipo
+make mcp-db-remote            # o ENV=preview make mcp-db-remote
+cd backend/mcp && bun run deploy                # solo el MCP
+bun run smoke https://hack-mcp.andres-seba-ai.workers.dev/mcp
+```
+
+`make deploy` despliega MCP, API y web, en ese orden.
+
+`hack-web` necesita que `hack-mcp` exista antes de desplegarse, por eso va primero.
+
+## Mapa semáforo
+
+`mostrar_mapa` suma los casos de las últimas `semanas` (default 4; si hay menos cargadas, usa
+las que haya) y los compara con las mismas semanas del año anterior:
+
+- **Rojo:** subió más que `umbral_pct` (default 10 %). **Verde:** bajó más que el umbral.
+  **Amarillo:** entre medio. **Gris:** sin datos o menos de 10 casos el año anterior.
+- Es un criterio provisorio: no pondera por gravedad (D11) ni ve la cifra negra. La salida
+  trae `criterio`, `periodo` y `fuente` para que el agente los cite.
+
+Piezas:
+
+- **Límites comunales** en `ui/geo/comunas.json` (hoy solo la RM), de la División
+  Político-Administrativa de la BCN vía
+  [caracena/chile-geojson](https://github.com/caracena/chile-geojson). Se regeneran con
+  `bun scripts/geo.ts [regiones]` (por ejemplo `13,5`). El id de cada comuna es el código CUT,
+  igual que en D1.
+- **Token de Mapbox** en `vars.MAPBOX_TOKEN` de `wrangler.jsonc` (repetido en cada env: las
+  vars no se heredan). Es un token público (`pk.*`); conviene restringirlo por URL en Mapbox.
+  El servidor lo inyecta en el HTML al servir el recurso, así no pasa por el modelo. Sin token,
+  o si Mapbox lo rechaza, el mapa se dibuja igual sobre un fondo liso.
+- **CSP:** el recurso declara `api.mapbox.com`, `events.mapbox.com` y `*.tiles.mapbox.com` en
+  `_meta.ui.csp`, para que el host deje cargar el mapa base.
+- **`mapbox-gl` fijo en 3.25.0:** desde ~3.28 el mapa se queda en el primer cuadro dentro de un
+  iframe `srcdoc` (como lo monta el host). Probar antes de subir la versión.
+
+## Incidentes en vivo (demo simulada)
+
+`mostrar_incidentes` prueba el modo "durante": un mapa **Mapbox Standard** (edificios 3D,
+cámara inclinada; preset de noche con tema oscuro) con un marcador por incidente reportado en
+los últimos `minutos` (default 60), coloreado por gravedad. Los nuevos laten, los cerrados se
+atenúan, y la lista de últimos reportes vuela al incidente al hacer clic.
+
+- **Los datos son inventados** (`src/simulado.ts`): tipo, gravedad, zona aproximada, quién
+  reportó y estado según la edad. La salida trae `simulado: true` y la fuente lo dice; el panel
+  muestra la etiqueta "Simulado". Sin nombres ni datos de personas.
+- Son deterministas en el tiempo (una ventana de 40 s tiene o no un incidente fijo), así que el
+  servidor sigue sin estado: el panel vuelve a llamar `mostrar_incidentes` cada 10 s y compara
+  por `id` para animar los nuevos.
+- Para pasar a datos reales basta con reemplazar el generador manteniendo el formato de
+  `Incidente`. Antes de exponer datos de otra fuerza hay que agregar OAuth (ver AGENTS.md).
+- Con `lugar` ("Dublé Almeyda con Pedro de Valdivia") el mapa se centra en ese punto, dibuja un
+  radio de 500 m y lista primero lo reportado ahí, con la distancia. El simulador agrega una
+  serie propia alrededor del punto (fija por lugar y hora) para que siempre haya algo que ver.
+  Las actualizaciones piden por coordenadas (`lugar: "lng,lat"`) para no geocodificar cada 10 s.
+- Con `lugar` el resultado trae además `cifras_reales`: los casos de Ley STOP de la comuna donde
+  cae el lugar (últimas 4 semanas vs. el año anterior, con su color de semáforo), separados de los
+  incidentes simulados. Así una pregunta como "¿qué delitos hay en Dublé Almeyda con Pedro de
+  Valdivia?" se responde con una sola tool: el mapa y las cifras reales de Ñuñoa. Antes había una
+  tool aparte (`ubicar_lugar`) y el modelo la prefería para contestar en texto sin mostrar el mapa.
+
+## Ubicar lugares (`src/lugares.ts`)
+
+Lo usa `mostrar_incidentes` con `lugar`. Todo con Mapbox y el mismo token:
+
+- **Lugares sueltos** (dirección, calle, barrio): Geocoding API v6, acotada a la RM.
+- **Esquinas** ("X con Y", "X y Y", "X esquina Y", "X & Y"): Mapbox no resuelve intersecciones
+  en Chile (probado: devuelve cada calle por separado). Se geocodifica cada calle, se bajan los
+  vector tiles de Mapbox Streets (z14, bloque de 3×3) alrededor y se cruzan las líneas de las dos
+  calles. Cruces a menos de 150 m se juntan (avenidas con dos calzadas).
+- El geocodificador es tolerante de más ("Calle Inventada Falsa" → "Pasaje de Falla"): se
+  descarta un resultado si no comparte al menos 2/3 de las palabras pedidas.
+- Si no hay cruce (no se tocan, o una calle cambia de nombre antes: Macul al norte de Rodrigo de
+  Araya se llama José Pedro Alessandri), se devuelve la primera calle y se dice. Si un nombre
+  existe en varias comunas, se devuelven las opciones para que el agente pregunte.
+- La comuna sale de los límites de `ui/geo/comunas.json` (punto en polígono).
+- Los resultados no se guardan (uso temporal, como piden los términos de Mapbox) y solo se
+  muestran sobre mapas de Mapbox.
+- **`@mapbox/vector-tile` 2.0.5 + `pbf` 3.3.0 fijos:** con vector-tile 3 + pbf 5 algunos tiles
+  fallan al decodificar ("Unimplemented type: 3").
+
+## Conectarlo en Claude y ChatGPT
+
+No hace falta publicarlo en ningún directorio para usarlo:
+
+- **Claude** (web y escritorio): Configuración → Conectores → Agregar conector personalizado
+  → `https://hack-mcp.andres-seba-ai.workers.dev/mcp`. En planes Team/Enterprise lo agrega un Owner para la
+  organización. El plan Free permite un conector personalizado.
+- **ChatGPT**: Plugins → + → *Add custom MCP server* →
+  `https://hack-mcp.andres-seba-ai.workers.dev/mcp`. Las
+  políticas de la cuenta o del workspace deciden quién puede hacerlo.
+
+No pide autenticación: los datos son públicos y agregados por comuna. Si se agregan datos de
+municipios o de otra fuerza, hay que agregar OAuth antes de compartir la URL.
+
+## Datos y límites
+
+- Cada valor es la cantidad de **casos policiales registrados** en una semana (lunes a
+  domingo), con la misma semana del año anterior. No incluye lo que no se denuncia.
+- El nivel más fino es **comuna × semana**: no hay sector, calle ni hora.
+- Solo se exportan conteos semanales. Las ventanas de 28 días y año a la fecha se solapan y
+  un agente que las sume cuenta lo mismo varias veces; `umbral` no se exporta porque no está
+  documentado.
+- Qué semanas y comunas hay depende de lo que haya bajado el recolector; `catalogo_datos` lo
+  dice.

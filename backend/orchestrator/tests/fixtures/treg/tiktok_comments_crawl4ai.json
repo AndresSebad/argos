@@ -1,0 +1,29 @@
+{
+  "_fixture": {
+    "tool": "treg.tiktok.video.comments",
+    "served_by": "crawl4ai.tiktok.video.comments",
+    "recorded": "2026-12-06",
+    "note": "forma real del proveedor; valores ficticios"
+  },
+  "output": {
+    "comments": [
+      {
+        "author": {
+          "id": "2",
+          "name": "Vecino",
+          "url": "https://www.tiktok.com/@vecino_demo",
+          "username": "vecino_demo"
+        },
+        "comment_id": "7600000000000000101",
+        "created_at": "2026-12-05T21:58:00Z",
+        "language": "es",
+        "liked_by_creator": false,
+        "likes": 3535,
+        "post_id": "7600000000000000001",
+        "replies": 7,
+        "text": "Yo lo vi desde mi depto"
+      }
+    ],
+    "count": 1
+  }
+}

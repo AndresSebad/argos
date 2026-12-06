@@ -1,0 +1,31 @@
+{
+  // Recolector Ley STOP. Sin URL pública: se lanza con `wrangler workflows trigger`.
+  // Comparte bucket con hack-ingest, bajo el prefijo leystop/.
+  "name": "hack-leystop",
+  "main": "src/worker.py",
+  "compatibility_date": "2026-12-04",
+  "compatibility_flags": ["python_workers", "python_workflows"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "workflows": [
+    { "name": "leystop-workflow", "binding": "LEYSTOP_WORKFLOW", "class_name": "LeyStopWorkflow" }
+  ],
+  "r2_buckets": [{ "binding": "LEYSTOP_BUCKET", "bucket_name": "hack-ingest" }],
+  "pipelines": [{ "binding": "LEYSTOP_STREAM", "stream": "a1b5f7c617014342a239e4381bef90fa" }],
+  "env": {
+    "preview": {
+      "name": "hack-leystop-preview",
+      "workflows": [
+        {
+          "name": "leystop-workflow-preview",
+          "binding": "LEYSTOP_WORKFLOW",
+          "class_name": "LeyStopWorkflow"
+        }
+      ],
+      "r2_buckets": [{ "binding": "LEYSTOP_BUCKET", "bucket_name": "hack-ingest-preview" }],
+      "pipelines": [
+        { "binding": "LEYSTOP_STREAM", "stream": "5fe4724b10d84a86b7be8450ddde6234" }
+      ]
+    }
+  }
+}

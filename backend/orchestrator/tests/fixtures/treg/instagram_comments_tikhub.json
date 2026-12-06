@@ -1,0 +1,27 @@
+{
+  "_fixture": {
+    "tool": "treg.instagram.post.comments",
+    "served_by": "tikhub.x.instagram-v2-fetch-post-comments",
+    "recorded": "2026-12-06",
+    "note": "forma real del proveedor; valores ficticios"
+  },
+  "output": {
+    "comments": [
+      {
+        "id": "18000000000000001",
+        "text": "Todos los días pasa",
+        "created_at": 1796507880,
+        "created_at_utc": 1796507880,
+        "comment_like_count": 2,
+        "user": {
+          "id": "5",
+          "username": "vecina_demo",
+          "full_name": ""
+        },
+        "user_id": "5"
+      }
+    ],
+    "count": 1,
+    "next_cursor": null
+  }
+}

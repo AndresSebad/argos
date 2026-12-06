@@ -1,0 +1,82 @@
+{
+  "_fixture": {
+    "tool": "treg.google.serp.maps",
+    "served_by": "dataforseo.x.serp-google-maps-live-advanced",
+    "recorded": "2026-12-06",
+    "note": "dataforseo vía treg.google.serp.maps; el segundo negocio no publica teléfono"
+  },
+  "output": {
+    "places": [
+      {
+        "type": "maps_search",
+        "rank_group": 1,
+        "domain": null,
+        "title": "Botillería Demo",
+        "url": null,
+        "rating": {
+          "rating_type": "Max5",
+          "value": 4.3,
+          "votes_count": 20,
+          "rating_max": null
+        },
+        "snippet": "Av. Grecia 2900, Ñuñoa, Región Metropolitana",
+        "address": "Av. Grecia 2900, Ñuñoa, Región Metropolitana",
+        "address_info": {
+          "borough": null,
+          "address": "Av. Grecia 2900",
+          "city": "Ñuñoa",
+          "zip": null,
+          "region": "Región Metropolitana",
+          "country_code": "CL"
+        },
+        "place_id": "ChIJDemoPlace1",
+        "phone": "+56 9 1111 2222",
+        "category": "Tienda de bebidas alcohólicas",
+        "additional_categories": null,
+        "work_hours": {
+          "timetable": {
+            "monday": [
+              {
+                "open": {
+                  "hour": 12,
+                  "minute": 30
+                },
+                "close": {
+                  "hour": 22,
+                  "minute": 0
+                }
+              }
+            ]
+          },
+          "current_status": "open"
+        },
+        "feature_id": "0x1:0x2",
+        "cid": "1000000000000000001",
+        "latitude": -33.4641578,
+        "longitude": -70.6012518,
+        "is_claimed": true
+      },
+      {
+        "type": "maps_search",
+        "rank_group": 2,
+        "domain": null,
+        "title": "Minimarket Sin Teléfono",
+        "url": null,
+        "rating": null,
+        "address": "Av. Grecia 2950, Ñuñoa",
+        "address_info": {
+          "city": "Ñuñoa"
+        },
+        "place_id": "ChIJDemoPlace2",
+        "phone": null,
+        "category": "Minimercado",
+        "work_hours": null,
+        "cid": "1000000000000000002",
+        "latitude": -33.4645,
+        "longitude": -70.6001,
+        "is_claimed": false
+      }
+    ],
+    "count": 2
+  }
+}

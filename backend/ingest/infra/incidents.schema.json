@@ -1,0 +1,25 @@
+{
+  "fields": [
+    { "name": "item_id", "type": "string", "required": true },
+    { "name": "run_id", "type": "string", "required": true },
+    { "name": "search_id", "type": "string", "required": true },
+    { "name": "source", "type": "string", "required": true },
+    { "name": "url", "type": "string", "required": false },
+    { "name": "title", "type": "string", "required": true },
+    { "name": "commune_id", "type": "string", "required": true },
+    { "name": "crime_type_id", "type": "string", "required": true },
+    { "name": "category", "type": "string", "required": true },
+    { "name": "latitude", "type": "float64", "required": false },
+    { "name": "longitude", "type": "float64", "required": false },
+    { "name": "occurred_at", "type": "string", "required": false },
+    { "name": "ingested_at", "type": "string", "required": true },
+    { "name": "base_severity", "type": "int32", "required": true },
+    { "name": "severity", "type": "int32", "required": false },
+    { "name": "confidence", "type": "float64", "required": false },
+    { "name": "requires_patrol", "type": "float64", "required": false },
+    { "name": "classifier", "type": "string", "required": true },
+    { "name": "classifier_version", "type": "string", "required": true },
+    { "name": "raw_key", "type": "string", "required": true },
+    { "name": "schema_version", "type": "int32", "required": true }
+  ]
+}

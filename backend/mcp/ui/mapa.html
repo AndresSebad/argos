@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Semáforo de comunas</title>
+    <!-- El servidor reemplaza el valor al servir el recurso (MAPBOX_TOKEN en wrangler.jsonc). -->
+    <meta name="mapbox-token" content="__MAPBOX_TOKEN__" />
+    <link rel="stylesheet" href="./mapa.css" />
+  </head>
+  <body>
+    <main class="raiz" aria-live="polite">
+      <header class="cabecera">
+        <h1 id="titulo">Semáforo de comunas</h1>
+        <p id="subtitulo" class="secundario">Esperando datos…</p>
+      </header>
+
+      <div class="lienzo">
+        <div id="mapa" class="mapa" role="img" aria-label="Mapa de comunas por variación de casos"></div>
+        <ul id="leyenda" class="leyenda"></ul>
+        <div id="detalle" class="detalle" hidden></div>
+      </div>
+
+      <footer class="pie">
+        <span id="criterio" class="secundario"></span>
+        <span id="fuente" class="secundario"></span>
+      </footer>
+    </main>
+    <script type="module" src="./mapa.ts"></script>
+  </body>
+</html>

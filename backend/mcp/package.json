@@ -1,0 +1,33 @@
+{
+  "name": "hack-mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:ui": "PANEL=mapa vite build && PANEL=incidentes vite build",
+    "dev": "bun run build:ui && wrangler dev --port 8788",
+    "deploy": "bun run build:ui && wrangler deploy",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui && tsc --noEmit -p test/host",
+    "host": "vite --config test/host/vite.config.ts",
+    "smoke": "bun test/smoke.ts"
+  },
+  "dependencies": {
+    "@mapbox/vector-tile": "2.0.5",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/server": "2.3.1",
+    "agents": "^0.35.0",
+    "mapbox-gl": "3.25.0",
+    "pbf": "3.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@types/geojson": "^7946.0.16",
+    "@types/mapbox__vector-tile": "^2.0.0",
+    "@types/pbf": "^3.0.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.0"
+  }
+}

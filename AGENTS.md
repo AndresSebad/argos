@@ -1,0 +1,77 @@
+# AGENTS.md
+
+Guía para agentes (y personas) que trabajan en este repo. Léela antes de tocar código.
+
+## Qué estamos construyendo
+
+Un producto para que **todas las fuerzas de seguridad de una ciudad trabajen como una sola**
+(Carabineros, PDI, Seguridad Ciudadana de cada comuna), **antes y durante** el delito. El
+después (investigación, causas judiciales) queda fuera.
+
+El detalle está en [docs/product/](docs/product/README.md). Lo esencial:
+
+- **Problemas:** recursos repartidos por cantidad de denuncias y no por gravedad (P1), cero
+  coordinación durante un incidente que cruza el límite comunal (P2) e información incompleta:
+  la cifra negra no la ve nadie (P3).
+- **Usuarios:** el director de seguridad municipal (antes) y el operador de la central de
+  monitoreo (durante). Los ciudadanos son fuente de datos, no usuarios.
+- **Un motor, dos modos** ([11-motor.md](docs/product/11-motor.md)): un núcleo común
+  (fuentes → consolidar → clasificar → hechos) que alimenta **Prevención** (mapa de daño
+  esperado + plan de despliegue por turno) y **Durante** (agente que extrae, propone y avisa).
+
+## Agent-first: el producto se usa desde ChatGPT y Claude
+
+La interfaz principal **no es una web propia**: es un **servidor MCP** que el usuario conecta
+en Claude o ChatGPT como conector personalizado. El chat es la UI; nuestras tools y paneles
+son el producto.
+
+Implicaciones al diseñar cualquier funcionalidad:
+
+1. **Primero la tool, después la pantalla.** Toda capacidad nueva se expone como tool MCP en
+   [backend/mcp/](backend/mcp/README.md). La web (`frontend/web`) es secundaria.
+2. **Tools pensadas para un LLM:**
+   - Nombres y descripciones claras en español, que digan cuándo usarla y qué no hace.
+   - Entradas tolerantes: nombres parciales y sin tildes ("las condes"); si hay ambigüedad,
+     devolver las opciones en vez de fallar.
+   - Salidas con `structuredContent`, siempre con **fuente y período** para que el modelo pueda
+     citarlas ("Ley STOP, semana 48/2026").
+   - Declarar los límites de los datos (granularidad, qué no incluyen) para que el agente no
+     invente ni sume ventanas que se solapan.
+   - Marcar `readOnlyHint: true` en las que solo leen.
+3. **Paneles como MCP Apps**, no `window.openai`: un solo HTML (`ui://...`, perfil
+   `mcp-app`) que funciona igual en Claude y en ChatGPT. Ver `ui/` en el MCP.
+4. **El agente propone, la persona decide.** Ninguna tool despacha unidades ni ejecuta
+   acciones sobre otras fuerzas sin confirmación explícita del operador.
+5. **Probar como lo haría el host:** `bun run smoke` y `bun run host` en `backend/mcp`
+   antes de dar algo por terminado.
+
+## Mapa del repo
+
+| Ruta | Qué es |
+|---|---|
+| [backend/mcp/](backend/mcp/README.md) | Servidor MCP + panel (Worker TS, D1). **La puerta de entrada del producto** |
+| [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de Ley STOP (Python) que exporta a D1 |
+| `backend/orchestrator/` | API FastAPI y fuentes de datos (`app/sources/`) |
+| `frontend/web/` | Next.js 16 (tiene su propio `AGENTS.md`) |
+| [docs/product/](docs/product/README.md) | Definición de producto y decisiones abiertas |
+| `docs/architecture/` | Diagramas D2 (`make diagrams`) |
+
+Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
+(`make help`): `make install`, `make test`, `make lint`, `make mcp-dev`, `make mcp-db-local`.
+
+## Reglas
+
+- **Fuentes de datos:** una por archivo en `backend/orchestrator/src/app/sources/`, con el
+  contrato `SourceInput` / `SourceOutput` de `base.py`. No cambies `base.py` sin acordarlo con
+  el equipo. `occurred_at` es la fecha del hecho, no la de publicación.
+- **Tests con fixtures** de respuestas reales (como `tests/fixtures/treg/`); la demo debe
+  funcionar en **modo replay**, sin conexión.
+- **Privacidad (Ley 21.719)** ([07](docs/product/07-legal-y-privacidad.md)): el foco es
+  territorial. Nada de reconocimiento facial ni perfiles de personas. No mostrar RUT,
+  teléfonos ni nombres de privados. Cada dato muestra su fuente.
+- **Auth:** el MCP hoy es público porque los datos son públicos y agregados. Antes de exponer
+  datos de municipios o de otra fuerza, agregar OAuth.
+- **Decisiones abiertas:** lo marcado **[POR DEFINIR]** está en
+  [08-decisiones-abiertas.md](docs/product/08-decisiones-abiertas.md). No lo resuelvas por tu
+  cuenta en el código; pregunta o deja la opción configurable.
+- **Idioma:** documentación, nombres de tools y textos para el usuario en español.

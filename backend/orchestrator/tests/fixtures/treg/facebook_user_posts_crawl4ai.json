@@ -1,0 +1,24 @@
+{
+  "_fixture": {
+    "tool": "treg.facebook.user.posts",
+    "served_by": "crawl4ai.facebook.user.posts",
+    "recorded": "2026-12-06",
+    "note": "forma real del proveedor; valores ficticios"
+  },
+  "output": {
+    "posts": [
+      {
+        "comments": 1,
+        "id": "700000000000002",
+        "page_id": "7",
+        "page_name": "Municipalidad Demo",
+        "posted": "2026-12-05T21:58:00Z",
+        "reactions": 10,
+        "shares": 1,
+        "text": "Corte de tránsito en Av. Grecia",
+        "url": "https://www.facebook.com/muni.demo/posts/pfbidDemo2"
+      }
+    ],
+    "next_cursor": null
+  }
+}

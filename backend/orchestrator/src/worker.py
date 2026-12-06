@@ -16,6 +16,8 @@ for _name in (
     "R2_SECRET_ACCESS_KEY",
     "R2_BUCKET",
     "UPLOAD_TOKEN",
+    "TREG_TOKEN",
+    "SEARCH_TOKEN",
 ):
     _value = getattr(env, _name, None)
     if _value is not None:

@@ -1,0 +1,97 @@
+// Host mínimo de MCP Apps para probar el panel en local: hace lo que haría Claude o
+// ChatGPT (llama la tool, lee el recurso ui://, monta el iframe y conecta el puente).
+import { AppBridge, PostMessageTransport } from "@modelcontextprotocol/ext-apps/app-bridge";
+
+const params = new URLSearchParams(location.search);
+const URL_MCP = params.get("mcp") ?? "http://localhost:8788/mcp";
+const DELITO = params.get("delito") ?? undefined;
+// ?lugar=Dublé Almeyda con Pedro de Valdivia abre el mapa en vivo centrado en ese lugar.
+const LUGAR = params.get("lugar") ?? undefined;
+// ?panel=incidentes (o ?lugar=...) abre el mapa en vivo (simulado); ?panel=replay, el caso de
+// demo de la fase durante (Las Condes → Vitacura); por defecto, el semáforo.
+const REPLAY = params.get("panel") === "replay";
+const EN_VIVO = params.get("panel") === "incidentes" || LUGAR != null;
+const TOOL = REPLAY ? "replay_incidente" : EN_VIVO ? "mostrar_incidentes" : "mostrar_mapa";
+let id = 0;
+
+const registro = document.getElementById("registro")!;
+const log = (texto: string) => {
+  registro.textContent = `${new Date().toLocaleTimeString()} ${texto}\n${registro.textContent}`;
+};
+
+async function rpc(method: string, p?: unknown): Promise<any> {
+  const res = await fetch(URL_MCP, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2025-11-25",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params: p }),
+  });
+  const texto = await res.text();
+  const json = res.headers.get("content-type")?.includes("event-stream")
+    ? JSON.parse(texto.split("\n").find((l) => l.startsWith("data:"))!.slice(5))
+    : JSON.parse(texto);
+  if (json.error) throw new Error(JSON.stringify(json.error));
+  return json.result;
+}
+
+const argumentos = REPLAY ? {} : EN_VIVO ? (LUGAR ? { lugar: LUGAR } : {}) : DELITO ? { delito: DELITO } : {};
+const pedido = REPLAY
+  ? "reproduce el incidente de demo"
+  : LUGAR
+  ? `¿qué delitos hay en ${LUGAR}?`
+  : EN_VIVO
+    ? "muéstrame los incidentes en vivo"
+    : "¿cómo están las comunas? muéstramelo";
+document.getElementById("pedido")!.textContent =
+  `Usuario: ${pedido} → tools/call ${TOOL} ${JSON.stringify(argumentos)}`;
+
+const resultado = await rpc("tools/call", { name: TOOL, arguments: argumentos });
+const { tools } = await rpc("tools/list");
+const uri = tools.find((t: any) => t.name === TOOL)._meta.ui.resourceUri;
+const recurso = await rpc("resources/read", { uri });
+log(`recurso ${uri}: ${recurso.contents[0].text.length} bytes`);
+
+const iframe = document.getElementById("vista") as HTMLIFrameElement;
+let tema: "light" | "dark" = params.get("tema") === "oscuro" ? "dark" : "light";
+document.body.classList.toggle("oscuro", tema === "dark");
+const bridge = new AppBridge(
+  null,
+  { name: "host-de-prueba", version: "0.0.0" },
+  { serverTools: {}, openLinks: {} },
+  { hostContext: { theme: tema, displayMode: "inline" } },
+);
+bridge.oncalltool = async (p) => {
+  log(`panel → tools/call ${p.name} ${JSON.stringify(p.arguments)}`);
+  return rpc("tools/call", p);
+};
+bridge.onupdatemodelcontext = async (p) => {
+  log(`panel → contexto para el modelo: ${JSON.stringify(p.content)}`);
+  return {};
+};
+bridge.onmessage = async (p) => {
+  log(`panel → mensaje de usuario: ${JSON.stringify(p.content)}`);
+  return {};
+};
+bridge.onsizechange = (p) => {
+  if (p.height) iframe.style.height = `${Math.ceil(p.height) + 2}px`;
+};
+bridge.oninitialized = () => {
+  log("panel inicializado; enviando input y resultado");
+  void bridge.sendToolInput({ arguments: argumentos });
+  void bridge.sendToolResult(resultado);
+};
+
+// Conectar antes de cargar el HTML: si no, un panel rápido manda ui/initialize antes de que
+// haya quien escuche. contentWindow es el mismo objeto antes y después de cargar srcdoc.
+await bridge.connect(new PostMessageTransport(iframe.contentWindow!, iframe.contentWindow!));
+iframe.srcdoc = recurso.contents[0].text;
+
+document.getElementById("tema")!.addEventListener("click", (ev) => {
+  tema = tema === "light" ? "dark" : "light";
+  document.body.classList.toggle("oscuro", tema === "dark");
+  (ev.target as HTMLButtonElement).textContent = tema === "light" ? "Tema oscuro" : "Tema claro";
+  bridge.setHostContext({ theme: tema, displayMode: "inline" });
+});

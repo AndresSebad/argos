@@ -1,0 +1,43 @@
+{
+  "_fixture": {
+    "tool": "justoneapi.x.facebook-search-post-v1",
+    "served_by": "directo",
+    "recorded": "2026-12-06",
+    "note": "herramienta directa: sin envoltorio output"
+  },
+  "code": 0,
+  "data": {
+    "results": [
+      {
+        "post_id": "700000000000001",
+        "type": "post",
+        "url": "https://www.facebook.com/medio.demo/posts/pfbidDemo",
+        "message": "Robo en Ñuñoa, llamar al +56 9 1234 5678",
+        "timestamp": 1796507880,
+        "comments_count": 1,
+        "reactions_count": 8,
+        "reshare_count": 0,
+        "reactions": {
+          "like": 8
+        },
+        "author": {
+          "id": "6",
+          "name": "Junta de Vecinos Demo",
+          "url": "https://www.facebook.com/medio.demo"
+        },
+        "image": {
+          "uri": "https://cdn.example/f.jpg"
+        },
+        "video": null,
+        "top_comments": []
+      }
+    ],
+    "cursor": null
+  },
+  "message": null,
+  "requestParams": {
+    "query": {
+      "keyword": "robo Ñuñoa"
+    }
+  }
+}

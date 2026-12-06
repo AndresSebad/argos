@@ -1,7 +1,10 @@
 {
   "folders": [
     { "path": "frontend/web", "name": "web" },
-    { "path": "backend/orchestrator", "name": "orchestrator" }
+    { "path": "backend/orchestrator", "name": "orchestrator" },
+    { "path": "backend/ingest", "name": "ingest" },
+    { "path": "backend/collectors/leystop", "name": "leystop" },
+    { "path": "backend/mcp", "name": "mcp" },
   ],
   "settings": {
     "python.languageServer": "Pylance"
