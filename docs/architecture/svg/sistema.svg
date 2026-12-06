@@ -55,7 +55,7 @@
   <text x="406" y="198" class="heading">hack-mcp</text>
   <text x="406" y="228" class="body">Worker · tools MCP</text>
   <text x="406" y="252" class="body">Paneles MCP Apps</text>
-  <text x="406" y="276" class="body">Voz y WhatsApp</text>
+  <text x="406" y="276" class="body">Voz con Twilio</text>
 
   <rect x="724" y="156" width="424" height="282" class="box"/>
   <text x="744" y="195" class="heading">hack-agents</text>
