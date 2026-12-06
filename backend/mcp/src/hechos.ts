@@ -5,10 +5,14 @@
 //   tipo con la escala de 4 niveles de D11 (crítica, alta, media, baja).
 // - Accidentes e incendios no son delitos: no van al mapa de delitos ni a los conteos del lugar.
 // - Solo se dibuja lo que tiene un punto propio (calle, esquina, sector, hito). Con precisión
-//   "comuna" el punto es el centro de la comuna, no dónde pasó: eso va en la lista, no en el mapa.
+//   "comuna" el punto es el centro de la comuna, no dónde pasó: eso va en la lista, no en el mapa,
+//   salvo que el texto nombre un lugar conocido de esa comuna ("Están robando en la UDD"): ahí se
+//   dibuja en ese lugar (ver ubicarPorMencion).
 
 import { DatoNoEncontrado, type FilaHecho, normalizar } from "./datos";
+import { lugarMencionado } from "./barrios";
 import { distanciaM } from "./geo";
+import { comunaEn } from "./lugares";
 import type { Gravedad } from "./simulado";
 
 interface TipoHecho {
@@ -87,9 +91,37 @@ export function resolverTiposHecho(texto: string): string[] {
 export const nombreTipoHecho = (tipo: string) => TIPOS_HECHO[tipo]?.nombre ?? tipo.replace(/-/g, " ");
 export const gravedadHecho = (tipo: string): Gravedad => TIPOS_HECHO[tipo]?.gravedad ?? "baja";
 
+/**
+ * Un hecho que ingest dejó en el centro de la comuna, pero cuyo texto nombra un lugar conocido de
+ * esa misma comuna ("Están robando en la UDD", Las Condes), se ubica en ese lugar. Si no nombra
+ * ninguno, o el lugar es de otra comuna, devuelve null (no se inventa un punto).
+ */
+export function ubicarPorMencion(f: FilaHecho): FilaHecho | null {
+  const l = lugarMencionado(`${f.titulo ?? ""} ${f.lugar ?? ""}`);
+  if (!l) return null;
+  const comunas = l.comunas ?? [comunaEn(l)?.nombre].filter((n): n is string => !!n);
+  if (!comunas.some((c) => normalizar(c) === normalizar(f.comuna ?? ""))) return null;
+  return { ...f, lat: l.lat, lon: l.lng, lugar: `${l.nombre} (nombrado en el texto)`, precision: l.tipo };
+}
+
+/** Hechos para el mapa: los que traen punto propio y los de comuna que nombran un lugar conocido. */
+export function hechosDibujables(filas: FilaHecho[]): FilaHecho[] {
+  return filas.flatMap((f) => ((f.precision ?? "comuna") !== "comuna" ? [f] : (ubicarPorMencion(f) ?? [])));
+}
+
+const REDES = new Set(["x", "x_recientes", "twitter", "instagram", "tiktok", "facebook", "reddit", "redes"]);
+
+/** "Redes sociales (sin verificar)" si solo viene de redes; si no, prensa y redes. */
+function reportadoPor(medios: string[]): string {
+  return medios.length && medios.every((m) => REDES.has(m.toLowerCase()))
+    ? "Redes sociales (sin verificar)"
+    : "Prensa y redes (sin verificar)";
+}
+
 /** Marcador de un hecho en el mapa en vivo: mismo formato que un incidente, con `origen: "prensa"`. */
 export function hechoEnMapa(f: FilaHecho, cerca?: { lng: number; lat: number }) {
   const punto = { lng: f.lon, lat: f.lat };
+  const medios = f.fuentes?.split(",").filter(Boolean) ?? [];
   return {
     id: `hecho-${f.item_id}`,
     origen: "prensa" as const,
@@ -98,14 +130,14 @@ export function hechoEnMapa(f: FilaHecho, cerca?: { lng: number; lat: number }) 
     comuna: f.comuna,
     ...punto,
     reportado_en: new Date(f.fecha).toISOString(),
-    reportado_por: "Prensa y redes (sin verificar)",
+    reportado_por: reportadoPor(medios),
     estado: "en_atencion" as const,
     titulo: f.titulo,
     url: f.url,
     lugar: f.lugar,
     precision: f.precision ?? "comuna",
     menciones: f.menciones ?? 1,
-    medios: f.fuentes?.split(",").filter(Boolean) ?? [],
+    medios,
     ...(cerca ? { distancia_m: Math.round(distanciaM(punto, cerca)) } : {}),
   };
 }

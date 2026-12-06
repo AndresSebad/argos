@@ -14,6 +14,7 @@ import {
   aplicarFuentes,
   crearApp,
   esHecho,
+  esSosafe,
   esLlamada,
   fila,
   type Gravedad,
@@ -68,6 +69,8 @@ interface Resultado {
   llamadas?: Incidente[];
   /** Prensa y redes con punto propio (solo mostrar_incidentes). */
   hechos_en_mapa?: Incidente[];
+  /** Reportes de vecinos en SoSafe (solo mostrar_incidentes). */
+  sosafe_en_mapa?: Incidente[];
   fuente: { nombre: string; nota: string };
 }
 
@@ -275,7 +278,7 @@ function listaCiudad(r: Resultado) {
 function listaLugar(r: Resultado, f: Foco) {
   const scroll = marco.cuerpo.scrollTop; // se actualiza cada pocos segundos: no saltar al inicio
   // Llamadas primero, después lo publicado en prensa; dentro de cada una, por gravedad y hora.
-  const enZona = [...r.incidentes, ...(r.hechos_en_mapa ?? [])]
+  const enZona = [...r.incidentes, ...(r.hechos_en_mapa ?? []), ...(r.sosafe_en_mapa ?? [])]
     .filter((i) => (i.distancia_m ?? Infinity) <= f.radio_m)
     .sort((a, b) => Number(esLlamada(b)) - Number(esLlamada(a)) || GRAVEDADES.indexOf(a.gravedad) - GRAVEDADES.indexOf(b.gravedad) || Date.parse(b.reportado_en) - Date.parse(a.reportado_en));
   lista.replaceChildren(
@@ -286,14 +289,16 @@ function listaLugar(r: Resultado, f: Foco) {
           punto: i.gravedad,
           icono: iconoDe(i),
           tipo: i.tipo,
-          detalle: `a ${Math.round(i.distancia_m ?? 0)} m · ${esHecho(i) ? "en prensa, sin verificar" : ESTADOS[i.estado]}`,
+          detalle: `a ${Math.round(i.distancia_m ?? 0)} m · ${esHecho(i) ? "en prensa, sin verificar" : esSosafe(i) ? "SoSafe, sin verificar" : ESTADOS[i.estado]}`,
           // Lo de prensa puede ser de días atrás: fecha y no solo hora.
-          cuando: (esHecho(i) ? diaCorto : horaCorta).format(new Date(i.reportado_en)),
+          cuando: (esHecho(i) || esSosafe(i) ? diaCorto : horaCorta).format(new Date(i.reportado_en)),
           fecha: i.reportado_en,
           clase: i.estado === "cerrado" ? "cerrado" : undefined,
         },
         esHecho(i)
           ? `¿Qué se sabe de "${i.titulo ?? i.tipo}" (${i.comuna})?`
+          : esSosafe(i)
+          ? `¿Qué más reportan los vecinos en SoSafe cerca de ${f.nombre}?`
           : `¿Qué más se sabe del ${i.tipo.toLowerCase()} a ${Math.round(i.distancia_m ?? 0)} m de ${f.nombre}? (${i.lng.toFixed(5)},${i.lat.toFixed(5)})`,
       ),
     ),
@@ -321,7 +326,7 @@ function render(r: Resultado) {
     listaCiudad(r);
   }
   if (!mapa) crearMapa();
-  marcadores?.sincronizar([...r.incidentes, ...(r.hechos_en_mapa ?? [])]);
+  marcadores?.sincronizar([...r.incidentes, ...(r.hechos_en_mapa ?? []), ...(r.sosafe_en_mapa ?? [])]);
   if (!foco) dibujarAlertas();
 }
 

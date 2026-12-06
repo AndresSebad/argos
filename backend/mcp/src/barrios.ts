@@ -141,7 +141,7 @@ export const LUGARES_CONOCIDOS: LugarConocido[] = [
     radio_m: 500,
     // Mapbox pone "UDD" en La Florida y "Universidad del Desarrollo" también en La Reina, San Ramón
     // y Macul (fichas mal ubicadas). El campus principal está en San Carlos de Apoquindo.
-    alias: ["udd", "universidad del desarrollo", "campus udd", "udd las condes", "la udd"],
+    alias: ["udd", "universidad del desarrollo", "campus udd", "udd las condes", "la udd", "san carlos de apoquindo"],
   },
   { nombre: "Pueblito Los Dominicos", tipo: "hito", lng: -70.5458, lat: -33.4105, radio_m: 400, alias: ["los dominicos", "pueblito los dominicos", "parque los dominicos"] },
   { nombre: "Plaza Ñuñoa", tipo: "hito", lng: -70.5958, lat: -33.4552, radio_m: 400, alias: ["plaza nunoa", "plaza de nunoa"] },
@@ -184,4 +184,23 @@ for (const l of LUGARES_CONOCIDOS) for (const a of [...l.alias, l.nombre]) INDIC
  */
 export function lugarConocido(texto: string): LugarConocido | null {
   return INDICE.get(clave(texto)) ?? null;
+}
+
+/** "Están robando en la UDD!!" -> " ESTAN ROBANDO EN LA UDD ": palabras separadas por un espacio. */
+const palabras = (texto: string) => ` ${normalizar(texto).replace(/[’`]/g, "'").replace(/[^A-Z0-9']+/g, " ").trim()} `;
+
+/** Alias de todos los lugares, del más largo al más corto (gana la frase más específica). */
+const MENCIONES = LUGARES_CONOCIDOS.flatMap((l) => [...l.alias, l.nombre].map((a) => ({ frase: palabras(a), lugar: l })))
+  .filter((m) => m.frase.trim().length >= 3)
+  .sort((a, b) => b.frase.length - a.frase.length);
+
+/**
+ * Lugar conocido que se nombra DENTRO de un texto más largo ("Están robando en la UDD",
+ * "Campus UDD San Carlos de Apoquindo"), como palabras completas. A diferencia de lugarConocido no
+ * exige que el texto sea solo el lugar: úsalo como último recurso y comprobando la comuna, porque
+ * un alias corto ("franklin", "santa lucia") también puede ser otra cosa.
+ */
+export function lugarMencionado(texto: string): LugarConocido | null {
+  const t = palabras(texto);
+  return MENCIONES.find((m) => t.includes(m.frase))?.lugar ?? null;
 }

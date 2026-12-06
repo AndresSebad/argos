@@ -15,7 +15,7 @@ import { VectorTile } from "@mapbox/vector-tile";
 // Mapbox Streets fallan al decodificar ("Unimplemented type: 3").
 import Pbf from "pbf";
 import limites from "../ui/geo/comunas.json";
-import { lugarConocido } from "./barrios";
+import { type LugarConocido, lugarConocido, lugarMencionado } from "./barrios";
 import { DatoNoEncontrado, normalizar } from "./datos";
 
 export const FUENTE_LUGAR = {
@@ -420,26 +420,26 @@ export async function ubicarLugar(texto: string, token: string | undefined): Pro
   return enComuna;
 }
 
+/** "Bellavista, La Florida" no es el barrio Bellavista: un lugar conocido solo vale en sus comunas. */
+function conocidoEnComuna(l: LugarConocido, comunaId?: number): boolean {
+  return (
+    comunaId === undefined || comunaEn(l)?.id === comunaId || !!l.comunas?.some((n) => comunaPorNombre(n)?.id === comunaId)
+  );
+}
+
+function deConocido(l: LugarConocido): Lugar {
+  const todas = (l.comunas ?? []).map(comunaPorNombre).filter((c) => c !== null);
+  return {
+    ...conComuna(l, l.nombre, l.tipo),
+    radio_m: l.radio_m,
+    ...(todas.length > 1 ? { comunas: todas } : {}),
+    ...(l.nota ? { nota: l.nota } : {}),
+  };
+}
+
 async function ubicarTexto(texto: string, token: string, comunaId?: number): Promise<Lugar[]> {
   const conocido = lugarConocido(texto);
-  // "Bellavista, La Florida" no es el barrio Bellavista: el conocido solo vale en sus comunas.
-  const conocidoEnComuna =
-    conocido &&
-    (comunaId === undefined ||
-      comunaEn(conocido)?.id === comunaId ||
-      conocido.comunas?.some((n) => comunaPorNombre(n)?.id === comunaId));
-  if (conocido && conocidoEnComuna) {
-    const lugar = conComuna(conocido, conocido.nombre, conocido.tipo);
-    const todas = (conocido.comunas ?? []).map(comunaPorNombre).filter((c) => c !== null);
-    return [
-      {
-        ...lugar,
-        radio_m: conocido.radio_m,
-        ...(todas.length > 1 ? { comunas: todas } : {}),
-        ...(conocido.nota ? { nota: conocido.nota } : {}),
-      },
-    ];
-  }
+  if (conocido && conocidoEnComuna(conocido, comunaId)) return [deConocido(conocido)];
   const esquina = parsearEsquina(texto);
   if (esquina) return ubicarEsquina(esquina, token);
   const cerca = comunaId === undefined ? CENTRO : centroComuna(comunaId);
@@ -464,7 +464,13 @@ async function ubicarTexto(texto: string, token: string, comunaId?: number): Pro
   if (!candidatos.length) candidatos = sitio ? pois : await puntosDeInteres(texto, token, cerca);
   const tipoDe = (t: string): Lugar["precision"] =>
     t === "poi" ? "punto_de_interes" : t === "address" ? "direccion" : t === "street" ? "calle" : "zona";
-  if (!candidatos.length) throw new LugarNoEncontrado(`No encontré "${texto}" en la Región Metropolitana.`);
+  if (!candidatos.length) {
+    // Último recurso: el texto nombra un lugar conocido entre otras palabras ("Campus UDD San
+    // Carlos de Apoquindo", "afuera de la Vega").
+    const mencionado = lugarMencionado(texto);
+    if (mencionado && conocidoEnComuna(mencionado, comunaId)) return [deConocido(mencionado)];
+    throw new LugarNoEncontrado(`No encontré "${texto}" en la Región Metropolitana.`);
+  }
   // El bbox de la RM es un rectángulo: deja pasar Valparaíso ("Avenida Matta"). Se descarta si hay algo dentro.
   const enRM = candidatos.filter((c) => comunaEn(c));
   if (enRM.length) candidatos = enRM;

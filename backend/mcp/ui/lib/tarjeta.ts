@@ -25,8 +25,8 @@ export interface Incidente {
   reportado_por: string;
   estado: "nuevo" | "en_atencion" | "cerrado";
   distancia_m?: number;
-  /** "prensa": lo publicado en prensa y redes (hechos de ingest), sin verificar. */
-  origen?: "prensa";
+  /** "prensa": lo publicado en prensa y redes (hechos de ingest); "sosafe": reporte de un vecino en la app. Ambos sin verificar. */
+  origen?: "prensa" | "sosafe";
   titulo?: string | null;
   lugar?: string | null;
 }
@@ -36,6 +36,9 @@ export const esLlamada = (i: Pick<Incidente, "reportado_por">) => i.reportado_po
 
 /** Publicado en prensa o redes (sin verificar): anillo hueco en el mapa, ícono de prensa en las listas. */
 export const esHecho = (i: Pick<Incidente, "origen">) => i.origen === "prensa";
+
+/** Reporte ciudadano de SoSafe (sin verificar): marcador cuadrado, ícono de app en las listas. */
+export const esSosafe = (i: Pick<Incidente, "origen">) => i.origen === "sosafe";
 
 const fechaCorta = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -202,13 +205,15 @@ function etiquetaPopup(nombre: Icono, texto: string): HTMLElement {
 
 /** Ícono que distingue el origen de un incidente en listas (llamada real, prensa) o nada. */
 export function iconoDe(i: Pick<Incidente, "reportado_por" | "origen">): HTMLSpanElement | null {
-  return esLlamada(i) ? icono("llamada") : esHecho(i) ? icono("prensa") : null;
+  return esLlamada(i) ? icono("llamada") : esHecho(i) ? icono("prensa") : esSosafe(i) ? icono("app") : null;
 }
 
 function popup(i: Incidente): mapboxgl.Popup {
   const cont = document.createElement("div");
-  if (esHecho(i)) {
-    const cab = etiquetaPopup("prensa", `${i.tipo} · prensa y redes, sin verificar`);
+  if (esHecho(i) || esSosafe(i)) {
+    const cab = esHecho(i)
+      ? etiquetaPopup("prensa", `${i.tipo} · prensa y redes, sin verificar`)
+      : etiquetaPopup("app", `${i.tipo} · SoSafe, reporte de un vecino sin verificar`);
     const t = document.createElement("strong");
     t.textContent = i.titulo ?? i.tipo;
     const l1 = document.createElement("div");
@@ -231,7 +236,7 @@ function popup(i: Incidente): mapboxgl.Popup {
 }
 
 const claseMarcador = (i: Incidente) =>
-  `marcador ${i.gravedad}${i.estado === "nuevo" ? " nuevo" : ""}${i.estado === "cerrado" ? " cerrado" : ""}${esLlamada(i) ? " llamada" : ""}${esHecho(i) ? " hecho" : ""}`;
+  `marcador ${i.gravedad}${i.estado === "nuevo" ? " nuevo" : ""}${i.estado === "cerrado" ? " cerrado" : ""}${esLlamada(i) ? " llamada" : ""}${esHecho(i) ? " hecho" : ""}${esSosafe(i) ? " sosafe" : ""}`;
 
 /** Marcadores HTML de incidentes: agrega los nuevos, actualiza los que siguen y quita los que salieron. */
 // Mapbox pone sus propias clases en el elemento del marcador: nuestras clases van en un hijo.
@@ -259,7 +264,7 @@ export class Marcadores {
       const el = document.createElement("div");
       el.className = claseMarcador(i) + (this.primera ? "" : " llegando");
       if (esLlamada(i)) el.append(icono("llamada"));
-      el.setAttribute("aria-label", `${esLlamada(i) ? "Llamada: " : esHecho(i) ? "En prensa: " : ""}${i.tipo}, ${i.comuna}`);
+      el.setAttribute("aria-label", `${esLlamada(i) ? "Llamada: " : esHecho(i) ? "En prensa: " : esSosafe(i) ? "SoSafe: " : ""}${i.tipo}, ${i.comuna}`);
       caja.append(el);
       // Las llamadas reales encima de los simulados.
       if (esLlamada(i)) caja.style.zIndex = "2";
