@@ -28,6 +28,27 @@ export function configBase(extra: Record<string, unknown> = {}) {
 }
 
 /**
+ * Letra de las etiquetas del mapa (calles, comunas): Helvetica Neue, como la tarjeta. Con
+ * `localFontFamily` Mapbox dibuja las letras en el navegador en vez de bajar las del estilo; el
+ * peso lo saca del nombre de la fuente de Standard ("DIN Pro Bold" → 900, "Medium" → 500), así
+ * que "Etiquetas mapa" baja cada peso un escalón (nada de negrita, como en la tarjeta). Donde
+ * Helvetica Neue no está instalada (Windows, Android) cae en Helvetica, Arial o la del sistema.
+ */
+export const FUENTE_MAPA = '"Etiquetas mapa", "Helvetica Neue", Helvetica, Arial, sans-serif';
+const PESOS_MAPA: [peso: string, cara: string][] = [
+  ["900", "Helvetica Neue Medium"], ["500", "Helvetica Neue"], ["400", "Helvetica Neue Light"], ["200", "Helvetica Neue Thin"],
+];
+if (typeof document !== "undefined" && typeof FontFace !== "undefined") {
+  for (const [weight, cara] of PESOS_MAPA) {
+    const ps = cara.replace(" Neue", "Neue").replace(/ (\w+)$/, "-$1");
+    const f = new FontFace("Etiquetas mapa", `local("${cara}"), local("${ps}")`, { weight });
+    document.fonts.add(f);
+    // Cargar ya: es local y llega antes que el estilo del mapa, así Mapbox no dibuja con otra.
+    f.load().catch(() => {});
+  }
+}
+
+/**
  * Edificios 3D propios, en un gris apenas más claro que los de Standard. Con el tema monocromo de
  * noche Standard ignora `colorBuildings` y sus edificios quedan casi negros. Usar con
  * `show3dBuildings: false` en configBase. Mismos datos (Mapbox Streets); la luz de noche sigue

@@ -4,7 +4,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 // Fijado en 3.25.0: desde ~3.28 el mapa se queda en el primer cuadro dentro de un iframe
 // srcdoc (así lo monta el host) y nunca termina de cargar.
 import mapboxgl, { prepararMapbox } from "./lib/mapbox";
-import { ESTILO_MAPBOX, configBase } from "./lib/estilo";
+import { ESTILO_MAPBOX, FUENTE_MAPA, configBase } from "./lib/estilo";
 import { $, aplicarFuentes, capital, crearApp, linea, textoDeError, token } from "./lib/tarjeta";
 import "mapbox-gl/dist/mapbox-gl.css";
 import geo from "./geo/comunas.json";
@@ -75,6 +75,7 @@ function crearMapa() {
   if (!sinMapaBase) mapboxgl.accessToken = token;
   mapa = new mapboxgl.Map({
     container: "mapa",
+    localFontFamily: FUENTE_MAPA,
     style: estiloBase(),
     // Monocromo, plano y sin 3D: el color es solo del semáforo.
     ...(sinMapaBase ? {} : { config: configBase({ show3dObjects: false }) }),
