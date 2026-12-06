@@ -5,6 +5,8 @@
 // proceso que mueva las unidades: se calcula la posición cuando alguien la pide.
 // Solo se guardan los eventos que cambian esa función: una misión confirmada (sale de la
 // ronda, va por calles al destino, atiende y vuelve) o una liberación anticipada.
+// La interceptora queda en la escena sin fin hasta que el operador la libera (#42); las demás
+// unidades vuelven solas al capturar o al escapar (liberarAutomatico).
 // Las alarmas del DO (this.schedule) solo sirven para avisar los cambios de estado.
 
 import type { Coordenada, Polilinea, Punto } from "../contrato";
@@ -17,6 +19,12 @@ export const PARAMETROS_MUNDO = {
   /** Minutos que la unidad queda atendiendo en el destino antes de volver. Simulado. */
   atencion_min: 10,
 } as const;
+
+/**
+ * Hora "sin fin" (la última válida de Date): la atención de una unidad en escena no termina
+ * sola. Solo `liberar` (el operador) le arma la vuelta (#42).
+ */
+export const SIN_FIN_MS = 8.64e15;
 
 /** Tiempo de una unidad en emergencia por cada tramo (el mismo que usa el plan táctico). */
 const PESO_UNIDAD: Peso = (a) => a.t_unidad_s;
@@ -43,9 +51,11 @@ export interface Mision {
   incidente_id: string | null;
   destino: Punto;
   ida: Trayecto;
-  /** Hasta cuándo atiende en el destino. */
+  /** Hasta cuándo atiende en el destino. SIN_FIN_MS si queda en la escena. */
   atiende_hasta_ms: number;
   vuelta: Trayecto;
+  /** true: queda en la escena hasta que el operador la libera (la interceptora, #42). */
+  en_escena?: boolean;
 }
 
 export interface Movil {
@@ -165,20 +175,31 @@ export interface DatosMision {
   propuesta_id?: string | null;
   incidente_id?: string | null;
   atencion_min?: number;
+  /** true: atención sin fin; no vuelve sola (la interceptora, #42). */
+  quedarse?: boolean;
+}
+
+/** Vuelta pendiente de una unidad en escena: no empieza hasta que el operador la libera. */
+function sinVuelta(destino: Coordenada): Trayecto {
+  return { geometria: [destino, destino], largo_m: 0, desde_ms: SIN_FIN_MS, hasta_ms: SIN_FIN_MS };
 }
 
 /**
  * Despacho confirmado a la hora `t`: sale de donde esté (en ronda o en otra misión), va por
- * calles al destino, atiende y vuelve al inicio de su ronda. Solo se llama tras la
- * confirmación del operador (el agente propone, la persona decide).
+ * calles al destino, atiende y vuelve al inicio de su ronda. Con `quedarse`, atiende sin fin:
+ * la vuelta se arma solo cuando el operador la libera. Solo se llama tras la confirmación del
+ * operador (el agente propone, la persona decide).
  */
 export function asignarMision(grafo: Grafo, m: Movil, t: number, datos: DatosMision): Movil {
   const base = asentar(m, t);
   const aqui = posicionMovil(base, t);
   const destino: Coordenada = [datos.destino.lon, datos.destino.lat];
   const ida = trayecto(grafo, [aqui.lon, aqui.lat], destino, t);
-  const atiende_hasta_ms = ida.hasta_ms + Math.round((datos.atencion_min ?? PARAMETROS_MUNDO.atencion_min) * 60_000);
-  const vuelta = trayecto(grafo, destino, base.ronda.geometria[0], atiende_hasta_ms);
+  const quedarse = datos.quedarse === true;
+  const atiende_hasta_ms = quedarse
+    ? SIN_FIN_MS
+    : ida.hasta_ms + Math.round((datos.atencion_min ?? PARAMETROS_MUNDO.atencion_min) * 60_000);
+  const vuelta = quedarse ? sinVuelta(destino) : trayecto(grafo, destino, base.ronda.geometria[0], atiende_hasta_ms);
   // Solo importa de `t` en adelante: si ya iba a otra misión, esta la reemplaza.
   return {
     ...base,
@@ -189,6 +210,7 @@ export function asignarMision(grafo: Grafo, m: Movil, t: number, datos: DatosMis
       ida,
       atiende_hasta_ms,
       vuelta,
+      ...(quedarse ? { en_escena: true } : {}),
     },
   };
 }
@@ -203,8 +225,43 @@ export function liberar(grafo: Grafo, m: Movil, t: number): Movil {
   const vuelta = trayecto(grafo, [aqui.lon, aqui.lat], base.ronda.geometria[0], t);
   return {
     ...base,
-    mision: { ...mi, ida: { ...mi.ida, hasta_ms: Math.min(mi.ida.hasta_ms, t) }, atiende_hasta_ms: t, vuelta },
+    mision: { ...mi, ida: { ...mi.ida, hasta_ms: Math.min(mi.ida.hasta_ms, t) }, atiende_hasta_ms: t, vuelta, en_escena: false },
   };
+}
+
+/**
+ * La unidad queda en la escena (la que capturó el auto, #42): termina la ida si va en camino y
+ * atiende sin fin. Solo el operador la saca (`liberar`). Si ya vuelve o está en ronda, no cambia.
+ */
+export function quedarseEnEscena(m: Movil, t: number): Movil {
+  const base = asentar(m, t);
+  const mi = base.mision;
+  if (!mi || mi.en_escena) return base;
+  const fase = posicionMovil(base, t).fase;
+  if (fase !== "ida" && fase !== "atencion") return base;
+  const destino = mi.ida.geometria[mi.ida.geometria.length - 1];
+  return { ...base, mision: { ...mi, atiende_hasta_ms: SIN_FIN_MS, vuelta: sinVuelta(destino), en_escena: true } };
+}
+
+/**
+ * Regreso automático (sin aprobación, #42): al capturar o al escapar, las unidades con misión
+ * en ese incidente vuelven a su ronda desde donde están. Una unidad en escena no vuelve sola,
+ * salvo con `incluye_escena` (escape: no hay escena que cuidar). Nunca manda la unidad a un
+ * punto nuevo: solo de vuelta a su ronda. `volvio` dice si hay que avisar en la bitácora.
+ */
+export function liberarAutomatico(
+  grafo: Grafo,
+  m: Movil,
+  t: number,
+  op: { incidente_id: string | null; incluye_escena?: boolean },
+): { movil: Movil; volvio: boolean } {
+  const base = asentar(m, t);
+  const mi = base.mision;
+  if (!mi || (op.incidente_id !== null && mi.incidente_id !== op.incidente_id)) return { movil: base, volvio: false };
+  if (mi.en_escena && !op.incluye_escena) return { movil: base, volvio: false };
+  const fase = posicionMovil(base, t).fase;
+  if (fase !== "ida" && fase !== "atencion") return { movil: base, volvio: false };
+  return { movil: liberar(grafo, base, t), volvio: true };
 }
 
 /** Próxima hora (ms) en que cambia la fase del móvil después de `t`. Null si sigue en ronda. */
@@ -212,6 +269,8 @@ export function proximoCambio(m: Movil, t: number): number | null {
   const mi = m.mision;
   if (!mi) return null;
   for (const h of [mi.ida.desde_ms, mi.ida.hasta_ms, mi.atiende_hasta_ms, mi.vuelta.hasta_ms]) {
+    // En escena: la atención no tiene fin; no hay alarma que agendar.
+    if (h >= SIN_FIN_MS) return null;
     if (h > t) return h;
   }
   return null;

@@ -198,6 +198,20 @@ export function posicionCriminal(linea: Polilinea, inicio_ms: number, velocidad_
   return { punto: puntoALo(linea, recorrido), recorrido_m: recorrido, terminada: recorrido >= largo };
 }
 
+/**
+ * El auto en el mundo a la hora `t_ms`, o null si ya terminó (atrapado o escapado): tras el
+ * final no se simula ni se expone más, ni siquiera en el modo dios (#42).
+ */
+export function autoEnMundo(
+  criminal: { huida: Pick<HuidaCriminal, "linea">; inicio_ms: number } | null,
+  final: FinalCriminal | null,
+  t_ms: number,
+  velocidad_kmh = CONFIG.criminal.velocidad_auto_kmh,
+): PosicionCriminal | null {
+  if (!criminal || final) return null;
+  return posicionCriminal(criminal.huida.linea, criminal.inicio_ms, velocidad_kmh, t_ms);
+}
+
 // ─── Revisión ───────────────────────────────────────────────────────────────
 
 export type FinalCriminal =

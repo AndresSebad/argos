@@ -248,6 +248,14 @@ hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (con
 4. Con una alarma cada `CONFIG.criminal.revision_s` (solo si hay un criminal activo): un móvil a
    ≤ 150 m emite una Señal `terreno` (avistamiento) y el final (atrapado o escapado) queda en la
    bitácora del incidente.
+5. Final (#42): el auto desaparece (no se simula ni se expone más, ni en el modo dios). Al
+   capturar, la interceptora (rol `interceptar` o la que capturó) queda en la escena con atención
+   sin fin: solo sale con `liberarMovil` (el operador). Las demás unidades con misión en el
+   incidente vuelven solas a su ronda, con el aviso «`<unidad>` volvió a su ronda» en la
+   bitácora. Al escapar, todas vuelven solas con aviso. `/api/mundo/estado` marca el móvil en
+   escena (`en_escena`) y el resultado del incidente (`resultado`). Nada mueve una unidad a un
+   punto nuevo sin el operador: el re-objetivo por cambio de ruta queda para #43
+   (`src/mundo/final.ts`).
 
 | Variable | Para qué |
 |---|---|

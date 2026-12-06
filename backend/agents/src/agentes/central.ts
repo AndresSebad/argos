@@ -65,7 +65,7 @@ import { datosVacios, extraerPorReglas } from "../copiloto/reglas";
 import type { Env } from "../env";
 import { nuevoId } from "../ids";
 import { armarMoviles, unidadDeMovil } from "../mundo/flota";
-import { asentar, asignarMision, liberar, proximoCambio, type Movil } from "../mundo/rondas";
+import { asentar, asignarMision, liberar, liberarAutomatico, proximoCambio, quedarseEnEscena, type Movil } from "../mundo/rondas";
 import { incidente, orquestador } from "../stubs";
 import { cargarGrafo } from "../tactico";
 
@@ -165,7 +165,8 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     this.guardar({ bandeja: aplicado.bandeja, unidades: aplicado.unidades, decisiones: aplicado.decisiones });
     if (aplicado.unidad) await this.avisarUnidad(aplicado.unidad);
     if (propuesta?.unidad && r.decision.resultado === "confirmada" && ACCIONES_DESPACHO.has(propuesta.accion)) {
-      await this.despacharMovil(propuesta.unidad, propuesta.destino, propuesta.incidente_id, propuesta.id);
+      // La interceptora queda en la escena: solo el operador la libera (#42).
+      await this.despacharMovil(propuesta.unidad, propuesta.destino, propuesta.incidente_id, propuesta.id, propuesta.rol === "interceptar");
     }
     return r.decision;
   }
@@ -302,24 +303,64 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
   }
 
   /**
-   * Saca un móvil de su ronda hacia `destino` por calles: atiende y vuelve a su ronda.
+   * Saca un móvil de su ronda hacia `destino` por calles: atiende y vuelve a su ronda. Con
+   * `quedarse` (la interceptora), atiende sin fin hasta que el operador la libera.
    * Solo tras la confirmación del operador (decidirPropuesta o una orden suya explícita).
    * Devuelve la unidad actualizada, o null si no es un móvil de esta central.
    */
   @callable({ description: "Mover un móvil en ronda a un punto (solo con la confirmación del operador)" })
-  async despacharMovil(unidadId: string, destino: { lat: number; lon: number }, incidenteId: string | null = null, propuestaId: string | null = null): Promise<Unidad | null> {
+  async despacharMovil(
+    unidadId: string,
+    destino: { lat: number; lon: number },
+    incidenteId: string | null = null,
+    propuestaId: string | null = null,
+    quedarse = false,
+  ): Promise<Unidad | null> {
     const moviles = await this.cargarMoviles();
     const m = moviles.find((x) => x.unidad_id === unidadId);
     if (!m) return null;
     const ahora = Date.now();
-    const nuevo = asignarMision(await cargarGrafo(this.env), m, ahora, { destino, incidente_id: incidenteId, propuesta_id: propuestaId });
+    const nuevo = asignarMision(await cargarGrafo(this.env), m, ahora, { destino, incidente_id: incidenteId, propuesta_id: propuestaId, quedarse });
     await this.guardarMoviles(moviles.map((x) => (x === m ? nuevo : x)));
     const u = unidadDeMovil(nuevo, ahora);
     if (u) await this.avisarUnidad(u);
     return u;
   }
 
-  /** El operador libera un móvil: vuelve a su ronda desde donde está. */
+  /**
+   * La unidad que capturó el auto queda en la escena (#42): no vuelve sola. La llama
+   * MundoAgent. Solo liberarMovil (el operador) la saca.
+   */
+  async quedarseEnEscena(unidadId: string): Promise<Unidad | null> {
+    const moviles = await this.cargarMoviles();
+    const m = moviles.find((x) => x.unidad_id === unidadId);
+    if (!m) return null;
+    const ahora = Date.now();
+    const nuevo = quedarseEnEscena(m, ahora);
+    if (nuevo !== m) await this.guardarMoviles(moviles.map((x) => (x === m ? nuevo : x)));
+    return unidadDeMovil(nuevo, ahora);
+  }
+
+  /**
+   * Regreso automático (sin aprobación, #42): al capturar o al escapar, la unidad con misión en
+   * ese incidente vuelve a su ronda desde donde está. Una en escena no vuelve, salvo con
+   * `incluyeEscena` (escape). La llama MundoAgent. Devuelve true si la unidad volvió (para el
+   * aviso «volvió a su ronda» en la bitácora).
+   */
+  async volverARonda(unidadId: string, incidenteId: string | null, incluyeEscena = false): Promise<boolean> {
+    const moviles = await this.cargarMoviles();
+    const m = moviles.find((x) => x.unidad_id === unidadId);
+    if (!m) return false;
+    const ahora = Date.now();
+    const r = liberarAutomatico(await cargarGrafo(this.env), m, ahora, { incidente_id: incidenteId, incluye_escena: incluyeEscena });
+    if (!r.volvio) return false;
+    await this.guardarMoviles(moviles.map((x) => (x === m ? r.movil : x)));
+    const u = unidadDeMovil(r.movil, ahora);
+    if (u) await this.avisarUnidad(u);
+    return true;
+  }
+
+  /** El operador libera un móvil: vuelve a su ronda desde donde está (también desde la escena). */
   @callable({ description: "Liberar un móvil: vuelve a su ronda" })
   async liberarMovil(unidadId: string): Promise<Unidad | null> {
     const moviles = await this.cargarMoviles();

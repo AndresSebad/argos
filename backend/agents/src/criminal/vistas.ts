@@ -4,6 +4,7 @@
 // - estadoPublico: móviles de todas las centrales e incidentes abiertos resumidos.
 // - senalTerreno: un móvil ve el auto. Es una observación (dónde lo vio), no la ruta.
 // - hallazgoFinal: atrapado o escapado, a la bitácora del incidente. Sin la ruta.
+// - hallazgoVuelta: «<unidad> volvió a su ronda», el aviso del regreso automático (#42).
 
 import type { DatosExtraidos, Hallazgo, ResumenIncidente, Senal, Unidad } from "../contrato";
 import { idDeterminista } from "../ids";
@@ -23,6 +24,8 @@ export interface MovilPublico {
   lon: number;
   fase: FaseMovilPublica;
   estado: Unidad["estado"];
+  /** true si quedó en la escena tras la captura: solo el operador la libera (#42). */
+  en_escena: boolean;
   simulada: boolean;
 }
 
@@ -37,7 +40,17 @@ export interface IncidentePublico {
   lon: number | null;
   centrales: string[];
   ultima_senal_en: string;
+  /** Final de la persecución (#42). Null mientras sigue. Tras el final, el auto ya no existe. */
+  resultado: FinalCriminal["resultado"] | null;
+  /** Unidades que quedaron en la escena (captura). */
+  en_escena: string[];
   simulada: boolean;
+}
+
+/** El final de un incidente, como lo ve el público: sin la ruta ni la posición del auto. */
+export interface FinalPublico {
+  resultado: FinalCriminal["resultado"];
+  en_escena: string[];
 }
 
 export interface EstadoMundo {
@@ -52,13 +65,19 @@ export interface EstadoMundo {
 const FASE: Partial<Record<Unidad["estado"], FaseMovilPublica>> = { disponible: "ronda", en_ruta: "ida", ocupada: "atencion" };
 
 /** El estado público del mundo: sin la ruta del criminal ni su posición. */
-export function estadoPublico(unidades: readonly Unidad[], indice: readonly ResumenIncidente[], ahora: string): EstadoMundo {
+export function estadoPublico(
+  unidades: readonly Unidad[],
+  indice: readonly ResumenIncidente[],
+  ahora: string,
+  finales: Readonly<Record<string, FinalPublico>> = {},
+): EstadoMundo {
+  const escena = new Set(Object.values(finales).flatMap((f) => f.en_escena));
   return {
     generado_en: ahora,
     fuente: FUENTE_MUNDO,
     limites:
       "Posiciones simuladas de los móviles a la hora actual. Los incidentes muestran solo lo que dicen sus señales: " +
-      "la ruta real del auto no se publica.",
+      "la ruta real del auto no se publica. Tras la captura o el escape, el auto ya no existe en el mundo.",
     moviles: [...unidades]
       .sort((a, b) => (a.id < b.id ? -1 : 1))
       .map((u) => ({
@@ -70,6 +89,8 @@ export function estadoPublico(unidades: readonly Unidad[], indice: readonly Resu
         lon: u.lon,
         fase: FASE[u.estado] ?? "otra",
         estado: u.estado,
+        // En escena mientras sigue atendiendo: al liberarla, vuelve y deja de estarlo.
+        en_escena: escena.has(u.id) && u.estado === "ocupada",
         simulada: u.simulada,
       })),
     incidentes: indice
@@ -84,6 +105,8 @@ export function estadoPublico(unidades: readonly Unidad[], indice: readonly Resu
         lon: i.lon,
         centrales: [...i.centrales],
         ultima_senal_en: i.ultima_senal_en,
+        resultado: finales[i.id]?.resultado ?? null,
+        en_escena: [...(finales[i.id]?.en_escena ?? [])],
         simulada: i.simulada,
       })),
   };
@@ -147,6 +170,8 @@ export async function hallazgoFinal(op: {
   final: FinalCriminal;
   evidencia: string[];
   t: string;
+  /** Unidades que quedan en la escena (captura). */
+  en_escena?: string[];
 }): Promise<Hallazgo> {
   return {
     id: await idDeterminista("hal", `mundo:${op.crimen_id}:final`),
@@ -156,8 +181,32 @@ export async function hallazgoFinal(op: {
     texto: op.final.texto,
     datos:
       op.final.resultado === "atrapado"
-        ? { resultado: "atrapado", unidad: op.final.unidad, central: op.final.central, fuente: FUENTE_MUNDO }
+        ? { resultado: "atrapado", unidad: op.final.unidad, central: op.final.central, en_escena: op.en_escena ?? [op.final.unidad], fuente: FUENTE_MUNDO }
         : { resultado: "escapado", fuente: FUENTE_MUNDO },
+    evidencia: op.evidencia,
+    confianza: 1,
+    creado_en: op.t,
+    simulada: true,
+  };
+}
+
+/** Aviso del regreso automático (#42): «<unidad> volvió a su ronda», sin aprobación. */
+export async function hallazgoVuelta(op: {
+  crimen_id: string;
+  incidente_id: string;
+  unidad: string;
+  central: string;
+  resultado: FinalCriminal["resultado"];
+  evidencia: string[];
+  t: string;
+}): Promise<Hallazgo> {
+  return {
+    id: await idDeterminista("hal", `mundo:${op.crimen_id}:vuelta:${op.unidad}`),
+    incidente_id: op.incidente_id,
+    especialista: "mundo",
+    tipo: "dato",
+    texto: `Simulado: ${op.unidad} volvió a su ronda (regreso automático, el auto ${op.resultado === "atrapado" ? "quedó atrapado" : "escapó"}).`,
+    datos: { aviso: "volvio_a_ronda", unidad: op.unidad, central: op.central, resultado: op.resultado, automatico: true, fuente: FUENTE_MUNDO },
     evidencia: op.evidencia,
     confianza: 1,
     creado_en: op.t,

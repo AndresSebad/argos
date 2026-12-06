@@ -9,7 +9,9 @@
 //   cercana a la central dueña (src/mundo/cercana.ts). Sortea la huida del criminal.
 // - revisarMundo: alarma cada CONFIG.criminal.revision_s mientras haya un criminal activo (sin
 //   crimen, el DO duerme). Avistamientos → Señal "terreno"; final (atrapado o escapado) → la
-//   bitácora del incidente.
+//   bitácora del incidente. Tras el final el auto desaparece (#42): la interceptora queda en la
+//   escena hasta que el operador la libera y las demás vuelven solas con aviso
+//   (src/mundo/final.ts).
 // - estado(): lo público. dios(): la verdad, solo con X-Modo-Dios (src/rutas.ts).
 //
 // Sin crimen no pasa nada: nada abre incidentes solo.
@@ -18,7 +20,7 @@ import { Agent, type Connection } from "agents";
 import { CONFIG } from "../config";
 import type { Expediente, Propuesta, ResumenIncidente, Senal, Unidad } from "../contrato";
 import {
-  posicionCriminal,
+  autoEnMundo,
   revisarCriminal,
   semillaDe,
   trazarHuida,
@@ -26,9 +28,10 @@ import {
   type HuidaCriminal,
   type RutaSorteable,
 } from "../criminal/criminal";
-import { estadoPublico, hallazgoFinal, senalTerreno, type EstadoMundo } from "../criminal/vistas";
+import { estadoPublico, hallazgoFinal, hallazgoVuelta, senalTerreno, type EstadoMundo, type FinalPublico } from "../criminal/vistas";
 import type { Env } from "../env";
 import { MARCA_CERCANA, plazoAprobacionS, proponerMasCercana } from "../mundo/cercana";
+import { planFinal } from "../mundo/final";
 import { FLOTA } from "../mundo/flota";
 import { central, incidente, orquestador } from "../stubs";
 import { clienteRutas, parametrosDeConfig, rutasProbables } from "../tactico";
@@ -46,7 +49,8 @@ interface RegistroCrimen {
   criminal: { huida: HuidaCriminal; inicio_ms: number } | null;
   /** Móviles que lo veían en la última revisión. */
   cerca: string[];
-  final: (FinalCriminal & { t: string }) | null;
+  /** El final y las unidades que quedaron en la escena. Tras él, el auto ya no existe. */
+  final: (FinalCriminal & { t: string; en_escena?: string[] }) | null;
   cercana: { propuesta_id: string; unidad: string; eta_s: number } | null;
 }
 
@@ -285,12 +289,15 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       if (rev.final || cerrado) {
         reg.final = rev.final ? { ...rev.final, t } : { resultado: "escapado", texto: "El incidente se cerró antes del final.", t };
         if (rev.final && reg.incidente_id && !cerrado) {
+          const plan = planFinal(rev.final, exp?.propuestas ?? []);
+          reg.final.en_escena = plan.en_escena.map((u) => u.unidad);
           try {
-            const h = await hallazgoFinal({ crimen_id: id, incidente_id: reg.incidente_id, final: rev.final, evidencia: reg.senales, t });
+            const h = await hallazgoFinal({ crimen_id: id, incidente_id: reg.incidente_id, final: rev.final, evidencia: reg.senales, t, en_escena: reg.final.en_escena });
             await (await incidente(this.env, reg.incidente_id)).agregarHallazgo(h);
           } catch (e) {
             console.error(`MundoAgent: no se pudo anotar el final de ${id}`, e);
           }
+          await this.cerrarMisiones(id, reg.incidente_id, rev.final.resultado, plan, reg.senales, t);
         }
       } else {
         siguen.push(id);
@@ -306,6 +313,38 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
     await this.agendar();
   }
 
+  /**
+   * Tras el final (#42): la interceptora queda en la escena; las demás vuelven solas a su ronda
+   * y cada regreso queda en la bitácora («<unidad> volvió a su ronda»). Sin aprobación: es solo
+   * volver a la ronda, nunca ir a un punto nuevo.
+   */
+  private async cerrarMisiones(
+    crimenId: string,
+    incidenteId: string,
+    resultado: FinalCriminal["resultado"],
+    plan: ReturnType<typeof planFinal>,
+    evidencia: string[],
+    t: string,
+  ): Promise<void> {
+    for (const u of plan.en_escena) {
+      try {
+        await (await central(this.env, u.central)).quedarseEnEscena(u.unidad);
+      } catch (e) {
+        console.error(`MundoAgent: no se pudo dejar ${u.unidad} en la escena`, e);
+      }
+    }
+    for (const u of plan.vuelven) {
+      try {
+        const volvio = await (await central(this.env, u.central)).volverARonda(u.unidad, incidenteId, plan.incluye_escena);
+        if (!volvio) continue;
+        const h = await hallazgoVuelta({ crimen_id: crimenId, incidente_id: incidenteId, unidad: u.unidad, central: u.central, resultado, evidencia, t });
+        await (await incidente(this.env, incidenteId)).agregarHallazgo(h);
+      } catch (e) {
+        console.error(`MundoAgent: no se pudo devolver ${u.unidad} a su ronda`, e);
+      }
+    }
+  }
+
   // ─── Vistas ──────────────────────────────────────────────────────────────
 
   /** Lo público: móviles e incidentes abiertos. Sin la verdad. */
@@ -316,7 +355,12 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
     } catch (e) {
       console.error("MundoAgent: no se pudo leer el índice de incidentes", e);
     }
-    return estadoPublico(await this.unidades(), indice, new Date().toISOString());
+    const finales: Record<string, FinalPublico> = {};
+    const lista = await this.ctx.storage.list<RegistroCrimen>({ prefix: "crimen:" });
+    for (const r of lista.values()) {
+      if (r.incidente_id && r.final) finales[r.incidente_id] = { resultado: r.final.resultado, en_escena: r.final.en_escena ?? [] };
+    }
+    return estadoPublico(await this.unidades(), indice, new Date().toISOString(), finales);
   }
 
   /** La verdad (modo dios): cada crimen con su huida y dónde va el auto ahora. */
@@ -332,9 +376,9 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       cerca: r.cerca,
       huida: r.criminal?.huida ?? null,
       inicio: r.criminal ? new Date(r.criminal.inicio_ms).toISOString() : null,
-      posicion_ahora: r.criminal
-        ? posicionCriminal(r.criminal.huida.linea, r.criminal.inicio_ms, CONFIG.criminal.velocidad_auto_kmh, ahora)
-        : null,
+      // Tras el final el auto desaparece: ni activo ni con posición (#42).
+      activo: r.criminal !== null && r.final === null,
+      posicion_ahora: autoEnMundo(r.criminal, r.final, ahora),
     }));
     return { generado_en: new Date(ahora).toISOString(), simulado: true, crimenes };
   }
