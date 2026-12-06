@@ -16,6 +16,8 @@
 import { normalizar } from "./datos";
 import { LUGARES, type Lugar } from "./escenario";
 import { GRAVEDAD } from "./prevencion";
+import { distanciaM } from "./geo";
+import type { Gravedad, Incidente } from "./simulado";
 import comunasGeo from "../ui/geo/comunas.json";
 import esquinasOSM from "./esquinas.json";
 import {
@@ -96,7 +98,7 @@ export function sinDatosPersonales(texto: string | null | undefined): string | n
 const CATEGORIAS: [string[], string][] = [
   [["homicidio", "asesinato", "femicidio"], "HOMICIDIOS Y FEMICIDIOS"],
   [["disparo", "balacera", "baleo", "arma de fuego"], "LEY DE CONTROL DE ARMAS"],
-  [["portonazo", "encerrona", "turbazo", "asalto", "abordazo", "robo con violencia", "robo con intimidacion"], "ROBOS CON VIOLENCIA E INTIMIDACIÓN"],
+  [["portonazo", "encerrona", "turbazo", "asalto", "asalta", "asaltar", "abordazo", "robo con violencia", "robo con intimidacion"], "ROBOS CON VIOLENCIA E INTIMIDACIÓN"],
   [["motochorro", "lanzazo", "por sorpresa", "carterazo", "robo de celular", "robo de telefono"], "ROBOS POR SORPRESA"],
   [["robo de auto", "robo de vehiculo", "robo de camioneta", "robo de moto"], "ROBOS DE VEHÍCULOS Y SUS ACCESORIOS"],
   [["robo en casa", "robo en vivienda", "robo en local", "robo a local", "robo en departamento"], "ROBOS EN LUGARES HABITADOS Y NO HABITADOS"],
@@ -145,6 +147,18 @@ export function comunaDe(lon: number, lat: number): string | null {
 
 const redondear3 = (x: number) => Math.round(x * 1000) / 1000;
 
+/** Centro aproximado de una comuna (promedio del anillo exterior de su polígono más grande). */
+export function centroComuna(nombre: string): { comuna: string; lon: number; lat: number } | null {
+  const f = COMUNAS.find((c) => normalizar(c.properties.nombre) === normalizar(nombre));
+  if (!f) return null;
+  const poligonos = (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates) as Anillo[][];
+  const anillo = poligonos.map((p) => p[0]).sort((a, b) => b.length - a.length)[0];
+  if (!anillo?.length) return null;
+  const lon = anillo.reduce((s, [x]) => s + x, 0) / anillo.length;
+  const lat = anillo.reduce((s, [, y]) => s + y, 0) / anillo.length;
+  return { comuna: f.properties.nombre, lon, lat };
+}
+
 export type Geocodificador = (consulta: string) => Promise<{ lon: number; lat: number; nombre: string } | null>;
 
 /** Mapbox Geocoding v6, limitado a la RM. Devuelve null si no encuentra o falla. */
@@ -169,7 +183,7 @@ export function geocodificadorMapbox(token: string, f: typeof fetch = fetch): Ge
       const ft = j.features?.[0];
       // Una calle sola devuelve el centro de la calle, que puede estar a kilómetros: no sirve.
       if (!ft || ["street", "place", "district", "region", "country", "postcode"].includes(ft.properties.feature_type ?? "")) {
-        return null;
+        return await puntoDeInteres(consulta);
       }
       const [lon, lat] = ft.geometry.coordinates;
       return { lon, lat, nombre: ft.properties.name ?? consulta };
@@ -177,6 +191,25 @@ export function geocodificadorMapbox(token: string, f: typeof fetch = fetch): Ge
       return null;
     }
   };
+
+  /** Hitos con nombre ("Universidad del Desarrollo", "Mall Parque Arauco"): Search Box API, solo POI. */
+  async function puntoDeInteres(consulta: string) {
+    const url = new URL("https://api.mapbox.com/search/searchbox/v1/forward");
+    url.searchParams.set("q", consulta);
+    url.searchParams.set("country", "cl");
+    url.searchParams.set("bbox", "-70.85,-33.65,-70.45,-33.30");
+    url.searchParams.set("language", "es");
+    url.searchParams.set("types", "poi");
+    url.searchParams.set("limit", "1");
+    url.searchParams.set("access_token", token);
+    const r = await f(url.toString());
+    if (!r.ok) return null;
+    const j = (await r.json()) as { features?: { geometry: { coordinates: [number, number] }; properties: { name?: string } }[] };
+    const ft = j.features?.[0];
+    if (!ft) return null;
+    const [lon, lat] = ft.geometry.coordinates;
+    return { lon, lat, nombre: ft.properties.name ?? consulta };
+  }
 }
 
 /**
@@ -271,6 +304,11 @@ export async function ubicar(
   if (g && comuna) {
     return { texto, nombre: g.nombre, comuna, lat: redondear3(g.lat), lon: redondear3(g.lon), precision: "geocodificado" };
   }
+  // Solo la comuna: el centro de la comuna, marcado como aproximado. Así aparece en el mapa.
+  const centro = comunaDicha ? centroComuna(comunaDicha) : null;
+  if (centro) {
+    return { texto, nombre: null, comuna: centro.comuna, lat: redondear3(centro.lat), lon: redondear3(centro.lon), precision: "comuna" };
+  }
   const precision: Precision = "sin_ubicar";
   return { texto, nombre: null, comuna: comunaDicha ?? null, lat: null, lon: null, precision };
 }
@@ -325,7 +363,7 @@ export function almacenD1(db: D1Database): Almacen {
 export function faltantes(c: CrimenLlamada): string[] {
   const f: string[] = [];
   if (c.lugar.opciones?.length) f.push(`la comuna: hay varias esquinas con ese nombre (${c.lugar.opciones.join("; ")})`);
-  else if (c.lugar.precision === "sin_ubicar") f.push("una esquina o un punto de referencia del lugar");
+  else if (c.lugar.precision === "sin_ubicar" || c.lugar.precision === "comuna") f.push("una esquina o un punto de referencia del lugar");
   if (!c.huida) f.push("hacia dónde huyeron");
   if (!c.vehiculo) f.push("en qué vehículo, sin patente");
   if (c.arma === "no_se_sabe") f.push("si vio un arma");
@@ -338,13 +376,18 @@ export async function armarCrimen(
   ahora: Date,
   geocodificar?: Geocodificador,
   fuente: CrimenLlamada["fuente"] = "Llamada a la central (agente de voz ElevenLabs)",
+  /** Categoría Ley STOP ya decidida (por ejemplo, por el LLM). Sin esto, por reglas sobre el tipo. */
+  categoriaDada?: string | null,
 ): Promise<CrimenLlamada> {
   // Si el lugar no cambió, no se vuelve a geocodificar.
   const lugar =
-    previo && normalizar(previo.lugar.texto) === normalizar(e.lugar) && previo.lugar.precision !== "sin_ubicar"
+    previo &&
+    normalizar(previo.lugar.texto) === normalizar(e.lugar) &&
+    previo.lugar.precision !== "sin_ubicar" &&
+    previo.lugar.precision !== "comuna"
       ? previo.lugar
       : await ubicar(e.lugar, e.comuna, geocodificar);
-  const categoria = categoriaDe(e.tipo);
+  const categoria = categoriaDada ?? categoriaDe(e.tipo) ?? categoriaDe(e.descripcion ?? "");
   const hora = ahora.toISOString();
   return {
     id: `LLA-${e.conversation_id}`,
@@ -369,7 +412,7 @@ export async function armarCrimen(
 function mensajeAlAgente(c: CrimenLlamada): string {
   const donde = c.lugar.nombre ? `${c.lugar.nombre}${c.lugar.comuna ? ` (${c.lugar.comuna})` : ""}` : c.lugar.texto;
   const verbo = c.version > 1 ? "Actualizado" : "Registrado";
-  const ubicado = c.lugar.precision === "sin_ubicar" ? " Todavía no lo ubico en el mapa." : " Las centrales ya lo ven en el mapa.";
+  const ubicado = c.lugar.precision === "sin_ubicar" ? " Todavía no lo ubico en el mapa." : c.lugar.precision === "comuna" ? " Quedó en el mapa al centro de la comuna, aproximado." : " Las centrales ya lo ven en el mapa.";
   return `${verbo}: ${c.tipo} en ${donde}.${ubicado}`;
 }
 
@@ -459,4 +502,41 @@ export async function manejarVoz(request: Request, env: VozEnv, deps: DepsVoz = 
   }
 
   return json({ error: "Ruta de voz desconocida." }, 404);
+}
+
+// ---- Llamadas en el mapa (ver_ciudad, mostrar_incidentes) ----
+
+/** Escala D11 (10/6/3/1) → gravedad del mapa. Sin categoría: media, para que se vea y se revise. */
+export function gravedadMapa(g: number | null): Gravedad {
+  if (g === null) return "media";
+  return g >= 10 ? "critica" : g >= 6 ? "alta" : g >= 3 ? "media" : "baja";
+}
+
+/**
+ * Las llamadas con punto, actualizadas desde `desde`, como incidentes del mapa. Estas NO son
+ * simuladas por el mapa: vienen de una llamada (que en la demo es de prueba, `simulado: true`).
+ */
+export function incidentesDeLlamadas(
+  crimenes: CrimenLlamada[],
+  desde: number,
+  cerca?: { lng: number; lat: number },
+): (Incidente & { fuente: string; precision: Precision })[] {
+  return crimenes
+    .filter((c) => c.lugar.lat !== null && c.lugar.lon !== null && Date.parse(c.actualizado_en) >= desde)
+    .map((c) => {
+      const punto = { lng: c.lugar.lon!, lat: c.lugar.lat! };
+      return {
+        id: c.id,
+        tipo: c.tipo,
+        gravedad: gravedadMapa(c.gravedad),
+        comuna: c.lugar.comuna ?? "",
+        ...punto,
+        reportado_en: c.recibido_en,
+        reportado_por: "Llamada a la central",
+        estado: "nuevo" as const,
+        fuente: c.fuente,
+        precision: c.lugar.precision,
+        ...(cerca ? { distancia_m: Math.round(distanciaM(punto, cerca)) } : {}),
+      };
+    });
 }

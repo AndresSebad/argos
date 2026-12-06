@@ -28,7 +28,8 @@ export const EntradaLlamada = z.object({
 });
 export type EntradaLlamada = z.infer<typeof EntradaLlamada>;
 
-export type Precision = "lugar_conocido" | "esquina" | "geocodificado" | "sin_ubicar";
+/** "comuna": solo se sabe la comuna; el punto es el centro de la comuna (aproximado). */
+export type Precision = "lugar_conocido" | "esquina" | "geocodificado" | "comuna" | "sin_ubicar";
 
 /** El crimen que entra al mundo vivo. Una llamada = un crimen (las correcciones lo actualizan). */
 export interface CrimenLlamada {

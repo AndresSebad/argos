@@ -36,6 +36,22 @@ Puesta en marcha:
    Manquehue en Las Condes», luego «se fueron en un sedán gris por Kennedy hacia el poniente».
 5. En Claude: «¿qué denuncias entraron?» → `llamadas_recientes` → `proponer_respuesta`.
 
+**Entender la llamada con un LLM (recomendado):** con el secret `LLM_API_KEY`, cada respuesta pasa por
+Mistral (`mistral-small-latest`, API compatible con OpenAI, igual que `backend/ingest`). El modelo solo
+extrae tipo, categoría Ley STOP, lugar, comuna, huida, vehículo, personas y arma
+([src/voz-llm.ts](../src/voz-llm.ts)); la gravedad sale de la categoría y las coordenadas del
+geocodificador. Corrige errores del reconocimiento de voz («pórtico» → portonazo) y entiende hitos
+(«Universidad del Desarrollo»). Sin clave, o si falla o tarda más de 7 s, quedan las reglas.
+
+```bash
+bunx wrangler secret put LLM_API_KEY   # clave de Mistral; opcionales LLM_BASE_URL y LLM_MODEL
+```
+
+**En el mapa:** `ver_ciudad` y `mostrar_incidentes` suman las llamadas con punto de la ventana, con
+`reportado_por: "Llamada a la central"` (el resto sigue simulado). Si solo se sabe la comuna, el punto
+es el centro de la comuna con `precision: "comuna"` (aproximado). Los hitos se buscan como POI en la
+Search Box API de Mapbox.
+
 **Que Twilio te llame (sin llamada internacional):** la tool MCP `llamar_denunciante` le pide a la
 API de Calls que llame al primer número de `VOZ_NUMEROS` (o al que se indique, si está en la lista).
 Al contestar sigue el mismo flujo desde `/voz/entrante`. Necesita además:
