@@ -110,6 +110,30 @@ describe("B3: cierre con momento propio", () => {
     assert.equal(c.punto, "Kennedy con Manquehue");
   });
 
+  const enEscena = (id: string, central: string) =>
+    [{ id, central, en_plan: true, estado: "ocupada", lat: 0, lon: 0 }] as unknown as VistaCaso["unidades"];
+
+  it("sin `final`: manda la unidad que quedó en escena, la misma que marca el mapa", () => {
+    const c = resumenCierre({ ...base, unidades: enEscena("lc-r1", "municipal-13114") });
+    assert.ok(c);
+    assert.equal(c.unidad, "lc-r1");
+    assert.equal(c.central, "municipal-13114");
+    assert.equal(c.punto, "Kennedy con Manquehue");
+  });
+
+  it("sin `final`: la unidad en escena aunque la central que mira no vea su propuesta", () => {
+    const c = resumenCierre({
+      ...base,
+      propuestas: base.propuestas.filter((p) => p.id === "p1"),
+      unidades: enEscena("cb-r2", "carabineros"),
+    });
+    assert.ok(c);
+    assert.equal(c.unidad, "cb-r2");
+    assert.equal(c.central, "carabineros");
+    assert.equal(c.punto, null);
+    assert.equal(c.rol, null);
+  });
+
   it("abierto: sin cierre", () => {
     assert.equal(resumenCierre({ ...base, resultado: null }), null);
   });

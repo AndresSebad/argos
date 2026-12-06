@@ -154,11 +154,15 @@ const PESO_ROL: Readonly<Record<string, number>> = { interceptar: 3, cubrir: 2, 
 
 /**
  * Resumen del cierre para la banda. Con `final` (D2), la unidad, la central y la hora son las del
- * final. Sin él, la unidad sale de la acción ejecutada que más pesa (cortar la ruta antes que
- * seguir) y, a igual peso, la más nueva; sin hora ni duración, que no se inventan.
+ * final. Sin él y con «atrapado», manda la unidad del plan que quedó en escena (la misma que marca
+ * el mapa), aunque la central que mira no vea su propuesta. Si no hay, la acción ejecutada que más
+ * pesa (cortar la ruta antes que seguir) y, a igual peso, la más nueva; sin hora ni duración.
  */
 export function resumenCierre(
-  caso: Pick<VistaCaso, "resultado" | "incidente" | "propuestas" | "decisiones"> & { final?: FinalCaso | null },
+  caso: Pick<VistaCaso, "resultado" | "incidente" | "propuestas" | "decisiones"> & {
+    final?: FinalCaso | null;
+    unidades?: VistaCaso["unidades"];
+  },
 ): Cierre | null {
   const final = caso.final ?? null;
   const resultado = final?.resultado ?? caso.resultado;
@@ -169,7 +173,17 @@ export function resumenCierre(
   const ejecutadas = caso.decisiones
     .filter((d) => EJECUTADA.has(d.resultado) && unidadDe(d) && propuesta(d.propuesta_id)?.accion !== "aviso.enviar")
     .sort((a, b) => peso(b) - peso(a) || Date.parse(b.hora) - Date.parse(a.hora));
-  const d = final?.unidad ? ejecutadas.find((x) => unidadDe(x) === final.unidad) : final ? undefined : ejecutadas[0];
+  const enEscena =
+    !final && resultado === "atrapado"
+      ? (caso.unidades ?? []).find((u) => u.en_plan && u.estado === "ocupada")
+      : undefined;
+  const d = final?.unidad
+    ? ejecutadas.find((x) => unidadDe(x) === final.unidad)
+    : final
+      ? undefined
+      : enEscena
+        ? ejecutadas.find((x) => unidadDe(x) === enEscena.id)
+        : ejecutadas[0];
   const p = d ? propuesta(d.propuesta_id) : undefined;
   const abierto = Date.parse(caso.incidente.abierto_en);
   const fin = final ? Date.parse(final.hora) : Number.NaN;
@@ -177,8 +191,8 @@ export function resumenCierre(
     resultado,
     hora: final?.hora ?? null,
     duracion_s: Number.isFinite(fin) && Number.isFinite(abierto) ? Math.max(0, Math.round((fin - abierto) / 1000)) : null,
-    central: final ? (final.central ?? d?.central ?? null) : (d?.central ?? null),
-    unidad: final ? final.unidad : d ? unidadDe(d) : null,
+    central: final ? (final.central ?? d?.central ?? null) : (d?.central ?? enEscena?.central ?? null),
+    unidad: final ? final.unidad : d ? unidadDe(d) : (enEscena?.id ?? null),
     punto: d ? (d.cambio_a?.destino.nombre ?? p?.destino.nombre ?? null) : null,
     rol: p?.rol ?? null,
     centrales: caso.incidente.centrales.length,
