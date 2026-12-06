@@ -111,6 +111,13 @@ Piezas:
   [caracena/chile-geojson](https://github.com/caracena/chile-geojson). Se regeneran con
   `bun scripts/geo.ts [regiones]` (por ejemplo `13,5`). El id de cada comuna es el código CUT,
   igual que en D1.
+- **Unidades vecinales** (Las Condes y Vitacura) en `src/unidades-vecinales.json` (atributos) y
+  `ui/geo/unidades-vecinales.json` (polígonos), de los geodatos abiertos del INE: límite oficial,
+  población y hogares (Censo 2017) y establecimientos de comercio y comida (Directorio Nacional
+  de Empresas 2017). Se regeneran con `bun scripts/unidades-vecinales.ts [CUT,CUT]`.
+  `plan_despliegue` y `plan_recursos` las usan como sectores con `unidades_vecinales`: reparten los
+  casos de Ley STOP de la comuna según hogares o comercio (`src/sectores.ts`). Los casos por UV son
+  **estimados**; los totales por delito son exactamente los de Ley STOP.
 - **Token de Mapbox** en `vars.MAPBOX_TOKEN` de `wrangler.jsonc` (repetido en cada env: las
   vars no se heredan). Es un token público (`pk.*`); conviene restringirlo por URL en Mapbox.
   El servidor lo inyecta en el HTML al servir el recurso, así no pasa por el modelo. Sin token,
