@@ -48,7 +48,11 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 
 **No usar cifras inventadas:** entre comunas, con datos de Carabineros, la diferencia es casi nula (ver [11-motor.md](11-motor.md)); el efecto se ve a nivel de sector.
 
-**Qué se necesita:** optimizador (hecho: `plan_despliegue`), panel del mapa (hecho), datos de sectores de la comuna (falta) y que el plan entregue la posición de cada unidad para usarla en el momento 2 (falta).
+**Estado:**
+
+- ✅ Optimizador (`plan_despliegue`, `plan_recursos`, `dano_esperado`) y panel del mapa con el reparto por cantidad al lado del reparto por daño.
+- ✅ Sectores de la comuna: las unidades vecinales del INE, con los casos de Carabineros repartidos entre ellas (estimados; ver `backend/mcp/src/sectores.ts`). Se reemplazan cuando tengamos los sectores del municipio.
+- ❌ Que el plan entregue la posición de cada unidad para usarla en el momento 2 ([#30](https://github.com/AndresSebad/hack-infra-future-26/issues/30)). Mientras, los sectores de la flota están fijos en `backend/agents/src/mundo/flota.ts`.
 
 ---
 
@@ -66,13 +70,29 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 
 **Caso real de base:** el ejemplo de la frontera Las Condes–Vitacura que contó Lavín, más casos de prensa de huidas que cruzan comunas en el sector oriente ([02-caso-frontera.md](../research/02-caso-frontera.md)). La prensa muestra móviles municipales que cruzan sin coordinación, no que se detengan en el límite: la demo cuenta esa versión.
 
-**Qué se necesita:** número de teléfono con el agente de ElevenLabs, orquestador mínimo (un incidente, sin vigías), panel de la vista del caso que se actualiza solo, incidente compartido entre centrales y unidades simuladas de las tres fuerzas. El detalle del orquestador está en [12-orquestador.md](12-orquestador.md).
+**Estado:** el detalle del orquestador está en [12-orquestador.md](12-orquestador.md).
+
+- ✅ Número con el agente de ElevenLabs: lista blanca y registro del crimen en plena llamada (`backend/mcp/src/voz.ts`, [#36](https://github.com/AndresSebad/hack-infra-future-26/issues/36)).
+- ✅ Mundo vivo: patrullas simuladas de las tres fuerzas en ronda por calles reales ([#37](https://github.com/AndresSebad/hack-infra-future-26/issues/37)), el crimen de la llamada entra al mundo ([#38](https://github.com/AndresSebad/hack-infra-future-26/issues/38)), el criminal sortea su ruta ([#39](https://github.com/AndresSebad/hack-infra-future-26/issues/39)) y la captura ([#42](https://github.com/AndresSebad/hack-infra-future-26/issues/42)).
+- ✅ Motor táctico: rutas probables que se actualizan con cada señal, zona de búsqueda con isócronas e intercepción con margen por unidad ([#17](https://github.com/AndresSebad/hack-infra-future-26/issues/17) a [#21](https://github.com/AndresSebad/hack-infra-future-26/issues/21)), más el agente de IA que ajusta las probabilidades de las rutas ([#45](https://github.com/AndresSebad/hack-infra-future-26/issues/45)).
+- ✅ Orquestador e incidente compartido entre centrales en `hack-agents`. La central vecina se suma según D19, con umbrales configurables (**[POR DEFINIR]**, `backend/agents/src/config.ts`).
+- ✅ El sistema propone y la persona decide: `proponer_respuesta`, `estado_caso`, `bandeja_central` y `decidir_propuesta`; los movimientos de patrullas esperan al operador ([#43](https://github.com/AndresSebad/hack-infra-future-26/issues/43)).
+- ✅ Panel de patrullas (`patrullas`) que se actualiza solo cada 2,5 s, y `mover_patrulla` con confirmación ([#40](https://github.com/AndresSebad/hack-infra-future-26/issues/40)).
+- ❌ Panel del caso que se actualiza solo, con rutas, zona, unidades e intercepciones ([#24](https://github.com/AndresSebad/hack-infra-future-26/issues/24)). Hoy `replay_incidente` es estático, y `ver_ciudad` muestra incidentes simulados aparte (`src/simulado.ts`), no el mundo vivo.
+- ❌ Confirmar desde el panel y que eso llame a `enviar_alerta` ([#25](https://github.com/AndresSebad/hack-infra-future-26/issues/25)). La tool ya exige la confirmación del operador.
+- ❌ Agentes de IA del vigía, la unión y la asignación conectados a los flujos ([#51](https://github.com/AndresSebad/hack-infra-future-26/issues/51)). Existen y están probados, pero nada los llama.
+- ❌ *Opcional:* la voz por radio a la patrulla.
 
 ---
 
 ## 3. El círculo se cierra
 
 En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. Al cerrarlo (lo cierra una persona), el caso se guarda como hecho simulado y el plan del próximo turno se recalcula y muestra qué cambió ([#31](https://github.com/AndresSebad/hack-infra-future-26/issues/31)).
+
+**Estado:**
+
+- ✅ `cerrar_caso` guarda el caso como hecho simulado y `plan_despliegue` lo suma como un término aparte ([#31](https://github.com/AndresSebad/hack-infra-future-26/issues/31)).
+- ❌ Marcar que la unidad que corta la ruta es la del plan depende de [#30](https://github.com/AndresSebad/hack-infra-future-26/issues/30).
 
 > *"Los delincuentes cruzan comunas en segundos. Ahora la seguridad también, con un solo caso para todos."*
 
@@ -81,3 +101,5 @@ En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. A
 - Si falla la llamada o la red, el mismo caso corre en replay (`replay_incidente`) con el audio guardado.
 - Las respuestas de las fuentes y el audio se guardan de antemano (como los fixtures de `tests/fixtures/treg/`), así el replay funciona sin conexión.
 - Grabación de pantalla de la demo completa.
+
+**Estado:** ✅ replay del escenario Las Condes → Vitacura con `iniciar_replay` y `avanzar_replay`; el ReplayRunner de `hack-agents` lee el mismo escenario del MCP ([#50](https://github.com/AndresSebad/hack-infra-future-26/issues/50)). ❌ Ensayo de punta a punta ([#27](https://github.com/AndresSebad/hack-infra-future-26/issues/27)) y grabación de respaldo.
