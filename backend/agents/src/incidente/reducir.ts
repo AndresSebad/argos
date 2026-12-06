@@ -134,8 +134,11 @@ function aplicarCuerpo(exp: Expediente, e: EventoCualquiera): Expediente {
       ) as Propuesta[];
       const decisiones = [...exp.decisiones.filter((x) => x.propuesta_id !== d.propuesta_id), d];
       let incidente = exp.incidente;
-      if (d.resultado === "confirmada" && propuesta?.unidad) {
-        const unidad = propuesta.unidad;
+      // La unidad que sale: la de la propuesta si se confirmó; la de la versión cambiada si el
+      // operador eligió otra (#25 en la ventana de veto, D32). Frenar o rechazar no asigna nada.
+      const unidad =
+        d.resultado === "confirmada" ? (propuesta?.unidad ?? null) : d.resultado === "cambiada" && !d.rechazada ? (d.cambio_a?.unidad ?? null) : null;
+      if (unidad) {
         incidente = cambiarIncidente(exp.incidente, e.t, (inc) => asignarUnidad(inc, d.central, unidad));
       }
       return { ...exp, propuestas, decisiones, incidente };
@@ -151,6 +154,11 @@ function aplicarCuerpo(exp: Expediente, e: EventoCualquiera): Expediente {
 
     case "aviso.enviado":
       return { ...exp, avisos: [...exp.avisos, e.payload] };
+
+    case "aviso.armado": {
+      const previos = (exp.avisos_armados ?? []).filter((a) => a.id !== e.payload.id);
+      return { ...exp, avisos_armados: [...previos, e.payload] };
+    }
 
     case "mensaje.emitido":
       return { ...exp, mensajes: [...exp.mensajes, e.payload] };

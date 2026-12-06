@@ -30,6 +30,7 @@ import { AgentWorkflow, type AgentWorkflowEvent, type AgentWorkflowStep } from "
 import type { IncidenteAgent, ResultadoPropuesta } from "../agentes/incidente";
 import { esPropuestaDelMundo } from "../mundo/reobjetivo";
 import { COMUNAS_ETAPA, CONFIG } from "../config";
+import { enRelojReal } from "../copiloto/central";
 import type { CentralId, Expediente, PlanTactico, Propuesta, TipoPlaybook, Unidad } from "../contrato";
 import { duracionASegundos } from "../especialistas/expediente";
 import { ROLES } from "../especialistas/roles";
@@ -419,10 +420,23 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
    * En un incidente simulado el plazo cuenta en la hora del escenario (el replay no tiene
    * reloj, D22): IncidenteAgent manda el evento con metadata.vencida cuando la hora del
    * escenario pasa `vence_en`. El timeout real es solo un tope.
-   * Con la ventana de veto (D32), el timeout es la ventana de veto (CONFIG.autonomia.veto_s).
+   * Con la ventana de veto (D32), el timeout es lo que le queda a la ventana (hasta `vence_en`,
+   * CONFIG.autonomia.veto_s) en el reloj real: lo real y el mundo vivo (simulado, pero con la hora
+   * de ahora). En replay (otro reloj) vence con la hora del escenario, como el plazo normal.
+   * Workflows lee un número como milisegundos: la ventana va como "N seconds".
    */
   private async esperarDecision(step: AgentWorkflowStep, p: Propuesta, veto: boolean): Promise<ResultadoEspera> {
-    const timeout = p.simulada ? CONFIG.replay.plazo_real_simulado : veto ? CONFIG.autonomia.veto_s : CONFIG.aprobacion.plazo;
+    const ventana = veto
+      ? await step.do(`ventana-${p.id}`, async () => {
+          const ahora = Date.now();
+          if (p.simulada && !enRelojReal(p.creada_en, ahora)) return null;
+          // Mismo fin que pone IncidenteAgent.proponer (el vence_en del playbook es el de aprobación).
+          const fin = Date.parse(p.creada_en) + CONFIG.autonomia.veto_s * 1000;
+          return Math.max(1, Math.ceil((fin - ahora) / 1000));
+        })
+      : null;
+    const timeout =
+      ventana !== null ? (`${ventana} seconds` as const) : p.simulada ? CONFIG.replay.plazo_real_simulado : CONFIG.aprobacion.plazo;
     try {
       const evento = await step.waitForEvent<PayloadAprobacion>(`aprobacion-${p.id}`, {
         type: eventoAprobacion(p.id),

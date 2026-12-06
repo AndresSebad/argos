@@ -117,6 +117,60 @@ describe("vistaCaso", () => {
     expect(vistaCaso(decidida, null, null, AHORA).propuestas[0].puede_confirmar).toBe(false);
   });
 
+  it("las vencidas van aparte y sin botones (#25)", () => {
+    const conVencida = {
+      ...lasCondes,
+      propuestas: lasCondes.propuestas.map((p) => ({ ...p, estado: "vencida" as const })),
+    };
+    const c = vistaCaso(conVencida, null, null, AHORA);
+    expect(c.propuestas).toHaveLength(0);
+    expect(c.propuestas_vencidas.map((p) => p.id)).toEqual(["pro_c1phabnp2wpj"]);
+    expect(c.propuestas_vencidas[0].puede_confirmar).toBe(false);
+  });
+
+  it("decisiones: el rechazo es explícito y la cuenta del operador solo la ve su central (#25)", () => {
+    const d = {
+      propuesta_id: "pro_c1phabnp2wpj",
+      incidente_id: "inc_aae3gne1ehs4",
+      central: "municipal-13114",
+      operador: "operadora@muni.cl",
+      resultado: "cambiada" as const,
+      rechazada: true,
+      cambio: "Rechazada por el operador: unidad ocupada",
+      hora: "2026-12-06T08:58:00.000Z",
+      version_plan: 3,
+    };
+    const conRechazo = (v: VistaIncidente): VistaIncidente => ({
+      ...v,
+      decisiones: [d],
+      propuestas: v.propuestas.map((p) => (p.id === d.propuesta_id ? { ...p, estado: "cambiada" as const } : p)),
+    });
+    const propia = vistaCaso(conRechazo(lasCondes), null, null, AHORA);
+    expect(propia.decisiones[0]).toMatchObject({ central: "municipal-13114", resultado: "rechazada", operador: "operadora@muni.cl" });
+    expect(propia.propuestas[0].estado).toBe("rechazada");
+    const otra = vistaCaso(conRechazo(general), null, null, AHORA);
+    expect(otra.decisiones[0].operador).toBeNull();
+    expect(JSON.stringify(otra)).not.toContain("operadora@muni.cl");
+  });
+
+  it("lleva los avisos armados como simulados, no enviados (#25)", () => {
+    const aviso = {
+      id: "avi_pro_c1phabnp2wpj_carabineros",
+      incidente_id: "inc_aae3gne1ehs4",
+      propuesta_id: "pro_c1phabnp2wpj",
+      origen: "municipal-13114",
+      destino: "carabineros",
+      texto: "Seguridad municipal de Las Condes confirmó: lc-r1 va a seguir a distancia en Av. Kennedy con Manquehue.",
+      armado_en: "2026-12-06T08:58:00.000Z",
+      entrega: "simulado_no_enviado" as const,
+      simulado: true as const,
+    };
+    const c = vistaCaso({ ...general, avisos_armados: [aviso] }, null, null, AHORA);
+    const { incidente_id: _i, ...sinIncidente } = aviso;
+    expect(c.avisos).toEqual([sinIncidente]);
+    expect(vistaCaso(general, null, null, AHORA).avisos).toEqual([]);
+  });
+
   it("usa las unidades vivas si las hay y marca las del plan", () => {
     const sinVivas = vistaCaso(general, null, null, AHORA);
     expect(sinVivas.unidades_vivas).toBe(false);

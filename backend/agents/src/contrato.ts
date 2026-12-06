@@ -447,6 +447,37 @@ export interface Propuesta {
 
 export type ResultadoDecision = "confirmada" | "cambiada" | "frenada";
 
+/**
+ * Lo que pide el operador. Rechazar y frenar son el mismo rechazo explícito (`rechazada: true`
+ * en la Decision, con el motivo en `cambio`). Dentro de la ventana de veto (D32) se guarda como
+ * "frenada": la acción no se ejecuta. En una propuesta que espera aprobación se guarda como
+ * "cambiada": así el playbook (approved: false) y los lectores que solo conocen "confirmada" |
+ * "cambiada" siguen igual.
+ */
+export type ResultadoOperador = ResultadoDecision | "rechazada";
+
+/**
+ * La otra unidad u otro punto que eligió el operador al cambiar una propuesta (opciones de GET
+ * /api/incidentes/:id/alternativas). hack-agents recalcula la opción al decidir.
+ */
+export interface AlternativaElegida {
+  unidad: string;
+  /** ID del punto en AlternativasPropuesta.puntos ("destino" = el de la propuesta). */
+  punto: string;
+}
+
+/** La versión cambiada que se ejecuta: la opción elegida con el margen que recalculó el motor. */
+export interface CambioEjecutado {
+  unidad: string;
+  punto: string;
+  destino: { lat: number; lon: number; nombre: string | null };
+  eta_unidad_s: number;
+  eta_auto_s: number | null;
+  margen_s: number | null;
+  eta_fuente: "matriz" | "linea_recta";
+  calculado_en: string;
+}
+
 /** Lo que hizo el operador o el sistema con una propuesta. */
 export interface Decision {
   propuesta_id: string;
@@ -455,7 +486,14 @@ export interface Decision {
   /** ID del operador (cuenta de la central), no su nombre. "sistema" si lo hizo el sistema. */
   operador: string;
   resultado: ResultadoDecision;
-  /** Qué cambió y por qué, si la cambió. */
+  /**
+   * true: el operador la rechazó o la frenó (resultado "frenada" en la ventana de veto, "cambiada"
+   * sin plan alternativo si esperaba aprobación). No se ejecuta nada.
+   */
+  rechazada?: boolean;
+  /** La versión cambiada que se ejecuta (otra unidad u otro punto), si el operador la eligió. */
+  cambio_a?: CambioEjecutado;
+  /** Qué cambió y por qué, si la cambió; el motivo, si la rechazó. */
   cambio: string | null;
   hora: string;
   /** Versión del plan sobre la que decidió. */
@@ -683,6 +721,24 @@ export type Accion =
   | (AccionBase & { tipo: "ruta.cortar"; ruta: string; central: CentralId; propuesta_id: string })
   | (AccionBase & { tipo: "incidente.cerrar"; corroborado: boolean });
 
+/**
+ * Aviso que se arma cuando una central confirma (o cambia) una propuesta, para las otras
+ * centrales sumadas (Carabineros, la central vecina). Queda en la bitácora del caso y NO se
+ * envía a nadie: `entrega` lo dice siempre. Informar, no ordenar.
+ */
+export interface AvisoArmado {
+  id: string;
+  incidente_id: string;
+  propuesta_id: string;
+  /** Central que decidió. */
+  origen: CentralId;
+  destino: CentralId;
+  texto: string;
+  armado_en: string;
+  entrega: "simulado_no_enviado";
+  simulado: true;
+}
+
 /** Un aviso automático: informar, no ordenar. */
 export interface Aviso {
   incidente_id: string;
@@ -704,6 +760,7 @@ export const TIPOS_EVENTO = [
   "propuesta.creada",
   "decision.tomada",
   "aviso.enviado",
+  "aviso.armado",
   "limite.cruzado",
   "central.sumada",
   "tramo.sin_cobertura",
@@ -733,6 +790,7 @@ export interface PayloadsEvento {
   "propuesta.creada": Propuesta;
   "decision.tomada": Decision;
   "aviso.enviado": Aviso;
+  "aviso.armado": AvisoArmado;
   "limite.cruzado": { desde: CodigoComuna; hacia: CodigoComuna; lat: number; lon: number; hora: string };
   "central.sumada": CentralSumada;
   "tramo.sin_cobertura": TramoSinCobertura;
@@ -822,6 +880,8 @@ export interface Expediente {
   consultas: ConsultaInvestigacion[];
   mensajes: Mensaje[];
   avisos: Aviso[];
+  /** Avisos armados al decidir (simulados, no enviados). Puede faltar en estados viejos. */
+  avisos_armados?: AvisoArmado[];
   sin_cobertura: TramoSinCobertura[];
   especialistas: EspecialistaLanzado[];
   /**
@@ -929,11 +989,16 @@ export interface EstadoCentral {
 
 /** Lo que el operador hace con una propuesta desde su bandeja. */
 export interface DatosDecision {
-  resultado: ResultadoDecision;
+  resultado: ResultadoOperador;
   /** ID de la cuenta del operador, no su nombre. */
   operador: string;
-  /** Qué cambió y por qué. Obligatorio si resultado = "cambiada". */
+  /**
+   * Qué cambió y por qué (o por qué la rechaza o la frena). Obligatorio si resultado = "rechazada",
+   * y si es "cambiada" sin `alternativa`.
+   */
   cambio?: string | null;
+  /** Al cambiar: la otra unidad u otro punto elegido entre las alternativas. Se ejecuta esta versión. */
+  alternativa?: AlternativaElegida;
   /** Hora de la decisión. Solo en replay: la hora simulada. Por defecto, ahora. */
   t?: string;
 }
@@ -1227,6 +1292,53 @@ export interface Tablero {
   incidentes: IncidenteTablero[];
 }
 
+/** Una propuesta en la vista del caso. Estado "rechazada" si la decisión fue un rechazo. */
+export interface PropuestaCaso {
+  id: string;
+  central: CentralId;
+  unidad: string | null;
+  rol: RolUnidad;
+  destino: { lat: number; lon: number; nombre: string | null };
+  eta_s: number | null;
+  margen_s: number | null;
+  estado: EstadoPropuesta | "rechazada";
+  vence_en: string | null;
+  motivo: string;
+  /** true si esta audiencia puede confirmarla (la central dueña, con la propuesta pendiente). */
+  puede_confirmar: boolean;
+  /** Nivel de autonomía (D32): "veto" = la ventana de veto; "aprobacion" = espera al operador. */
+  autonomia?: string;
+  /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */
+  cuenta_regresiva_s?: number | null;
+}
+
+/**
+ * Otras unidades y otros puntos para una propuesta pendiente (GET
+ * /api/incidentes/:id/alternativas?central=X&propuesta=P). Los ETA de las unidades salen del
+ * motor táctico (matriz del cliente de rutas, D20); el del auto, del plan menos lo transcurrido.
+ * Solo lectura: elegir una opción no decide nada.
+ */
+export interface AlternativasPropuesta {
+  incidente_id: string;
+  propuesta_id: string;
+  central: CentralId;
+  rol: RolUnidad;
+  calculado_en: string;
+  /** Hora del plan táctico de donde salen los puntos (null sin plan). */
+  plan_calculado_en: string | null;
+  /** Segundos desde el plan que se restan a la llegada del auto. */
+  transcurrido_s: number;
+  original: { unidad: string | null; punto: string };
+  unidades: { id: string; estado: EstadoUnidad; actual: boolean }[];
+  puntos: { id: string; nombre: string; ruta: string | null; lat: number; lon: number; eta_auto_s: number | null; actual: boolean }[];
+  /** Una por unidad y punto. margen_s null si no hay llegada del auto (destino fuera de las rutas). */
+  opciones: { unidad: string; punto: string; eta_unidad_s: number; eta_auto_s: number | null; margen_s: number | null; eta_fuente: "matriz" | "linea_recta" }[];
+  fuente: string;
+  limites: string;
+  avisos: string[];
+  simulado: true;
+}
+
 /**
  * Hechos recientes cerca del caso (tabla `hechos` de D1: prensa y redes, sin verificar), agrupados
  * por coordenada (#26). Contexto del lugar, no señales del incidente.
@@ -1321,26 +1433,28 @@ export interface VistaCaso {
     margen_s: number | null;
   }[];
   sin_cobertura: { ruta: string; comuna: CodigoComuna; central: CentralId; tramo: Polilinea }[];
-  /** Las propuestas de esta audiencia ("general" ve todas y no confirma nada). */
-  propuestas: {
-    id: string;
+  /** Las propuestas vigentes de esta audiencia ("general" ve todas y no confirma nada). Sin las vencidas. */
+  propuestas: PropuestaCaso[];
+  /** Las que vencieron sin decisión: aparte y sin botones. */
+  propuestas_vencidas: PropuestaCaso[];
+  /**
+   * Decisiones con hora y central. `operador` (la cuenta, a veces un correo) solo lo ve la propia
+   * central; las otras audiencias reciben null. "rechazada" sale de Decision.rechazada.
+   */
+  decisiones: {
+    propuesta_id: string;
     central: CentralId;
-    unidad: string | null;
-    rol: RolUnidad;
-    destino: { lat: number; lon: number; nombre: string | null };
-    eta_s: number | null;
-    margen_s: number | null;
-    estado: EstadoPropuesta;
-    vence_en: string | null;
-    motivo: string;
-    /** true si esta audiencia puede confirmarla (la central dueña, con la propuesta pendiente). */
-    puede_confirmar: boolean;
-    /** Nivel de autonomía (D32): "veto" = la ventana de veto; "aprobacion" = espera al operador. */
-    autonomia?: string;
-    /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */
-    cuenta_regresiva_s?: number | null;
+    resultado: ResultadoDecision | "rechazada";
+    cambio: string | null;
+    hora: string;
+    operador: string | null;
+    /** Quién decidió (D32): "sistema" (ventana de veto vencida sin veto) u "operador". */
+    decidido_por: "sistema" | "operador";
+    /** La versión cambiada que se ejecutó, si el operador eligió otra unidad u otro punto. */
+    cambio_a: CambioEjecutado | null;
   }[];
-  decisiones: { propuesta_id: string; central: CentralId; resultado: ResultadoDecision; cambio: string | null; hora: string; operador: string }[];
+  /** Avisos armados al decidir para las otras centrales: simulados, no enviados. */
+  avisos: Omit<AvisoArmado, "incidente_id">[];
   unidades: {
     id: string;
     central: CentralId;

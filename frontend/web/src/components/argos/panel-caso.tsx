@@ -4,8 +4,10 @@ import { type CSSProperties, useState } from "react";
 
 import {
   type Accion,
+  avisosDelCaso,
   centralesVerComo,
   colorCentral,
+  cuerpoCambio,
   cuerpoDecision,
   duracion,
   ESTADO_PROPUESTA_TEXTO,
@@ -15,19 +17,28 @@ import {
   NIVEL_TEXTO,
   nombreCentral,
   nombreComuna,
+  opcionAlternativa,
+  opcionOriginal,
   periodoCalor,
   porcentaje,
   propuestasPara,
   puedeDecidir,
+  quienDecidio,
   ROL_TEXTO,
+  segundosVeto,
+  sinPrefijoRechazo,
+  textoCambio,
+  textoMargen,
   textoSectorPlan,
   textoTipo,
   textoTipoHecho,
   vence,
+  vencidasPara,
+  verboDecision,
 } from "@/argos/adaptadores";
-import { decidir, type ErrorArgos, useYo } from "@/argos/api";
+import { decidir, type ErrorArgos, useAlternativas, useYo } from "@/argos/api";
 import { irA, useAhora } from "@/argos/estado";
-import type { CapaPuntosCalientes, CentralId, ContextoPlanCaso, PropuestaCaso, VistaCaso } from "@/argos/tipos";
+import type { CapaPuntosCalientes, CentralId, ContextoPlanCaso, CuerpoDecision, PropuestaCaso, VistaCaso } from "@/argos/tipos";
 
 interface Props {
   id: string;
@@ -61,6 +72,8 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
   const inc = caso.incidente;
   const nivel = nivelDe(inc.prioridad, inc.gravedad);
   const propuestas = propuestasPara(caso, como);
+  const vencidas = vencidasPara(caso, como);
+  const avisos = avisosDelCaso(caso);
   const pendientes = propuestas.filter((p) => p.estado === "pendiente").length;
   const veh = inc.vehiculo;
   const vehiculo = veh ? [veh.descripcion, veh.marca_modelo, veh.color].filter(Boolean).join(" ") : "";
@@ -108,15 +121,66 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
           <span className="cuenta">{pendientes} por decidir</span>
         </h2>
         {como === "general" ? (
-          <p className="nota">La vista general ve todo pero no decide. Elige tu central en «Ver como» para confirmar o rechazar.</p>
+          <p className="nota">
+            La vista general ve todo pero no decide. Elige tu central en «Ver como» para frenar o cambiar un despacho en su ventana de veto, o para confirmar o
+            rechazar lo que espera aprobación.
+          </p>
         ) : null}
-        {propuestas.length === 0 ? <p className="vacio">Esta central no tiene propuestas en el caso.</p> : null}
+        {propuestas.length === 0 ? <p className="vacio">Esta central no tiene propuestas vigentes en el caso.</p> : null}
         <ol className="propuestas">
           {propuestas.map((p) => (
-            <Propuesta key={p.id} p={p} como={como} ahora={ahora} alDecidir={alDecidir} />
+            <Propuesta key={p.id} p={p} incidente={caso.incidente_id} como={como} ahora={ahora} alDecidir={alDecidir} />
           ))}
         </ol>
+        {vencidas.length ? (
+          <details className="vencidas">
+            <summary>
+              Vencidas sin decisión <span className="cuenta">{vencidas.length}</span>
+            </summary>
+            <ol className="propuestas">
+              {vencidas.map((p) => (
+                <li key={p.id} className="propuesta vencida" style={{ "--central": colorCentral(p.central) } as CSSProperties}>
+                  <div className="cabeza">
+                    <span className="rol">{ROL_TEXTO[p.rol]}</span>
+                    <span className="quien">
+                      {p.unidad ?? "sin unidad"} · {nombreCentral(p.central)}
+                    </span>
+                    <span className="estado vencida">Vencida</span>
+                  </div>
+                  <p className="destino">
+                    {p.destino.nombre ?? `${p.destino.lat.toFixed(4)}, ${p.destino.lon.toFixed(4)}`}
+                    {p.vence_en ? ` · venció a las ${hora(p.vence_en)}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </details>
+        ) : null}
       </section>
+
+      {avisos.length ? (
+        <section className="bloque">
+          <h2>
+            Avisos a otras centrales <span className="cuenta">{avisos.length}</span>
+            <span className="marca-simulado">Simulado, no enviado</span>
+          </h2>
+          <ol className="senales">
+            {avisos.map((a) => (
+              <li key={a.id}>
+                <span className="cuando">{hora(a.armado_en)}</span>
+                <span className="fuente-senal">
+                  {nombreCentral(a.origen)} → {nombreCentral(a.destino)}
+                </span>
+                <span className="texto">{a.texto}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="nota">
+            Se arman cuando la acción se ejecuta: el sistema al terminar la ventana de veto, o el operador al cambiarla o confirmarla. Frenar o rechazar no arma
+            aviso. No se envían a ninguna central ni a nadie real.
+          </p>
+        </section>
+      ) : null}
 
       <section className="bloque">
         <h2>
@@ -190,8 +254,8 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
                 <span className="cuando">{hora(d.hora)}</span>
                 <span className="fuente-senal">{nombreCentral(d.central)}</span>
                 <span className="texto">
-                  {d.resultado === "confirmada" ? "Confirmó" : d.resultado === "frenada" ? "Frenó" : "Cambió"} {d.propuesta_id} · {d.operador}
-                  {d.cambio ? ` · ${d.cambio}` : ""}
+                  {verboDecision(d)} {d.propuesta_id} · {quienDecidio(d)}
+                  {d.cambio && sinPrefijoRechazo(d.cambio) ? ` · ${sinPrefijoRechazo(d.cambio)}` : ""}
                 </span>
               </li>
             ))}
@@ -261,28 +325,52 @@ function Volver() {
   );
 }
 
-function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: CentralId; ahora: number; alDecidir: () => void }) {
+function Propuesta({
+  p,
+  incidente,
+  como,
+  ahora,
+  alDecidir,
+}: {
+  p: PropuestaCaso;
+  incidente: string;
+  como: CentralId;
+  ahora: number;
+  alDecidir: () => void;
+}) {
   const operador = useYo().data?.operador ?? "";
-  const [rechazando, setRechazando] = useState(false);
+  const [modo, setModo] = useState<"botones" | "rechazo" | "cambio">("botones");
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const decide = puedeDecidir(p, como);
+  // D32: despachos y cortes se ejecutan solos al terminar la ventana de veto. Dentro de la
+  // ventana, el operador frena (rechazo explícito con motivo) o cambia (otra unidad u otro punto,
+  // con el margen recalculado: se ejecuta esa versión). Lo que espera aprobación (cerrar, o todo
+  // si CONFIG.autonomia vuelve a "aprobacion") sigue con Confirmar y Rechazar.
   const veto = p.autonomia === "veto";
+  const quedan = segundosVeto(p, ahora);
+  const rechazo: Accion = veto ? "frenar" : "rechazar";
 
-  async function enviar(accion: Accion) {
-    const cuerpo = cuerpoDecision(accion, motivo);
-    if (typeof cuerpo === "string") {
-      setMensaje({ ok: false, texto: cuerpo });
+  async function enviar(accion: Accion | "cambiar", cuerpoCambiado: CuerpoDecision | null = null) {
+    const cuerpo = accion === "cambiar" ? cuerpoCambiado : cuerpoDecision(accion, motivo);
+    if (!cuerpo || typeof cuerpo === "string") {
+      setMensaje({ ok: false, texto: cuerpo ?? "Elige otra unidad u otro punto." });
       return;
     }
     setEnviando(true);
     setMensaje(null);
     try {
       const d = await decidir(p.central, p.id, cuerpo);
-      const texto = accion === "confirmar" ? "Confirmada" : accion === "frenar" ? "Frenada" : "Rechazada";
-      setMensaje({ ok: true, texto: `${texto} por ${d.operador ?? operador} a las ${hora(d.hora)}.` });
-      setRechazando(false);
+      const hecho = accion === "confirmar" ? "Confirmada" : accion === "cambiar" ? "Cambiada" : accion === "frenar" ? "Frenada" : "Rechazada";
+      const ejecuta = accion === "confirmar" || accion === "cambiar";
+      const efecto = !ejecuta
+        ? " No se ejecuta y no se arma aviso."
+        : accion === "cambiar"
+          ? " Se ejecuta la versión cambiada; el aviso a las otras centrales del caso queda armado (simulado, no enviado)."
+          : " El aviso a las otras centrales del caso queda armado (simulado, no enviado).";
+      setMensaje({ ok: true, texto: `${hecho} por ${d.operador ?? operador} a las ${hora(d.hora)}.${efecto}` });
+      setModo("botones");
       alDecidir();
     } catch (e) {
       setMensaje({ ok: false, texto: e instanceof Error ? e.message : "No se pudo registrar la decisión." });
@@ -304,41 +392,52 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
         {p.destino.nombre ?? `${p.destino.lat.toFixed(4)}, ${p.destino.lon.toFixed(4)}`}
         {p.eta_s != null ? ` · llega en ${duracion(p.eta_s)}` : ""}
         {p.margen_s != null ? ` · margen ${duracion(p.margen_s)}` : ""}
-        {p.estado === "pendiente" && veto && p.cuenta_regresiva_s != null ? ` · se despacha en ${p.cuenta_regresiva_s} s` : ""}
+        {quedan != null ? (quedan > 0 ? ` · se ejecuta en ${quedan} s` : " · ejecutándose") : ""}
         {p.estado === "pendiente" && !veto && p.vence_en ? ` · ${vence(p.vence_en, ahora)}` : ""}
       </p>
       <p className="motivo">{p.motivo}</p>
       {decide ? (
         <div className="acciones">
-          {rechazando ? (
+          {modo === "rechazo" ? (
             <form
               className="rechazo"
               onSubmit={(e) => {
                 e.preventDefault();
-                void enviar("rechazar");
+                void enviar(rechazo);
               }}
             >
               <input
                 autoFocus
                 value={motivo}
                 maxLength={300}
-                placeholder="¿Por qué la rechazas?"
-                aria-label="Motivo del rechazo"
+                placeholder={veto ? "¿Por qué la frenas?" : "¿Por qué la rechazas?"}
+                aria-label={veto ? "Motivo del freno" : "Motivo del rechazo"}
                 onChange={(e) => setMotivo(e.target.value)}
               />
               <button type="submit" className="boton peligro" disabled={enviando || !operador}>
-                Rechazar
+                {veto ? "Frenar" : "Rechazar"}
               </button>
-              <button type="button" className="boton" disabled={enviando} onClick={() => setRechazando(false)}>
+              <button type="button" className="boton" disabled={enviando} onClick={() => setModo("botones")}>
                 Cancelar
               </button>
+              {quedan != null ? <span className="nota">Quedan {quedan} s de ventana.</span> : null}
             </form>
+          ) : modo === "cambio" ? (
+            <Cambio
+              p={p}
+              incidente={incidente}
+              enviando={enviando}
+              operador={operador}
+              quedan={quedan}
+              alConfirmar={(cuerpo) => void enviar("cambiar", cuerpo)}
+              alCancelar={() => setModo("botones")}
+            />
           ) : veto ? (
             <>
-              <button type="button" className="boton peligro" disabled={enviando || !operador} onClick={() => void enviar("frenar")}>
-                {enviando ? "Enviando…" : "Frenar"}
+              <button type="button" className="boton peligro" disabled={enviando || !operador} onClick={() => setModo("rechazo")}>
+                Frenar
               </button>
-              <button type="button" className="boton" disabled={enviando || !operador} onClick={() => setRechazando(true)}>
+              <button type="button" className="boton" disabled={enviando || !operador} onClick={() => setModo("cambio")}>
                 Cambiar
               </button>
               {!operador ? <span className="nota">Falta la identidad de Cloudflare Access: no puedes decidir.</span> : null}
@@ -348,7 +447,7 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
               <button type="button" className="boton confirmar" disabled={enviando || !operador} onClick={() => void enviar("confirmar")}>
                 {enviando ? "Enviando…" : "Confirmar"}
               </button>
-              <button type="button" className="boton" disabled={enviando || !operador} onClick={() => setRechazando(true)}>
+              <button type="button" className="boton" disabled={enviando || !operador} onClick={() => setModo("rechazo")}>
                 Rechazar
               </button>
               {!operador ? <span className="nota">Falta la identidad de Cloudflare Access: no puedes decidir.</span> : null}
@@ -362,5 +461,122 @@ function Propuesta({ p, como, ahora, alDecidir }: { p: PropuestaCaso; como: Cent
         </p>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * Cambiar una propuesta dentro de la ventana de veto (D32): otra unidad u otro punto. El margen
+ * lo recalcula el motor de hack-agents (aquí no se inventa ningún tiempo). Confirmar el cambio
+ * registra "cambiada" con la unidad y el punto elegidos: hack-agents vuelve a calcular esa
+ * opción y la ejecuta en vez de la propuesta.
+ */
+function Cambio({
+  p,
+  incidente,
+  enviando,
+  operador,
+  quedan,
+  alConfirmar,
+  alCancelar,
+}: {
+  p: PropuestaCaso;
+  incidente: string;
+  enviando: boolean;
+  operador: string;
+  /** Segundos que le quedan a la ventana de veto (null si la propuesta espera aprobación). */
+  quedan: number | null;
+  alConfirmar: (cuerpo: CuerpoDecision) => void;
+  alCancelar: () => void;
+}) {
+  const { data: alt, error, isLoading } = useAlternativas(incidente, p.central, p.id, true);
+  const [unidad, setUnidad] = useState<string | null>(null);
+  const [punto, setPunto] = useState<string | null>(null);
+
+  if (!alt) {
+    return (
+      <div className="cambio">
+        <p className={error ? "aviso" : "nota"} role={error ? "alert" : undefined}>
+          {error ? error.message : isLoading ? "Calculando otras unidades y puntos con el motor…" : "Sin alternativas."}
+        </p>
+        <div className="acciones">
+          <button type="button" className="boton" onClick={alCancelar}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const u = unidad ?? alt.original.unidad ?? alt.unidades[0]?.id ?? "";
+  const pt = punto ?? alt.original.punto;
+  const elegida = opcionAlternativa(alt, u, pt);
+  const original = opcionOriginal(alt);
+  const texto = textoCambio(alt, u, pt);
+  const distinta = u !== alt.original.unidad || pt !== alt.original.punto;
+
+  return (
+    <form
+      className="cambio"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const cuerpo = cuerpoCambio(alt, u, pt);
+        if (typeof cuerpo !== "string") alConfirmar(cuerpo);
+      }}
+    >
+      <div className="controles">
+        <label className="campo">
+          <span>Unidad</span>
+          <select value={u} onChange={(e) => setUnidad(e.target.value)}>
+            {alt.unidades.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.id}
+                {x.actual ? " (propuesta)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="campo">
+          <span>Punto</span>
+          <select value={pt} onChange={(e) => setPunto(e.target.value)}>
+            {alt.puntos.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.nombre}
+                {x.ruta ? ` · ${x.ruta}` : ""}
+                {x.actual ? " (propuesto)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="recalculo" aria-live="polite">
+        {elegida ? (
+          <>
+            <b>{u}</b> llega en {duracion(elegida.eta_unidad_s)}
+            {elegida.eta_auto_s != null ? `; el auto, en ${duracion(Math.max(0, elegida.eta_auto_s))}` : ""} ·{" "}
+            <b className={elegida.margen_s != null && elegida.margen_s < 0 ? "tarde" : undefined}>{textoMargen(elegida.margen_s)}</b>
+            {original && distinta ? ` · la propuesta, recalculada: ${textoMargen(original.margen_s)}` : ""}
+            {elegida.eta_fuente === "linea_recta" ? " · sin matriz: línea recta" : ""}
+          </>
+        ) : (
+          "El motor no calculó esa combinación."
+        )}
+      </p>
+      {alt.avisos.length ? <p className="nota">{alt.avisos.join(" ")}</p> : null}
+      <p className="fuente">
+        {alt.fuente}. {alt.limites} Calculado a las {hora(alt.calculado_en)}.
+      </p>
+      <div className="acciones">
+        <button type="submit" className="boton confirmar" disabled={enviando || !operador || !texto}>
+          {enviando ? "Enviando…" : "Confirmar cambio"}
+        </button>
+        <button type="button" className="boton" disabled={enviando} onClick={alCancelar}>
+          Cancelar
+        </button>
+        {!distinta ? <span className="nota">Elige otra unidad u otro punto.</span> : null}
+        {quedan != null ? (
+          <span className="nota">{quedan > 0 ? `Quedan ${quedan} s: si no cambias antes, se ejecuta la propuesta.` : "La ventana terminó: el sistema ejecuta la propuesta."}</span>
+        ) : null}
+      </div>
+    </form>
   );
 }

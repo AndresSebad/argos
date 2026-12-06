@@ -12,9 +12,9 @@ import { CENTRAL_GENERAL } from "../ids";
 /** Lo que ven las otras centrales (y la vista general) en lugar del operador que decidió. */
 export const OPERADOR_OCULTO = "operador de la central dueña";
 
-/** La decisión como la ve una audiencia: el operador, solo su central. */
+/** La decisión como la ve una audiencia: el operador, solo su central. "sistema" (D32) no es una cuenta: se ve. */
 function decisionPara(d: Decision, audiencia: Audiencia): Decision {
-  return d.central === audiencia ? d : { ...d, operador: OPERADOR_OCULTO };
+  return d.central === audiencia || d.decidido_por === "sistema" ? d : { ...d, operador: OPERADOR_OCULTO };
 }
 
 /** El expediente como lo ve una audiencia. */

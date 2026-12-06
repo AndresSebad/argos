@@ -102,8 +102,8 @@ describe("hack-api", () => {
 });
 
 describe("eventos y contrato", () => {
-  it("hay 24 tipos de evento", () => {
-    expect(TIPOS_EVENTO).toHaveLength(24);
+  it("hay 25 tipos de evento", () => {
+    expect(TIPOS_EVENTO).toHaveLength(25);
   });
 
   it("arma eventos con seq y filtra por seq y por hora", () => {

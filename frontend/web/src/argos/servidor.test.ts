@@ -64,6 +64,16 @@ describe("manejarArgos", () => {
     );
   });
 
+  test("reenvía las alternativas de una propuesta y exige central y propuesta", async () => {
+    const { env, pedidos } = agentes(() => Response.json({ opciones: [] }));
+    const ok = (await manejarArgos(pedir("/api/argos/incidentes/inc_1/alternativas?central=municipal-13114&propuesta=pro_1"), env))!;
+    assert.equal(ok.status, 200);
+    assert.equal(pedidos[0].ruta, "/api/incidentes/inc_1/alternativas?central=municipal-13114&propuesta=pro_1");
+    const falta = (await manejarArgos(pedir("/api/argos/incidentes/inc_1/alternativas?central=municipal-13114"), env))!;
+    assert.equal(falta.status, 400);
+    assert.equal(pedidos.length, 1);
+  });
+
   test("borra la verdad del criminal y las patentes", async () => {
     const sucio = {
       incidentes: [{ id: "inc_1", vehiculo: { color: "gris", patente: "BBCL23" }, huida: { direccion: "norte" } }],
@@ -97,7 +107,7 @@ describe("manejarArgos", () => {
     assert.deepEqual(pedidos[0], {
       metodo: "POST",
       ruta: "/api/centrales/municipal-13114/propuestas/pro_c1phabnp2wpj/decision",
-      cuerpo: { resultado: "cambiada", operador: "ana@muni.cl", cambio: "Rechazada por el operador: sin unidad" },
+      cuerpo: { resultado: "rechazada", operador: "ana@muni.cl", cambio: "sin unidad" },
     });
 
     // Local (next dev, wrangler dev): solo con ARGOS_LOCAL=1.

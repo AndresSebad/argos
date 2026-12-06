@@ -8,7 +8,7 @@
 // Nunca sale: la patente (ni como campo ni en el texto) ni la ruta real del auto. Esta vista
 // solo lee el expediente; la verdad del criminal vive en MundoAgent y no llega aquí.
 
-import type { CodigoComuna, Polilinea, Unidad, VistaCaso, VistaIncidente } from "../contrato";
+import type { CodigoComuna, Polilinea, PropuestaCaso, Unidad, VistaCaso, VistaIncidente } from "../contrato";
 import { limpiarTexto } from "../especialistas/privacidad";
 
 export const FUENTE_CASO = "Orquestador de Argos: expediente del incidente (simulado)";
@@ -16,8 +16,11 @@ export const FUENTE_CASO = "Orquestador de Argos: expediente del incidente (simu
 export const LIMITES_CASO =
   "Señales y recorrido: lo que se vio, en orden de hora. Rutas, zona y puntos: predicción del motor " +
   "táctico, no la ruta real del auto (esa no se publica). Rutas con 5 decimales; zona con 1 de cada 2 " +
-  "vértices. Las propuestas esperan la decisión del operador de la central dueña: nada se despacha " +
-  "solo y la vista general no confirma. Sin la placa del vehículo ni datos personales.";
+  "vértices. Despachos y cortes se ejecutan solos al terminar la ventana de veto (D32) salvo que el " +
+  "operador de la central dueña los frene o los cambie; cerrar espera al operador. La vista general " +
+  "no decide. Las vencidas van aparte. Los avisos a otras centrales se arman cuando la acción se " +
+  "ejecuta y no se envían a nadie (simulados). La cuenta del operador solo la ve su propia central. " +
+  "Sin la placa del vehículo ni datos personales.";
 
 /** Largo máximo del texto de una señal. */
 const TEXTO_MAX = 140;
@@ -147,7 +150,8 @@ export function vistaCaso(
   }));
 
   const confirmables = new Set(v.puede_confirmar);
-  const propuestas = v.propuestas.map((p) => ({
+  const rechazadas = new Set(v.decisiones.filter((d) => d.rechazada === true).map((d) => d.propuesta_id));
+  const todas: PropuestaCaso[] = v.propuestas.map((p) => ({
     id: p.id,
     central: p.central,
     unidad: p.unidad,
@@ -155,7 +159,7 @@ export function vistaCaso(
     destino: { lat: r5(p.destino.lat), lon: r5(p.destino.lon), nombre: p.destino.nombre === null ? null : textoSeguro(p.destino.nombre) },
     eta_s: p.eta,
     margen_s: p.margen,
-    estado: p.estado,
+    estado: rechazadas.has(p.id) ? ("rechazada" as const) : p.estado,
     vence_en: p.vence_en,
     motivo: textoSeguro(p.motivo),
     puede_confirmar: confirmables.has(p.id) && p.estado === "pendiente",
@@ -163,10 +167,14 @@ export function vistaCaso(
     /** Segundos de ventana de veto que le quedan (D32). Null si no es una ventana de veto. */
     cuenta_regresiva_s: p.autonomia === "veto" && p.vence_en ? Math.max(0, Math.round((Date.parse(p.vence_en) - Date.parse(ahora)) / 1000)) : null,
   }));
+  // Las vencidas van aparte y sin botones: ya no se pueden decidir.
+  const propuestas = todas.filter((p) => p.estado !== "vencida");
+  const propuestas_vencidas = todas.filter((p) => p.estado === "vencida");
 
   const enPlan = new Set<string>([
     ...puntos.flatMap((p) => (p.unidad ? [p.unidad] : [])),
-    ...propuestas.flatMap((p) => (p.unidad ? [p.unidad] : [])),
+    ...propuestas.filter((p) => p.estado !== "rechazada").flatMap((p) => (p.unidad ? [p.unidad] : [])),
+    ...v.decisiones.flatMap((d) => (d.cambio_a && !d.rechazada ? [d.cambio_a.unidad] : [])),
     ...inc.centrales.flatMap((c) => c.unidades),
   ]);
   const usarVivas = vivas !== null && vivas.length > 0;
@@ -227,13 +235,36 @@ export function vistaCaso(
     puntos,
     sin_cobertura: v.sin_cobertura.map((s) => ({ ruta: s.ruta, comuna: s.comuna, central: s.central, tramo: redondearLinea(s.tramo) })),
     propuestas,
+    propuestas_vencidas,
     decisiones: v.decisiones.map((d) => ({
       propuesta_id: d.propuesta_id,
       central: d.central,
-      resultado: d.resultado,
+      resultado: d.rechazada === true ? ("rechazada" as const) : d.resultado,
       cambio: d.cambio === null ? null : textoSeguro(d.cambio),
       hora: d.hora,
-      operador: d.operador,
+      // La cuenta del operador (a veces su correo) solo la ve su propia central. "sistema" no es una cuenta.
+      operador: d.decidido_por === "sistema" ? "sistema" : v.audiencia === d.central ? d.operador : null,
+      decidido_por: d.decidido_por ?? "operador",
+      cambio_a: d.cambio_a
+        ? {
+            ...d.cambio_a,
+            destino: {
+              lat: r5(d.cambio_a.destino.lat),
+              lon: r5(d.cambio_a.destino.lon),
+              nombre: d.cambio_a.destino.nombre === null ? null : textoSeguro(d.cambio_a.destino.nombre),
+            },
+          }
+        : null,
+    })),
+    avisos: (v.avisos_armados ?? []).map((a) => ({
+      id: a.id,
+      propuesta_id: a.propuesta_id,
+      origen: a.origen,
+      destino: a.destino,
+      texto: textoSeguro(a.texto),
+      armado_en: a.armado_en,
+      entrega: "simulado_no_enviado" as const,
+      simulado: true as const,
     })),
     unidades,
     unidades_vivas: usarVivas,

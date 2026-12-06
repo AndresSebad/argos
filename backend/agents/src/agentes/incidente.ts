@@ -55,7 +55,9 @@ import type {
 import type { Env } from "../env";
 import { ACTORES, actorAgente, actorHumano, crearEvento, type DatosEvento, type DatosEventoCualquiera } from "../eventos";
 import { centralActiva, CONFIG } from "../config";
+import { enRelojReal } from "../copiloto/central";
 import { CENTRAL_GENERAL, eventoAprobacion, idDeterminista, nombreEspecialista, nuevoId } from "../ids";
+import { avisosAlDecidir } from "../incidente/avisos";
 import { crearIncidente } from "../incidente/fusion";
 import { SQL_CREAR_HECHOS_CERRADOS, SQL_INSERTAR_HECHO_CERRADO, valoresHechoCerrado } from "../incidente/hechos";
 import { aplicarEvento, EXPEDIENTE_VACIO, reducir, reducirHasta } from "../incidente/reducir";
@@ -80,7 +82,7 @@ import {
   type SumaSugerida,
 } from "../incidente/reglas";
 import { audienciaDeUri, eventoPara, eventoVisible, resumenDe, vistaPara } from "../incidente/vistas";
-import { misionAlDecidir } from "../mundo/despacho";
+import { ejecucionAlDecidir } from "../mundo/despacho";
 import { central, especialista, orquestador } from "../stubs";
 import { evaluarAccion } from "../supervisor";
 import { EVENTO_REPLANIFICAR, type PayloadReplanificar } from "../workflows/playbook";
@@ -102,6 +104,7 @@ const EVENTOS_RESERVADOS: Partial<Record<TipoEvento, string>> = {
   "decision.tomada": "decidir()",
   "propuesta.creada": "proponer()",
   "aviso.enviado": "ejecutarAccion()",
+  "aviso.armado": "decidir()",
 };
 
 export class IncidenteAgent extends Agent<Env, Expediente> {
@@ -318,6 +321,13 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
         const destino = veredicto.central_aprueba ?? p.central;
         await this.sumarInterno(destino, "Tiene una propuesta sobre sus unidades", true, t);
         await this.llamarCentral(destino, (c) => c.recibirPropuesta(final));
+        // D32: en el reloj real (lo real y el mundo vivo) la ventana cierra sola aunque nadie la
+        // espere (la patrulla más cercana y el re-objetivo no pasan por el playbook). En replay
+        // (otro reloj) cierra con la hora del escenario (revisarPlazosSimulados y el playbook).
+        if (veredicto.resultado === "ejecutar_con_veto" && final.vence_en && enRelojReal(final.creada_en || t, Date.now())) {
+          const quedan = Math.max(1, Math.ceil((Date.parse(final.vence_en) - Date.now()) / 1000));
+          await this.schedule(quedan, "cerrarVentana", { propuesta_id: final.id });
+        }
       } else {
         await this.ejecutarPropuesta(final, veredicto, t);
       }
@@ -387,11 +397,28 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   }
 
   /**
-   * El sistema ejecuta una propuesta de despacho o corte tras la ventana de veto (D32):
-   * registra la decisión (decidido_por "sistema") y mueve la unidad. Lo llama el playbook tras
-   * el timeout de la ventana. Sin unidad no mueve nada.
+   * Fin de la ventana de veto en el reloj real (D32, programado en proponer): si nadie frenó ni
+   * cambió la propuesta, el sistema la ejecuta. Si el playbook también la espera, el que llega
+   * segundo no hace nada (ejecutarAutomatico es idempotente).
    */
-  async ejecutarAutomatico(p: Propuesta): Promise<void> {
+  async cerrarVentana(datos: { propuesta_id: string }): Promise<void> {
+    const p = this.state.propuestas.find((x) => x.id === datos.propuesta_id);
+    if (!p || p.estado !== "pendiente" || p.autonomia !== "veto") return;
+    await this.ejecutarAutomatico(p);
+  }
+
+  /**
+   * El sistema ejecuta una propuesta de despacho o corte tras la ventana de veto (D32):
+   * registra la decisión (decidido_por "sistema"), arma el aviso a las otras centrales sumadas
+   * (#25, simulado, no enviado), saca la propuesta de la bandeja de la central y mueve la
+   * unidad. Lo llama el playbook tras el timeout de la ventana. Si el operador ya frenó o cambió
+   * la propuesta (o ya se ejecutó), no hace nada: un solo camino de decisión.
+   */
+  async ejecutarAutomatico(propuesta: Propuesta): Promise<void> {
+    const p = this.state.propuestas.find((x) => x.id === propuesta.id) ?? propuesta;
+    if (p.estado !== "pendiente" || this.state.decisiones.some((d) => d.propuesta_id === p.id)) return;
+    // La hora es el fin de la ventana (en la hora del escenario si es simulado).
+    const t = p.vence_en ?? p.creada_en ?? this.ahora();
     const decision: Decision = {
       propuesta_id: p.id,
       incidente_id: p.incidente_id,
@@ -399,16 +426,21 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
       operador: "sistema",
       resultado: "confirmada",
       cambio: null,
-      hora: p.creada_en,
+      hora: t,
       version_plan: p.version_plan,
       decidido_por: "sistema",
     };
-    const t = p.creada_en || this.ahora();
-    this.anotar({ tipo: "decision.tomada", payload: decision, actor: actorAgente("sistema"), t });
-    const mision = misionAlDecidir(p, "confirmada");
-    if (mision && p.unidad) {
+    const actor = actorAgente("sistema");
+    this.anotar({ tipo: "decision.tomada", payload: decision, actor, t });
+    for (const aviso of avisosAlDecidir(this.state, decision, p)) {
+      this.anotar({ tipo: "aviso.armado", payload: aviso, actor, t });
+    }
+    const ejecutada = this.state.propuestas.find((x) => x.id === p.id);
+    if (ejecutada) await this.llamarCentral(p.central, (c) => c.recibirPropuesta(ejecutada));
+    const sale = ejecucionAlDecidir(p, decision);
+    if (sale) {
       await this.llamarCentral(p.central, (c) =>
-        c.despacharMovil(p.unidad!, mision.destino, p.incidente_id ?? null, p.id, mision.quedarse === true),
+        c.despacharMovil(sale.unidad, sale.mision.destino, p.incidente_id ?? null, p.id, sale.mision.quedarse === true),
       );
     }
     await this.notificarOrquestador();
@@ -431,6 +463,12 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
     const t = d.hora || this.ahora();
     const actor = d.decidido_por === "sistema" ? actorAgente("sistema") : actorHumano(d.central);
     this.anotar({ tipo: "decision.tomada", payload: d, actor, t });
+    // Cerrar el ciclo (#25): si la decisión ejecuta la acción (confirmar o cambiar; frenar o
+    // rechazar no), se arma el aviso a las otras centrales sumadas. Queda en la bitácora como
+    // simulado y no se entrega a nadie.
+    for (const aviso of avisosAlDecidir(this.state, d, v.valor.propuesta)) {
+      this.anotar({ tipo: "aviso.armado", payload: aviso, actor, t });
+    }
 
     const playbook = this.state.incidente?.playbook_id;
     if (playbook) {
@@ -441,7 +479,7 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
             ? `Confirmada por ${d.central}`
             : d.resultado === "frenada"
               ? (d.cambio ?? `Frenada por ${d.central}`)
-              : (d.cambio ?? `Cambiada por ${d.central}`),
+              : (d.cambio ?? (d.rechazada ? `Rechazada por ${d.central}` : `Cambiada por ${d.central}`)),
         metadata: { decision: d },
       };
       try {

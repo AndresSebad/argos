@@ -13,6 +13,8 @@
 //   GET  /api/incidentes/:id?central=X&t=ISO       VistaIncidente para esa audiencia; con t, rebobinada
 //   GET  /api/incidentes/:id/caso?central=X&t=ISO  VistaCaso: recorte para dibujar el caso (~15 KB), con
 //                                                  puntos calientes (hechos de D1) y el plan del turno
+//   GET  /api/incidentes/:id/alternativas?central=X&propuesta=P   AlternativasPropuesta: otra unidad
+//                                                  u otro punto con el margen recalculado (solo lectura)
 //   GET  /api/incidentes/:id/eventos?desde=N&central=X   eventos con seq > N visibles para X
 //   POST /api/incidentes/:id/cerrar                { central, operador, motivo, corroborado, confirmado_por_operador: true } → Incidente
 //   GET  /api/centrales/:id/bandeja                propuestas pendientes de esa central
@@ -38,9 +40,11 @@ import type { EventoCualquiera, Expediente, Unidad, VistaCaso, VistaIncidente } 
 import { CENTRAL_GENERAL } from "./ids";
 import type { Env } from "./env";
 import { contextoDelCaso } from "./historial/contexto";
+import { alternativasPropuesta, propuestaParaCambiar } from "./incidente/alternativas";
 import { vistaCaso } from "./incidente/caso";
 import { eventoPara, eventoVisible, vistaPara } from "./incidente/vistas";
 import { central, incidente, mundo, orquestador, replay } from "./stubs";
+import { clienteRutas, parametrosMotor } from "./tactico";
 import { validarCrimen } from "./voz/http";
 
 const iniciarReplaySchema = z.object({
@@ -67,17 +71,27 @@ const cierreSchema = z.object({
   t: z.string().datetime({ offset: true }).optional(),
 });
 
-/** DatosDecision (src/contrato.ts). "cambiada" exige `cambio`. */
+/**
+ * DatosDecision (src/contrato.ts). "cambiada" exige `alternativa` (otra unidad u otro punto de
+ * GET .../alternativas: se ejecuta esa versión) o el texto en `cambio`. "rechazada" exige el
+ * motivo en `cambio`; "frenada" lo acepta (hack-mcp frena sin motivo). Frenar y rechazar son el
+ * mismo rechazo explícito (ver ResultadoOperador).
+ */
 const decisionSchema = z
   .object({
-    resultado: z.enum(["confirmada", "cambiada", "frenada"]),
+    resultado: z.enum(["confirmada", "cambiada", "frenada", "rechazada"]),
     operador: z.string().trim().min(1),
     cambio: z.string().nullable().optional(),
+    alternativa: z.object({ unidad: z.string().regex(/^[\w-]+$/), punto: z.string().regex(/^[\w-]+$/) }).optional(),
     /** Solo en replay: hora simulada de la decisión. */
     t: z.string().datetime({ offset: true }).optional(),
   })
-  .refine((d) => d.resultado !== "cambiada" || (d.cambio ?? "").trim().length > 0, {
-    message: "Si cambias la propuesta, di qué cambió y por qué",
+  .refine((d) => d.resultado !== "cambiada" || d.alternativa !== undefined || (d.cambio ?? "").trim().length > 0, {
+    message: "Si cambias la propuesta, elige otra unidad u otro punto, o di qué cambió y por qué",
+    path: ["cambio"],
+  })
+  .refine((d) => d.resultado !== "rechazada" || (d.cambio ?? "").trim().length > 0, {
+    message: "Si rechazas la propuesta, di por qué",
     path: ["cambio"],
   });
 
@@ -151,6 +165,25 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
         contextoDelCaso(env.DB, v),
       ]);
       return json(vistaCaso(v, vivas, resultado, new Date().toISOString(), contexto));
+    }
+
+    const alternativas = ruta.match(/^\/api\/incidentes\/([\w-]+)\/alternativas$/);
+    if (get && alternativas) {
+      const audiencia = audienciaDe(url);
+      const propuestaId = url.searchParams.get("propuesta") ?? "";
+      if (!/^[\w-]+$/.test(propuestaId)) throw new ErrorHttp(400, "Falta la propuesta (?propuesta=<id>).");
+      const v = (await (await incidente(env, alternativas[1])).vistaPara(audiencia)) as VistaIncidente;
+      if (!v.incidente) throw new ErrorHttp(404, `No hay un incidente ${alternativas[1]}`);
+      const r = propuestaParaCambiar(v, audiencia, propuestaId);
+      if (!r.ok) throw new ErrorHttp(r.estado, r.error);
+      let unidadesCentral: Unidad[];
+      try {
+        unidadesCentral = (await (await central(env, audiencia)).unidades()) as Unidad[];
+      } catch (e) {
+        console.error(`alternativas: no se pudo leer las unidades de ${audiencia}`, e);
+        unidadesCentral = v.unidades.filter((u) => u.central === audiencia);
+      }
+      return json(await alternativasPropuesta(v, r.propuesta, unidadesCentral, clienteRutas(env), parametrosMotor(), new Date().toISOString()));
     }
 
     const cierre = ruta.match(/^\/api\/incidentes\/([\w-]+)\/cerrar$/);
