@@ -10,7 +10,7 @@ export interface Escenario {
   tool: string;
   argumentos: Record<string, unknown>;
   /** Panel en ui/ (sin extensión). */
-  panel: "incidentes" | "caso" | "mapa";
+  panel: "incidentes" | "caso" | "mapa" | "patrullas";
   /** Título de la tool, como lo muestra ChatGPT ("Hide <título>"). */
   titulo: string;
   /** Respuesta de texto típica del agente después del panel (ilustrativa). */
@@ -48,10 +48,10 @@ export const ESCENARIOS: Escenario[] = [
     id: "caso",
     nombre: "El caso",
     pedido: "¿Cómo va el caso de Las Condes?",
-    tool: "replay_incidente",
-    argumentos: { hasta: "21:07" },
+    tool: "estado_caso",
+    argumentos: { hora: "21:07" },
     panel: "caso",
-    titulo: "Replay del incidente (simulado)",
+    titulo: "Estado del caso (simulado)",
     respuesta:
       "El escenario es **simulado**. Si quieres, propongo la respuesta: ruta probable, cruce de comuna y quién hace qué. Nada se envía sin tu confirmación.",
   },
@@ -67,6 +67,19 @@ export const ESCENARIOS: Escenario[] = [
       "Rojo: subió más de 10 % frente a las mismas semanas del año anterior; verde: bajó más de 10 %. Fuente: Carabineros.",
   },
 ];
+
+// Patrullas: el mundo vivo vive en hack-agents; su grabación (fixtures/patrullas.json) es una
+// muestra simulada con la forma de la tool, para ver el panel sin el orquestador.
+ESCENARIOS.push({
+  id: "patrullas",
+  nombre: "Patrullas",
+  pedido: "¿Dónde están las patrullas?",
+  tool: "patrullas",
+  argumentos: {},
+  panel: "patrullas",
+  titulo: "Patrullas en ronda (simulado)",
+  respuesta: "Las posiciones son **simuladas** (mundo vivo de la demo). Toca una unidad para preguntar qué está haciendo.",
+});
 
 export const URL_PRODUCCION = "https://hack-mcp.andres-seba-ai.workers.dev/mcp";
 export const URL_LOCAL = "http://localhost:8788/mcp";

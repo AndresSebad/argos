@@ -1,21 +1,77 @@
-/* Solo lo propio de la tarjeta del caso; lo común está en lib/tema.css. */
-.cuadro { width: 9px; height: 9px; border-radius: 2px; background: var(--fuerza); display: inline-block; }
-.trazo { width: 14px; height: 0; border-top: 3px solid var(--red); display: inline-block; }
-.trazo.prevista { border-top: 2px dashed var(--red); }
+/* Solo lo propio de la tarjeta del caso; lo común (marco, etiquetas, filas) está en lib/tema.css. */
 
-.unidad {
-  font: 600 9px/1 var(--mono); color: var(--b0); background: var(--fuerza);
-  padding: 2px 4px; border-radius: 3px; cursor: pointer;
-  box-shadow: 0 0 0 1.5px var(--b0);
+/* Línea de tiempo dentro de la caja de la hora: cada hora es una señal del caso (D22: avanza
+   evento a evento, sin reloj). La actual en blanco; las otras se pueden tocar. */
+.tiempo { display: flex; align-items: center; gap: 2px; margin: -2px -4px -2px 0; }
+.tiempo button {
+  all: unset; cursor: pointer; padding: 2px 6px; font-size: 12.5px; color: var(--tx3);
 }
-.unidad.ocupada { opacity: 0.4; }
-.avistamiento {
-  font: 600 9.5px/1 var(--mono); color: var(--tx); background: var(--b2);
-  padding: 3px 5px; border-radius: 4px; border: 1px solid var(--bd2); cursor: pointer;
+.tiempo button:hover, .tiempo button:focus-visible { color: #fff; background: rgb(255 255 255 / 0.1); }
+.tiempo button[aria-current="true"] { color: #000; background: #fff; cursor: default; }
+.tiempo button:disabled { cursor: progress; }
+.tiempo .paso { width: 6px; height: 0.5px; background: rgb(255 255 255 / 0.35); }
+
+/* Leyenda: muestras de cada capa. */
+.muestra { display: inline-block; flex: none; }
+.muestra.ruta { width: 16px; height: 3px; background: var(--red); }
+.muestra.zona { width: 12px; height: 9px; border: 1px dashed var(--blue); background: rgb(76 144 240 / 0.15); }
+.muestra.sin-cobertura { width: 16px; height: 0; border-top: 2.5px dotted var(--gold); }
+.muestra.intercepcion { width: 8px; height: 8px; background: #fff; }
+.muestra.fuerza { width: 9px; height: 9px; background: var(--fuerza); }
+
+/* Marcadores propios del caso. */
+.etiqueta.ruta { --fuerza: var(--red); }
+.etiqueta.ruta b { font-weight: 500; color: var(--red); }
+.etiqueta.unidad.ocupada { opacity: 0.45; }
+.etiqueta.unidad.propuesta { border-color: #fff; border-width: 1px; }
+.etiqueta.avistamiento { --fuerza: #fff; color: var(--tx2); }
+.etiqueta.avistamiento.ultimo { color: #fff; }
+/* Posición estimada del auto (lo que el sistema calcula, no la real): anillo rojo que late. */
+.estimada { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid var(--red); background: rgb(231 106 110 / 0.18); position: relative; }
+.estimada::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--red); animation: pulso 1.8s ease-out infinite; }
+/* Punto de intercepción: cuadrado blanco; con unidad asignada, con su etiqueta y margen. */
+.intercepcion { width: 9px; height: 9px; background: #fff; outline: 1.5px solid #000; cursor: pointer; }
+.intercepcion.candidata { background: #000; outline: 1.5px solid #fff; width: 7px; height: 7px; }
+.intercepcion-etiqueta { display: flex; align-items: center; gap: 5px; }
+
+/* Cuerpo del pie: filas en dos líneas (la explicación de cada probabilidad, el motivo de cada
+   propuesta) y los botones Confirmar / Cambiar. */
+.fila.doble { flex-wrap: wrap; row-gap: 2px; }
+.fila.doble .explicacion { flex-basis: 100%; white-space: normal; color: var(--tx3); font-size: 11.5px; line-height: 1.4; padding-left: 0; }
+.fila .prob { color: var(--red); font-weight: 500; }
+.propuesta { padding: 8px 6px; display: grid; gap: 6px; }
+.propuesta .cabeza { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--tx2); min-width: 0; }
+.propuesta .cabeza .tipo { color: #fff; font-weight: 500; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.propuesta .cabeza .detalle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.propuesta .cabeza .cuando { margin-left: auto; flex: none; color: var(--tx3); font-size: 11.5px; }
+.propuesta .motivo { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--tx3); }
+.acciones { display: flex; gap: 6px; }
+.accion {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; font-size: 12px; font-weight: 500; border: 0.5px solid rgb(255 255 255 / 0.6); color: #fff;
 }
-.avistamiento.ultimo { border-color: var(--red); color: var(--red); }
-.auto {
-  width: 14px; height: 14px; border-radius: 50%;
-  background: var(--b0); border: 3px solid var(--red);
-  box-shadow: 0 0 0 5px rgb(231 106 110 / 0.25);
+.accion svg { width: 12px; height: 12px; }
+.accion.confirmar { background: #fff; color: #000; border-color: #fff; }
+.accion:hover, .accion:focus-visible { background: rgb(255 255 255 / 0.12); }
+.accion.confirmar:hover, .accion.confirmar:focus-visible { background: #dfe2e6; }
+
+/* Pantalla completa y ancha: el pie pasa a ser un panel lateral, siempre abierto. */
+@media (min-width: 900px) {
+  .llena .caso .pie { left: auto; top: 10px; width: 380px; max-height: none; grid-template-rows: auto auto minmax(0, 1fr); }
+  .llena .tarjeta.caso .pie-cuerpo[hidden] { display: block !important; }
+  .llena .caso .pie-chevron { display: none; }
+  .llena .caso .pie-cabeza { cursor: default; }
+  .llena .caso .norte { top: auto; bottom: -0.5px; left: -44px; }
+  .llena .caso .interruptor-capa { right: 400px; top: 40px; }
+  .llena .caso .logo { right: 400px; top: 10px; }
+}
+
+/* Nota fija y leyenda, siempre visibles bajo el título del pie. */
+.pie-nota .nota-texto { margin: 0 0 5px; }
+.caso .pie-nota .leyenda { padding: 0; border: 0; background: none; gap: 3px 12px; font-size: 11px; }
+.caso .mapa { min-height: 460px; }
+/* En móvil el mapa manda: sin la leyenda de colores (queda la nota fija). */
+@media (max-width: 480px) {
+  .caso .pie-nota .leyenda { display: none; }
+  .pie-nota .nota-texto { margin: 0; }
 }

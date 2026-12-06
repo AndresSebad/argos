@@ -23,63 +23,13 @@
     <link rel="stylesheet" href="./lib/tema.css" />
   </head>
   <body>
-    <!-- Tarjeta: "¿cómo está la ciudad?" (ver_ciudad) o "¿qué pasa cerca de X?" (mostrar_incidentes con lugar). -->
-    <main id="tarjeta" class="tarjeta a-sangre" aria-live="polite">
+    <!-- Tarjeta: "¿cómo está la ciudad?" (ver_ciudad) o "¿qué pasa cerca de X?" (mostrar_incidentes
+         con lugar). El marco (hora, logo, pie con la lista) lo arma lib/marco.ts. -->
+    <main id="tarjeta" class="tarjeta" aria-live="polite">
       <div class="lienzo">
         <div id="mapa" class="mapa" role="img" aria-label="Mapa con incidentes reportados"></div>
-        <ul id="leyenda" class="leyenda"></ul>
-        <div class="sello">
-          <span class="en-vivo" aria-hidden="true"></span>
-          <span id="hora" class="hora"></span>
-        </div>
-        <!-- Logo del producto: en la vista del lugar reemplaza al de Mapbox (arriba a la derecha). -->
-        <svg class="logo" width="60" height="40" viewBox="0 0 60 40" fill="none" aria-hidden="true">
-          <g clip-path="url(#logo-recorte)">
-            <mask id="logo-mascara" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="0" y="0" width="60" height="40">
-              <path d="M60 0H0V40H60V0Z" fill="white" />
-            </mask>
-            <g mask="url(#logo-mascara)">
-              <path d="M0 0H60V40H0V0Z" fill="black" />
-              <path d="M-0.0917969 -0.0922852H20.0928V20.092H-0.0917969V-0.0922852Z" fill="black" stroke="white" />
-              <path d="M0 20H60V40H0V20Z" fill="black" stroke="white" />
-              <path d="M10.0002 5L8.45508 9.75528L10.8327 10.5278" fill="white" />
-              <path d="M10.0005 5L11.5456 9.75528L9.16797 10.5278" fill="white" />
-              <path d="M14.7559 8.45483L9.75676 8.45666L9.75586 10.9548" fill="white" />
-              <path d="M14.7567 8.45386L10.7108 11.3937L9.24219 9.37209" fill="white" />
-              <path d="M12.9403 14.0446L11.3959 9.28979L9.01758 10.0628" fill="white" />
-              <path d="M12.9391 14.045L8.89453 11.1066L10.3645 9.0835" fill="white" />
-              <path d="M7.0625 14.045L11.1071 11.1066L9.63711 9.0835" fill="white" />
-              <path d="M7.0625 14.0446L8.60686 9.28979L10.9852 10.0628" fill="white" />
-              <path d="M5.24609 8.45386L9.29201 11.3937L10.7606 9.37209" fill="white" />
-              <path d="M5.24609 8.45483L10.2452 8.45666L10.2461 10.9548" fill="white" />
-            </g>
-            <path d="M0.0917969 0.0922852H59.9072V39.908H0.0917969V0.0922852Z" stroke="white" />
-          </g>
-          <defs>
-            <clipPath id="logo-recorte"><rect width="60" height="40" fill="white" /></clipPath>
-          </defs>
-        </svg>
-        <!-- Pie del lugar: ícono, título y la lista de incidentes de la zona, flotando sobre el mapa. Cada línea le pregunta al agente. -->
-        <section id="pie" class="pie" hidden>
-          <!-- Volver al norte: sobre la esquina superior izquierda del pie (sube con él). La aguja de
-               la brújula (Ionicons "compass-sharp") apunta al norte mientras el mapa gira. -->
-          <button id="norte" type="button" class="norte" title="Volver al norte" aria-label="Volver al norte">
-            <svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="24" /><path d="M256 48C141.31 48 48 141.31 48 256s93.31 208 208 208 208-93.31 208-208S370.69 48 256 48zm48 256l-160 64 64-160 160-64z" /></svg>
-          </button>
-          <!-- Toda la fila abre y cierra la lista. Ícono: Ionicons "shield-sharp" (los íconos de los paneles son Ionicons sharp). -->
-          <button id="pie-abrir" type="button" class="pie-cabeza" aria-expanded="false" aria-controls="pie-lista" title="Ver los incidentes de la zona">
-            <span class="pie-icono" aria-hidden="true">
-              <svg viewBox="0 0 512 512"><path d="M256 32C174 69.06 121.38 86.46 32 96c0 77.59 5.27 133.36 25.29 184.51a348.86 348.86 0 0071.43 112.41c49.6 52.66 104.17 80.4 127.28 87.08 23.11-6.68 77.68-34.42 127.28-87.08a348.86 348.86 0 0071.43-112.41C474.73 229.36 480 173.59 480 96c-89.38-9.54-142-26.94-224-64z" /></svg>
-            </span>
-            <h2 id="pie-titulo"></h2>
-            <svg class="pie-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 7.5 6 4.5l3 3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          </button>
-          <!-- Todos los incidentes de la zona. Cerrada al inicio; abierta, se desplaza dentro del pie. -->
-          <ol id="pie-lista" class="pie-lista" aria-label="Incidentes en la zona" hidden></ol>
-        </section>
       </div>
       <p id="aviso" class="aviso" hidden></p>
-      <ol id="lineas" class="lineas"></ol>
     </main>
     <script type="module" src="./incidentes.ts"></script>
   </body>

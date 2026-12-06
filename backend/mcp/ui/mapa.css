@@ -4,16 +4,14 @@
   --amarillo: #d1b44a;
   --verde: #32a467;
   --sin_datos: #3a414b;
-  --borde: #0f1216;
-  --fondo: #161a1f;
+  --borde: #000;
+  --fondo: #000;
 }
 .punto.rojo { background: var(--rojo); }
 .punto.amarillo { background: var(--amarillo); }
 .punto.verde { background: var(--verde); }
 .punto.sin_datos { background: var(--sin_datos); }
-.detalle {
-  position: absolute; right: 8px; top: 8px; display: grid; gap: 1px; padding: 6px 8px;
-  font-size: 11.5px; color: var(--tx2); pointer-events: none;
-  background: rgb(15 18 22 / 0.9); border: 1px solid var(--bd); border-radius: 6px;
-}
-.detalle strong { color: var(--tx); }
+/* Detalle de la comuna bajo el puntero: otra caja de la pila de arriba. */
+.detalle { display: grid; gap: 1px; padding: 6px 10px; font-size: 11.5px; color: var(--tx2); pointer-events: none; }
+.detalle strong { color: #fff; }
+.criterio { padding: 8px 6px 4px; font-size: 11.5px; line-height: 1.4; color: var(--tx3); }

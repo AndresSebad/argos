@@ -133,6 +133,16 @@ export const LUGARES_CONOCIDOS: LugarConocido[] = [
     comunas: ["Providencia", "Las Condes"],
   },
   { nombre: "Barrio El Golf", tipo: "barrio", lng: -70.5935, lat: -33.4145, radio_m: 500, alias: ["el golf", "barrio el golf"] },
+  {
+    nombre: "Universidad del Desarrollo (campus Las Condes)",
+    tipo: "hito",
+    lng: -70.5017,
+    lat: -33.3921,
+    radio_m: 500,
+    // Mapbox pone "UDD" en La Florida y "Universidad del Desarrollo" también en La Reina, San Ramón
+    // y Macul (fichas mal ubicadas). El campus principal está en San Carlos de Apoquindo.
+    alias: ["udd", "universidad del desarrollo", "campus udd", "udd las condes", "la udd"],
+  },
   { nombre: "Pueblito Los Dominicos", tipo: "hito", lng: -70.5458, lat: -33.4105, radio_m: 400, alias: ["los dominicos", "pueblito los dominicos", "parque los dominicos"] },
   { nombre: "Plaza Ñuñoa", tipo: "hito", lng: -70.5958, lat: -33.4552, radio_m: 400, alias: ["plaza nunoa", "plaza de nunoa"] },
   {

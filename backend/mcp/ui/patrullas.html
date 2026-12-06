@@ -25,23 +25,17 @@
   </head>
   <body>
     <!-- Tarjeta: "¿dónde están las patrullas?" (patrullas). Mapa con las unidades del mundo vivo,
-         coloreadas por central y rotas por estado. -->
-    <main class="tarjeta" aria-live="polite">
-      <header class="titulo">
-        <span class="en-vivo" aria-hidden="true"></span>
-        <h1 id="titulo">Cargando…</h1>
-        <span id="hora" class="hora"></span>
-        <span class="simulado" title="Posiciones simuladas para la demo (mundo vivo, D27)">Simulado</span>
-      </header>
+         con la franja del color de su central. El marco (hora, leyenda, logo, pie con las unidades)
+         lo arma lib/marco.ts. -->
+    <main id="tarjeta" class="tarjeta" aria-live="polite">
       <div class="lienzo">
         <div id="mapa" class="mapa" role="img" aria-label="Mapa con las patrullas en ronda"></div>
-        <ul id="leyenda" class="leyenda"></ul>
         <!-- Capa de salidas (#17): apagada por defecto, ver lib/interruptor-salidas.ts. -->
         <button id="interruptor-salidas" class="interruptor-capa" type="button" aria-pressed="false">
           <span class="punto salida" aria-hidden="true"></span>Salidas
         </button>
       </div>
-      <ol id="lineas" class="lineas"></ol>
+      <p id="aviso" class="aviso" hidden></p>
     </main>
     <script type="module" src="./patrullas.ts"></script>
   </body>

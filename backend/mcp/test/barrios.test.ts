@@ -14,6 +14,8 @@ describe("lugarConocido", () => {
     assert.equal(lugarConocido("Barrio Lastarria, Santiago")?.nombre, "Barrio Lastarria");
     assert.equal(lugarConocido("Cerro Santa Lucía")?.nombre, "Cerro Santa Lucía");
     assert.equal(lugarConocido("parque o’higgins")?.nombre, "Parque O'Higgins");
+    assert.equal(lugarConocido("UDD")?.nombre, "Universidad del Desarrollo (campus Las Condes)");
+    assert.equal(lugarConocido("la Universidad del Desarrollo")?.nombre, "Universidad del Desarrollo (campus Las Condes)");
   });
 
   test("no tapa calles ni comunas que se llaman igual", () => {

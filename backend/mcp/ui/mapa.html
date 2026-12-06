@@ -24,18 +24,13 @@
     <link rel="stylesheet" href="./mapa.css" />
   </head>
   <body>
-    <!-- Tarjeta: "¿cómo están las comunas?" (mostrar_mapa). Semáforo de Carabineros por comuna. -->
-    <main class="tarjeta" aria-live="polite">
-      <header class="titulo">
-        <h1 id="titulo">Cargando…</h1>
-        <span id="hora" class="hora"></span>
-      </header>
+    <!-- Tarjeta: "¿cómo están las comunas?" (mostrar_mapa). Semáforo de Carabineros por comuna.
+         El marco (período, leyenda, logo, pie con las comunas que más subieron) lo arma lib/marco.ts. -->
+    <main id="tarjeta" class="tarjeta" aria-live="polite">
       <div class="lienzo">
         <div id="mapa" class="mapa" role="img" aria-label="Mapa de comunas por variación de casos"></div>
-        <ul id="leyenda" class="leyenda"></ul>
-        <div id="detalle" class="detalle" hidden></div>
       </div>
-      <ol id="lineas" class="lineas"></ol>
+      <p id="aviso" class="aviso" hidden></p>
     </main>
     <script type="module" src="./mapa.ts"></script>
   </body>
