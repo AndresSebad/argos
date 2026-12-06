@@ -60,6 +60,8 @@ export interface Foco {
   lat: number;
   titulo: string;
   detalle: string;
+  /** Zoom del vuelo; sin él, el de un reporte (cerca, 14,5). */
+  zoom?: number;
 }
 
 interface Props {
@@ -859,10 +861,13 @@ export function MapaArgos(props: Props) {
     const gl = mapbox.current;
     if (!listo || !m) return;
     const c = vista === "caso" ? caso : null;
+    // Atrapado: la zona, los huecos y las intercepciones ya no dicen nada; queda lo visto y la captura.
+    const cierre = c ? cierreDe(c) : null;
+    const vivo = c && !cierre ? c : null;
     fijar(m, "calor", c && verCalor ? calorGeo(c) : VACIA);
-    fijar(m, "zona", c ? zonaGeo(c) : VACIA);
+    fijar(m, "zona", vivo ? zonaGeo(vivo) : VACIA);
     fijar(m, "rutas-caso", c ? rutasCasoGeo(c) : VACIA);
-    fijar(m, "tramos", c ? tramosGeo(c) : VACIA);
+    fijar(m, "tramos", vivo ? tramosGeo(vivo) : VACIA);
     fijar(m, "recorrido", c ? recorridoGeo(c) : VACIA);
     const capasCaso = capas.current;
 
@@ -887,12 +892,12 @@ export function MapaArgos(props: Props) {
       for (const p of c.propuestas) if (p.unidad && !centralDe.has(p.unidad)) centralDe.set(p.unidad, p.central);
     }
     capasCaso?.puntos.sincronizar(
-      c ? c.puntos.filter((p) => p.unidad).map((p) => ({ ...p, lng: p.lon, central: centralDe.get(p.unidad!) ?? null })) : [],
+      vivo ? vivo.puntos.filter((p) => p.unidad).map((p) => ({ ...p, lng: p.lon, central: centralDe.get(p.unidad!) ?? null })) : [],
       m,
     );
     // Salidas sin unidad: una por coordenada, como rombo hueco; el detalle va en el title.
     const salidas = new Map<string, SalidaSinUnidad>();
-    for (const p of c?.puntos ?? []) {
+    for (const p of vivo?.puntos ?? []) {
       if (p.unidad) continue;
       const id = `${p.lon.toFixed(4)},${p.lat.toFixed(4)}`;
       const linea = `${p.ruta}: el auto llegaría en ${duracion(p.eta_auto_s)}`;
@@ -902,7 +907,6 @@ export function MapaArgos(props: Props) {
     }
     capasCaso?.salidas.sincronizar([...salidas.values()], m);
 
-    const cierre = c ? cierreDe(c) : null;
     // Rótulos "R1 · 36 %" en un tramo propio de cada ruta (no donde se superponen); la favorita, destacada.
     const fav = c ? favoritaDe(c) : null;
     const dibujables = c ? c.rutas.filter((r) => r.polilinea.length > 1) : [];
@@ -981,7 +985,7 @@ export function MapaArgos(props: Props) {
     const m = mapa.current;
     const gl = mapbox.current;
     if (!listo || !m || !gl || !foco) return;
-    m.flyTo({ center: [foco.lng, foco.lat], zoom: Math.max(m.getZoom(), 14.5), duration: 900 });
+    m.flyTo({ center: [foco.lng, foco.lat], zoom: foco.zoom ?? Math.max(m.getZoom(), 14.5), duration: 900 });
     popup.current?.remove();
     popup.current = new gl.Popup({ closeButton: false, maxWidth: "260px" })
       .setLngLat([foco.lng, foco.lat])

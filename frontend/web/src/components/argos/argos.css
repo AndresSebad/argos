@@ -96,6 +96,8 @@ body { margin: 0; color: var(--tx); }
 .trazo.tramo { border-top: 5px solid rgb(236 154 60 / 0.5); }
 .rombo { width: 8px; height: 8px; display: inline-block; flex: none; background: #fff; transform: rotate(45deg); }
 .rombo.hueco { background: transparent; border: 1.5px solid var(--gold); }
+.rombo.captura { box-shadow: 0 0 0 1.5px #000, 0 0 0 3px var(--green); }
+.trazo.verde { border-top-color: var(--green); }
 
 /* Panel lateral */
 .panel {
@@ -309,7 +311,9 @@ body { margin: 0; color: var(--tx); }
   .argos { height: auto; min-height: 100dvh; }
   .cuerpo { grid-template-columns: 1fr; grid-template-rows: 58dvh auto; }
   .panel { border-left: 0; border-top: var(--linea-fina); overflow: visible; }
-  .leyenda { max-width: calc(100% - 20px); top: auto; bottom: 10px; }
+  /* Abajo, sobre el logo de Mapbox y a la izquierda de los controles (zoom, brújula). */
+  .leyenda { max-width: calc(100% - 74px); top: auto; bottom: 34px; gap: 3px 10px; padding: 5px 8px; font-size: 11px; }
+  .leyenda li.calor { display: none; }
   .barra { gap: 10px; }
   .migas, .operando { display: none; }
   .llamada-entrante { flex-wrap: wrap; gap: 8px 12px; }

@@ -521,6 +521,30 @@ export function leyendaCalor(capa: CapaPuntosCalientes): string {
   return `${periodoCalor(capa)} · ${capa.total} ${capa.total === 1 ? "hecho" : "hechos"} · prensa y redes, sin verificar`;
 }
 
+export type PiezaLeyenda = "favorita" | "otras" | "visto" | "zona" | "interceptar" | "tramo" | "salida" | "captura";
+
+/**
+ * Leyenda del caso: solo lo que el mapa dibuja ahora, en el orden de lectura. Con el auto atrapado
+ * el mapa apaga rutas, zona, intercepciones y huecos: queda lo visto y la marca de captura.
+ */
+export function leyendaCaso(
+  caso: Pick<VistaCaso, "rutas" | "recorrido" | "zona" | "puntos" | "sin_cobertura">,
+  atrapado: boolean,
+): { pieza: PiezaLeyenda; texto: string }[] {
+  const piezas: { pieza: PiezaLeyenda; texto: string }[] = [];
+  const rutas = caso.rutas.filter((r) => r.polilinea.length > 1).length;
+  if (!atrapado && rutas > 0) piezas.push({ pieza: "favorita", texto: "Ruta más probable" });
+  if (!atrapado && rutas > 1) piezas.push({ pieza: "otras", texto: "Otras rutas" });
+  if (caso.recorrido.length > 1) piezas.push({ pieza: "visto", texto: atrapado ? "Recorrido visto" : "Lo visto" });
+  const minutos = [...new Set((caso.zona?.isocronas ?? []).filter((i) => i.anillo.length >= 4).map((i) => i.minutos))].sort((a, b) => a - b);
+  if (!atrapado && minutos.length > 0) piezas.push({ pieza: "zona", texto: `Alcance ${minutos.join(" · ")} min` });
+  if (!atrapado && caso.puntos.some((p) => p.unidad)) piezas.push({ pieza: "interceptar", texto: "Intercepción" });
+  if (!atrapado && caso.sin_cobertura.some((s) => s.tramo.length > 1)) piezas.push({ pieza: "tramo", texto: "Tramo sin unidad" });
+  if (!atrapado && caso.puntos.some((p) => !p.unidad)) piezas.push({ pieza: "salida", texto: "Salida sin cubrir" });
+  if (atrapado) piezas.push({ pieza: "captura", texto: "Captura" });
+  return piezas;
+}
+
 /** Texto del popup de un punto caliente. */
 export function detalleCalor(p: { n: number; tipos: string; ultima: string }): string {
   const [a, m, d] = p.ultima.split("-");

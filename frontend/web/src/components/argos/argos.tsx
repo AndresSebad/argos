@@ -14,7 +14,21 @@ import "./argos.css";
 
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from "react";
 
-import { alertasDeVigias, hora, incidenteVista, leyendaCalor, nombreComuna, ordenarIncidentes, textoTipo } from "@/argos/adaptadores";
+import {
+  alertasDeVigias,
+  hora,
+  type IncidenteVista,
+  incidenteVista,
+  leyendaCalor,
+  leyendaCaso,
+  NIVEL_TEXTO,
+  NIVELES,
+  nombreComuna,
+  ordenarIncidentes,
+  type PiezaLeyenda,
+  porNivel,
+  textoTipo,
+} from "@/argos/adaptadores";
 import { useCaso, useCiudad, useSosafe, useTablero, useYo } from "@/argos/api";
 import { irA, leerVista, useHash } from "@/argos/estado";
 import { lugarDeLlamada, novedades, pistasDeLlamada } from "@/argos/llamada";
@@ -54,6 +68,8 @@ export function Argos() {
           lat: i.lat,
           titulo: `${textoTipo(i.tipo)}${i.arma ? " · con arma" : ""}`,
           detalle: `${nombreComuna(i.comuna_actual)} · llamada a la central · ${hora(i.abierto_en ?? i.ultima_senal_en)}`,
+          // De barrio, no de cuadra: que se vean las patrullas que pueden llegar.
+          zoom: ZOOM_LLAMADA,
         });
       }
     }
@@ -84,6 +100,10 @@ export function Argos() {
   const abrirCaso = useCallback((id: string) => irA({ tipo: "caso", id, como: miCentral }), [miCentral]);
   // Al cambiar de incidente, el caso anterior no se muestra mientras llega el nuevo.
   const casoActual = enCaso && caso.data?.incidente_id === vista.id ? caso.data : null;
+  // Capa de hechos recientes: sin hechos no hay nada que prender ni que explicar.
+  const calor = casoActual?.puntos_calientes && casoActual.puntos_calientes.total > 0 ? casoActual.puntos_calientes : null;
+  // El aviso de llamada sobra si ya se mira ese mismo caso.
+  const aviso = entrante && !(enCaso && entrante.id === vista.id) ? entrante : null;
 
   return (
     <div className="argos">
@@ -109,13 +129,13 @@ export function Argos() {
       </header>
       <main className="cuerpo">
         <section className="lienzo" aria-label="Mapa">
-          {entrante ? (
+          {aviso ? (
             <AvisoLlamada
-              key={entrante.id}
-              inc={entrante}
-              caso={casoEntrante?.incidente_id === entrante.id ? casoEntrante : null}
+              key={aviso.id}
+              inc={aviso}
+              caso={casoEntrante?.incidente_id === aviso.id ? casoEntrante : null}
               alAbrir={() => {
-                abrirCaso(entrante.id);
+                abrirCaso(aviso.id);
                 setEntrante(null);
               }}
               alCerrar={() => setEntrante(null)}
@@ -135,22 +155,23 @@ export function Argos() {
           />
           <Leyenda
             enCaso={enCaso}
-            patrullas={moviles.length}
-            vivos={incidentes.filter((i) => i.estado !== "cerrado").length}
-            verSosafe={verSosafe}
-            sosafe={reportes.length}
-            calor={verCalor ? (casoActual?.puntos_calientes ?? null) : null}
+            caso={casoActual}
+            vivos={incidentes.filter((i) => i.estado !== "cerrado")}
+            sosafe={verSosafe ? reportes.length : 0}
+            calor={verCalor ? calor : null}
           />
           {!enCaso ? (
-            <button type="button" className="interruptor-capa" aria-pressed={verSosafe} onClick={() => setVerSosafe((v) => !v)}>
-              <span className="anillo" aria-hidden="true" /> Reportes SoSafe
-            </button>
-          ) : casoActual?.puntos_calientes ? (
+            reportes.length > 0 ? (
+              <button type="button" className="interruptor-capa" aria-pressed={verSosafe} onClick={() => setVerSosafe((v) => !v)}>
+                <span className="anillo" aria-hidden="true" /> Reportes SoSafe
+              </button>
+            ) : null
+          ) : calor ? (
             <button
               type="button"
               className="interruptor-capa"
               aria-pressed={verCalor}
-              title={casoActual.puntos_calientes.limites}
+              title={calor.limites}
               onClick={() => setVerCalor((v) => !v)}
             >
               <span className="mancha-calor" aria-hidden="true" /> Hechos recientes
@@ -191,6 +212,8 @@ export function Argos() {
 }
 
 const AVISO_MS = 8_000;
+/** Zoom del vuelo a una llamada nueva en la ciudad: unos 10 km de ancho a 1280 px. */
+const ZOOM_LLAMADA = 13;
 
 /** Aviso de llamada entrante: qué, dónde, cuándo y hacia dónde huye. Sin patente ni datos de quien llama. */
 function AvisoLlamada(p: { inc: IncidenteTablero; caso: VistaCaso | null; alAbrir: () => void; alCerrar: () => void }) {
@@ -224,24 +247,25 @@ function AvisoLlamada(p: { inc: IncidenteTablero; caso: VistaCaso | null; alAbri
   );
 }
 
-function Leyenda(p: {
-  enCaso: boolean;
-  patrullas: number;
-  vivos: number;
-  verSosafe: boolean;
-  sosafe: number;
-  calor: CapaPuntosCalientes | null;
-}) {
+/**
+ * Leyenda del mapa: solo lo que se dibuja ahora. En la ciudad, la gravedad de los incidentes vivos
+ * y las capas prendidas; en el caso, las piezas del caso (leyendaCaso). Una fila, sin cifras que
+ * repitan el panel.
+ */
+function Leyenda(p: { enCaso: boolean; caso: VistaCaso | null; vivos: IncidenteVista[]; sosafe: number; calor: CapaPuntosCalientes | null }) {
   if (p.enCaso) {
+    if (!p.caso) return null;
+    const c = p.caso as VistaCaso & { final?: { resultado?: string } | null };
+    const atrapado = (c.final?.resultado ?? c.resultado) === "atrapado";
+    const piezas = leyendaCaso(c, atrapado);
+    if (piezas.length === 0 && !p.calor) return null;
     return (
       <ul className="leyenda">
-        <li><span className="trazo prevista favorita" /> Ruta más probable</li>
-        <li><span className="trazo prevista tenue" /> Otras rutas</li>
-        <li><span className="trazo" /> Lo visto</li>
-        <li><span className="cuadro zona" /> Zona 2 · 5 · 10 min</li>
-        <li><span className="rombo" /> Intercepción</li>
-        <li><span className="trazo tramo" /> Sin unidad</li>
-        <li><span className="rombo hueco" /> Salida sin cubrir</li>
+        {piezas.map((x) => (
+          <li key={x.pieza}>
+            <span className={`${MARCA_PIEZA[x.pieza]}${atrapado && x.pieza === "visto" ? " verde" : ""}`} /> {x.texto}
+          </li>
+        ))}
         {p.calor ? (
           <li className="calor" title={`${p.calor.fuente}. ${p.calor.limites}`}>
             <span className="mancha-calor" /> {leyendaCalor(p.calor)}
@@ -250,15 +274,38 @@ function Leyenda(p: {
       </ul>
     );
   }
+  const cuenta = porNivel(p.vivos);
   return (
     <ul className="leyenda">
-      <li><span className="punto critica" /> Crítica</li>
-      <li><span className="punto alta" /> Alta</li>
-      <li><span className="punto media" /> Media</li>
-      <li><span className="punto baja" /> Baja</li>
-      <li><span className="cuadro patrulla-ley" /> Patrullas <b>{p.patrullas}</b></li>
-      {p.vivos > 0 ? <li><span className="trazo prevista" /> Ruta probable</li> : null}
-      {p.verSosafe ? <li><span className="anillo" /> SoSafe <b>{p.sosafe}</b></li> : null}
+      {NIVELES.filter((n) => cuenta[n] > 0).map((n) => (
+        <li key={n}>
+          <span className={`punto ${n}`} /> {NIVEL_TEXTO[n]}
+        </li>
+      ))}
+      <li title="Cada patrulla con el color de su central (ver el panel)">
+        <span className="cuadro patrulla-ley" /> Patrulla
+      </li>
+      {p.vivos.length > 0 ? (
+        <li>
+          <span className="trazo prevista" /> Ruta probable
+        </li>
+      ) : null}
+      {p.sosafe > 0 ? (
+        <li>
+          <span className="anillo" /> SoSafe
+        </li>
+      ) : null}
     </ul>
   );
 }
+
+const MARCA_PIEZA: Record<PiezaLeyenda, string> = {
+  favorita: "trazo prevista favorita",
+  otras: "trazo prevista tenue",
+  visto: "trazo",
+  zona: "cuadro zona",
+  interceptar: "rombo",
+  tramo: "trazo tramo",
+  salida: "rombo hueco",
+  captura: "rombo captura",
+};
