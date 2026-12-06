@@ -68,6 +68,11 @@ interface RegistroCrimen {
   ruta_vista?: Coordenada | null;
   /** Re-objetivos propuestos (#43). */
   reobjetivos?: string[];
+  /**
+   * Otra llamada por el mismo hecho (otro testigo): se unió a un incidente que ya tiene su auto.
+   * No arma un segundo criminal: es una señal más del mismo caso.
+   */
+  testigo_de?: string;
 }
 
 /** El lugar de la llamada (o de la última señal), sin la ruta sorteada. */
@@ -149,6 +154,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       cerca: previo?.cerca ?? [],
       final: previo?.final ?? null,
       cercana: previo?.cercana ?? null,
+      ...(previo?.testigo_de ? { testigo_de: previo.testigo_de } : {}),
     };
     // Se guarda antes de enviar: una repetición concurrente queda como "ignorada".
     await this.escribir(reg);
@@ -168,8 +174,15 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       console.error(`MundoAgent: el orquestador no respondió por ${senal.id}`, e);
     }
 
+    // Otra llamada por el mismo hecho: el orquestador la unió a un incidente que ya tiene su
+    // auto. Es un testigo más, no un segundo auto.
+    if (!previo && reg.incidente_id && !reg.testigo_de) {
+      const otro = await this.crimenDelIncidente(reg.incidente_id, c.id);
+      if (otro) reg.testigo_de = otro;
+    }
+
     // La huida del criminal se sortea una vez, cuando el crimen tiene lugar.
-    if (!reg.criminal && reg.punto) {
+    if (!reg.criminal && reg.punto && !reg.testigo_de) {
       try {
         const rutas = await rutasProbables(
           {
@@ -190,7 +203,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
     }
 
     await this.escribir(reg);
-    await this.revisarCercana(reg);
+    if (!reg.testigo_de) await this.revisarCercana(reg);
     await this.escribir(reg);
     await this.agendar();
 
@@ -536,6 +549,15 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       }),
     );
     return listas.flat();
+  }
+
+  /** Otro crimen con su auto que ya está en ese incidente (para no armar un segundo auto). */
+  private async crimenDelIncidente(incidenteId: string, excepto: string): Promise<string | null> {
+    const lista = await this.ctx.storage.list<RegistroCrimen>({ prefix: "crimen:" });
+    for (const r of lista.values()) {
+      if (r.crimen.id !== excepto && r.incidente_id === incidenteId && !r.testigo_de) return r.crimen.id;
+    }
+    return null;
   }
 
   private async expediente(id: string): Promise<Expediente | null> {
