@@ -197,9 +197,9 @@ def test_stream_rejection_keeps_hechos_and_finishes(config):
 
 def test_tiktok_in_ingest_makes_one_paid_call_per_search():
     import httpx
+    from app.sources.base import SourceInput
 
     from app.services import sources as sources_module
-    from app.sources.base import SourceInput
 
     calls = []
 
@@ -271,8 +271,9 @@ def test_hechos_text_is_redacted_and_longer_than_title():
 def test_x_recientes_searches_by_keyword_with_since_and_paginates():
     from datetime import UTC, datetime
 
-    from app.services.x_recientes import XRecientesSource
     from app.sources.base import SourceInput
+
+    from app.services.x_recientes import XRecientesSource
 
     calls = []
 
