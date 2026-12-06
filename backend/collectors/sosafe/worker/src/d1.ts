@@ -248,18 +248,19 @@ export interface Frescura {
 
 /** Letra chica de la operación: si el scrapeo está vivo y qué está entrando. */
 export async function frescura(db: D1Database): Promise<Frescura> {
-  const desde = new Date(Date.now() - 24 * 3_600_000).toISOString().slice(0, 19).replace("T", " ");
-  const desde2 = new Date(Date.now() - 2 * 3_600_000).toISOString().slice(0, 19).replace("T", " ");
+  const desde = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  const desde2 = new Date(Date.now() - 2 * 3_600_000).toISOString();
+  // `datetime()` y no comparación de texto: hay filas viejas con `T` de otro scraper y "T" > " ".
   const uno = await db
     .prepare(
-      "SELECT MAX(created_at) AS ultimo_reporte, MAX(scraped_at) AS ultimo_scrapeo, " +
-        "SUM(CASE WHEN scraped_at >= ? THEN 1 ELSE 0 END) AS ultimas_24h, " +
-        "SUM(CASE WHEN scraped_at >= ? THEN 1 ELSE 0 END) AS ultimas_2h FROM reports",
+      "SELECT MAX(created_at) AS ultimo_reporte, MAX(datetime(scraped_at)) AS ultimo_scrapeo, " +
+        "SUM(CASE WHEN datetime(scraped_at) >= datetime(?) THEN 1 ELSE 0 END) AS ultimas_24h, " +
+        "SUM(CASE WHEN datetime(scraped_at) >= datetime(?) THEN 1 ELSE 0 END) AS ultimas_2h FROM reports",
     )
     .bind(desde, desde2)
     .first<{ ultimo_reporte: string | null; ultimo_scrapeo: string | null; ultimas_24h: number; ultimas_2h: number }>();
   const { results } = await db
-    .prepare("SELECT type_name AS tipo, COUNT(*) AS n FROM reports WHERE scraped_at >= ? GROUP BY type_name ORDER BY n DESC LIMIT 12")
+    .prepare("SELECT type_name AS tipo, COUNT(*) AS n FROM reports WHERE datetime(scraped_at) >= datetime(?) GROUP BY type_name ORDER BY n DESC LIMIT 12")
     .bind(desde)
     .all<{ tipo: string | null; n: number }>();
   return {
