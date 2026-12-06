@@ -258,7 +258,7 @@ export function pensamientoDelCaso(eventos: readonly EventoCualquiera[], hasta: 
             ? aviso.texto
             : sistema
               ? `Nadie frenó: despacha ${accion}.`
-              : `El operador ${verbo} ${accion}${d.cambio_a ? `: va ${d.cambio_a.unidad}` : ""}${d.cambio ? ` · ${d.cambio.replace(/^(rechazada|frenada)\s*:\s*/i, "")}` : ""}.`;
+              : `El operador ${verbo} ${accion}${d.cambio_a ? `: va ${d.cambio_a.unidad}` : ""}${d.cambio ? ` · ${d.cambio.replace(/^(?:rechazada|frenada|cambio)(?: por el operador)?\s*:\s*/i, "")}` : ""}.`;
         const avisa = aviso ? ` Avisa a ${aviso.destinos.map(corto).join(" y ")}.` : "";
         poner(
           e,
