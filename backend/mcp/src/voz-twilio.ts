@@ -31,8 +31,9 @@ import {
   type VozEnv,
 } from "./voz";
 import type { CrimenLlamada, EntradaLlamada } from "./voz-contrato";
+import { extraerLlamada, type Extraccion, type LlmEnv, type TextosLlamada } from "./voz-llm";
 
-export interface TwilioEnv extends VozEnv {
+export interface TwilioEnv extends VozEnv, LlmEnv {
   /** Auth Token de la cuenta de Twilio, para validar X-Twilio-Signature. Solo como secret. */
   TWILIO_AUTH_TOKEN?: string;
   /** Account SID (AC...), para llamar con la API de Calls. Secret. */
@@ -199,8 +200,14 @@ export function esRutaTwilio(pathname: string): boolean {
   return pathname === "/voz/entrante" || pathname.startsWith("/voz/twilio/");
 }
 
-export function depsTwilio(env: TwilioEnv): DepsVoz {
+export interface DepsTwilio extends DepsVoz {
+  /** Extracción con LLM (Mistral). Si falta o devuelve null, se usan las reglas. */
+  extraer?: (t: TextosLlamada) => Promise<Extraccion | null>;
+}
+
+export function depsTwilio(env: TwilioEnv): DepsTwilio {
   return {
+    extraer: env.LLM_API_KEY ? (t) => extraerLlamada(env, t) : undefined,
     almacen: almacenD1(env.DB),
     geocodificar: env.MAPBOX_TOKEN ? geocodificadorMapbox(env.MAPBOX_TOKEN) : undefined,
     reenviar: env.AGENTS
@@ -216,12 +223,10 @@ export function depsTwilio(env: TwilioEnv): DepsVoz {
   };
 }
 
-async function guardar(
-  e: EntradaLlamada,
-  deps: DepsVoz,
-): Promise<CrimenLlamada> {
+async function guardar(e: EntradaLlamada, deps: DepsVoz, categoria?: string | null): Promise<CrimenLlamada> {
   const id = `LLA-${e.conversation_id}`;
-  const crimen = await armarCrimen(e, await deps.almacen.obtener(id), deps.ahora?.() ?? new Date(), deps.geocodificar, FUENTE_TWILIO);
+  const anterior = await deps.almacen.obtener(id);
+  const crimen = await armarCrimen(e, anterior, deps.ahora?.() ?? new Date(), deps.geocodificar, FUENTE_TWILIO, categoria ?? anterior?.categoria ?? undefined);
   await deps.almacen.guardar(crimen);
   if (deps.reenviar) {
     try {
@@ -231,6 +236,11 @@ async function guardar(
     }
   }
   return crimen;
+}
+
+/** Lo que la persona dijo en los pasos anteriores, que viaja en la URL de cada paso (firmada por Twilio). */
+function textosDe(url: URL): { que: string; donde: string } {
+  return { que: url.searchParams.get("que") ?? "", donde: url.searchParams.get("donde") ?? "" };
 }
 
 /** Entrada para armarCrimen a partir de lo ya registrado en esta llamada. */
@@ -250,7 +260,7 @@ function desdePrevio(c: CrimenLlamada, cambios: Partial<EntradaLlamada>): Entrad
   };
 }
 
-export async function manejarTwilio(request: Request, env: TwilioEnv, deps: DepsVoz = depsTwilio(env)): Promise<Response> {
+export async function manejarTwilio(request: Request, env: TwilioEnv, deps: DepsTwilio = depsTwilio(env)): Promise<Response> {
   const url = new URL(request.url);
   const token = env.TWILIO_AUTH_TOKEN;
   const permitidos = numerosPermitidos(env.VOZ_NUMEROS);
@@ -293,51 +303,68 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
     const que = url.searchParams.get("que") ?? "";
     if (!que) return preguntar("que");
     if (!dicho) return preguntar("donde", { que }, intento + 1);
-    const { lugar, comuna } = separarComuna(dicho);
+    const sep = separarComuna(dicho);
+    const llm = await deps.extraer?.({ que, donde: dicho });
     const crimen = await guardar(
       {
         conversation_id: callSid,
         token_llamada: "twilio",
-        tipo: que.slice(0, 80),
-        lugar: lugar.slice(0, 200),
-        comuna,
-        huida: null,
-        vehiculo: null,
-        personas: null,
-        arma: armaDe(que),
+        tipo: (llm?.tipo ?? que).slice(0, 80),
+        lugar: (llm?.lugar ?? (sep.lugar || dicho)).slice(0, 200),
+        comuna: llm?.comuna ?? sep.comuna,
+        huida: llm?.huida ?? null,
+        vehiculo: llm?.vehiculo ?? null,
+        personas: llm?.personas ?? null,
+        arma: llm && llm.arma !== "no_se_sabe" ? llm.arma : armaDe(que),
         descripcion: que,
       },
       deps,
+      llm?.categoria,
     );
-    if (crimen.lugar.opciones?.length) return preguntar("comuna", {}, 0, `Anoté ${crimen.tipo}.`);
+    const textos = { que, donde: dicho.slice(0, 300) };
+    if (crimen.lugar.opciones?.length) return preguntar("comuna", textos, 0, `Anoté ${crimen.tipo}.`);
     const ubicado =
       crimen.lugar.precision === "sin_ubicar"
         ? "Todavía no lo ubico en el mapa, pero quedó registrado."
-        : "Las centrales ya lo ven en el mapa.";
-    return preguntar("detalles", {}, 0, `Registrado: ${crimen.tipo} en ${dondeDicho(crimen)}. ${ubicado}`);
+        : crimen.lugar.precision === "comuna"
+          ? "Quedó en el mapa al centro de la comuna, aproximado."
+          : "Las centrales ya lo ven en el mapa.";
+    return preguntar("detalles", textos, 0, `Registrado: ${crimen.tipo} en ${dondeDicho(crimen)}. ${ubicado}`);
   }
 
   const previo = await deps.almacen.obtener(id);
   if (!previo) return preguntar("que");
 
   if (paso === "comuna") {
-    if (!dicho) return preguntar("comuna", {}, intento + 1);
+    if (!dicho) return preguntar("comuna", textosDe(url), intento + 1);
     const { comuna } = separarComuna(`x en ${dicho}`);
     const crimen = await guardar(desdePrevio(previo, { comuna: comuna ?? dicho.slice(0, 60) }), deps);
     const ubicado = crimen.lugar.precision === "sin_ubicar" ? "Todavía no lo ubico en el mapa." : `Quedó en ${dondeDicho(crimen)}.`;
-    return preguntar("detalles", {}, 0, ubicado);
+    return preguntar("detalles", textosDe(url), 0, ubicado);
   }
 
   if (paso === "detalles") {
-    if (!dicho) return preguntar("detalles", {}, intento + 1);
-    const { vehiculo, huida } = detallesDe(dicho);
+    if (!dicho) return preguntar("detalles", textosDe(url), intento + 1);
+    const reglas = detallesDe(dicho);
+    const t = textosDe(url);
+    const llm = t.que ? await deps.extraer?.({ que: t.que, donde: t.donde, detalles: dicho }) : null;
     const crimen = await guardar(
       desdePrevio(previo, {
-        huida: huida ?? previo.huida,
-        vehiculo: vehiculo ?? previo.vehiculo,
-        arma: armaDe(dicho, previo.arma),
+        ...(llm
+          ? {
+              tipo: llm.tipo.slice(0, 80),
+              // El lugar solo cambia si el LLM ve uno; si no, se conserva (y su punto).
+              ...(llm.lugar ? { lugar: llm.lugar.slice(0, 200) } : {}),
+              ...(llm.comuna ? { comuna: llm.comuna } : {}),
+              ...(llm.personas ? { personas: llm.personas } : {}),
+            }
+          : {}),
+        huida: llm?.huida ?? reglas.huida ?? previo.huida,
+        vehiculo: llm?.vehiculo ?? reglas.vehiculo ?? previo.vehiculo,
+        arma: llm && llm.arma !== "no_se_sabe" ? llm.arma : armaDe(dicho, previo.arma),
       }),
       deps,
+      llm?.categoria,
     );
     const falta = faltantes(crimen).filter((f) => !f.startsWith("la comuna"));
     const cierre = falta.length

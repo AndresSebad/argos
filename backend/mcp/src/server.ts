@@ -63,7 +63,7 @@ import {
   titulo,
   validarDecision,
 } from "./sala";
-import { almacenD1, faltantes } from "./voz";
+import { almacenD1, faltantes, incidentesDeLlamadas } from "./voz";
 import { llamarDenunciante, type TwilioEnv } from "./voz-twilio";
 
 export interface Env {
@@ -182,6 +182,11 @@ Detalle de los datos de Carabineros:
   de D23 y de Carabineros recorren su sector todo el tiempo. Di siempre que es simulado.
   mover_patrulla y reiniciar_mundo solo con la aprobación explícita del operador en este chat;
   la vista general no mueve nada. Nada de eso mete crímenes: eso solo lo hace la llamada.`;
+
+const NOTA_LLAMADAS =
+  'Los incidentes con reportado_por "Llamada a la central" vienen de llamadas recibidas por la ' +
+  'central (Twilio); el resto es simulado. Si precision es "comuna", el punto es el centro de la ' +
+  "comuna (aproximado). Dilo así al presentarlos.";
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 
@@ -436,6 +441,15 @@ async function ubicar(texto: string, env: Env): Promise<Lugar[]> {
 
 export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpServer {
   const datos = new Datos(env.DB);
+  /** Llamadas recibidas (D1 crimenes_llamada) con punto, como incidentes del mapa. Nunca rompe el mapa. */
+  const llamadasEnMapa = async (desde: number, cerca?: { lng: number; lat: number }) => {
+    try {
+      return incidentesDeLlamadas(await almacenD1(env.DB).recientes(50), desde, cerca);
+    } catch (error) {
+      console.error("mapa: no se pudieron leer las llamadas", error);
+      return [];
+    }
+  };
   const server = new McpServer(
     { name: "argos", title: "Argos: seguridad por comuna (Carabineros y hechos recientes)", version: "0.1.0" },
     { instructions: INSTRUCCIONES },
@@ -1069,7 +1083,8 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "alta, media, baja), los 3 más graves y las comunas con 3 o más incidentes abiertos " +
         "(alertas). Úsala cuando pregunten cómo está la ciudad, qué está pasando ahora o dónde " +
         "mirar primero. Para un lugar concreto usa mostrar_incidentes con `lugar`; para el caso " +
-        "en curso, replay_incidente. Los incidentes son SIMULADOS (demo): dilo. No despacha a nadie.",
+        "en curso, replay_incidente. Los incidentes son SIMULADOS (demo), salvo los reportados por " +
+        "\"Llamada a la central\" (llamadas recibidas): dilo. No despacha a nadie.",
       inputSchema: {
         minutos: z
           .number()
@@ -1085,7 +1100,8 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     seguro(async (args: { minutos?: number }) => {
       const minutos = args.minutos ?? 60;
       const ahora = Date.now();
-      const incidentes = incidentesSimulados({ ahora, desde: ahora - minutos * 60_000 });
+      const llamadas = await llamadasEnMapa(ahora - minutos * 60_000);
+      const incidentes = [...llamadas, ...incidentesSimulados({ ahora, desde: ahora - minutos * 60_000 })];
       const abiertos = incidentes.filter((i) => i.estado !== "cerrado");
       return {
         modo: "ciudad",
@@ -1097,8 +1113,10 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         mas_graves: masGraves(incidentes),
         alertas: alertasPorComuna(incidentes),
         criterio_alerta: "Comuna con 3 o más incidentes abiertos en la ventana.",
+        llamadas_reales: llamadas.length,
         incidentes,
         fuente: FUENTE_SIMULADA,
+        nota_llamadas: NOTA_LLAMADAS,
       };
     }),
   );
@@ -1115,7 +1133,8 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "el delito o la seguridad en un lugar concreto (esquina, calle, dirección, barrio), aunque " +
         "pidan cifras: con `lugar` centra el mapa ahí, lista primero lo reportado cerca y además " +
         "devuelve `cifras_reales` (cifras de Carabineros de la comuna donde cae el lugar). Los incidentes del " +
-        "mapa son SIMULADOS (demo): no los presentes como hechos reales. No despacha unidades ni " +
+        "mapa son SIMULADOS (demo), salvo los reportados por \"Llamada a la central\": no presentes " +
+        "los simulados como hechos reales. No despacha unidades ni " +
         "avisa a nadie.",
       inputSchema: {
         minutos: z
@@ -1144,7 +1163,8 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         }
         foco = { ...opciones[0], radio_m: RADIO_CERCA_M, cercanos: 0 };
       }
-      const incidentes = incidentesSimulados({ ahora, desde: ahora - minutos * 60_000, cerca: foco });
+      const llamadas = await llamadasEnMapa(ahora - minutos * 60_000, foco);
+      const incidentes = [...llamadas, ...incidentesSimulados({ ahora, desde: ahora - minutos * 60_000, cerca: foco })];
       if (foco) foco.cercanos = incidentes.filter((i) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M).length;
       const porGravedad = contarPorGravedad(incidentes);
       // Las actualizaciones del panel piden por coordenadas: no hace falta repetir las cifras de Carabineros.
@@ -1160,8 +1180,10 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         por_gravedad: porGravedad,
         mas_graves: masGraves(foco ? incidentes.filter((i) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M) : incidentes),
         ...(foco ? { foco: { ...foco, fuente: FUENTE_LUGAR } } : {}),
+        llamadas_reales: llamadas.length,
         incidentes,
         fuente: FUENTE_SIMULADA,
+        nota_llamadas: NOTA_LLAMADAS,
       };
     }),
   );

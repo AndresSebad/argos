@@ -9,7 +9,8 @@ import {
   separarComuna,
   type TwilioEnv,
 } from "../src/voz-twilio";
-import type { Almacen, DepsVoz } from "../src/voz";
+import { categoriaDe, incidentesDeLlamadas, ubicar, type Almacen, type DepsVoz } from "../src/voz";
+import { extraerLlamada, interpretar, type Extraccion } from "../src/voz-llm";
 import type { CrimenLlamada } from "../src/voz-contrato";
 
 const TOKEN = "token-de-prueba";
@@ -117,11 +118,12 @@ describe("puerta de voz con Twilio", () => {
     assert.equal(c1.lugar.comuna, "Las Condes");
     assert.equal(c1.simulado, true);
     assert.match(xml, /Registrado: Me hicieron un portonazo/);
-    assert.equal(accion(xml), "/voz/twilio/detalles");
+    const detalles = accion(xml);
+    assert.match(detalles, /^\/voz\/twilio\/detalles\?que=.+&donde=/);
 
     xml = await (
       await manejarTwilio(
-        await twilio("/voz/twilio/detalles", {
+        await twilio(detalles, {
           SpeechResult: "Se fueron en un sedán gris por Kennedy hacia el poniente, tenían una pistola.",
         }),
         env,
@@ -230,5 +232,118 @@ describe("llamada saliente (llamar_denunciante)", () => {
     const ajeno = { Direction: "outbound-api", From: NUESTRO, To: "+56900000000" };
     const xml2 = await (await manejarTwilio(await twilio("/voz/entrante", ajeno), env, deps())).text();
     assert.match(xml2, /no está autorizado/);
+  });
+});
+
+describe("extracción con LLM (Mistral)", () => {
+  const extraccion: Extraccion = {
+    tipo: "portonazo",
+    categoria: "ROBOS CON VIOLENCIA E INTIMIDACIÓN",
+    lugar: "Kennedy con Manquehue",
+    comuna: "Las Condes",
+    huida: "por Kennedy hacia el poniente",
+    vehiculo: "sedán gris",
+    personas: 2,
+    arma: "si",
+    modelo: "prueba",
+  };
+
+  test("con LLM, el crimen toma tipo, categoría, lugar y detalles del modelo", async () => {
+    const pedidos: unknown[] = [];
+    const d = { ...deps(), extraer: async (t: unknown) => (pedidos.push(t), extraccion) };
+    const xml = await (
+      await manejarTwilio(
+        await twilio("/voz/twilio/donde?que=me+hicieron+un+p%C3%B3rtico", { SpeechResult: "en kennedy con manquehue" }),
+        env,
+        d,
+      )
+    ).text();
+    const c = d.almacen.datos.get("LLA-CA123")!;
+    assert.equal(c.tipo, "portonazo");
+    assert.equal(c.gravedad, 6);
+    assert.equal(c.lugar.comuna, "Las Condes");
+    assert.notEqual(c.lugar.lat, null);
+    assert.equal(c.vehiculo, "sedán gris");
+    assert.equal(c.arma, "si");
+    assert.equal(c.descripcion, "me hicieron un pórtico");
+    assert.match(xml, /Registrado: portonazo/);
+    assert.deepEqual(pedidos[0], { que: "me hicieron un pórtico", donde: "en kennedy con manquehue" });
+  });
+
+  test("si el LLM falla, siguen las reglas", async () => {
+    const d = { ...deps(), extraer: async () => null };
+    await manejarTwilio(
+      await twilio("/voz/twilio/donde?que=me+asaltaron", { SpeechResult: "Kennedy con Manquehue en Las Condes" }),
+      env,
+      d,
+    );
+    const c = d.almacen.datos.get("LLA-CA123")!;
+    assert.equal(c.categoria, "ROBOS CON VIOLENCIA E INTIMIDACIÓN");
+  });
+
+  test("interpretar valida categoría y comuna contra las listas", () => {
+    const e = interpretar(
+      JSON.stringify({ tipo: "robo", categoria: "robos con violencia e intimidacion", comuna: "las condes", lugar: "null", personas: 99, arma: "quizas" }),
+      "m",
+    )!;
+    assert.equal(e.categoria, "ROBOS CON VIOLENCIA E INTIMIDACIÓN");
+    assert.equal(e.comuna, "Las Condes");
+    assert.equal(e.lugar, null);
+    assert.equal(e.personas, null);
+    assert.equal(e.arma, "no_se_sabe");
+    assert.equal(interpretar(JSON.stringify({ categoria: "INVENTADA", tipo: "x" }), "m")!.categoria, null);
+    assert.equal(interpretar("no es json", "m"), null);
+  });
+
+  test("extraerLlamada llama a la API compatible con OpenAI y sin clave no hace nada", async () => {
+    let cuerpo: { model: string; messages: { content: string }[] } | null = null;
+    const f = (async (url: string, init: RequestInit) => {
+      assert.equal(url, "https://api.mistral.ai/v1/chat/completions");
+      cuerpo = JSON.parse(String(init.body));
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ tipo: "portonazo", arma: "si" }) } }] });
+    }) as unknown as typeof fetch;
+    const e = await extraerLlamada({ LLM_API_KEY: "k" }, { que: "me hicieron un portonazo" }, f);
+    assert.equal(e?.tipo, "portonazo");
+    assert.equal(cuerpo!.model, "mistral-small-latest");
+    assert.match(cuerpo!.messages[1].content, /portonazo/);
+    assert.equal(await extraerLlamada({}, { que: "x" }, f), null);
+  });
+});
+
+describe("ubicación aproximada y reglas", () => {
+  test("si solo se sabe la comuna, queda al centro de la comuna como aproximado", async () => {
+    const l = await ubicar("Avenida la plaza", "Las Condes");
+    assert.equal(l.precision, "comuna");
+    assert.equal(l.comuna, "Las Condes");
+    assert.ok(l.lat! < -33.3 && l.lat! > -33.5 && l.lon! < -70.4 && l.lon! > -70.65);
+  });
+
+  test("'me asaltaron' tiene categoría", () => {
+    assert.equal(categoriaDe("Me asaltaron en la universidad"), "ROBOS CON VIOLENCIA E INTIMIDACIÓN");
+  });
+});
+
+describe("llamadas en el mapa", () => {
+  test("solo las que tienen punto y están en la ventana, con gravedad del mapa y distancia", async () => {
+    const d = deps();
+    await manejarTwilio(
+      await twilio("/voz/twilio/donde?que=me+hicieron+un+portonazo", { SpeechResult: "Kennedy con Manquehue en Las Condes" }),
+      env,
+      d,
+    );
+    await manejarTwilio(
+      await twilio("/voz/twilio/donde?que=algo+raro", { SpeechResult: "no sé dónde", CallSid: "CA999" }),
+      env,
+      d,
+    );
+    const crimenes = [...d.almacen.datos.values()];
+    const desde = Date.parse("2026-12-06T20:00:00Z");
+    const mapa = incidentesDeLlamadas(crimenes, desde, { lng: -70.578, lat: -33.404 });
+    assert.equal(mapa.length, 1);
+    assert.equal(mapa[0].gravedad, "alta");
+    assert.equal(mapa[0].reportado_por, "Llamada a la central");
+    assert.equal(mapa[0].comuna, "Las Condes");
+    assert.ok(mapa[0].distancia_m! < 1500);
+    assert.equal(incidentesDeLlamadas(crimenes, Date.parse("2026-12-06T22:00:00Z")).length, 0);
   });
 });
