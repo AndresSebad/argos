@@ -29,6 +29,7 @@ import {
   evaluarPropuesta,
   hechoDeCierre,
   propuestaSegunVeredicto,
+  redondear100m,
   sumaPorArma,
   sumaPorLimite,
   sumasAlAbrir,
@@ -615,6 +616,17 @@ describe("reglas: cierre y hecho", () => {
     const valores = valoresHechoCerrado(h);
     expect(valores).toHaveLength((SQL_INSERTAR_HECHO_CERRADO.match(/\?/g) ?? []).length);
     expect(JSON.stringify(valores)).not.toMatch(/op-7/);
+  });
+
+  it("guarda el lugar redondeado a ~100 m, no el punto exacto (#31)", () => {
+    const h = hechoDeCierre(exp(), datos, min(20))!;
+    for (const x of [h.lat, h.lon]) {
+      if (x === null) continue;
+      expect(Math.round(x * 1000) / 1000).toBe(x);
+    }
+    expect(redondear100m(-33.412345)).toBe(-33.412);
+    expect(redondear100m(-70.5996)).toBe(-70.6);
+    expect(redondear100m(null)).toBeNull();
   });
 });
 
