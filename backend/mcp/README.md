@@ -7,7 +7,7 @@ muestra dentro del chat.
 - **Worker de Cloudflare** (TypeScript), sin estado: `createMcpHandler` de `agents`, sin
   Durable Objects. Transporte Streamable HTTP en `/mcp`.
 - **Datos en D1** (`leystop`), cargados desde el recolector (`leystop export-d1`).
-- **Mapa** en `ui/`, compilado a un solo HTML y servido como `ui://leystop/mapa.html`
+- **Mapa** en `ui/`, compilado a un solo HTML y servido como `ui://leystop/mapa-<huella>.html`
   (`text/html;profile=mcp-app`). Usa el puente estándar de MCP Apps, no `window.openai`, así
   que el mismo mapa sirve en Claude y en ChatGPT. Ver [Mapa semáforo](#mapa-semáforo).
 - **URL para Claude y ChatGPT:** `https://hack-mcp.andres-seba-ai.workers.dev/mcp` (cuenta de
@@ -18,7 +18,9 @@ muestra dentro del chat.
 ## Tools
 
 Todas devuelven `structuredContent` con la fuente. Todas son de solo lectura (`readOnlyHint: true`) salvo `enviar_alerta`.
-Cada panel es un recurso `ui://leystop/<panel>.html`; `bun run build:ui` compila uno por uno.
+Cada panel es un recurso `ui://leystop/<panel>-<huella>.html`; `bun run build:ui` compila uno por uno.
+La huella cambia con el HTML: así Claude y ChatGPT, que guardan el panel por URI, piden la versión
+nueva después de cada deploy sin reconectar el conector.
 
 | Tool | Para qué |
 |---|---|

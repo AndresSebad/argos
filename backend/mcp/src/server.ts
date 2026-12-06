@@ -39,8 +39,15 @@ export interface Env {
   MAPBOX_TOKEN?: string;
 }
 
-export const MAPA_URI = "ui://leystop/mapa.html";
-export const INCIDENTES_URI = "ui://leystop/incidentes.html";
+// La URI lleva una huella del HTML: los hosts (Claude, ChatGPT) guardan el recurso por URI, así
+// que cada versión nueva del panel tiene otra URI y se vuelve a pedir sin reconectar el conector.
+function huella(texto: string): string {
+  let h = 0x811c9dc5; // FNV-1a de 32 bits
+  for (let i = 0; i < texto.length; i++) h = Math.imul(h ^ texto.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+export const MAPA_URI = `ui://leystop/mapa-${huella(mapaHtml)}.html`;
+export const INCIDENTES_URI = `ui://leystop/incidentes-${huella(incidentesHtml)}.html`;
 
 /** "Cerca" de un lugar pedido, para la lista y el círculo del mapa en vivo. */
 const RADIO_CERCA_M = 500;
@@ -820,7 +827,7 @@ export function crearServidor(env: Env): McpServer {
     })),
   );
 
-  // MCP App: el host muestra el mapa (ui://leystop/mapa.html) con el resultado de esta tool.
+  // MCP App: el host muestra el mapa (MAPA_URI) con el resultado de esta tool.
   registerAppTool(
     server,
     "mostrar_mapa",
