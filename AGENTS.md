@@ -52,7 +52,7 @@ Implicaciones al diseñar cualquier funcionalidad:
 | [backend/mcp/](backend/mcp/README.md) | Servidor MCP + panel (Worker TS, D1). **La puerta de entrada del producto** |
 | [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de Ley STOP (Python) que exporta a D1 |
 | `backend/orchestrator/` | API FastAPI y fuentes de datos (`app/sources/`) |
-| `frontend/web/` | Next.js 16 (tiene su propio `AGENTS.md`) |
+| [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común (mock con datos simulados). Tiene su propio `AGENTS.md` |
 | [docs/product/](docs/product/README.md) | Definición de producto y decisiones abiertas |
 | `docs/architecture/` | Diagramas D2 (`make diagrams`) |
 
