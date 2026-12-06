@@ -171,6 +171,7 @@ describe("vistaCaso", () => {
     expect(s.texto.length).toBeLessThanOrEqual(140);
     expect(textoSeguro("Placa AB·CD·12 y ZZ 1234")).toBe("[placa omitida] y [placa omitida]");
     expect(textoSeguro("PPU: KLRT55, otra AB CD 12")).toBe("[placa omitida], otra [placa omitida]");
+    expect(textoSeguro("Patente bbcl-23, huye")).toBe("[placa omitida], huye");
     // Sin placa, el texto no cambia.
     expect(textoSeguro("¿Cuál es la patente del auto del 2020? Va por Av. Kennedy 9001")).toBe("¿Cuál es la patente del auto del 2020? Va por Av. Kennedy 9001");
   });

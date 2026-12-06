@@ -24,8 +24,14 @@ const TEXTO_MAX = 140;
 
 /** Patentes chilenas (ABCD12, AB·CD·12, BB-1234...). Se ocultan en todo texto que sale. */
 const PLACA = String.raw`(?:[A-Z]{2}[\s·.-]?[A-Z]{2}[\s·.-]?\d{2}|[A-Z]{2,4}[\s·-]?\d{2,4})`;
-/** La placa con su rótulo ("patente BBCL-23", "PPU: BBCL23") y la placa sola. */
-const PATENTES: readonly RegExp[] = [new RegExp(String.raw`\b(?:[Pp]atente|PATENTE|PPU|[Pp]laca)\s*:?\s*${PLACA}\b`, "g"), new RegExp(String.raw`\b${PLACA}\b`, "g")];
+/**
+ * La placa con su rótulo ("patente BBCL-23", "PPU: BBCL23"; con rótulo también en minúsculas, como
+ * la dicta una transcripción: "patente bbcl 23") y la placa sola en mayúsculas.
+ */
+const PATENTES: readonly RegExp[] = [
+  new RegExp(String.raw`\b(?:patente|ppu|placa)\s*:?\s*${PLACA}\b`, "gi"),
+  new RegExp(String.raw`\b${PLACA}\b`, "g"),
+];
 
 /** Quita patentes, RUT, teléfonos, correos y nombres de privados. */
 export function textoSeguro(texto: string): string {
