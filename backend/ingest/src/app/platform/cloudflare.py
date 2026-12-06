@@ -7,7 +7,7 @@ from typing import Any
 from js import JSON, Object  # type: ignore[import-not-found]
 from pyodide.ffi import to_js  # type: ignore[import-not-found]
 
-from app.repositories.hechos import ROWS_PER_INSERT, SCHEMA, insert_sql
+from app.repositories.hechos import NEW_COLUMNS, ROWS_PER_INSERT, SCHEMA, insert_sql
 
 
 def js(value: Any) -> Any:
@@ -71,6 +71,11 @@ class D1HechosSink:
         # Una sentencia por lote, en orden. `db.batch` con statements creados en Python falla
         # en Pyodide ("borrowed proxy was automatically destroyed").
         await self._db.prepare(SCHEMA).run()
+        for name, kind in NEW_COLUMNS.items():
+            try:
+                await self._db.prepare(f"ALTER TABLE hechos ADD COLUMN {name} {kind}").run()
+            except Exception:  # noqa: BLE001, S110 - la columna ya existe
+                pass
         for start in range(0, len(filas), ROWS_PER_INSERT):
             chunk = filas[start : start + ROWS_PER_INSERT]
             values = [value for fila in chunk for value in fila]

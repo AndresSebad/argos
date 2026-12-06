@@ -258,6 +258,7 @@ class IngestRun:
                 "raw_key": ref["key"],
                 "source": item.item.source,
                 "title": item.item.title,
+                "content": item.item.content[:2000],
                 "url": item.item.url,
                 "latitude": item.item.latitude,
                 "longitude": item.item.longitude,
@@ -320,8 +321,10 @@ class IngestRun:
                 results[result.item_id] = result
 
         rows: list[dict[str, Any]] = []
+        texts: dict[str, str] = {}
         for key in match_keys:
             for record in await self.store.get_jsonl(key):
+                texts[record["item_id"]] = record.get("content") or ""
                 result = results.get(record["item_id"])
                 if result is None:
                     continue
@@ -355,7 +358,7 @@ class IngestRun:
         hechos = 0
         if self.hechos is not None and rows:
             names = {c.id: c.name for c in config.communes}
-            filas = filas_hechos(rows, names)
+            filas = filas_hechos(rows, names, texts)
             await self.hechos.save(filas)
             hechos = len(filas)
         sink_error = None

@@ -118,7 +118,9 @@ def test_publish_writes_hechos_without_texts(config):
     [fila] = hechos.filas
     assert fila[1:6] == ("maipu", "Maipú", "MAIPU", "disparos", "fiscalia")
     assert fila[6] == 5  # RulesClassifier; con SEVERITY_MODEL=none va -1 (null en D1)
-    assert None not in fila and not any("Balacera" in str(v) for v in fila)
+    assert fila[8] == "Balacera en Maipú deja heridos" and fila[9].startswith("https://")
+    assert fila[10] == "Balacera en Maipú deja heridos"  # texto (make_item usa el título)
+    assert None not in fila
 
 
 def test_paid_queries_are_not_retried(config):
@@ -222,3 +224,44 @@ def test_tiktok_in_ingest_makes_one_paid_call_per_search():
     finally:
         sources_module.settings.treg_token = original
     assert calls == ["treg.tiktok.search.videos"]
+
+
+def test_hechos_titles_have_no_personal_data_and_social_has_no_link():
+    from app.repositories.hechos import filas_hechos, titulo_seguro
+
+    texto = "@vecino_lc balacera en Vitacura, auto BBCL-12, llamar al +56 9 1234 5678 RUT 12.345.678-9"
+    limpio = titulo_seguro(texto)
+    for dato in ("@vecino_lc", "BBCL-12", "1234 5678", "12.345.678-9"):
+        assert dato not in limpio
+    assert "balacera en Vitacura" in limpio and len(titulo_seguro("x" * 500)) == 200
+    row = {
+        "item_id": "a",
+        "commune_id": "vitacura",
+        "crime_type_id": "disparos",
+        "source": "x",
+        "severity": None,
+        "occurred_at": None,
+        "ingested_at": "2026-12-06T00:00:00+00:00",
+        "title": texto,
+        "url": "https://x.com/vecino_lc/status/1",
+    }
+    assert filas_hechos([row], {})[0][9] == ""
+
+
+def test_hechos_text_is_redacted_and_longer_than_title():
+    from app.repositories.hechos import filas_hechos
+
+    largo = "Vecinos de Vitacura reportan balacera @testigo " + "detalle " * 100
+    row = {
+        "item_id": "b",
+        "commune_id": "vitacura",
+        "crime_type_id": "disparos",
+        "source": "x",
+        "severity": None,
+        "occurred_at": None,
+        "ingested_at": "2026-12-06T00:00:00+00:00",
+        "title": largo[:79] + "…",
+        "url": None,
+    }
+    texto = filas_hechos([row], {}, {"b": largo})[0][10]
+    assert len(texto) == 600 and "@testigo" not in texto and "balacera" in texto
