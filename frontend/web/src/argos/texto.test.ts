@@ -10,6 +10,10 @@ import {
   resumenCierre,
   textoDiferenciaMargen,
   textoReloj,
+  comunasCaso,
+  etiquetaCaso,
+  listaY,
+  notaZona,
 } from "./texto.ts";
 import type { AlternativasPropuesta, PropuestaCaso, VistaCaso } from "./tipos.ts";
 
@@ -151,5 +155,25 @@ describe("D33: el dashboard no dice «simulado»", () => {
   it("deja las claves y los valores de enumeración", () => {
     const v = limpiarTextos({ simulada: true, entrega: "simulado_no_enviado", fuente: "Motor táctico de Argos (simulado). Tiempos: Mapbox", n: 3 });
     assert.deepEqual(v, { simulada: true, entrega: "simulado_no_enviado", fuente: "Motor táctico de Argos. Tiempos: Mapbox", n: 3 });
+  });
+});
+
+describe("etiquetas del caso sin id", () => {
+  it("dice el tipo y las comunas, con flecha si cruzó", () => {
+    assert.equal(etiquetaCaso({ tipo: "robo_vehiculo", comuna_origen: "13114", comuna_actual: "13132" }), "Robo de vehículo · Las Condes → Vitacura");
+    assert.equal(etiquetaCaso({ tipo: "robo_vehiculo", comuna_origen: "13114", comuna_actual: "13114" }), "Robo de vehículo · Las Condes");
+    assert.equal(comunasCaso({ comuna_actual: null }), "");
+  });
+
+  it("une con «y» y omite las partes en 0", () => {
+    assert.equal(listaY(["2", "5", "10"]), "2, 5 y 10");
+    assert.equal(listaY(["2"]), "2");
+    const zona = { velocidad_kmh: 36, isocronas: [2, 5, 10].map((minutos) => ({ minutos, anillo: [] })) };
+    const punto = (unidad: string | null) => ({ id: "p", ruta: "R1", lat: 0, lon: 0, eta_auto_s: 1, unidad, eta_unidad_s: null, margen_s: null });
+    assert.equal(
+      notaZona({ zona, puntos: [punto("cb-r2"), punto(null), punto(null)], sin_cobertura: [] }),
+      "Zona alcanzable a 36 km/h: 2, 5 y 10 min · 1 punto con unidad · 2 salidas sin unidad",
+    );
+    assert.equal(notaZona({ zona: null, puntos: [], sin_cobertura: [] }), "");
   });
 });
