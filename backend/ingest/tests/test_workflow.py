@@ -133,7 +133,7 @@ def test_paid_queries_are_not_retried(config):
     _, step = run(store, sink, sources, params={"trigger": "manual"})
     queries = [n for n in step.names if n.startswith("query:")]
     assert queries and all(step.retries[n] == 0 for n in queries)
-    assert all(step.retries[n] is None for n in step.names if n.startswith("fetch:"))
+    assert all(step.retries[n] == 1 for n in step.names if n.startswith("fetch:"))
 
 
 def test_none_classifier_publishes_null_priority(config):
@@ -190,3 +190,35 @@ def test_stream_rejection_keeps_hechos_and_finishes(config):
     )
     assert summary["status"] == "ok" and summary["hechos_saved"] == len(hechos.filas) == 1
     assert "severity" in summary["sink_error"]
+
+
+def test_tiktok_in_ingest_makes_one_paid_call_per_search():
+    import httpx
+
+    from app.services import sources as sources_module
+    from app.sources.base import SourceInput
+
+    calls = []
+
+    class FakeTreg:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def call(self, tool, **kwargs):
+            calls.append(tool)
+            videos = [{"id": str(n), "desc": "balacera en Vitacura"} for n in range(5)]
+            return {"videos": videos}
+
+    original, sources_module.settings.treg_token = sources_module.settings.treg_token, "x"
+    try:
+        import app.clients.treg_client as treg_module
+
+        real, treg_module.TregClient = treg_module.TregClient, FakeTreg
+        try:
+            tiktok = sources_module.build_ingest_sources(httpx.AsyncClient())["tiktok"]
+            asyncio.run(tiktok.search(SourceInput(query="balacera", limit=30)))
+        finally:
+            treg_module.TregClient = real
+    finally:
+        sources_module.settings.treg_token = original
+    assert calls == ["treg.tiktok.search.videos"]
