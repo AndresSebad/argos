@@ -55,15 +55,17 @@ export default {
 
     if (url.pathname === "/api/health") {
       const e = await estado(env, cfg);
-      const s = await salud(env.DB_SOSAFE);
-      const hace = (iso: string | null) => (iso ? (Date.now() - Date.parse(iso.includes("T") ? iso : `${iso}Z`)) / 60_000 : Infinity);
-      const minutosCron = hace(s.ultimo_cron);
-      const minutosDatos = hace(s.ultimo_scrapeo);
-      // Sin datos frescos no sirve de nada estar "ok": que lo vea el chequeo de uptime.
-      const fresco = minutosCron <= cfg.frescuraMaxMin && minutosDatos <= cfg.frescuraMaxMin;
+      const { ultimo_cron, ultimo_ok } = await salud(env.DB_SOSAFE);
+      const hace = (iso: string | null) => (iso ? (Date.now() - Date.parse(iso)) / 60_000 : Infinity);
+      const minutosCron = hace(ultimo_cron);
+      // La frescura se mide por respuestas buenas de la API, no por filas nuevas: una noche quieta
+      // no es una caída. Los datos que no llegan hace 6 h sí son un problema.
+      const minutosDatos = hace(ultimo_ok);
+      const vivo = minutosCron <= cfg.cronMaxMin && minutosDatos <= cfg.frescuraMaxMin;
+      const sano = e.ok && !e.degradado && vivo;
       return json(
-        { ...e, sano: e.ok && !e.degradado && fresco, minutos_cron: Math.round(minutosCron), minutos_datos: Math.round(minutosDatos) },
-        e.ok && fresco ? 200 : 503,
+        { ...e, sano, minutos_cron: Math.round(minutosCron), minutos_datos: Math.round(minutosDatos) },
+        sano ? 200 : 503,
       );
     }
     if (url.pathname === "/api/estado") return json(await estado(env, cfg));

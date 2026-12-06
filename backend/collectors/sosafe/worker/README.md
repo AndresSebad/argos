@@ -90,6 +90,10 @@ bunx wrangler secret put SOSAFE_TOKEN --env preview         # ver abajo
 
 `SOSAFE_DEVICE_ID` va como var: es el id del emulador al que está atado el token.
 
+Opcional `SOSAFE_ALERTA_URL`: un webhook (ntfy, Slack, Discord) al que se le hace un `POST`
+`{que, motivo, at}` la primera vez que el Worker entra en degradado. Sin eso, uno se entera
+mirando el tablero.
+
 ### Operación
 
 | Qué | Cómo |
@@ -99,6 +103,7 @@ bunx wrangler secret put SOSAFE_TOKEN --env preview         # ver abajo
 | Ver si está sano | `GET /api/health`, que es lo que se apunta en un uptime check |
 | Cambiar el bbox | `make sosafe-reset-grilla ENV=preview` y la próxima corrida siembra de nuevo |
 | Tormenta de 429 | Bajar `CONCURRENCIA`/`CELDAS_POR_CORRIDA` en `wrangler.jsonc` y desplegar |
+| Aviso de caída | Apuntar un uptime check con el Bearer a `/api/health`: `200` sano, `503` degradado o sin cron |
 
 ### Cuando el token muere
 
@@ -126,6 +131,16 @@ curl -H "authorization: Bearer dev-admin" localhost:8792/api/estado
 ```
 
 `TOPE_DIARIO` y las cadencias cortas del `dev.vars.example` son para ver el ciclo sin esperar.
+
+## Antes de producción
+
+- **Un solo entorno con cron.** Preview y producción comparten D1, grilla, lease y `consumo`:
+  con los dos desplegados y cron activo, cada uno pisa el `token_hash` del otro y el `degradado`
+  flapea. Cuando producción esté, sacar el cron de preview (`"triggers": {"crons": []}`).
+- **El tope y la grilla van juntos.** `TOPE_DIARIO=60000` con 10 min de intervalo sostiene unas
+  200 celdas; con el `MAX_CELDAS` de hoy se llega al tope antes de mediodía si la grilla crece.
+  Si crece, subir el tope o alargar `INTERVALO_MIN`.
+- **La migración es compartida** (`d1_migrations_sosafe`): producción ve 0001 y 0002 ya aplicadas.
 
 ## Migraciones D1
 
@@ -167,5 +182,7 @@ solo y `parar` lo corta en seco. Si se sube `CELDAS_POR_CORRIDA` hay que mirar e
 - El token depende de una cuenta real y de que no cierren su sesión.
 - El egress de Cloudflare es compartido: si SoSafe aprieta, hay que bajar `CONCURRENCIA` o
   `TOPE_DIARIO`.
+- La grilla solo crece: las hijas no se vuelven a juntar. Si las llamadas suben de más,
+  `make sosafe-reset-grilla ENV=preview` la vuelve a sembrar.
 - Los reportes que SoSafe borra o esconde se quedan en la tabla: es solo inserción.
 - Un mismo token usado desde dos lugares (Worker y emulador a la vez) puede hacer que SoSafe cierre la sesión.

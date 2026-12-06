@@ -9,6 +9,8 @@ import {
   consumoHoy,
   contarCeldas,
   debidas,
+  marcarOk,
+  moverDue,
   filaDe,
   frescura,
   guardarCelda,
@@ -34,6 +36,8 @@ export interface Env {
   SOSAFE_TOKEN?: string;
   SOSAFE_ADMIN_TOKEN?: string;
   SOSAFE_DEVICE_ID?: string;
+  /** Webhook opcional (Slack, ntfy, Discord) al entrar en degradado. */
+  SOSAFE_ALERTA_URL?: string;
   [clave: string]: unknown;
 }
 
@@ -64,9 +68,18 @@ async function hash(texto: string): Promise<string> {
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
 }
 
-/** Marca el token caído y deja de pedir hasta que el token cambie o vuelva a responder. */
+/** Marca el token caído, avisa por webhook y deja de pedir hasta que el token vuelva a responder. */
 async function degradar(env: Env, motivo: string): Promise<string> {
+  const antes = await leerEstado(env.DB_SOSAFE, "degradado");
   await ponerEstado(env.DB_SOSAFE, "degradado", JSON.stringify({ motivo, at: Date.now() }));
+  // Solo cuando pasa de sano a degradado: si no, avisaría en cada intento.
+  if (!antes && env.SOSAFE_ALERTA_URL) {
+    await fetch(env.SOSAFE_ALERTA_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ que: "hack-sosafe", motivo, at: new Date().toISOString() }),
+    }).catch(() => undefined);
+  }
   return motivo;
 }
 
@@ -92,7 +105,9 @@ async function catalogo(env: Env, cfg: Cfg, contar: () => void): Promise<Map<num
     await guardarTipos(env.DB_SOSAFE, nuevo).catch(() => undefined);
     return nuevo;
   } catch (error) {
-    if (guardado.size) return guardado;
+    // Se reintenta recién dentro de una hora: si no, cada tick vuelve a pegarle al catálogo.
+    await ponerEstado(env.DB_SOSAFE, "tipos_at", String(Date.now() - TIPOS_VIGENCIA_MS + 3_600_000)).catch(() => undefined);
+    if (guardado.size && !(error instanceof TokenCaido)) return guardado;
     throw error;
   }
 }
@@ -115,6 +130,7 @@ export async function corrida(env: Env, cfg: Cfg, forzar = false): Promise<Resul
 
   try {
     await ponerEstado(env.DB_SOSAFE, "ultimo_error", "").catch(() => undefined);
+    await ponerEstado(env.DB_SOSAFE, "cron_error", "").catch(() => undefined);
 
     if (!forzar) {
       if ((await leerEstado(env.DB_SOSAFE, "parar")) === "1") return { celdas, nuevas, parado: true };
@@ -138,9 +154,15 @@ export async function corrida(env: Env, cfg: Cfg, forzar = false): Promise<Resul
     const consumido = await consumoHoy(env.DB_SOSAFE, fecha);
     if (consumido >= cfg.topeDiario) return { celdas, nuevas, motivo: "tope diario alcanzado" };
 
-    await purgar(env.DB_SOSAFE, DIAS_PURGA).catch(() => undefined);
+    if (new Date().getUTCMinutes() === 0) await purgar(env.DB_SOSAFE, DIAS_PURGA).catch(() => undefined);
 
-    const tipos = await catalogo(env, cfg, contar);
+    let tipos: Map<number, string>;
+    try {
+      tipos = await catalogo(env, cfg, contar);
+    } catch (error) {
+      if (error instanceof TokenCaido) return { celdas, nuevas, degradado: await degradar(env, `token rechazado (${error.estado})`) };
+      throw error;
+    }
 
     if ((await contarCeldas(env.DB_SOSAFE)) === 0) {
       const raices = semillar(cfg.bbox, cfg.radioInicial);
@@ -169,6 +191,7 @@ export async function corrida(env: Env, cfg: Cfg, forzar = false): Promise<Resul
             await ponerEstado(env.DB_SOSAFE, "degradado", "");
           }
           celdas++;
+          await marcarOk(env.DB_SOSAFE).catch(() => undefined);
 
           // El catálogo puede no tener el tipo todavía: el nombre en inglés de la respuesta sirve
           // para no dejarlo en null, que lo volvería invisible para el MCP.
@@ -187,17 +210,14 @@ export async function corrida(env: Env, cfg: Cfg, forzar = false): Promise<Resul
           const viejo = masViejo(respuesta.reportes.map((r) => r.createdAt));
           const parte = debeSubdividir(celda, respuesta.reportes.length, viejo, Date.now(), intervalo(celda, cfg));
           const hijas = parte && total < cfg.maxCeldas ? hijos(celda, cfg, Date.now()) : [];
-          const estado = nuevoEstado(celda, cfg, Date.now(), respuesta.reportes.length, viejo, hijas.length > 0);
-          // Si partió, el padre pasa a segundo plano: las hijas ya cubren su área.
-          if (hijas.length) estado.due = Date.now() + intervalo(celda, cfg) * ESPERA_PADRE;
+          const recorte = hijas.slice(0, Math.max(0, cfg.maxCeldas - total));
+          const puestas = recorte.length ? await guardarCeldas(env.DB_SOSAFE, recorte) : 0;
+          total += puestas;
+          // El padre solo pasa a segundo plano si entraron todas: si falta un cuadrante, sigue él.
+          const completo = hijas.length > 0 && puestas === hijas.length;
+          const estado = nuevoEstado(celda, cfg, Date.now(), respuesta.reportes.length, viejo, completo);
+          if (completo) estado.due = Date.now() + intervalo(celda, cfg) * ESPERA_PADRE;
           await guardarCelda(env.DB_SOSAFE, estado);
-          if (hijas.length) {
-            const recorte = hijas.slice(0, Math.max(0, cfg.maxCeldas - total));
-            if (recorte.length) {
-              await guardarCeldas(env.DB_SOSAFE, recorte);
-              total += recorte.length;
-            }
-          }
           if (respuesta.reportes.length >= TOPE_API) await ponerEstado(env.DB_SOSAFE, "ultima_saturada", celda.id);
         } catch (error) {
           if (error instanceof TokenCaido) {
@@ -206,7 +226,7 @@ export async function corrida(env: Env, cfg: Cfg, forzar = false): Promise<Resul
           }
           // La celda vuelve con retraso: si no, encabeza la cola en cada corrida.
           errores.push(`${celda.id}: ${(error as Error)?.message ?? error}`);
-          await guardarCelda(env.DB_SOSAFE, { ...celda, due: Date.now() + REINTENTO_ERROR_MS }).catch(() => undefined);
+          await moverDue(env.DB_SOSAFE, celda.id, Date.now() + REINTENTO_ERROR_MS).catch(() => undefined);
         }
       }
     });
@@ -230,7 +250,8 @@ async function crudo(env: Env, cfg: Cfg, id: string, n: number, reportes: unknow
   const fecha = new Date();
   const clave = `crudos/${fecha.toISOString().slice(0, 10)}/${String(fecha.getUTCHours()).padStart(2, "0")}/${id.replace(/\//g, "-")}.json.gz`;
   const cuerpo = new Blob([JSON.stringify({ celda: id, n, reportes, at: fecha.toISOString() })]);
-  const comprimido = new Response(cuerpo).body!.pipeThrough(new CompressionStream("gzip"));
+  // R2 exige largo conocido en un stream: se comprime entero a un buffer antes de subirlo.
+  const comprimido = await new Response(cuerpo.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
   await env.CRUDOS.put(clave, comprimido, { httpMetadata: { contentType: "application/json", contentEncoding: "gzip" } });
 }
 
@@ -238,13 +259,15 @@ async function crudo(env: Env, cfg: Cfg, id: string, n: number, reportes: unknow
 export async function estado(env: Env, cfg: Cfg) {
   const celdas = await todasLasCeldas(env.DB_SOSAFE);
   const degradado = vigenteDegradado(await leerEstado(env.DB_SOSAFE, "degradado"));
-  const { ultimo_cron } = await salud(env.DB_SOSAFE);
+  const { ultimo_cron, ultimo_ok } = await salud(env.DB_SOSAFE);
   return {
     ok: !degradado,
     degradado,
     parar: (await leerEstado(env.DB_SOSAFE, "parar")) === "1",
     ultimo_cron,
+    ultimo_ok,
     ultimo_error: (await leerEstado(env.DB_SOSAFE, "ultimo_error")) || null,
+    cron_error: (await leerEstado(env.DB_SOSAFE, "cron_error")) || null,
     ultima_saturada: (await leerEstado(env.DB_SOSAFE, "ultima_saturada")) ?? null,
     consumo: { fecha: hoy(), n: await consumoHoy(env.DB_SOSAFE, hoy()), tope: cfg.topeDiario },
     celdas: resumenCeldas(celdas),

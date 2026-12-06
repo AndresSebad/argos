@@ -213,6 +213,11 @@ export async function debidas(db: D1Database, ahora: number, limite: number): Pr
   return results.map(aCelda);
 }
 
+/** Solo mueve el turno, sin reescribir la fila: no pisa lo que guardó otra corrida. */
+export async function moverDue(db: D1Database, id: string, hasta: number): Promise<void> {
+  await db.prepare("UPDATE ingest_celdas SET due = MAX(due, ?) WHERE id = ?").bind(hasta, id).run();
+}
+
 export async function guardarCelda(db: D1Database, c: Celda): Promise<void> {
   await db
     .prepare(
@@ -223,7 +228,8 @@ export async function guardarCelda(db: D1Database, c: Celda): Promise<void> {
     .run();
 }
 
-export async function guardarCeldas(db: D1Database, celdas: readonly Celda[]): Promise<void> {
+export async function guardarCeldas(db: D1Database, celdas: readonly Celda[]): Promise<number> {
+  let entraron = 0;
   for (const lote of trozos(celdas, SENTENCIAS_POR_BATCH)) {
     await db.batch(
       lote.map((c) =>
@@ -234,8 +240,11 @@ export async function guardarCeldas(db: D1Database, celdas: readonly Celda[]): P
           )
           .bind(c.id, c.x, c.y, c.depth, c.lat, c.lng, c.r, c.due, c.ultimaOk, c.sat, c.enSuelo, c.hits),
       ),
-    );
+    ).then((resultados) => {
+      for (const r of resultados) entraron += (r as { meta?: { changes?: number } })?.meta?.changes ?? 0;
+    });
   }
+  return entraron;
 }
 
 export async function contarCeldas(db: D1Database): Promise<number> {
@@ -274,12 +283,13 @@ export interface Frescura {
 }
 
 /** Letra chica de la operación: si el scrapeo está vivo y qué está entrando. */
-/** Cuándo corrió el cron y cuándo fue el último scrapeo bueno. */
-export async function salud(db: D1Database): Promise<{ ultimo_cron: string | null; ultimo_scrapeo: string | null }> {
-  const cron = await leerEstado(db, "ultimo_cron");
-  const fila = await db.prepare("SELECT MAX(datetime(scraped_at)) AS ultimo FROM reports").first<{ ultimo: string | null }>();
-  return { ultimo_cron: cron, ultimo_scrapeo: fila?.ultimo ?? null };
+/** Cuándo corrió el cron y cuándo respondió bien la API: las dos son O(1), sin escanear `reports`. */
+export async function salud(db: D1Database): Promise<{ ultimo_cron: string | null; ultimo_ok: string | null }> {
+  return { ultimo_cron: await leerEstado(db, "ultimo_cron"), ultimo_ok: await leerEstado(db, "ultimo_ok") };
 }
+
+/** Marca que la API respondió: la frescura no se mide por filas nuevas (una noche quieta no es una caída). */
+export const marcarOk = (db: D1Database, ahora = Date.now()) => ponerEstado(db, "ultimo_ok", new Date(ahora).toISOString());
 
 export async function frescura(db: D1Database): Promise<Frescura> {
   const desde = new Date(Date.now() - 24 * 3_600_000).toISOString();
