@@ -2,6 +2,7 @@ SHELL := /bin/bash
 
 WEB := frontend/web
 API := backend/orchestrator
+LEYSTOP := backend/collectors/leystop
 
 .PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview diagrams
 
@@ -12,6 +13,7 @@ help: ## Mostrar comandos disponibles
 install: ## Instalar dependencias de web y orchestrator
 	cd $(WEB) && bun install
 	cd $(API) && uv sync
+	cd $(LEYSTOP) && uv sync
 
 dev: ## Local: Next (:3000) + Granian (:8080)
 	@echo "Levantando web (:3000) y orchestrator (:8080)... Ctrl+C para detener."
@@ -20,12 +22,14 @@ dev: ## Local: Next (:3000) + Granian (:8080)
 		(cd $(API) && uv run poe dev) & \
 		wait
 
-test: ## Tests del orchestrator
+test: ## Tests del orchestrator y del recolector
 	cd $(API) && uv run poe test
+	cd $(LEYSTOP) && uv run poe test
 
-lint: ## Lint de web y orchestrator
+lint: ## Lint de web, orchestrator y recolector
 	cd $(WEB) && bun run lint
 	cd $(API) && uv run poe lint
+	cd $(LEYSTOP) && uv run poe lint
 
 fmt: ## Formatear el orchestrator
 	cd $(API) && uv run poe fmt
