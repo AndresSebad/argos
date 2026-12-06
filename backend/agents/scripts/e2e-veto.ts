@@ -185,7 +185,7 @@ async function main(): Promise<void> {
   let dCorte: Decision | undefined;
   while (Date.now() - tCorte < PLAZO_MS) {
     const v = await vista(a.incId);
-    corte = v.propuestas.find((p) => p.accion === "ruta.cortar");
+    corte = v.propuestas.find((p) => p.accion === "ruta.cortar" && p.id !== a.cercana?.id);
     dCorte = corte ? v.decisiones.find((d) => d.propuesta_id === corte!.id) : undefined;
     if (dCorte) break;
     await esperar(1000);

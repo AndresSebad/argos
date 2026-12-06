@@ -5,7 +5,9 @@
 
 import { describe, expect, it } from "vitest";
 import { ESCENARIO_PRINCIPAL, ESCENARIOS_EMPAQUETADOS } from "../data/escenarios/index";
+import { CONFIG } from "../src/config";
 import type { Coordenada, DireccionHuida, Escenario, Expediente, Incidente, PlanTurno, Senal, Unidad } from "../src/contrato";
+import { armarPlan } from "../src/playbooks/plan";
 import {
   cargarGrafo,
   clienteRutas,
@@ -20,6 +22,7 @@ import {
   hashCorto,
   planTactico,
   puntoDeCruce,
+  proyectar,
   rumbo,
   tramosPorComuna,
 } from "../src/tactico";
@@ -372,6 +375,50 @@ describe("plan táctico, recién llamado (huida al poniente)", async () => {
     expect(r.plan.sin_cobertura).toEqual(r.tramos_sin_cobertura);
     expect(r.plan.cobertura_minima).toEqual(r.cobertura_minima.map((c) => c.unidad));
   });
+});
+
+it("propone un corte para la llamada de demo dentro del plazo del auto y con margen para el veto", async () => {
+  const llamada = { ...S_LLAMADA, fuente_raiz: "LLA-ensayo" };
+  const e = expediente([llamada]);
+  const ahora = new Date(Date.parse(T0) + 20_000).toISOString();
+  const unidades = [
+    { ...UNIDADES[0], mundo_vivo: true },
+    { ...UNIDADES[6], mundo_vivo: true },
+  ];
+  const r = await armarPlan({
+    expediente: e,
+    unidades,
+    ahora,
+    ahora_demo: () => ahora,
+    tipo_plan: "huida",
+    cliente: clienteRutas({ MODO: "replay" }),
+  });
+  const corte = r?.propuestas.find((p) => p.accion === "ruta.cortar");
+  expect(corte?.unidad).toBe("CB-P2");
+  expect(r?.propuestas.every((p) => p.unidad !== "LC-M12")).toBe(true);
+  const punto = r?.plan.puntos.find((p) => p.unidad === corte?.unidad);
+  const r3 = r?.plan.prediccion.rutas.find((ruta) => ruta.id === "R3");
+  const proyeccion = proyectar(r3!.polilinea, [punto!.lon, punto!.lat]);
+  const llegada = proyeccion.metros / (CONFIG.criminal.velocidad_auto_kmh / 3.6);
+  expect(proyeccion.distancia).toBeLessThan(CONFIG.criminal.radio_atrapado_m);
+  expect(llegada).toBeGreaterThanOrEqual(119); // ETA redondeada a segundos.
+  expect(llegada).toBeLessThan(CONFIG.criminal.max_persecucion_s);
+  expect(punto!.eta_auto + 20).toBeCloseTo(llegada, 0);
+  expect(punto!.eta_auto - punto!.eta_unidad!).toBeGreaterThan(CONFIG.autonomia.veto_s);
+  expect(r?.plan.propuestas).toContain(corte?.id);
+
+  const vence = new Date(Date.parse(ahora) + CONFIG.autonomia.veto_s * 1000).toISOString();
+  const vigente = { ...corte!, autonomia: "veto" as const, vence_en: vence };
+  const despues = new Date(Date.parse(ahora) + 1000).toISOString();
+  const replan = await armarPlan({
+    expediente: { ...e, plan: r!.plan, propuestas: [vigente] },
+    unidades,
+    ahora: despues,
+    ahora_demo: () => despues,
+    tipo_plan: "huida",
+    cliente: clienteRutas({ MODO: "replay" }),
+  });
+  expect(replan?.propuestas).toContainEqual(vigente);
 });
 
 describe("plan táctico, después de la cámara (dobla al norte en Alonso de Córdova)", async () => {

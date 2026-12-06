@@ -55,6 +55,7 @@ import {
 } from "../playbooks/politica";
 import { central, especialista } from "../stubs";
 import { clienteRutas } from "../tactico";
+import { llamadaDeDemo } from "../tactico/corte-demo";
 
 /**
  * Parámetros que pasa IncidenteAgent a runWorkflow. El SDK les suma sus campos internos
@@ -138,9 +139,14 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
     const roles = especialistasDe(def);
     await Promise.all(roles.map((rol) => step.do(`lanzar-${rol}`, () => this.lanzar(incidente_id, rol))));
 
-    // 3. Esperar hallazgos, con plazo.
+    // 3. Esperar hallazgos, con plazo. En el ensayo el auto ya está en marcha:
+    // los especialistas trabajan mientras el plan usa los datos de la llamada.
+    const planInmediato = def.plan === "huida" && this.env.MODO === "replay" && await step.do("plan-inmediato-ensayo", async () => {
+      const llamada = llamadaDeDemo(await this.expediente());
+      return !!llamada && enRelojReal(llamada.recibida_en, Date.now());
+    });
     const intervalo = duracionASegundos(PARAMS_PLAYBOOK.intervalo_revision, 15);
-    const revisiones = Math.max(1, Math.ceil(PARAMS_PLAYBOOK.espera_hallazgos_s / intervalo));
+    const revisiones = planInmediato ? 0 : Math.max(1, Math.ceil(PARAMS_PLAYBOOK.espera_hallazgos_s / intervalo));
     for (let i = 0; i < revisiones; i++) {
       const listos = await step.do(`revisar-hallazgos-${i}`, async () => {
         const e = await this.expediente();
@@ -199,6 +205,9 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
           expediente: e,
           unidades,
           ahora,
+          ahora_demo: this.env.MODO === "replay" && inc.simulada && enRelojReal(inc.abierto_en, Date.now())
+            ? () => new Date().toISOString()
+            : undefined,
           tipo_plan: def.plan,
           // D20: fixtures, o Mapbox si falta la fixture (mixto). En replay, siempre fixtures.
           cliente: clienteRutas(this.env),

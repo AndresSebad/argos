@@ -250,10 +250,16 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       const e = (await stub.expediente()) as Expediente;
       const inc = e.incidente;
       if (!inc || inc.estado !== "abierto") return;
+      const unidades = await this.unidades();
+      // En el ensayo con arma, un móvil municipal va al lugar de la llamada.
+      // Carabineros queda disponible para el corte que proponga el playbook.
+      const municipales = this.env.MODO === "replay" && inc.simulada && inc.arma === true
+        ? unidades.filter((u) => u.mundo_vivo && u.simulada && u.fuerza === "seguridad_municipal" && u.estado === "disponible")
+        : [];
       const r = await proponerMasCercana({
         incidente: { id: inc.id, version: inc.version, arma: inc.arma, simulada: inc.simulada },
         destino: { ...reg.punto, nombre: reg.crimen.lugar.nombre ?? reg.crimen.lugar.texto },
-        unidades: await this.unidades(),
+        unidades: municipales.length ? municipales : unidades,
         propuestas: e.propuestas,
         evidencia: reg.senales,
         ahora: new Date().toISOString(),

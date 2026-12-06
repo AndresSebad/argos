@@ -380,7 +380,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
 
   private async cargarMoviles(): Promise<Movil[]> {
     if (this.moviles) return this.moviles;
-    const base = armarMoviles(await cargarGrafo(this.env), this.name);
+    const base = armarMoviles(await cargarGrafo(this.env), this.name, undefined, this.env.MODO === "replay");
     const guardados = (await this.ctx.storage.get<Record<string, EventosMovil>>(CLAVE_MUNDO)) ?? {};
     this.moviles = base.map((m) => ({ ...m, ...(guardados[m.unidad_id] ?? {}) }));
     return this.moviles;
