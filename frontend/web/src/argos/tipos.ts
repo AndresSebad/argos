@@ -225,10 +225,30 @@ export interface VistaCaso {
   /** Opcionales: un hack-agents anterior a #26 no los manda. */
   puntos_calientes?: CapaPuntosCalientes | null;
   contexto_plan?: ContextoPlanCaso | null;
+  /**
+   * Lo que piensa y decide Argos en el caso, la línea más nueva primero (20 o menos). Opcional: un
+   * hack-agents anterior no lo manda. Sale de la bitácora del incidente, con la hora real.
+   */
+  pensamiento?: LineaPensamiento[];
   fuente_tiempos: string;
   fuente: string;
   limites: string;
   simulado: true;
+}
+
+/** Quién piensa o decide en una línea del caso (hack-agents: ActorPensamiento). */
+export type ActorPensamiento = "senal" | "argos" | "union" | "especialista" | "rutas" | "plan" | "supervisor" | "central" | "operador" | "sistema";
+
+/** Una línea de VistaCaso.pensamiento: un evento de la bitácora en una frase, sin ids ni cuentas. */
+export interface LineaPensamiento {
+  id: string;
+  hora: string;
+  actor: ActorPensamiento;
+  /** Rol del especialista ("huida", "contradictor"...), solo con actor "especialista". */
+  rol?: string;
+  central: CentralId | null;
+  texto: string;
+  fuente: string;
 }
 
 /** Aviso que se arma al confirmar o cambiar una propuesta. Nunca se envía a nadie. */

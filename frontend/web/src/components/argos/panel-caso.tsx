@@ -47,8 +47,9 @@ import {
   textoDiferenciaMargen,
   textoReloj,
 } from "@/argos/texto";
+import { colorLinea, FILAS_VISIBLES, rotuloActor, textoLinea } from "@/argos/pensamiento";
 import { siglaUnidad } from "@/argos/unidades";
-import type { CapaPuntosCalientes, CentralId, ContextoPlanCaso, CuerpoDecision, PropuestaCaso, VistaCaso } from "@/argos/tipos";
+import type { CapaPuntosCalientes, CentralId, ContextoPlanCaso, CuerpoDecision, LineaPensamiento, PropuestaCaso, VistaCaso } from "@/argos/tipos";
 
 import "./panel-caso.css";
 
@@ -219,6 +220,8 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         </>
       )}
 
+      {caso.pensamiento?.length ? <Bitacora lineas={caso.pensamiento} /> : null}
+
       <section className="bloque">
         <h2>
           Rutas probables <span className="cuenta">{caso.rutas.length}</span>
@@ -309,6 +312,39 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         Versión {caso.version}, {hora(caso.generado_en)}.
       </p>
     </>
+  );
+}
+
+/**
+ * «Lo que piensa Argos»: la bitácora del caso en una línea por evento, la más nueva arriba. Va
+ * debajo de las propuestas para no empujar los botones de la ventana de veto. Cada fila entra con
+ * un realce breve al montarse (la key es el id del evento: las que ya estaban no se repiten).
+ */
+function Bitacora({ lineas }: { lineas: LineaPensamiento[] }) {
+  const fila = (l: LineaPensamiento) => (
+    <li key={l.id} className={`linea-pensamiento ${l.actor}`} style={{ "--central": colorLinea(l) } as CSSProperties} title={`Fuente: ${l.fuente}`}>
+      <span className="cuando">{hora(l.hora)}</span>
+      <span className="actor">{rotuloActor(l)}</span>
+      <span className="texto">{textoLinea(l.texto)}</span>
+    </li>
+  );
+  const resto = lineas.slice(FILAS_VISIBLES);
+  return (
+    <section className="bloque bitacora" aria-live="polite">
+      <h2>
+        Lo que piensa Argos <span className="cuenta">en vivo</span>
+      </h2>
+      <ol className="pensamiento">{lineas.slice(0, FILAS_VISIBLES).map(fila)}</ol>
+      {resto.length ? (
+        <details className="plegado">
+          <summary>
+            Ver todo <span className="cuenta">{resto.length} más</span>
+          </summary>
+          <ol className="pensamiento">{resto.map(fila)}</ol>
+        </details>
+      ) : null}
+      <p className="nota">Cada línea es un evento de la bitácora del incidente, con su hora. Pasa el cursor para ver la fuente. La cuenta del operador no se muestra.</p>
+    </section>
   );
 }
 

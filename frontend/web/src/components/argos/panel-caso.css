@@ -128,3 +128,32 @@
   .banda-cierre, .chip-central .late, .argos .propuesta .estado.destello { animation: none; }
   .barra-veto > span { transition: none; }
 }
+
+/* ── Lo que piensa Argos (B2 + D2) ───────────────────────────────────── */
+.argos .pensamiento { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.argos .linea-pensamiento {
+  display: grid; grid-template-columns: 58px 112px 1fr; gap: 8px; align-items: baseline;
+  padding: 5px 8px 5px 7px; border-left: 2px solid var(--central); color: var(--tx2);
+  font-size: 12.5px; line-height: 1.35;
+  animation: pensamiento-entra 1600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.argos .linea-pensamiento .cuando { font: 11.5px/1.35 var(--reloj-mono); color: var(--tx3); }
+.argos .linea-pensamiento .actor {
+  font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--central);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.argos .linea-pensamiento .texto { color: var(--tx); min-width: 0; overflow-wrap: anywhere; }
+.argos .linea-pensamiento.sistema .texto,
+.argos .linea-pensamiento.operador .texto { color: #fff; }
+@keyframes pensamiento-entra {
+  0% { opacity: 0; transform: translateY(-6px); background: color-mix(in srgb, var(--central) 28%, transparent); }
+  12% { opacity: 1; transform: none; }
+  100% { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .argos .linea-pensamiento { animation: none; }
+}
+@media (max-width: 520px) {
+  .argos .linea-pensamiento { grid-template-columns: 52px 1fr; }
+  .argos .linea-pensamiento .texto { grid-column: 1 / -1; }
+}
