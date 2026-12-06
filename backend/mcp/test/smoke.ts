@@ -40,14 +40,16 @@ check(init.instructions?.includes("Ley STOP"), "el servidor entrega instruccione
 
 const { tools } = await rpc("tools/list");
 const nombres = tools.map((t: any) => t.name).sort();
-check(nombres.length === 9, `tools: ${nombres.join(", ")}`);
+check(nombres.length === 12, `tools: ${nombres.join(", ")}`);
 check(tools.every((t: any) => t.title && t.annotations?.readOnlyHint === true), "todas con title y readOnlyHint");
-const panel = tools.find((t: any) => t.name === "mostrar_panel");
-check(panel?._meta?.ui?.resourceUri === "ui://leystop/panel.html", "mostrar_panel apunta al recurso UI");
+const mapa = tools.find((t: any) => t.name === "mostrar_mapa");
+check(mapa?._meta?.ui?.resourceUri === "ui://leystop/mapa.html", "mostrar_mapa apunta al recurso UI");
 
-const recurso = await rpc("resources/read", { uri: "ui://leystop/panel.html" });
+const recurso = await rpc("resources/read", { uri: "ui://leystop/mapa.html" });
 const html = recurso.contents[0];
 check(html.mimeType === "text/html;profile=mcp-app" && html.text.startsWith("<!doctype html>"), `recurso UI: ${html.text.length} bytes`);
+check(/content="pk\./.test(html.text), "el recurso trae el token de Mapbox");
+check(html._meta?.ui?.csp?.connectDomains?.includes("https://api.mapbox.com"), "el recurso declara la CSP de Mapbox");
 
 const llamar = (name: string, args: Record<string, unknown> = {}) => rpc("tools/call", { name, arguments: args });
 
@@ -66,8 +68,28 @@ check(ranking.ranking.length === 3 && ranking.ranking[0].casos >= ranking.rankin
 const desglose = (await llamar("delitos_comuna", { comuna: "13101" })).structuredContent;
 check(desglose.delitos.length >= 20 && desglose.total > 0, `desglose ${desglose.comuna}: ${desglose.total} casos en ${desglose.semana}`);
 
-const vista = await llamar("mostrar_panel", { comunas: ["Las Condes", "Vitacura"] });
-check(vista.structuredContent?.desglose?.delitos?.length > 0, "mostrar_panel trae serie y desglose");
+const vista = (await llamar("mostrar_mapa")).structuredContent;
+const r = vista.resumen;
+check(vista.comunas.length === 52 && r.rojo + r.amarillo + r.verde + r.sin_datos === 52, `mostrar_mapa: ${vista.periodo.texto} → rojo ${r.rojo}, amarillo ${r.amarillo}, verde ${r.verde}, sin datos ${r.sin_datos}`);
+const vistaDelito = (await llamar("mostrar_mapa", { delito: "sorpresa", semanas: 1 })).structuredContent;
+check(vistaDelito.delito === "ROBOS POR SORPRESA" && vistaDelito.periodo.semanas === 1, "mostrar_mapa filtra por delito y semanas");
+
+// Estas llaman a Mapbox (necesitan red y MAPBOX_TOKEN).
+const esquina = (await llamar("ubicar_lugar", { lugar: "Duble Almeyda con Pedro de Valdivia" })).structuredContent;
+check(esquina.lugar?.precision === "esquina" && esquina.lugar.comuna === "Ñuñoa" && esquina.lugar.datos_comuna, `ubicar_lugar: ${esquina.lugar?.nombre} → ${esquina.lugar?.comuna} (${esquina.lugar?.lng}, ${esquina.lugar?.lat})`);
+const enVivo = (await llamar("mostrar_incidentes", { lugar: "Duble Almeyda con Pedro de Valdivia" })).structuredContent;
+check(enVivo.simulado && enVivo.foco?.comuna === "Ñuñoa" && enVivo.foco.cercanos > 0, `mostrar_incidentes con lugar: ${enVivo.foco?.cercanos} reportes simulados a menos de ${enVivo.foco?.radio_m} m de ${enVivo.foco?.nombre}`);
+const porCoords = (await llamar("mostrar_incidentes", { lugar: `${enVivo.foco.lng},${enVivo.foco.lat}` })).structuredContent;
+check(porCoords.foco.cercanos === enVivo.foco.cercanos, "actualizar por coordenadas da los mismos incidentes cercanos");
+const noExiste = await llamar("ubicar_lugar", { lugar: "Calle Inventada Falsa con Otra Que No Existe" });
+check(noExiste.isError && /No encontré/.test(noExiste.content[0].text), `lugar inexistente: "${noExiste.content[0].text.slice(0, 60)}…"`);
+
+const vivo = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
+check(vivo.simulado === true && vivo.total === vivo.incidentes.length && vivo.total > 0, `mostrar_incidentes: ${vivo.total} incidentes simulados en ${vivo.ventana_minutos} min`);
+const otraVez = (await llamar("mostrar_incidentes", { minutos: 120 })).structuredContent;
+check(otraVez.incidentes[0]?.id === vivo.incidentes[0]?.id, "los incidentes simulados son estables entre llamadas");
+const recursoVivo = await rpc("resources/read", { uri: "ui://leystop/incidentes.html" });
+check(/content="pk\./.test(recursoVivo.contents[0].text), `recurso incidentes: ${recursoVivo.contents[0].text.length} bytes`);
 
 const daño = await llamar("daño_esperado", { comuna: "Las Condes" });
 check(daño.structuredContent?.daño > 0, `daño_esperado: ${daño.structuredContent?.daño} puntos en ${daño.structuredContent?.semanas} semanas`);

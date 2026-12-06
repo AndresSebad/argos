@@ -19,6 +19,9 @@
       "database_id": "8a9d0fbf-aa79-4281-8a3d-84f76e8dd86f"
     }
   ],
+  // Token público de Mapbox (pk.*) para el mapa. Es público por diseño (va al navegador);
+  // restringirlo por URL en la cuenta de Mapbox. Las vars no se heredan: repetir en cada env.
+  "vars": { "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw" },
   "observability": { "enabled": true },
   "env": {
     // Copia de prueba con URL pública en workers.dev, separada del despliegue del equipo.
@@ -26,6 +29,7 @@
     "demo": {
       "name": "hack-mcp-demo",
       "workers_dev": true,
+      "vars": { "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -37,6 +41,7 @@
     "preview": {
       "name": "hack-mcp-preview",
       "workers_dev": false,
+      "vars": { "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw" },
       "d1_databases": [
         {
           "binding": "DB",

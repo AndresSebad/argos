@@ -286,6 +286,52 @@ export class Datos {
     return results.map((r) => ({ semana_id: r.semana_id, delito: r.delito, casos: r.casos ?? 0 }));
   }
 
+  /**
+   * Casos de cada comuna de una región sumados en un rango de semanas, con la misma ventana del
+   * año anterior. Sumar semanas es válido: cada fila es una semana distinta (lunes a domingo).
+   */
+  async ventanaRegion(opciones: {
+    regionId: number;
+    desde: number;
+    hasta: number;
+    delito?: string;
+  }): Promise<{ comuna_id: number; comuna: string; semanas: number; casos: number; casos_anno_anterior: number | null }[]> {
+    const tabla = opciones.delito ? "delitos_semana" : "casos_semana";
+    const filtroDelito = opciones.delito ? "AND t.delito = ?" : "";
+    const valores: unknown[] = [opciones.desde, opciones.hasta];
+    if (opciones.delito) valores.push(opciones.delito);
+    valores.push(opciones.regionId);
+    // LEFT JOIN: una comuna sin filas en la ventana aparece con 0 semanas (sin datos).
+    const { results } = await this.db
+      .prepare(
+        `SELECT c.id AS comuna_id, c.nombre AS comuna,
+                COUNT(t.semana_id) AS semanas,
+                COALESCE(SUM(t.casos), 0) AS casos,
+                SUM(t.casos_anno_anterior) AS casos_anno_anterior
+         FROM comunas c
+         LEFT JOIN ${tabla} t
+           ON t.comuna_id = c.id AND t.semana_id BETWEEN ? AND ? ${filtroDelito}
+         WHERE c.region_id = ?
+         GROUP BY c.id, c.nombre ORDER BY c.nombre`,
+      )
+      .bind(...valores)
+      .all<{ comuna_id: number; comuna: string; semanas: number; casos: number; casos_anno_anterior: number | null }>();
+    return results;
+  }
+
+  /** Las últimas `n` semanas cargadas, en orden ascendente. */
+  async ultimasSemanas(n: number): Promise<Semana[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM (SELECT id, anno, numero, nombre, fecha_desde, fecha_hasta FROM semanas
+         ORDER BY id DESC LIMIT ?) ORDER BY id`,
+      )
+      .bind(n)
+      .all<Semana>();
+    if (!results.length) throw new DatoNoEncontrado("La base no tiene semanas cargadas.");
+    return results;
+  }
+
   async desglose(
     comunaId: number,
     semanaId: number,

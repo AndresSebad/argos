@@ -4,7 +4,12 @@ import { AppBridge, PostMessageTransport } from "@modelcontextprotocol/ext-apps/
 
 const params = new URLSearchParams(location.search);
 const URL_MCP = params.get("mcp") ?? "http://localhost:8788/mcp";
-const COMUNAS = (params.get("comunas") ?? "Las Condes,Vitacura,Providencia").split(",");
+const DELITO = params.get("delito") ?? undefined;
+// ?lugar=Dublé Almeyda con Pedro de Valdivia abre el mapa en vivo centrado en ese lugar.
+const LUGAR = params.get("lugar") ?? undefined;
+// ?panel=incidentes (o ?lugar=...) abre el mapa en vivo (simulado); por defecto, el semáforo.
+const EN_VIVO = params.get("panel") === "incidentes" || LUGAR != null;
+const TOOL = EN_VIVO ? "mostrar_incidentes" : "mostrar_mapa";
 let id = 0;
 
 const registro = document.getElementById("registro")!;
@@ -30,13 +35,18 @@ async function rpc(method: string, p?: unknown): Promise<any> {
   return json.result;
 }
 
-const argumentos = { comunas: COMUNAS, ultimas: 12 };
+const argumentos = EN_VIVO ? (LUGAR ? { lugar: LUGAR } : {}) : DELITO ? { delito: DELITO } : {};
+const pedido = LUGAR
+  ? `¿qué delitos hay en ${LUGAR}?`
+  : EN_VIVO
+    ? "muéstrame los incidentes en vivo"
+    : "¿cómo están las comunas? muéstramelo";
 document.getElementById("pedido")!.textContent =
-  `Usuario: muéstrame un gráfico de ${COMUNAS.join(", ")} → tools/call mostrar_panel`;
+  `Usuario: ${pedido} → tools/call ${TOOL} ${JSON.stringify(argumentos)}`;
 
-const resultado = await rpc("tools/call", { name: "mostrar_panel", arguments: argumentos });
+const resultado = await rpc("tools/call", { name: TOOL, arguments: argumentos });
 const { tools } = await rpc("tools/list");
-const uri = tools.find((t: any) => t.name === "mostrar_panel")._meta.ui.resourceUri;
+const uri = tools.find((t: any) => t.name === TOOL)._meta.ui.resourceUri;
 const recurso = await rpc("resources/read", { uri });
 log(`recurso ${uri}: ${recurso.contents[0].text.length} bytes`);
 
@@ -70,9 +80,10 @@ bridge.oninitialized = () => {
   void bridge.sendToolResult(resultado);
 };
 
-iframe.srcdoc = recurso.contents[0].text;
-await new Promise((r) => iframe.addEventListener("load", r, { once: true }));
+// Conectar antes de cargar el HTML: si no, un panel rápido manda ui/initialize antes de que
+// haya quien escuche. contentWindow es el mismo objeto antes y después de cargar srcdoc.
 await bridge.connect(new PostMessageTransport(iframe.contentWindow!, iframe.contentWindow!));
+iframe.srcdoc = recurso.contents[0].text;
 
 document.getElementById("tema")!.addEventListener("click", (ev) => {
   tema = tema === "light" ? "dark" : "light";

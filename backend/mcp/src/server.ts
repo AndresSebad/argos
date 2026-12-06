@@ -6,7 +6,8 @@ import {
 } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 // Lo genera `bun run build:ui` (vite + singlefile).
-import panelHtml from "../dist-ui/panel.html";
+import mapaHtml from "../dist-ui/mapa.html";
+import incidentesHtml from "../dist-ui/incidentes.html";
 import {
   DatoNoEncontrado,
   Datos,
@@ -24,12 +25,48 @@ import {
   type TipoRecurso,
   type Fuerza,
 } from "./recursos";
+import { FUENTE_SIMULADA, incidentesSimulados } from "./simulado";
+import { FUENTE_LUGAR, type Lugar, LugarNoEncontrado, ubicarLugar } from "./lugares";
 
 export interface Env {
   DB: D1Database;
+  /** Token público de Mapbox (pk.*) para el mapa. Restringirlo por URL en la cuenta de Mapbox. */
+  MAPBOX_TOKEN?: string;
 }
 
-export const PANEL_URI = "ui://leystop/panel.html";
+export const MAPA_URI = "ui://leystop/mapa.html";
+export const INCIDENTES_URI = "ui://leystop/incidentes.html";
+
+/** "Cerca" de un lugar pedido, para la lista y el círculo del mapa en vivo. */
+const RADIO_CERCA_M = 500;
+
+/** Hoy el mapa solo trae límites comunales de la RM (ui/geo/comunas.json). */
+const REGION_MAPA = 13;
+/** Umbral por defecto del semáforo, en %. Provisorio: ajustable con `umbral_pct`. */
+const UMBRAL_PCT = 10;
+/** Bajo esta cantidad de casos el año anterior la variación es ruido (1 → 3 = +200 %). */
+const BASE_MINIMA = 10;
+
+/** Orígenes que necesita Mapbox GL dentro del iframe del host. */
+const MAPBOX_CSP = {
+  connectDomains: ["https://api.mapbox.com", "https://events.mapbox.com", "https://*.tiles.mapbox.com"],
+  resourceDomains: ["https://api.mapbox.com", "https://*.tiles.mapbox.com"],
+};
+
+type Estado = "rojo" | "amarillo" | "verde" | "sin_datos";
+
+function estadoSemaforo(
+  fila: { semanas: number; casos_anno_anterior: number | null },
+  variacionPct: number | null,
+  umbral: number,
+): Estado {
+  if (!fila.semanas || variacionPct == null || (fila.casos_anno_anterior ?? 0) < BASE_MINIMA) {
+    return "sin_datos";
+  }
+  if (variacionPct > umbral) return "rojo";
+  if (variacionPct < -umbral) return "verde";
+  return "amarillo";
+}
 
 const INSTRUCCIONES = `Datos semanales de seguridad por comuna de Chile, de Ley STOP (Carabineros).
 - Cada valor es la cantidad de casos policiales registrados en una semana (lunes a domingo),
@@ -38,7 +75,12 @@ const INSTRUCCIONES = `Datos semanales de seguridad por comuna de Chile, de Ley 
   Carabineros: no incluyen lo que no se denuncia.
 - No hay datos por sector, calle ni hora: el nivel más fino es comuna × semana.
 - Usa catalogo_datos para saber qué semanas y regiones están cargadas antes de concluir que algo falta.
-- Usa mostrar_panel cuando la persona quiera ver gráficos.
+- Cuando pidan ver, visualizar o mapear cómo están las comunas, usa primero mostrar_mapa
+  (semáforo por comuna). Después explica el criterio y cita el período.
+- Si preguntan por el delito en un lugar concreto (esquina, calle, barrio), muestra
+  mostrar_incidentes con \`lugar\`: centra el mapa en vivo ahí. Hoy esos incidentes son una DEMO
+  simulada (no reales): dilo explícitamente. Para cifras reales del lugar, ubicar_lugar da su
+  comuna con datos de Ley STOP (comuna completa, no la calle).
 - hechos_recientes es otra fuente (publicaciones sin verificar): preséntala aparte de Ley STOP.`;
 
 const SOLO_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
@@ -92,7 +134,15 @@ const ultimasSchema = z
   .optional()
   .describe("Cuántas semanas hacia atrás desde la última (default 12).");
 
-/** Series de varias comunas (lo usan serie_semanal y mostrar_panel). */
+const lugarSchema = z
+  .string()
+  .min(3)
+  .describe(
+    'Lugar en la Región Metropolitana: esquina ("Dublé Almeyda con Pedro de Valdivia"), calle, ' +
+      'dirección ("Irarrázaval 3000"), barrio ("Plaza Ñuñoa") o coordenadas "lng,lat". Tildes opcionales.',
+  );
+
+/** Series de varias comunas (las usa serie_semanal). */
 async function series(
   datos: Datos,
   args: { comunas: string[]; delito?: string; ultimas?: number; desde_semana_id?: number; hasta_semana_id?: number },
@@ -116,6 +166,59 @@ async function series(
     });
   }
   return { delito: delito ?? "TOTAL", comunas: resultado, fuente: FUENTE };
+}
+
+/** Semáforo de todas las comunas de la RM (lo usan mostrar_mapa y ubicar_lugar). */
+async function semaforo(datos: Datos, args: { delito?: string; semanas?: number; umbral_pct?: number }) {
+  const delito = args.delito ? await datos.resolverDelito(args.delito) : undefined;
+  const umbral = args.umbral_pct ?? UMBRAL_PCT;
+  const semanas = await datos.ultimasSemanas(args.semanas ?? 4);
+  const desde = semanas[0];
+  const hasta = semanas.at(-1)!;
+  const filas = await datos.ventanaRegion({
+    regionId: REGION_MAPA,
+    desde: desde.id,
+    hasta: hasta.id,
+    delito,
+  });
+  const comunas = filas.map((f) => {
+    const variacion_pct = variacion(f.casos, f.casos_anno_anterior);
+    return { ...f, variacion_pct, estado: estadoSemaforo(f, variacion_pct, umbral) };
+  });
+  const resumen = { rojo: 0, amarillo: 0, verde: 0, sin_datos: 0 };
+  for (const c of comunas) resumen[c.estado]++;
+  return {
+    region: "Región Metropolitana de Santiago",
+    delito: delito ?? "TOTAL",
+    periodo: {
+      semanas: semanas.length,
+      desde: desde.nombre,
+      hasta: hasta.nombre,
+      texto:
+        semanas.length === 1
+          ? `semana ${hasta.numero}/${hasta.anno}`
+          : `semanas ${desde.numero} a ${hasta.numero}/${hasta.anno}`,
+    },
+    criterio:
+      `Casos sumados de ${semanas.length} semana(s) vs. las mismas semanas del año anterior. ` +
+      `Rojo: subió más de ${umbral} %. Verde: bajó más de ${umbral} %. Amarillo: entre medio. ` +
+      `Gris: sin datos o menos de ${BASE_MINIMA} casos el año anterior (la variación no es confiable).`,
+    umbral_pct: umbral,
+    resumen,
+    comunas,
+    fuente: FUENTE,
+  };
+}
+
+/** Ubica un lugar con Mapbox; errores de red vuelven como mensaje útil para el modelo. */
+async function ubicar(texto: string, env: Env): Promise<Lugar[]> {
+  try {
+    return await ubicarLugar(texto, env.MAPBOX_TOKEN);
+  } catch (error) {
+    if (error instanceof DatoNoEncontrado) throw error;
+    console.error(error);
+    throw new LugarNoEncontrado("No pude consultar Mapbox para ubicar el lugar. Intenta de nuevo.");
+  }
 }
 
 export function crearServidor(env: Env): McpServer {
@@ -333,6 +436,38 @@ export function crearServidor(env: Env): McpServer {
   );
 
   server.registerTool(
+    "ubicar_lugar",
+    {
+      title: "Ubicar un lugar",
+      description:
+        "Ubica una esquina, calle, dirección o barrio de la Región Metropolitana (con Mapbox) y dice " +
+        "en qué comuna cae, junto con el semáforo de esa comuna (casos de las últimas 4 semanas vs. " +
+        "el año anterior). Úsala para responder en texto en qué comuna cae un lugar; si quieren ver " +
+        "qué pasa ahí, usa mostrar_incidentes con `lugar`. Ley STOP no tiene datos por calle: " +
+        "las cifras son de la comuna completa. Si el lugar es ambiguo devuelve las opciones.",
+      inputSchema: { lugar: lugarSchema },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    seguro(async (args: { lugar: string }) => {
+      const [opciones, mapa] = await Promise.all([ubicar(args.lugar, env), semaforo(datos, {})]);
+      const conDatos = opciones.map((o) => ({
+        ...o,
+        datos_comuna: mapa.comunas.find((c) => c.comuna_id === o.comuna_id) ?? null,
+      }));
+      return {
+        consulta: args.lugar,
+        ambiguo: conDatos.length > 1,
+        ...(conDatos.length > 1 ? { opciones: conDatos } : { lugar: conDatos[0] }),
+        periodo: mapa.periodo,
+        criterio: mapa.criterio,
+        limite: FUENTE_LUGAR.nota,
+        fuente_lugar: FUENTE_LUGAR,
+        fuente_datos: FUENTE,
+      };
+    }),
+  );
+
+  server.registerTool(
     "plan_despliegue",
     {
       title: "Plan de despliegue",
@@ -445,42 +580,129 @@ export function crearServidor(env: Env): McpServer {
     ),
   );
 
-  // MCP App: el host muestra el panel (ui://leystop/panel.html) con el resultado de esta tool.
+  // MCP App: el host muestra el mapa (ui://leystop/mapa.html) con el resultado de esta tool.
   registerAppTool(
     server,
-    "mostrar_panel",
+    "mostrar_mapa",
     {
-      title: "Panel de comunas",
+      title: "Mapa semáforo de comunas",
       description:
-        "Muestra un panel interactivo con la serie semanal de 1 a 5 comunas (este año vs. el " +
-        "anterior) y el desglose por delito de la última semana. Úsala cuando pidan ver un gráfico.",
-      inputSchema: { comunas: comunasSchema, delito: delitoSchema, ultimas: ultimasSchema },
+        "Muestra un mapa de la Región Metropolitana con cada comuna pintada como semáforo según " +
+        "cuánto cambiaron sus casos frente a la misma ventana del año anterior: rojo (subió más " +
+        "que el umbral), amarillo (estable), verde (bajó más que el umbral), gris (sin datos o " +
+        "base muy chica). Es la primera opción cuando pidan ver, visualizar o mapear cómo están " +
+        "las comunas. Para un lugar concreto (esquina, calle) usa mostrar_incidentes con `lugar`. " +
+        "No mide gravedad ni delitos no denunciados.",
+      inputSchema: {
+        delito: delitoSchema,
+        semanas: z
+          .number()
+          .int()
+          .min(1)
+          .max(12)
+          .optional()
+          .describe("Cuántas de las últimas semanas cargadas se suman (default 4)."),
+        umbral_pct: z
+          .number()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe(`Variación (%) que separa amarillo de rojo/verde (default ${UMBRAL_PCT}).`),
+      },
       annotations: SOLO_LECTURA,
-      _meta: { ui: { resourceUri: PANEL_URI } },
+      _meta: { ui: { resourceUri: MAPA_URI } },
     },
-    seguro(async (args: { comunas: string[]; delito?: string; ultimas?: number }) => {
-      const resultado = await series(datos, args);
-      const ultima = await datos.ultimaSemana();
-      const primera = resultado.comunas[0];
-      const desglose = await datos.desglose(primera.comuna_id, ultima.id);
+    seguro((args: { delito?: string; semanas?: number; umbral_pct?: number }) => semaforo(datos, args)),
+  );
+
+  // MCP App "durante": mapa 3D con incidentes en vivo. Hoy SIMULADOS (src/simulado.ts).
+  registerAppTool(
+    server,
+    "mostrar_incidentes",
+    {
+      title: "Incidentes en vivo (simulados)",
+      description:
+        "Monitoreo en vivo: mapa 3D con marcadores de incidentes reportados en los últimos " +
+        "minutos, coloreados por gravedad, que se actualiza solo. Con `lugar` (esquina, calle, " +
+        "dirección) centra el mapa ahí y lista primero lo reportado cerca: úsala cuando pregunten " +
+        "por el delito en un lugar. Hoy los incidentes son SIMULADOS (demo): no los presentes " +
+        "como hechos reales. No despacha unidades ni avisa a nadie.",
+      inputSchema: {
+        minutos: z
+          .number()
+          .int()
+          .min(5)
+          .max(180)
+          .optional()
+          .describe("Ventana hacia atrás desde ahora, en minutos (default 60)."),
+        lugar: lugarSchema.optional(),
+      },
+      // openWorldHint: con `lugar` consulta Mapbox.
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: INCIDENTES_URI } },
+    },
+    seguro(async (args: { minutos?: number; lugar?: string }) => {
+      const minutos = args.minutos ?? 60;
+      const ahora = Date.now();
+      let foco: (Lugar & { radio_m: number; cercanos: number }) | undefined;
+      if (args.lugar) {
+        const opciones = await ubicar(args.lugar, env);
+        if (opciones.length > 1) {
+          throw new LugarNoEncontrado(
+            `"${args.lugar}" puede ser: ${opciones.map((o) => `${o.nombre} (${o.comuna ?? "fuera de la RM"})`).join("; ")}. Pregunta cuál.`,
+          );
+        }
+        foco = { ...opciones[0], radio_m: RADIO_CERCA_M, cercanos: 0 };
+      }
+      const incidentes = incidentesSimulados({ ahora, desde: ahora - minutos * 60_000, cerca: foco });
+      if (foco) foco.cercanos = incidentes.filter((i) => (i.distancia_m ?? Infinity) <= RADIO_CERCA_M).length;
+      const porGravedad = { alta: 0, media: 0, baja: 0 };
+      for (const i of incidentes) porGravedad[i.gravedad]++;
       return {
-        ...resultado,
-        desglose: {
-          comuna: primera.comuna,
-          semana: semanaTexto(ultima),
-          delitos: desglose.map((f) => ({ ...f, variacion_pct: variacion(f.casos, f.casos_anno_anterior) })),
-        },
+        simulado: true,
+        generado_en: new Date(ahora).toISOString(),
+        ventana_minutos: minutos,
+        total: incidentes.length,
+        por_gravedad: porGravedad,
+        ...(foco ? { foco: { ...foco, fuente: FUENTE_LUGAR } } : {}),
+        incidentes,
+        fuente: FUENTE_SIMULADA,
       };
     }),
   );
 
   registerAppResource(
     server,
-    "Panel Ley STOP",
-    PANEL_URI,
-    { description: "Gráficos semanales por comuna", mimeType: RESOURCE_MIME_TYPE },
+    "Incidentes en vivo (simulados)",
+    INCIDENTES_URI,
+    { description: "Mapa 3D con incidentes simulados en vivo", mimeType: RESOURCE_MIME_TYPE },
     async () => ({
-      contents: [{ uri: PANEL_URI, mimeType: RESOURCE_MIME_TYPE, text: panelHtml }],
+      contents: [
+        {
+          uri: INCIDENTES_URI,
+          mimeType: RESOURCE_MIME_TYPE,
+          text: incidentesHtml.replace("__MAPBOX_TOKEN__", env.MAPBOX_TOKEN ?? ""),
+          _meta: { ui: { csp: MAPBOX_CSP } },
+        },
+      ],
+    }),
+  );
+
+  registerAppResource(
+    server,
+    "Mapa semáforo Ley STOP",
+    MAPA_URI,
+    { description: "Mapa de comunas coloreado por variación de casos", mimeType: RESOURCE_MIME_TYPE },
+    async () => ({
+      contents: [
+        {
+          uri: MAPA_URI,
+          mimeType: RESOURCE_MIME_TYPE,
+          // El token público de Mapbox (pk.*) se inyecta acá para no pasarlo por el modelo.
+          text: mapaHtml.replace("__MAPBOX_TOKEN__", env.MAPBOX_TOKEN ?? ""),
+          _meta: { ui: { csp: MAPBOX_CSP } },
+        },
+      ],
     }),
   );
 

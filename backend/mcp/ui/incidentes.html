@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Incidentes en vivo</title>
+    <!-- El servidor reemplaza el valor al servir el recurso (MAPBOX_TOKEN en wrangler.jsonc). -->
+    <meta name="mapbox-token" content="__MAPBOX_TOKEN__" />
+    <link rel="stylesheet" href="./incidentes.css" />
+  </head>
+  <body>
+    <main class="raiz" aria-live="polite">
+      <header class="cabecera">
+        <div>
+          <h1>
+            <span class="en-vivo" aria-hidden="true"></span>
+            <span id="titulo-texto">Incidentes en vivo · Gran Santiago</span>
+            <span class="simulado" title="Incidentes inventados para probar el mapa">Simulado</span>
+          </h1>
+          <p id="subtitulo" class="secundario">Esperando datos…</p>
+        </div>
+      </header>
+
+      <div class="lienzo">
+        <div id="mapa" class="mapa" role="img" aria-label="Mapa 3D con incidentes reportados"></div>
+        <ul class="leyenda">
+          <li><span class="punto alta"></span>Alta <span id="n-alta" class="secundario">0</span></li>
+          <li><span class="punto media"></span>Media <span id="n-media" class="secundario">0</span></li>
+          <li><span class="punto baja"></span>Baja <span id="n-baja" class="secundario">0</span></li>
+        </ul>
+        <section class="feed" aria-labelledby="titulo-feed">
+          <h2 id="titulo-feed">Últimos reportes</h2>
+          <ol id="feed"></ol>
+        </section>
+      </div>
+
+      <footer class="pie secundario" id="fuente"></footer>
+    </main>
+    <script type="module" src="./incidentes.ts"></script>
+  </body>
+</html>
