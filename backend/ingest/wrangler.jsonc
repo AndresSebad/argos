@@ -11,7 +11,7 @@
     "HTTP_TIMEOUT": "40",
     "SEVERITY_MODEL": "rules",
     "BASIN_SQL_BUCKET": "hack-ingest",
-    "BASIN_SQL_TABLE": "ingest.incidents"
+    "BASIN_SQL_TABLE": "default.incidents"
   },
   "workflows": [
     {
@@ -24,7 +24,7 @@
   ],
   "r2_buckets": [{ "binding": "INGEST_BUCKET", "bucket_name": "hack-ingest" }],
   // "stream" es el id que devuelve `wrangler basin pipelines setup` (ver infra/setup.sh)
-  "pipelines": [{ "binding": "INCIDENTS_STREAM", "stream": "REEMPLAZAR_POR_ID_DEL_STREAM" }],
+  "pipelines": [{ "binding": "INCIDENTS_STREAM", "stream": "1f7826b3f77b4455b5d7c54f359eb826" }],
   "ai": { "binding": "AI" },
   "env": {
     "preview": {

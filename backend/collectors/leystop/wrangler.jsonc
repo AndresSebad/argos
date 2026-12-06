@@ -11,7 +11,7 @@
     { "name": "leystop-workflow", "binding": "LEYSTOP_WORKFLOW", "class_name": "LeyStopWorkflow" }
   ],
   "r2_buckets": [{ "binding": "LEYSTOP_BUCKET", "bucket_name": "hack-ingest" }],
-  "pipelines": [{ "binding": "LEYSTOP_STREAM", "stream": "REEMPLAZAR_POR_ID_DEL_STREAM_LEYSTOP" }],
+  "pipelines": [{ "binding": "LEYSTOP_STREAM", "stream": "a1b5f7c617014342a239e4381bef90fa" }],
   "env": {
     "preview": {
       "name": "hack-leystop-preview",

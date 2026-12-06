@@ -107,7 +107,7 @@ ingest-seed: ## Subir la config inicial al bucket R2 (BUCKET=hack-ingest|hack-in
 		"$(or $(BUCKET),hack-ingest)/config/search_config.json" \
 		--file seed/search_config.json --content-type application/json --remote
 
-# --- Recolector Ley STOP en Cloudflare (producción aún sin pipeline) ---
+# --- Recolector Ley STOP en Cloudflare (leystop-infra solo crea preview) ---
 
 leystop-infra: ## Crear stream, sink y pipeline de Ley STOP (interactivo)
 	@echo "Bucket hack-ingest-preview, tabla default.leystop, esquema infra/leystop.schema.json"
