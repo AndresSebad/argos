@@ -163,7 +163,7 @@ const decir = (texto: string) => `<Say language="${IDIOMA_VOZ}">${xml(texto)}</S
 type Paso = "que" | "donde" | "comuna" | "detalles";
 
 const PREGUNTAS: Record<Paso, string> = {
-  que: "Central de seguridad. Esta es una demo con datos simulados. Cuéntame qué pasó.",
+  que: "Central de seguridad. Cuéntame qué pasó.",
   donde: "¿Dónde ocurrió? Dime una esquina, por ejemplo Kennedy con Manquehue, y la comuna si la sabes.",
   comuna: "Hay varias esquinas con ese nombre. ¿En qué comuna fue?",
   detalles: "¿Hacia dónde huyeron, en qué vehículo, sin decir la patente, y viste algún arma?",
@@ -282,7 +282,7 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
   // llamada saliente (llamar_denunciante) la persona es To; en una entrante, From.
   const persona = params.Direction?.startsWith("outbound") ? params.To : params.From;
   if (!permitidos.has(soloDigitos(persona ?? ""))) {
-    return twiml(decir("Este número no está autorizado para registrar denuncias en la demo. Adiós.") + "<Hangup/>");
+    return twiml(decir("Este número no está autorizado para registrar denuncias. Adiós.") + "<Hangup/>");
   }
   const callSid = params.CallSid;
   if (!callSid) return new Response("Falta CallSid", { status: 400 });

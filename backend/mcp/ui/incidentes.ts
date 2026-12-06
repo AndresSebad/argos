@@ -13,6 +13,7 @@ import {
   aplicarFuentes,
   capital,
   crearApp,
+  esLlamada,
   type Gravedad,
   hace,
   ESTADOS,
@@ -62,6 +63,7 @@ interface Resultado {
   foco?: Foco;
   cifras_reales?: CifrasReales;
   incidentes: Incidente[];
+  llamadas?: Incidente[];
   fuente: { nombre: string; nota: string };
 }
 
@@ -72,6 +74,7 @@ let mapa: mapboxgl.Map | undefined;
 let marcadores: Marcadores | undefined;
 let estiloListo = false;
 let minutos = 60;
+let soloLlamadas = false;
 let foco: Foco | undefined;
 let cifras: CifrasReales | undefined;
 let alertas: Alerta[] = [];
@@ -254,7 +257,13 @@ function lineasCiudad(r: Resultado) {
     ol.append(
       linea(
         app,
-        { punto: i.gravedad, principal: i.tipo, resto: i.comuna, cuando: hace(i.reportado_en, ahora) },
+        {
+          punto: i.gravedad,
+          principal: esLlamada(i) ? `📞 ${i.tipo}` : i.tipo,
+          resto: esLlamada(i) ? `${i.comuna} · llamada real` : i.comuna,
+          cuando: hace(i.reportado_en, ahora),
+          clase: esLlamada(i) ? "llamada" : undefined,
+        },
         `¿Qué más pasa cerca del ${i.tipo.toLowerCase()} en ${i.comuna}? (${i.lng.toFixed(5)},${i.lat.toFixed(5)})`,
       ),
     );
@@ -289,7 +298,7 @@ function listaLugar(r: Resultado, f: Foco) {
   const scroll = ol.scrollTop; // se actualiza cada pocos segundos: no saltar al inicio
   const enZona = r.incidentes
     .filter((i) => (i.distancia_m ?? Infinity) <= f.radio_m)
-    .sort((a, b) => GRAVEDADES.indexOf(a.gravedad) - GRAVEDADES.indexOf(b.gravedad) || Date.parse(b.reportado_en) - Date.parse(a.reportado_en));
+    .sort((a, b) => Number(esLlamada(b)) - Number(esLlamada(a)) || GRAVEDADES.indexOf(a.gravedad) - GRAVEDADES.indexOf(b.gravedad) || Date.parse(b.reportado_en) - Date.parse(a.reportado_en));
   ol.replaceChildren(
     ...enZona.map((i) => {
       const li = document.createElement("li");
@@ -303,7 +312,7 @@ function listaLugar(r: Resultado, f: Foco) {
       punto.className = `punto ${i.gravedad}`;
       const tipo = document.createElement("span");
       tipo.className = "tipo";
-      tipo.textContent = i.tipo;
+      tipo.textContent = esLlamada(i) ? `📞 ${i.tipo}` : i.tipo;
       const detalle = document.createElement("span");
       detalle.className = "detalle";
       detalle.textContent = `a ${Math.round(i.distancia_m ?? 0)} m · ${ESTADOS[i.estado]}`;
@@ -353,8 +362,8 @@ async function actualizar() {
   if (document.hidden) return; // no gastar llamadas si la tarjeta no se ve
   try {
     const r = foco
-      ? await app.callServerTool({ name: "mostrar_incidentes", arguments: { minutos, lugar: `${foco.lng},${foco.lat}` } })
-      : await app.callServerTool({ name: "ver_ciudad", arguments: { minutos } });
+      ? await app.callServerTool({ name: "mostrar_incidentes", arguments: { minutos, lugar: `${foco.lng},${foco.lat}`, solo_llamadas: soloLlamadas } })
+      : await app.callServerTool({ name: "ver_ciudad", arguments: { minutos, solo_llamadas: soloLlamadas } });
     if (!r.isError && r.structuredContent) render(r.structuredContent as unknown as Resultado);
   } catch (error) {
     console.error("incidentes:", error);
@@ -362,8 +371,9 @@ async function actualizar() {
 }
 
 app.addEventListener("toolinput", (params) => {
-  const m = (params.arguments as { minutos?: number } | undefined)?.minutos;
-  if (typeof m === "number") minutos = m;
+  const a = params.arguments as { minutos?: number; solo_llamadas?: boolean } | undefined;
+  if (typeof a?.minutos === "number") minutos = a.minutos;
+  soloLlamadas = a?.solo_llamadas === true;
 });
 app.addEventListener("toolresult", (resultado) => {
   if (resultado.isError || !resultado.structuredContent) {

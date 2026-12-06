@@ -97,6 +97,17 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
 .marcador.media { background: var(--media); color: var(--media); }
 .marcador.baja { background: var(--baja); width: 10px; height: 10px; color: var(--baja); }
 .marcador.cerrado { opacity: 0.35; }
+/* Denuncia real por teléfono: más grande, borde blanco y halo, para no perderse entre los simulados. */
+.marcador.llamada {
+  width: 20px; height: 20px; border: 3px solid #fff;
+  box-shadow: 0 0 0 2px var(--b0), 0 0 14px 4px rgb(255 255 255 / 0.55);
+}
+.marcador.llamada::before {
+  content: "☎"; position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 10px; line-height: 1; color: #111;
+}
+.linea.llamada .principal { font-weight: 600; }
+.popup-llamada { font-weight: 600; margin-bottom: 2px; }
 .marcador.nuevo::after {
   content: ""; position: absolute; inset: -2px; border-radius: 50%;
   border: 2px solid currentColor; animation: pulso 1.8s ease-out infinite;
