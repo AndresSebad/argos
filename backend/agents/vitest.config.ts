@@ -14,5 +14,6 @@ export default defineConfig({
     include: ["agents/test/**/*.test.ts", "shared/**/*.test.ts"],
     exclude: ["**/node_modules/**"],
     passWithNoTests: true,
+    setupFiles: [fileURLToPath(new URL("./test/setup.ts", import.meta.url))],
   },
 });

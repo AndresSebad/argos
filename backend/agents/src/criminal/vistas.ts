@@ -3,6 +3,7 @@
 //
 // - estadoPublico: móviles de todas las centrales e incidentes abiertos resumidos.
 // - senalTerreno: un móvil ve el auto. Es una observación (dónde lo vio), no la ruta.
+// - senalCamara: el auto pasa frente a una cámara fija. Igual: un punto y una hora.
 // - hallazgoFinal: atrapado o escapado, a la bitácora del incidente. Sin la ruta.
 // - hallazgoVuelta: «<unidad> volvió a su ronda», el aviso del regreso automático (#42).
 
@@ -10,6 +11,7 @@ import type { DatosExtraidos, Hallazgo, ResumenIncidente, Senal, Unidad } from "
 import { idDeterminista } from "../ids";
 import { comunaDe } from "../tactico";
 import type { FinalCriminal } from "./criminal";
+import type { Camara } from "../mundo/camaras";
 
 export const FUENTE_MUNDO = "Mundo vivo de la demo (simulado)";
 
@@ -156,6 +158,43 @@ export async function senalTerreno(op: {
     confianza: 0.8,
     // Misma raíz que la llamada: el orquestador la une a su incidente (paso 1b) aunque el auto
     // vaya por una ruta que el motor no predijo, y nunca abre un incidente sin llamada.
+    fuente_raiz: op.crimen_id,
+    clasificacion: null,
+    datos: datosTerreno(op.datos),
+    simulada: true,
+  };
+}
+
+/**
+ * El auto pasa frente a una cámara fija de televigilancia (src/mundo/camaras.ts): Señal { puerta:
+ * "monitoreo", fuente: "camara" }, simulada. Lleva el punto de la cámara y la hora en que pasó,
+ * nunca la ruta. Misma raíz que la llamada, como la de terreno: se une a su incidente.
+ */
+export async function senalCamara(op: {
+  crimen_id: string;
+  camara: Pick<Camara, "id" | "nombre" | "comuna" | "coord">;
+  t: string;
+  datos: DatosExtraidos | null;
+  /** Lo que dijo la llamada del vehículo ("sedán gris"), si los datos no lo traen. */
+  vehiculo?: string | null;
+}): Promise<Senal> {
+  const id = await idDeterminista("sen", `camara:${op.crimen_id}:${op.camara.id}`);
+  const [lon, lat] = op.camara.coord;
+  const dicho = op.datos?.vehiculo?.descripcion ?? op.datos?.vehiculo?.marca_modelo ?? op.vehiculo ?? "auto";
+  const vehiculo = /^(un|una|el|la)\s/i.test(dicho) ? dicho : `un ${dicho}`;
+  return {
+    id,
+    puerta: "monitoreo",
+    fuente: "camara",
+    url: null,
+    extracto: `Cámara municipal en ${op.camara.nombre}: pasa ${vehiculo} que calza con el aviso.`,
+    comuna: op.camara.comuna ?? comunaDe([lon, lat]),
+    comunas_posibles: [],
+    lat,
+    lon,
+    ocurrio_en: op.t,
+    recibida_en: op.t,
+    confianza: 0.9,
     fuente_raiz: op.crimen_id,
     clasificacion: null,
     datos: datosTerreno(op.datos),

@@ -9,7 +9,7 @@
 // cruce) es una propuesta que espera al operador (#43, src/mundo/reobjetivo.ts), nunca un
 // movimiento automático.
 
-import type { CentralId, Propuesta } from "../contrato";
+import type { CentralId, Expediente, Propuesta } from "../contrato";
 import type { FinalCriminal } from "../criminal/criminal";
 
 export interface UnidadDeCentral {
@@ -47,4 +47,16 @@ export function planFinal(final: FinalCriminal, propuestas: readonly Propuesta[]
     (u.rol === "interceptar" ? en_escena : vuelven).push({ unidad: u.unidad, central: u.central });
   }
   return { en_escena, vuelven, incluye_escena: false };
+}
+
+/**
+ * ¿Sigue la persecución? No, si el caso está cerrado o si el mundo ya anotó el final (atrapado o
+ * escapado). Una propuesta que vence en su ventana de veto después de eso no despacha a nadie.
+ */
+export function persecucionEnCurso(e: Pick<Expediente, "incidente" | "hallazgos">): boolean {
+  if (e.incidente && e.incidente.estado !== "abierto") return false;
+  return !e.hallazgos.some((h) => {
+    const r = (h.datos as { resultado?: unknown } | null)?.resultado;
+    return h.especialista === "mundo" && (r === "atrapado" || r === "escapado");
+  });
 }

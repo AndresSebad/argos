@@ -83,7 +83,7 @@ export function confianzaIncidente(
 // | Patrullar su sector (ronda)             | solo                    | src/mundo/rondas.ts (posicionMovil)            |
 // | Volver a la ronda tras atender          | solo                    | rondas.ts (vuelta), final.ts (planFinal)       |
 // | La interceptora se queda en la escena   | solo                    | final.ts (planFinal), quedarseEnEscena         |
-// | Liberar a la interceptora               | operador                | CentralAgent.liberarMovil (liberar)            |
+// | Liberar a la interceptora               | solo, tras escena_s     | MundoAgent.liberarEscena; el operador, antes   |
 // | Despachar a un punto                    | sistema con veto (D32)  | cercana.ts y el playbook proponen; despacho.ts |
 // | Re-objetivo (punto nuevo por otra ruta) | sistema con veto (D32)  | reobjetivo.ts propone; despacho.ts             |
 
@@ -123,9 +123,9 @@ export const AUTONOMIA_MUNDO: readonly FilaAutonomiaMundo[] = [
   },
   {
     accion: "liberar_interceptora",
-    quien: "operador",
-    texto: "Liberar a la interceptora para que vuelva a su ronda",
-    codigo: "CentralAgent.liberarMovil (src/mundo/rondas.ts, liberar)",
+    quien: "solo",
+    texto: "Liberar a la interceptora: vuelve sola a su ronda tras CONFIG.criminal.escena_s en la escena (con aviso en la bitácora); el operador puede liberarla antes",
+    codigo: "MundoAgent.liberarEscena (CentralAgent.volverARonda); CentralAgent.liberarMovil si la libera el operador",
   },
   {
     accion: "despachar",

@@ -1867,7 +1867,7 @@ function registrarOrquestador(
         "comuna): qué unidad, qué rol (seguir, observar, interceptar, cubrir), destino, ETA, " +
         "margen, motivo y cuándo vence. Son propuestas del sistema: las de despacho y corte " +
         "se ejecutan solas tras la ventana de veto (cuenta_regresiva_s), salvo que el operador " +
-        "frené o cambie con decidir_propuesta; las demás esperan al operador.",
+        "frene o cambie con decidir_propuesta; las demás esperan al operador.",
       inputSchema: { central: centralSchema },
       annotations: SOLO_LECTURA,
     },

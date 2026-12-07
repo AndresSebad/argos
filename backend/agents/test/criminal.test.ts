@@ -12,7 +12,8 @@ import {
   trazarHuida,
   type HuidaCriminal,
 } from "../src/criminal/criminal";
-import { estadoPublico, hallazgoFinal, senalTerreno } from "../src/criminal/vistas";
+import { estadoPublico, hallazgoFinal, senalCamara, senalTerreno } from "../src/criminal/vistas";
+import { CAMARAS, camarasAlPaso } from "../src/mundo/camaras";
 import { CONFIG } from "../src/config";
 import { largoM } from "../../shared/tactico/geo";
 import type { ResumenIncidente, Unidad } from "../src/contrato";
@@ -256,6 +257,7 @@ describe("la verdad no sale", () => {
       JSON.stringify(estadoPublico([unidad("lc-r1", KM[0], KM[1])], indice, INICIO)),
       JSON.stringify(await hallazgoFinal({ crimen_id: "LLA-x", incidente_id: "inc_1", final: { resultado: "escapado", texto: "Simulado: escapó." }, evidencia: [], t: INICIO })),
       JSON.stringify(await senalTerreno({ crimen_id: "LLA-x", unidad: unidad("lc-r1", p[0], p[1]), distancia_m: 90, punto: p, t: INICIO, datos: null })),
+      JSON.stringify(await senalCamara({ crimen_id: "LLA-x", camara: CAMARAS[0], t: INICIO, datos: null, vehiculo: "sedán gris" })),
     ];
     // Vértices interiores de la ruta (el origen es público: es el lugar del crimen).
     const interiores = huida.linea.slice(2, -1).map((c) => `${c[0]},${c[1]}`);
@@ -265,6 +267,54 @@ describe("la verdad no sale", () => {
       expect(s).not.toContain(huida.ruta_final === huida.ruta_inicial ? "probabilidades" : huida.ruta_final);
       for (const v of interiores) expect(s).not.toContain(v);
     }
+  });
+});
+
+describe("cámaras fijas", () => {
+  const VESPUCIO = CAMARAS.find((c) => c.id === "cam-kennedy-vespucio")!;
+
+  it("una señal camara con el punto de la cámara y la hora, sin patente, que se une por la raíz de la llamada", async () => {
+    const s = await senalCamara({
+      crimen_id: "LLA-x",
+      camara: VESPUCIO,
+      t: INICIO,
+      datos: { tipo: "robo_vehiculo", arma: true, vehiculo: { marca_modelo: null, color: "gris", patente: "ABCD12", descripcion: "sedán gris" }, ocupantes: 2, huida: null, lugar: null, incertidumbre: [] },
+    });
+    expect(s).toMatchObject({ puerta: "monitoreo", fuente: "camara", fuente_raiz: "LLA-x", lon: VESPUCIO.coord[0], lat: VESPUCIO.coord[1], comuna: VESPUCIO.comuna, ocurrio_en: INICIO, simulada: true });
+    expect(s.extracto).toBe("Cámara municipal en Av. Kennedy con Américo Vespucio: pasa un sedán gris que calza con el aviso.");
+    expect(s.datos?.vehiculo?.patente).toBeNull();
+  });
+
+  it("todas en cruces de la red troncal, ninguna en el lugar de la demo", () => {
+    expect(CAMARAS.length).toBeGreaterThan(5);
+    expect(CAMARAS.some((c) => c.id === "cam-kennedy-manquehue")).toBe(false);
+    for (const c of CAMARAS) expect(c.comuna).not.toBeNull();
+  });
+
+  it("la huida de la demo (al poniente por Kennedy) pasa frente a la de Vespucio, y solo una vez", () => {
+    const h = trazarHuida(rutas, semillaDe("LLA-cualquiera"))!;
+    const largo = largoM(h.linea);
+    const todas = camarasAlPaso(h.linea, 0, largo, CONFIG.criminal.camaras.radio_m);
+    expect(todas.map((p) => p.camara.id)).toContain("cam-kennedy-vespucio");
+    const paso = todas.find((p) => p.camara.id === "cam-kennedy-vespucio")!;
+    // Antes de pasar, nada; en el tramo que la cruza, sí; ya vista, no se repite.
+    expect(camarasAlPaso(h.linea, 0, paso.metros - 1, 40).map((p) => p.camara.id)).not.toContain("cam-kennedy-vespucio");
+    expect(camarasAlPaso(h.linea, paso.metros - 50, paso.metros + 50, 40).map((p) => p.camara.id)).toEqual(["cam-kennedy-vespucio"]);
+    expect(camarasAlPaso(h.linea, 0, largo, 40, new Set(["cam-kennedy-vespucio"])).map((p) => p.camara.id)).not.toContain("cam-kennedy-vespucio");
+  });
+
+  it("la huida en vivo (Mapbox) da la vuelta en el retorno de Gerónimo de Alderete: esa cámara la ve", () => {
+    // Tramo de la ruta real de Mapbox al poniente: va al oriente por Kennedy, retorna y vuelve.
+    const linea = [[-70.571033, -33.397943], [-70.56525, -33.395853], [-70.561683, -33.394911], [-70.561725, -33.394431], [-70.565931, -33.395961], [-70.571013, -33.3978]];
+    const pasos = camarasAlPaso(linea, 0, largoM(linea), CONFIG.criminal.camaras.radio_m);
+    expect(pasos.map((p) => p.camara.id)).toEqual(["cam-kennedy-geronimo-de-alderete"]);
+    expect(pasos[0].metros).toBeGreaterThan(800);
+    expect(pasos[0].metros).toBeLessThan(1100);
+  });
+
+  it("entre cámaras no hay rastro: los primeros 500 m por Kennedy no pasan frente a ninguna", () => {
+    const tramo = [[-70.571033, -33.397943], [-70.567369, -33.396594], [-70.56525, -33.395853]];
+    expect(camarasAlPaso(tramo, 0, largoM(tramo), 40)).toEqual([]);
   });
 });
 

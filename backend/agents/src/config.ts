@@ -459,11 +459,14 @@ export const CONFIG = {
     /** Más lejos que esto del origen, el auto escapó. */
     radio_escape_m: 8000,
     /**
-     * Segundos desde la llamada sin que un móvil lo alcance: se pierde el rastro y escapó. Acota
-     * la persecución al tiempo de la demo (2 a 4 min). La captura no tiene mínimo: llega cuando el
-     * auto alcanza a la patrulla que ya espera en su punto.
+     * Segundos desde la llamada (en tiempo de la persecución, ver `ritmo`) sin que un móvil lo
+     * alcance: se pierde el rastro y escapó. En vivo, la ruta de Mapbox al poniente desde Kennedy
+     * con Manquehue primero va ~950 m al oriente a retornar: el auto pasa por Kennedy con Vespucio
+     * a los ~3,7 km (~370 s a 36 km/h). Con 240 s nunca llegaba al punto de corte y siempre
+     * escapaba. A ritmo 3, 420 s son ~2 min 20 s reales. La captura no tiene mínimo: llega cuando
+     * el auto alcanza a la patrulla que ya espera en su punto.
      */
-    max_persecucion_s: 240,
+    max_persecucion_s: 420,
     /**
      * Velocidad del auto que huye, km/h. En el ensayo de Kennedy con Manquehue, la patrulla llega
      * a su punto de corte unos 4 min después de la llamada: el plan suma la ventana de veto
@@ -479,8 +482,32 @@ export const CONFIG = {
     velocidad_desde_ruta: false,
     velocidad_min_kmh: 25,
     velocidad_max_kmh: 60,
+    /**
+     * Ritmo de la persecución: el auto y las patrullas despachadas se mueven `ritmo` veces más
+     * rápido que el reloj real, para que la demo dure ~1 min y no ~4. El plan se calcula en
+     * tiempo real; como ambos se aceleran igual, quien llega antes en el plan llega antes en el
+     * mapa. max_persecucion_s se mide en tiempo de la persecución. 1 = tiempo real.
+     */
+    ritmo: 3,
     /** Segundos entre revisiones mientras haya un criminal activo (sin crimen, el DO duerme). */
-    revision_s: 10,
+    revision_s: 4,
+    /**
+     * Segundos que la unidad que capturó se queda en la escena antes de volver sola a su ronda,
+     * con aviso en la bitácora. El operador puede liberarla antes. null: solo el operador la
+     * libera (como antes).
+     */
+    escena_s: 20 as number | null,
+    /**
+     * Cámaras fijas de televigilancia (src/mundo/camaras.ts). Si el auto pasa a ≤ radio_m de una,
+     * entra una señal "camara" con el punto de la cámara y la hora en que pasó. Es un
+     * avistamiento firme: el plan concentra la probabilidad en la ruta que pasa por ahí (o
+     * re-ancla las rutas) y, si cambia la ruta principal, propone el re-objetivo (#43). Entre
+     * cámaras no hay rastro: el sistema sigue sin ver la ruta sorteada (D30).
+     */
+    camaras: {
+      activo: true,
+      radio_m: 40,
+    },
     /**
      * Semilla de la demo: el auto toma la ruta cubierta. null = sorteo por crimen (D30). En
      * Kennedy con Manquehue al poniente da R3 (5,7 km), sin cambio en cruces: R1 (1 km) termina

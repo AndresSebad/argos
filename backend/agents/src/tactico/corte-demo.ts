@@ -37,11 +37,13 @@ export async function corteDemo(
   if (anterior && puntoAnterior) return { propuesta: anterior, punto: puntoAnterior };
 
   const origenRuta = expediente.senales.find((s) => s.id === plan.prediccion.rutas[0]?.senales[0]) ?? llamada;
-  const desdeLlamada = (reloj - Date.parse(llamada.ocurrio_en ?? llamada.recibida_en)) / 1000;
-  const desdeRuta = (reloj - Date.parse(origenRuta.ocurrio_en ?? origenRuta.recibida_en)) / 1000;
-  const horizonte = CONFIG.criminal.max_persecucion_s - desdeLlamada - CONFIG.criminal.revision_s;
+  // En tiempo de la persecución (CONFIG.criminal.ritmo): el auto ya recorrió `ritmo` veces más.
+  const ritmo = CONFIG.criminal.ritmo ?? 1;
+  const desdeLlamada = ((reloj - Date.parse(llamada.ocurrio_en ?? llamada.recibida_en)) / 1000) * ritmo;
+  const desdeRuta = ((reloj - Date.parse(origenRuta.ocurrio_en ?? origenRuta.recibida_en)) / 1000) * ritmo;
+  const horizonte = CONFIG.criminal.max_persecucion_s - desdeLlamada - CONFIG.criminal.revision_s * ritmo;
   const { veto_s } = CONFIG.autonomia;
-  if (!(desdeLlamada >= 0 && desdeRuta >= 0 && horizonte > veto_s)) return null;
+  if (!(desdeLlamada >= 0 && desdeRuta >= 0 && horizonte > veto_s * ritmo)) return null;
 
   const reservadas = new Set(expediente.propuestas
     .filter((p) => p.estado === "frenada" || p.estado === "confirmada" || p.estado === "cambiada" ||
@@ -77,7 +79,7 @@ export async function corteDemo(
     const candidatas = libres.map((u) => ({ u, eta: etas.porUnidad.get(u.id)?.[i]?.segundos ?? Infinity }));
     const { u, eta } = candidatas.reduce((a, b) => b.eta < a.eta ? b : a);
     const margen = Math.round(p.eta_auto_s - eta);
-    if (margen <= Math.max(veto_s, CONFIG.tactico.margen_min_s)) continue;
+    if (margen <= Math.max(veto_s * ritmo, CONFIG.tactico.margen_min_s)) continue;
     const destino = { lat: p.lat, lon: p.lon, nombre: p.nombre };
     const clave = `${inc.id}:demo:${inc.version}:${u.id}:${p.id}`;
     return {

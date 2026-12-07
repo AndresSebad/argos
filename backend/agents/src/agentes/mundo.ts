@@ -29,14 +29,16 @@ import {
   revisarCriminal,
   semillaDe,
   trazarHuida,
+  velocidadDe,
   type FinalCriminal,
   type HuidaCriminal,
   type RutaSorteable,
 } from "../criminal/criminal";
-import { estadoPublico, hallazgoFinal, hallazgoVuelta, senalTerreno, type EstadoMundo, type FinalPublico } from "../criminal/vistas";
+import { estadoPublico, hallazgoFinal, hallazgoVuelta, senalCamara, senalTerreno, type EstadoMundo, type FinalPublico } from "../criminal/vistas";
 import type { Env } from "../env";
 import { ACTORES } from "../eventos";
 import { idDeterminista } from "../ids";
+import { camarasAlPaso } from "../mundo/camaras";
 import { MARCA_CERCANA, plazoAprobacionS, proponerMasCercana } from "../mundo/cercana";
 import { planFinal } from "../mundo/final";
 import { FLOTA } from "../mundo/flota";
@@ -68,6 +70,10 @@ interface RegistroCrimen {
   ruta_vista?: Coordenada | null;
   /** Re-objetivos propuestos (#43). */
   reobjetivos?: string[];
+  /** Metros de la huida recorridos en la revisión anterior (para ver qué cámaras pasó entre medio). */
+  recorrido_m?: number;
+  /** Cámaras fijas que ya lo vieron (src/mundo/camaras.ts): cada una avisa una vez. */
+  camaras_vistas?: string[];
   /**
    * Otra llamada por el mismo hecho (otro testigo): se unió a un incidente que ya tiene su auto.
    * No arma un segundo criminal: es una señal más del mismo caso.
@@ -371,6 +377,27 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       }
       reg.cerca = rev.cerca;
 
+      // Cámaras fijas: solo las que el auto pasó desde la revisión anterior, a la hora en que pasó.
+      const cam = CONFIG.criminal.camaras;
+      if (cam.activo && !rev.final) {
+        const vistas = new Set(reg.camaras_vistas ?? []);
+        const pasos = camarasAlPaso(reg.criminal.huida.linea, reg.recorrido_m ?? 0, rev.posicion.recorrido_m, cam.radio_m, vistas);
+        const mps = velocidadDe(reg.criminal.huida) / 3.6;
+        for (const paso of pasos) {
+          const hora = new Date(Math.min(ahora, reg.criminal.inicio_ms + Math.round((paso.metros / mps) * 1000))).toISOString();
+          const s = await senalCamara({ crimen_id: id, camara: paso.camara, t: hora, datos: reg.datos, vehiculo: reg.crimen.vehiculo });
+          try {
+            await this.env.SENALES.send({ senal: s, origen: "mundo" });
+            reg.senales.push(s.id);
+            vistas.add(paso.camara.id);
+          } catch (e) {
+            console.error(`MundoAgent: no se pudo emitir la cámara ${s.id}`, e);
+          }
+        }
+        reg.camaras_vistas = [...vistas];
+      }
+      reg.recorrido_m = rev.posicion.recorrido_m;
+
       // Un incidente cerrado por el operador termina la simulación sin resultado.
       const cerrado = exp?.incidente?.estado === "cerrado";
       if (rev.final || cerrado) {
@@ -425,6 +452,11 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
         console.error(`MundoAgent: no se pudo dejar ${u.unidad} en la escena`, e);
       }
     }
+    // Tras un rato en la escena, también vuelven solas (CONFIG.criminal.escena_s).
+    const escena = CONFIG.criminal.escena_s;
+    if (plan.en_escena.length && escena !== null && escena >= 0) {
+      await this.schedule(escena, "liberarEscena", { crimen_id: crimenId, incidente_id: incidenteId, unidades: plan.en_escena, resultado, evidencia });
+    }
     for (const u of plan.vuelven) {
       try {
         const volvio = await (await central(this.env, u.central)).volverARonda(u.unidad, incidenteId, plan.incluye_escena);
@@ -433,6 +465,30 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
         await (await incidente(this.env, incidenteId)).agregarHallazgo(h);
       } catch (e) {
         console.error(`MundoAgent: no se pudo devolver ${u.unidad} a su ronda`, e);
+      }
+    }
+  }
+
+  /**
+   * Las unidades que quedaron en la escena vuelven solas a su ronda tras CONFIG.criminal.escena_s,
+   * con aviso en la bitácora. Si el operador ya las liberó, no pasa nada.
+   */
+  async liberarEscena(p: {
+    crimen_id: string;
+    incidente_id: string;
+    unidades: { unidad: string; central: CentralId }[];
+    resultado: FinalCriminal["resultado"];
+    evidencia: string[];
+  }): Promise<void> {
+    const t = new Date().toISOString();
+    for (const u of p.unidades) {
+      try {
+        const volvio = await (await central(this.env, u.central)).volverARonda(u.unidad, p.incidente_id, true);
+        if (!volvio) continue;
+        const h = await hallazgoVuelta({ crimen_id: p.crimen_id, incidente_id: p.incidente_id, unidad: u.unidad, central: u.central, resultado: p.resultado, evidencia: p.evidencia, t });
+        await (await incidente(this.env, p.incidente_id)).agregarHallazgo(h);
+      } catch (e) {
+        console.error(`MundoAgent: no se pudo devolver ${u.unidad} de la escena`, e);
       }
     }
   }

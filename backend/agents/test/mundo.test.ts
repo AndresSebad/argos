@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import { armarMoviles, EPOCA_MUNDO, FLOTA, unidadDeMovil } from "../src/mundo/flota";
-import { armarRonda, asentar, asignarMision, cortarAlLlegar, liberar, llegada, posicionMovil, proximoCambio, puntoDeRetoma, type Movil } from "../src/mundo/rondas";
+import { armarRonda, asentar, asignarMision, cortarAlLlegar, liberar, llegada, PARAMETROS_MUNDO, posicionMovil, proximoCambio, puntoDeRetoma, type Movil } from "../src/mundo/rondas";
+import { PARAMETROS } from "../../shared/tactico/parametros";
 import { centralActiva } from "../src/config";
 import { grafoEmpaquetado } from "../src/tactico";
 import { distanciaALinea, distanciaM } from "../../shared/tactico/geo";
@@ -214,7 +215,16 @@ describe("misión que resuelve al llegar", () => {
       calles: { ida: { geometria, tiempo_s: 300 } },
     });
     expect(conCalle.mision!.ida.geometria).toEqual(geometria);
-    expect(conCalle.mision!.ida.hasta_ms).toBe(T + 300_000);
+    // A un incidente va en emergencia: el tiempo de Mapbox por el factor del motor táctico.
+    expect(conCalle.mision!.ida.hasta_ms).toBe(T + Math.round(300_000 * PARAMETROS_MUNDO.factor_ida_emergencia));
+  });
+
+  it("en emergencia llega cuando dice el motor; sin incidente, al tiempo de Mapbox", () => {
+    const aqui = posicionMovil(m, T);
+    const geometria = [coord(aqui), [-70.58, -33.4], coord(KENNEDY_MANQUEHUE)] as [number, number][];
+    expect(PARAMETROS_MUNDO.factor_ida_emergencia).toBe(PARAMETROS.factor_unidad_emergencia);
+    const sinIncidente = asignarMision(grafo, m, T, { destino: KENNEDY_MANQUEHUE, calles: { ida: { geometria, tiempo_s: 300 } } });
+    expect(sinIncidente.mision!.ida.hasta_ms).toBe(T + 300_000);
   });
 });
 

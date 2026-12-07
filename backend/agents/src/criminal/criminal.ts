@@ -190,7 +190,7 @@ function velocidadDeRuta(r: RutaSorteable, p: Partial<ParametrosCriminal>): numb
 
 /** Velocidad con que se mueve el auto de esta huida. */
 export function velocidadDe(huida: Pick<HuidaCriminal, "velocidad_kmh">, p: Pick<ParametrosCriminal, "velocidad_auto_kmh"> = CONFIG.criminal): number {
-  return huida.velocidad_kmh ?? p.velocidad_auto_kmh;
+  return (huida.velocidad_kmh ?? p.velocidad_auto_kmh) * (CONFIG.criminal.ritmo ?? 1);
 }
 
 /** Parte de la línea entre dos metros (incluye los extremos). */
@@ -294,7 +294,7 @@ export function revisarCriminal(e: EntradaRevision, p: ParametrosCriminal = CONF
     const lejos = distanciaM(e.huida.linea[0], posicion.punto) > p.radio_escape_m;
     // El tope de tiempo no corta una captura que ya viene: una patrulla va o espera en un punto
     // de la ruta y llega antes que el auto.
-    const sinRastro = e.t_ms - e.inicio_ms >= p.max_persecucion_s * 1000 && !capturaEnCamino(e, posicion, p);
+    const sinRastro = (e.t_ms - e.inicio_ms) * (CONFIG.criminal.ritmo ?? 1) >= p.max_persecucion_s * 1000 && !capturaEnCamino(e, posicion, p);
     if (posicion.terminada || lejos || sinRastro) {
       final = {
         resultado: "escapado",

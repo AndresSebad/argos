@@ -158,8 +158,9 @@ describe("mundo vivo: tabla de autonomía", () => {
       // Sola no sale: ni el regreso automático ni el paso del tiempo la mueven.
       expect(liberarAutomatico(grafo, m, llegada + MIN, { incidente_id: INC }).volvio).toBe(false);
       expect(posicionMovil(m, llegada + 24 * HORA).fase).toBe("atencion");
-      // El operador la libera (CentralAgent.liberarMovil).
+      // El operador la libera (CentralAgent.liberarMovil), o el sistema tras escena_s (MundoAgent.liberarEscena).
       expect(posicionMovil(liberar(grafo, m, llegada + MIN), llegada + MIN + 1000).fase).toBe("vuelta");
+      expect(CONFIG.criminal.escena_s).toBeGreaterThan(0);
     },
     despachar: async () => {
       const r = await proponerMasCercana({
@@ -213,7 +214,7 @@ describe("mundo vivo: tabla de autonomía", () => {
       ["ronda", "solo"],
       ["volver_tras_atender", "solo"],
       ["quedarse_en_escena", "solo"],
-      ["liberar_interceptora", "operador"],
+      ["liberar_interceptora", "solo"],
       ["despachar", "sistema_con_veto"],
       ["reobjetivo", "sistema_con_veto"],
     ]);

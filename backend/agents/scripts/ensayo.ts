@@ -307,7 +307,14 @@ async function ensayoLocal(): Promise<void> {
       const e = (await agentes("GET", `/api/incidentes/${incId}?central=${duena}`)).datos;
       decision = (e?.decisiones ?? []).find((d: any) => d.propuesta_id === cercana!.id) ?? null;
     }
-    const m = (await agentes<{ moviles: Movil[] }>("GET", "/api/mundo/estado")).datos.moviles?.find((x) => x.id === cercana!.unidad);
+    // El despacho pide el camino por calle a Mapbox tras la decisión: la fase cambia unos segundos después.
+    let m: Movil | undefined;
+    const topeIda = Date.now() + 10_000;
+    do {
+      m = (await agentes<{ moviles: Movil[] }>("GET", "/api/mundo/estado")).datos.moviles?.find((x) => x.id === cercana!.unidad);
+      if (m?.fase !== "ronda") break;
+      await esperar(1000);
+    } while (Date.now() < topeIda);
     reg.registrar("4. Sin veto, el sistema despacha la patrulla al terminar la ventana", decision?.decidido_por === "sistema" && m?.fase === "ida", [
       `decisión: ${decision ? `${decision.resultado}, decidido_por ${decision.decidido_por}, ${decision.hora}` : "ninguna en 30 s"}`,
       `${m?.id}: fase=${m?.fase}`,

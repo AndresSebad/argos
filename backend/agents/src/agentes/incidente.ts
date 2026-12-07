@@ -89,6 +89,7 @@ import { central, especialista, orquestador } from "../stubs";
 import { evaluarAccion } from "../supervisor";
 import { EVENTO_REPLANIFICAR, type PayloadReplanificar } from "../workflows/playbook";
 import type { CentralAgent } from "./central";
+import { persecucionEnCurso } from "../mundo/final";
 
 export { EXPEDIENTE_VACIO };
 export type { DatosCierre, ResultadoPropuesta };
@@ -427,6 +428,8 @@ export class IncidenteAgent extends Agent<Env, Expediente> {
   async ejecutarAutomatico(propuesta: Propuesta): Promise<void> {
     const p = this.state.propuestas.find((x) => x.id === propuesta.id) ?? propuesta;
     if (p.estado !== "pendiente" || this.state.decisiones.some((d) => d.propuesta_id === p.id)) return;
+    // Con el caso cerrado o la persecución terminada (atrapado o escapado), no sale nadie.
+    if (!persecucionEnCurso(this.state)) return;
     // La hora es el fin de la ventana (en la hora del escenario si es simulado).
     const t = p.vence_en ?? p.creada_en ?? this.ahora();
     const decision: Decision = {

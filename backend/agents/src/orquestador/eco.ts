@@ -4,7 +4,7 @@
 // - trae la misma `fuente_raiz` (la ingesta ya detectó la copia), o
 // - trae la misma URL, o
 // - su texto es casi igual (similitud de palabras >= umbral) dentro de la ventana.
-// Una llamada nunca es eco: es un testigo directo. Un avistamiento en terreno tampoco.
+// Una llamada nunca es eco: es un testigo directo. Un avistamiento en terreno o por cámara tampoco.
 
 import type { Senal } from "../contrato";
 import { PARAMETROS_ORQUESTADOR } from "./parametros";
@@ -80,8 +80,9 @@ export function buscarEco(
   registros: readonly RegistroSenal[],
   parametros = PARAMETROS_ORQUESTADOR.eco,
 ): Eco | null {
-  // Un avistamiento en terreno tampoco: es otra observación del mismo crimen, no una copia.
-  if (senal.puerta === "llamada" || senal.fuente === "terreno") return null;
+  // Un avistamiento en terreno o por cámara tampoco: es otra observación del mismo crimen, no
+  // una copia, aunque lleve la misma raíz que la llamada.
+  if (senal.puerta === "llamada" || senal.fuente === "terreno" || senal.fuente === "camara") return null;
   const otros = registros.filter((r) => r.senal.id !== senal.id && r.senal.puerta !== "llamada");
   // El original es el registro más antiguo del relato.
   const masAntiguo = (lista: RegistroSenal[]) => lista.sort((a, b) => a.t_ms - b.t_ms)[0];

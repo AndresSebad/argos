@@ -12,6 +12,8 @@
 import type { Coordenada, Polilinea, Punto } from "../contrato";
 import { distanciaM, largoM, proyectar, puntoALo, recortar, sinRepetidos } from "../../../shared/tactico/geo";
 import { camino, dijkstra, fuentesDesde, type Grafo, type Peso } from "../../../shared/tactico/red";
+import { PARAMETROS } from "../../../shared/tactico/parametros";
+import { CONFIG } from "../config";
 
 export const PARAMETROS_MUNDO = {
   /** Velocidad de patrullaje, km/h. Simulado. */
@@ -20,6 +22,12 @@ export const PARAMETROS_MUNDO = {
   atencion_min: 10,
   /** A esta distancia o menos de su destino, la unidad llegó (corta el camino que seguía de largo). */
   llegada_m: 40,
+  /**
+   * En la ida a un incidente la unidad va en emergencia: tarda el tiempo de Mapbox por este
+   * factor. Es el mismo del motor táctico (factor_unidad_emergencia), así llega cuando el plan
+   * dice y los márgenes de intercepción son reales. La vuelta a la ronda va a tiempo normal.
+   */
+  factor_ida_emergencia: PARAMETROS.factor_unidad_emergencia,
 } as const;
 
 /**
@@ -196,6 +204,11 @@ function trayecto(grafo: Grafo, desde: Coordenada, hasta: Coordenada, desde_ms: 
   return { geometria: c.geometria, largo_m: largoM(c.geometria), desde_ms, hasta_ms: desde_ms + Math.round(c.tiempo_s * 1000) };
 }
 
+/** La misma ida, en el tiempo de una unidad en emergencia (PARAMETROS_MUNDO.factor_ida_emergencia). */
+function enEmergencia(t: Trayecto, factor = PARAMETROS_MUNDO.factor_ida_emergencia / (CONFIG.criminal.ritmo ?? 1)): Trayecto {
+  return { ...t, hasta_ms: t.desde_ms + Math.round((t.hasta_ms - t.desde_ms) * factor) };
+}
+
 /**
  * La unidad se detiene en cuanto pasa por su destino. El camino por calle (Mapbox) puede pasar
  * por el punto y seguir hasta un retorno para entrar por la otra pista: en el mapa la patrulla
@@ -267,7 +280,10 @@ export function asignarMision(grafo: Grafo, m: Movil, t: number, datos: DatosMis
   const base = asentar(m, t);
   const aqui = posicionMovil(base, t);
   const destino: Coordenada = [datos.destino.lon, datos.destino.lat];
-  const ida = trayecto(grafo, [aqui.lon, aqui.lat], destino, t, datos.calles?.ida);
+  const conCalle = !!datos.calles?.ida && datos.calles.ida.geometria.length > 1;
+  const idaNormal = trayecto(grafo, [aqui.lon, aqui.lat], destino, t, datos.calles?.ida);
+  // A un incidente, en emergencia (con el camino de Mapbox; el del grafo ya trae su factor).
+  const ida = datos.incidente_id && conCalle ? enEmergencia(idaNormal) : idaNormal;
   const quedarse = datos.quedarse === true;
   const resuelve = datos.resuelve === true && !quedarse;
   // Si resuelve, no se queda: al llegar sigue su ronda.

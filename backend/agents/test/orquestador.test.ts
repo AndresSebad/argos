@@ -131,6 +131,13 @@ describe("eco de fuente", () => {
     expect(buscarEco(senal({ id: "sen_d", puerta: "llamada", fuente: "llamada" }), [registro(original)])).toBeNull();
     expect(buscarEco(senal({ id: "sen_e", extracto: "Balazos en Vitacura" }), [registro(original)])).toBeNull();
   });
+
+  it("dos registros de cámara del mismo auto no son eco: cada uno es otra observación", () => {
+    const texto = "Cámara municipal en Av. Kennedy con Américo Vespucio: pasa un sedán gris que calza con el aviso.";
+    const primera = senal({ id: "sen_c1", fuente: "camara", fuente_raiz: "LLA-x", extracto: texto });
+    const segunda = senal({ id: "sen_c2", fuente: "camara", fuente_raiz: "LLA-x", extracto: texto });
+    expect(buscarEco(segunda, [registro(primera)])).toBeNull();
+  });
 });
 
 // ─── Regla de unión ──────────────────────────────────────────────────────────
