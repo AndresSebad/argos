@@ -16,7 +16,7 @@ Un solo entorno: producción, en Cloudflare. Cada push a `main` lo despliega
 
 - **argos-web** y **argos-mcp** piden iniciar sesión con Google. La cuenta nueva queda pendiente
   (rol `operador`, deshabilitada) hasta que un admin la habilite y le asigne su central en
-  `https://argos-web.<subdominio>.workers.dev/admin`.
+  `https://argossecurity.app/admin`.
 - **argos-mcp** usa el OAuth de MCP: Claude y ChatGPT abren la página de Argos al conectar. Sus
   tokens viven en un KV que crea `wrangler deploy`. argos-web lo usa por dentro (`McpInterno`).
 - **argos-voz** (webhooks de Twilio, valida la firma) y **argos-sosafe** (pide `SOSAFE_ADMIN_TOKEN`)
@@ -28,8 +28,8 @@ Un solo entorno: producción, en Cloudflare. Cada push a `main` lo despliega
    consentimiento OAuth**: tipo *Externo*, nombre Argos, y publicarla.
 2. **Credenciales** → **Crear credenciales** → **ID de cliente de OAuth** → *Aplicación web*.
 3. En **URIs de redireccionamiento autorizados**:
-   `https://argos-web.<subdominio>.workers.dev/auth/callback` y
-   `https://argos-mcp.<subdominio>.workers.dev/auth/callback`.
+   `https://argossecurity.app/auth/callback` y
+   `https://mcp.argossecurity.app/auth/callback` (y las de `workers.dev` si se usan como respaldo).
 4. Guardar el ID y el secreto en GitHub: `gh secret set GOOGLE_CLIENT_ID` y
    `gh secret set GOOGLE_CLIENT_SECRET`.
 
@@ -63,11 +63,13 @@ El repo no guarda ids de la cuenta: las D1 van solo por nombre y la cuenta sale 
 
 1. En la cuenta nueva, una sola vez desde el panel:
    - Plan Workers Paid (lo piden los Workflows y las colas).
-   - Subdominio de `workers.dev`. Cambia las URLs: `argos-mcp.<subdominio>.workers.dev` y la de
-     argos-voz, que además va en `VOZ_URL_PUBLICA` de `backend/voz/wrangler.jsonc`.
+   - El dominio: la web va en `argossecurity.app`, el MCP en `mcp.argossecurity.app` y la voz en
+     `voz.argossecurity.app` (`routes` de cada `wrangler.jsonc`, más `VOZ_URL_PUBLICA` en el de voz).
+     La zona tiene que estar en la cuenta.
+   - Subdominio de `workers.dev`.
    - El cliente de Google con las URIs de vuelta de la cuenta nueva (ver arriba).
 2. Cambiar `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` en GitHub y hacer push a `main`.
 3. Datos: la cuenta nueva parte vacía. `make leystop-sync` (Carabineros), `make sosafe-token` y
    `make sosafe-run`, `make ingest-run`. La historia vieja solo se trae copiándola a mano.
 4. Fuera de Cloudflare: la URL del MCP en el conector de Claude y ChatGPT, el webhook del número en
-   Twilio (`https://argos-voz.<subdominio>.workers.dev/voz/entrante`) y las URLs permitidas del token de Mapbox.
+   Twilio (`https://voz.argossecurity.app/voz/entrante`) y las URLs permitidas del token de Mapbox.

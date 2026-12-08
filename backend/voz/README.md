@@ -39,7 +39,7 @@ Todo lo pone el pipeline (ver [infra/README.md](../../infra/README.md)):
   salientes. Cambia con la cuenta de Cloudflare.
 
 A mano, una vez, en Twilio: el número → Voice → «A call comes in»: Webhook, HTTP POST,
-`https://argos-voz.<subdominio>.workers.dev/voz/entrante`.
+`https://voz.argossecurity.app/voz/entrante`.
 
 ## Entender la llamada
 

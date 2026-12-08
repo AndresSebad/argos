@@ -10,7 +10,9 @@
   "compatibility_date": "2026-12-04",
   // global_fetch_strictly_public: lo pide la librería OAuth para leer los documentos de cliente (CIMD).
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  // URL pública propia (argos-mcp.<subdominio>.workers.dev) para Claude y ChatGPT. /mcp pide token.
+  // URL pública para Claude y ChatGPT: https://mcp.argossecurity.app/mcp. /mcp pide token.
+  // La de workers.dev sigue activa como respaldo.
+  "routes": [{ "pattern": "mcp.argossecurity.app", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": false,
   // El panel (MCP App) se compila a un solo HTML y se importa como texto.

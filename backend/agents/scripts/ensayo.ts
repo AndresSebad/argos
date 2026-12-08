@@ -38,7 +38,7 @@ import { createInterface } from "node:readline/promises";
 import { CONFIG } from "../src/config";
 import { clienteHttp, crimenDeEnsayo, esperar, registro, revisarPrivacidad } from "./comun";
 
-const MCP_PRODUCCION = "https://argos-mcp.andres-seba-ai.workers.dev/mcp";
+const MCP_PRODUCCION = "https://mcp.argossecurity.app/mcp";
 const META_S = 180;
 /** La persecución dura hasta CONFIG.criminal.max_persecucion_s (2 a 4 min); el cierre suma unos segundos. */
 const META_PERSECUCION_S = CONFIG.criminal.max_persecucion_s + 30;
