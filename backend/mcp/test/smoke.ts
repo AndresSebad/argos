@@ -74,14 +74,6 @@ check(/^ui:\/\/argos\/patrullas-[0-9a-f]{8}\.html$/.test(URI_PATRULLAS ?? ""), `
 const { resources } = await rpc("resources/list");
 check([URI_MAPA, URI_INCIDENTES, URI_CASO, URI_PATRULLAS].every((u) => resources.some((r: any) => r.uri === u)), "resources/list publica las mismas URI");
 
-// Modo dios (#39): página aparte, nunca tool ni recurso del MCP.
-check(![...tools, ...resources].some((x: any) => /\bdios\b/i.test(`${x.name} ${x.uri ?? ""}`)), "el modo dios no está en las tools ni en los recursos");
-const BASE = URL_MCP.replace(/\/mcp$/, "");
-const paginaDios = await fetch(`${BASE}/dios`);
-const htmlDios = await paginaDios.text();
-check(paginaDios.ok && /content="pk\./.test(htmlDios), `GET /dios sirve la página con el token de Mapbox (${htmlDios.length} bytes)`);
-check((await fetch(`${BASE}/dios/estado`)).status === 401, "GET /dios/estado sin clave responde 401");
-
 const recurso = await rpc("resources/read", { uri: URI_MAPA });
 const html = recurso.contents[0];
 check(html.mimeType === "text/html;profile=mcp-app" && html.text.startsWith("<!doctype html>"), `recurso UI: ${html.text.length} bytes`);

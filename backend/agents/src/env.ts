@@ -45,8 +45,6 @@ export interface Env {
   LLM_MODEL: string;
   /** Servicios que se llaman en vivo aunque MODO sea "replay", separados por coma ("llm,jev"). */
   SERVICIOS_EN_VIVO?: string;
-  /** Clave de GET /api/mundo/dios (header X-Modo-Dios). Sin ella, esa ruta responde 404. */
-  MODO_DIOS_CLAVE?: string;
 
   // Secretos (opcionales: en replay no hacen falta)
   LLM_API_KEY?: string;

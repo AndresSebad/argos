@@ -112,14 +112,6 @@ en `src/sala.ts`.
   textos (también los de hack-agents); `bun run smoke` falla si alguna lo dice. hack-agents marca
   lo de la demo con `simulada` (su contrato interno): `ClienteAgentes` lo recibe ya como `demo`.
 
-### Modo dios (ensayo, solo para el equipo)
-
-Abre `https://<hack-mcp>/dios?clave=<MODO_DIOS_CLAVE>` (o `/dios` y escribe la clave) en una pantalla
-que no sea la del operador. Muestra la ruta real sorteada, el auto, las patrullas y el estado
-(activo, atrapado o escapado), y se refresca cada 2,5 s. No es tool ni recurso `ui://`: nunca llega
-al chat. `GET /dios/estado` reenvía el header `X-Modo-Dios` a `GET /api/mundo/dios` de hack-agents
-(401 sin clave; 404 si hack-agents no tiene `MODO_DIOS_CLAVE`).
-
 ## Local
 
 ```bash

@@ -201,7 +201,7 @@ describe("bitácora y estado público (#42)", () => {
     expect(otra.id).not.toBe(h.id);
   });
 
-  it("tras el final, el auto desaparece (ni en el modo dios)", () => {
+  it("tras el final, el auto desaparece", () => {
     const criminal = { huida: { linea: [coord(KENNEDY_MANQUEHUE), coord(APOQUINDO_MANQUEHUE)] }, inicio_ms: T };
     expect(autoEnMundo(criminal, null, T + MIN)).toEqual(posicionCriminal(criminal.huida.linea, T, CONFIG.criminal.velocidad_auto_kmh, T + MIN));
     expect(autoEnMundo(criminal, ATRAPADO, T + MIN)).toBeNull();

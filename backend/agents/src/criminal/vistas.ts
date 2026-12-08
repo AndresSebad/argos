@@ -1,5 +1,5 @@
 // Lo que sale de MundoAgent hacia afuera (#39). Puro. La regla: la verdad (la huida sorteada)
-// nunca sale por aquí. Solo /api/mundo/dios, con la clave, la muestra.
+// nunca sale por ninguna ruta.
 //
 // - estadoPublico: móviles de todas las centrales e incidentes abiertos resumidos.
 // - senalTerreno: un móvil ve el auto. Es una observación (dónde lo vio), no la ruta.
