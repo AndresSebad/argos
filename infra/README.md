@@ -7,10 +7,13 @@ Un solo entorno: producción, en Cloudflare. Cada push a `main` lo despliega
 2. `make infra` ([bootstrap.sh](bootstrap.sh)): crea las D1, los buckets R2 y su retención, las colas
    y la config inicial de ingest. Si ya existen, no los toca.
 3. `make migrate`: migraciones D1 de cada dueño (agents, ingest y mcp en `argos`; sosafe en `sosafe`).
-4. `make deploy`: los Workers en orden de dependencias. Después de la web corre [acceso.sh](acceso.sh),
-   que la deja detrás de Cloudflare Access (solo entran los miembros de la cuenta).
+4. `make deploy`: los Workers en orden de dependencias.
 5. `make secretos` ([secretos.sh](secretos.sh)): sube los secretos desde GitHub Secrets. Si un secreto
    viene vacío, no lo toca.
+
+Los Workers con URL `workers.dev` (argos-web, argos-mcp, argos-sosafe) son públicos. Para dejar la web
+solo a los miembros de la cuenta: panel → Workers → argos-web → Settings → Domains & Routes →
+`workers.dev` → Cloudflare Access (a mano, una vez).
 
 Nada corre solo: no hay crons. Los datos se traen a mano con `make ingest-run`, `make sosafe-run` y
 `make leystop-sync`.
@@ -19,7 +22,7 @@ Nada corre solo: no hay crons. Los datos se traen a mano con `make ingest-run`, 
 
 | Secreto | Va a |
 |---|---|
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | CI. Permisos del token (edición): Workers Scripts, D1, Workers R2 Storage, Queues, Access: Apps and Policies |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | CI. Permisos del token (edición): Workers Scripts, D1, Workers R2 Storage, Queues |
 | `MAPBOX_TOKEN` | argos-web (al compilar) |
 | `INKLING_API_KEY` | argos-agents (`LLM_API_KEY`) |
 | `MISTRAL_API_KEY` | argos-mcp y argos-ingest (`LLM_API_KEY`) |
@@ -40,7 +43,6 @@ El repo no guarda ids de la cuenta: las D1 van solo por nombre y la cuenta sale 
 1. En la cuenta nueva, una sola vez desde el panel:
    - Plan Workers Paid (lo piden los Workflows y las colas).
    - Subdominio de `workers.dev`. Cambia las URLs: `argos-mcp.<subdominio>.workers.dev`.
-   - Zero Trust activado (trae el proveedor de identidad que usa `acceso.sh`).
 2. Cambiar `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` en GitHub y hacer push a `main`.
 3. Datos: la cuenta nueva parte vacía. `make leystop-sync` (Carabineros), `make sosafe-token` y
    `make sosafe-run`, `make ingest-run`. La historia vieja solo se trae copiándola a mano.

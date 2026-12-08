@@ -84,14 +84,12 @@ migrate: ## Migraciones D1: argos (agents, ingest, mcp) y sosafe
 secretos: ## Subir los secretos que estén en el entorno (ver infra/secretos.sh)
 	infra/secretos.sh
 
-# Orden por los service bindings: cada Worker después de aquellos a los que llama. La web queda
-# detrás de Cloudflare Access (solo miembros de la cuenta) apenas se despliega.
+# Orden por los service bindings: cada Worker después de aquellos a los que llama.
 deploy: ingest-sync-sources ## Desplegar todo a producción (API, agentes, MCP, web, ingest y SoSafe)
 	cd $(API) && uv run poe deploy
 	cd $(AGENTS) && bun run deploy
 	cd $(MCP) && bun run deploy
 	cd $(WEB) && bun run deploy
-	infra/acceso.sh argos-web
 	cd $(INGEST) && uv run poe deploy
 	cd $(SOSAFE) && bun run deploy
 
