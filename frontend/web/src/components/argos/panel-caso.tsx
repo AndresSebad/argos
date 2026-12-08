@@ -6,6 +6,7 @@ import {
   type Accion,
   avisosDelCaso,
   centralesVerComo,
+  centralQueCierra,
   colorCentral,
   cuerpoCambio,
   cuerpoDecision,
@@ -31,7 +32,7 @@ import {
   vence,
   vencidasPara,
 } from "@/argos/adaptadores";
-import { decidir, type ErrorArgos, useAlternativas, useYo } from "@/argos/api";
+import { cerrarCaso, decidir, type ErrorArgos, useAlternativas, useYo } from "@/argos/api";
 import { irA, useAhora } from "@/argos/estado";
 import { lugarDeLlamada } from "@/argos/llamada";
 import { colorLinea, FILAS_VISIBLES, motivoCaso, rotuloActor, textoCaso } from "@/argos/pensamiento";
@@ -260,6 +261,8 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
 
       {bitacora.length ? <Bitacora lineas={bitacora} enCurso={!cierre && !cerrado} /> : null}
 
+      {!cerrado ? <CerrarCaso key={`${caso.incidente_id}-${como}`} caso={caso} como={como} alCerrar={alDecidir} /> : null}
+
       <section className="bloque">
         <h2>
           Centrales sumadas <Cuenta n={inc.centrales.length} />
@@ -473,6 +476,72 @@ function Reloj({ abierto, ahora, cierre }: { abierto: string; ahora: number; cie
     <span className="reloj-caso" title="Tiempo desde la primera señal">
       {textoReloj((ahora - desde) / 1000)}
     </span>
+  );
+}
+
+/** Cerrar el caso: lo decide una persona, con motivo. Sin «corroborado», no cuenta para el plan. */
+function CerrarCaso({ caso, como, alCerrar }: { caso: VistaCaso; como: CentralId; alCerrar: () => void }) {
+  const yo = useYo().data ?? null;
+  const [abierto, setAbierto] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [corroborado, setCorroborado] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!yo?.operador) return null;
+  const quien = centralQueCierra(caso, como, yo);
+
+  async function cerrar(central: CentralId) {
+    setEnviando(true);
+    setError(null);
+    try {
+      await cerrarCaso(caso.incidente_id, { central, motivo, corroborado });
+      setAbierto(false);
+      alCerrar();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo cerrar el caso.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <section className="bloque cerrar-caso">
+      {"porQue" in quien ? (
+        <span className="nota">{quien.porQue}</span>
+      ) : !abierto ? (
+        <button type="button" className="accion" onClick={() => setAbierto(true)}>
+          Cerrar caso
+        </button>
+      ) : (
+        <form
+          className="cierre-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void cerrar(quien.central);
+          }}
+        >
+          <span className="freno-titulo">Cierra {nombreCentral(quien.central)}. ¿Por qué?</span>
+          <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} placeholder="Motivo del cierre" aria-label="Motivo del cierre" autoFocus />
+          <label>
+            <input type="checkbox" checked={corroborado} onChange={(e) => setCorroborado(e.target.checked)} />
+            El hecho está corroborado (cuenta para el plan de patrullaje)
+          </label>
+          <div className="motivos">
+            <button type="submit" className="accion frenar" disabled={enviando || !motivo.trim()}>
+              {enviando ? "Cerrando…" : "Cerrar caso"}
+            </button>
+            <button type="button" className="accion" disabled={enviando} onClick={() => setAbierto(false)}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+      {error ? (
+        <p className="aviso" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
