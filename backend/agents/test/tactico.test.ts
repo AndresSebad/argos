@@ -577,7 +577,7 @@ describe("casos límite", async () => {
 // ─── Escenario de la demo (#19) ──────────────────────────────────────────────
 
 describe("escenario las-condes-vitacura: los posts y el avistamiento en terreno (#19)", async () => {
-  // El escenario principal es el del MCP (#50): backend/mcp/src/escenarios/las-condes-vitacura.json.
+  // El escenario principal es el del MCP (#50): backend/shared/escenarios/las-condes-vitacura.json.
   const e = ESCENARIOS_EMPAQUETADOS[ESCENARIO_PRINCIPAL] as Escenario;
   const senales = e.pasos.flatMap((p) => (p.tipo === "senal" ? [p.senal] : []));
   const posts = senales.filter((s) => s.fuente === "x");

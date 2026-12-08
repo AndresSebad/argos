@@ -1,5 +1,5 @@
-// Puerta de voz con Twilio Voice (D29), sin agente externo: Twilio transcribe con <Gather input="speech">
-// y este worker arma el crimen con la misma lógica que la puerta de ElevenLabs (voz.ts).
+// Puerta de voz con Twilio Voice (D29): Twilio transcribe con <Gather input="speech"> y este worker
+// (argos-voz) entiende lo dicho (reglas y, si hay clave, Mistral) y arma el crimen (crimen.ts).
 //
 //   POST /voz/entrante          Webhook "A call comes in" del número. Revisa la lista blanca y pregunta qué pasó.
 //   POST /voz/twilio/que        Respuesta a "¿qué pasó?". Pregunta dónde.
@@ -7,8 +7,9 @@
 //   POST /voz/twilio/comuna     Solo si la esquina es ambigua: la comuna.
 //   POST /voz/twilio/detalles   Huida, vehículo y arma. Actualiza el crimen y corta.
 //
-// También sirve para llamadas salientes: la tool MCP llamar_denunciante (llamarDenunciante) le pide a
-// Twilio que llame a un número de la lista blanca y Twilio sigue el mismo flujo desde /voz/entrante.
+// También sirve para llamadas salientes: la tool MCP llamar_denunciante le pide a argos-voz (por RPC,
+// ver index.ts) que Twilio llame a un número de la lista blanca, y Twilio sigue el mismo flujo desde
+// /voz/entrante.
 // En trial así no hay llamada internacional: Twilio llama a un número verificado del mismo país.
 //
 // Funciona en cuentas trial: no usa <ConversationRelay>, <Stream> ni <Record>, que ahí están bloqueados.
@@ -18,33 +19,41 @@
 // Privacidad (Ley 21.719): el número que llama solo se compara con la lista blanca. El id de la
 // llamada es el CallSid de Twilio. No se graba audio; el texto pasa por sinDatosPersonales.
 
-import { DatoNoEncontrado, normalizar } from "./datos";
-import comunasGeo from "../ui/geo/comunas.json";
+import { normalizar } from "../../shared/texto";
+import { faltantes, type CrimenLlamada, type EntradaLlamada } from "../../shared/voz/contrato";
 import {
+  NOMBRES_COMUNAS,
   almacenD1,
   armarCrimen,
-  faltantes,
   geocodificadorMapbox,
   numerosPermitidos,
   soloDigitos,
-  type DepsVoz,
-  type VozEnv,
-} from "./voz";
-import type { CrimenLlamada, EntradaLlamada } from "./voz-contrato";
-import { extraerLlamada, type Extraccion, type LlmEnv, type TextosLlamada } from "./voz-llm";
+  type Almacen,
+  type Geocodificador,
+} from "./crimen";
+import { extraerLlamada, type Extraccion, type LlmEnv, type TextosLlamada } from "./llm";
 
-export interface TwilioEnv extends VozEnv, LlmEnv {
+/** Un error que se le puede mostrar al operador tal cual (el MCP lo devuelve como texto). */
+export class ErrorLlamada extends Error {}
+
+export interface TwilioEnv extends LlmEnv {
+  /** D1 `argos`: tabla crimenes_llamada (la escribe este Worker, la lee argos-mcp). */
+  DB: D1Database;
+  /** Token público de Mapbox, para el geocodificador. */
+  MAPBOX_TOKEN?: string;
+  /** Lista blanca: números separados por coma, en cualquier formato ("+56 9 1234 5678, ..."). Secret. */
+  VOZ_NUMEROS?: string;
+  /** argos-agents por service binding: el crimen entra al mundo vivo. Si falta, solo se guarda aquí. */
+  AGENTS?: Fetcher;
   /** Auth Token de la cuenta de Twilio, para validar X-Twilio-Signature. Solo como secret. */
   TWILIO_AUTH_TOKEN?: string;
   /** Account SID (AC...), para llamar con la API de Calls. Secret. */
   TWILIO_ACCOUNT_SID?: string;
   /** Número de Twilio desde el que se llama (+1...). Si falta, se usa el primero de la cuenta. */
   TWILIO_NUMERO?: string;
-  /** URL pública del worker que Twilio puede alcanzar. Si falta, el origen de la petición MCP. */
+  /** URL pública de este Worker (la que alcanza Twilio), para las llamadas salientes. */
   VOZ_URL_PUBLICA?: string;
 }
-
-export const FUENTE_TWILIO = "Llamada a la central (Twilio)" as const;
 
 /** Idioma del reconocimiento de voz (Google STT vía Twilio) y de la voz que habla. */
 const IDIOMA_STT = "es-CL";
@@ -87,10 +96,8 @@ function igualesSeguro(a: string, b: string): boolean {
 
 // ---- Lo que se entiende de lo que dijo la persona ----
 
-const NOMBRES_COMUNAS = (comunasGeo as unknown as { features: { properties: { nombre: string } }[] }).features
-  .map((f) => f.properties.nombre)
-  // Las más largas primero: "Estación Central" antes que "Central".
-  .sort((a, b) => b.length - a.length);
+// Las más largas primero: "Estación Central" antes que "Central".
+const COMUNAS_POR_LARGO = [...NOMBRES_COMUNAS].sort((a, b) => b.length - a.length);
 
 /** Quita puntuación que agrega el reconocimiento de voz ("Kennedy con Manquehue."). */
 export function limpiar(texto: string | null | undefined): string {
@@ -104,7 +111,7 @@ export function limpiar(texto: string | null | undefined): string {
 export function separarComuna(texto: string): { lugar: string; comuna: string | null } {
   const limpio = limpiar(texto);
   const n = normalizar(limpio);
-  for (const comuna of NOMBRES_COMUNAS) {
+  for (const comuna of COMUNAS_POR_LARGO) {
     const c = normalizar(comuna);
     const i = n.search(new RegExp(`(^| )${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`));
     if (i < 0) continue;
@@ -201,12 +208,16 @@ function dondeDicho(c: CrimenLlamada): string {
 
 // ---- Handler ----
 
-/** Rutas de Twilio: /voz/entrante y /voz/twilio/*. El resto de /voz/ es de ElevenLabs (voz.ts). */
+/** Rutas de Twilio: /voz/entrante y /voz/twilio/*. */
 export function esRutaTwilio(pathname: string): boolean {
   return pathname === "/voz/entrante" || pathname.startsWith("/voz/twilio/");
 }
 
-export interface DepsTwilio extends DepsVoz {
+export interface DepsTwilio {
+  almacen: Almacen;
+  geocodificar?: Geocodificador;
+  reenviar?: (c: CrimenLlamada) => Promise<void>;
+  ahora?: () => Date;
   /** Extracción con LLM (Mistral). Si falta o devuelve null, se usan las reglas. */
   extraer?: (t: TextosLlamada) => Promise<Extraccion | null>;
 }
@@ -223,22 +234,22 @@ export function depsTwilio(env: TwilioEnv): DepsTwilio {
             headers: { "content-type": "application/json" },
             body: JSON.stringify(c),
           });
-          if (!r.ok) throw new Error(`hack-agents respondió ${r.status}`);
+          if (!r.ok) throw new Error(`argos-agents respondió ${r.status}`);
         }
       : undefined,
   };
 }
 
-async function guardar(e: EntradaLlamada, deps: DepsVoz, categoria?: string | null): Promise<CrimenLlamada> {
+async function guardar(e: EntradaLlamada, deps: DepsTwilio, categoria?: string | null): Promise<CrimenLlamada> {
   const id = `LLA-${e.conversation_id}`;
   const anterior = await deps.almacen.obtener(id);
-  const crimen = await armarCrimen(e, anterior, deps.ahora?.() ?? new Date(), deps.geocodificar, FUENTE_TWILIO, categoria ?? anterior?.categoria ?? undefined);
+  const crimen = await armarCrimen(e, anterior, deps.ahora?.() ?? new Date(), deps.geocodificar, categoria ?? anterior?.categoria ?? undefined);
   await deps.almacen.guardar(crimen);
   if (deps.reenviar) {
     try {
       await deps.reenviar(crimen);
     } catch (err) {
-      console.error("voz-twilio: no se pudo reenviar a hack-agents", crimen.id, String(err));
+      console.error("twilio: no se pudo reenviar a argos-agents", crimen.id, String(err));
     }
   }
   return crimen;
@@ -253,7 +264,6 @@ function textosDe(url: URL): { que: string; donde: string } {
 function desdePrevio(c: CrimenLlamada, cambios: Partial<EntradaLlamada>): EntradaLlamada {
   return {
     conversation_id: c.conversation_id,
-    token_llamada: "twilio",
     tipo: c.tipo,
     lugar: c.lugar.texto,
     comuna: c.lugar.comuna,
@@ -319,7 +329,6 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
     const crimen = await guardar(
       {
         conversation_id: callSid,
-        token_llamada: "twilio",
         tipo: (llm?.tipo ?? que).slice(0, 80),
         lugar: (llm?.lugar ?? (sep.lugar || dicho)).slice(0, 200),
         comuna: llm?.comuna ?? sep.comuna,
@@ -416,13 +425,13 @@ export async function llamarDenunciante(
   const token = env.TWILIO_AUTH_TOKEN;
   const lista = (env.VOZ_NUMEROS ?? "").split(",").map((n) => n.trim()).filter((n) => soloDigitos(n).length >= 8);
   if (!sid || !token || !lista.length) {
-    throw new DatoNoEncontrado(
+    throw new ErrorLlamada(
       "La llamada saliente no está configurada: faltan los secrets TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN o VOZ_NUMEROS.",
     );
   }
   const destino = numero ? lista.find((n) => soloDigitos(n) === soloDigitos(numero)) : lista[0];
   if (!destino) {
-    throw new DatoNoEncontrado("Ese número no está en la lista blanca de la demo (VOZ_NUMEROS): solo se llama a esos.");
+    throw new ErrorLlamada("Ese número no está en la lista blanca de la demo (VOZ_NUMEROS): solo se llama a esos.");
   }
   const auth = `Basic ${btoa(`${sid}:${token}`)}`;
   const api = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}`;
@@ -430,10 +439,10 @@ export async function llamarDenunciante(
   let desde = env.TWILIO_NUMERO;
   if (!desde) {
     const r = await f(`${api}/IncomingPhoneNumbers.json?PageSize=1`, { headers: { authorization: auth } });
-    if (!r.ok) throw new DatoNoEncontrado(`Twilio rechazó la consulta del número (${r.status}). Revisa TWILIO_ACCOUNT_SID y TWILIO_AUTH_TOKEN.`);
+    if (!r.ok) throw new ErrorLlamada(`Twilio rechazó la consulta del número (${r.status}). Revisa TWILIO_ACCOUNT_SID y TWILIO_AUTH_TOKEN.`);
     const cuerpo = (await r.json()) as { incoming_phone_numbers?: { phone_number: string }[] };
     desde = cuerpo.incoming_phone_numbers?.[0]?.phone_number;
-    if (!desde) throw new DatoNoEncontrado("La cuenta de Twilio no tiene un número. Configura TWILIO_NUMERO.");
+    if (!desde) throw new ErrorLlamada("La cuenta de Twilio no tiene un número. Configura TWILIO_NUMERO.");
   }
 
   const r = await f(`${api}/Calls.json`, {
@@ -449,7 +458,7 @@ export async function llamarDenunciante(
   });
   const cuerpo = (await r.json().catch(() => ({}))) as { sid?: string; status?: string; message?: string; code?: number };
   if (!r.ok || !cuerpo.sid) {
-    throw new DatoNoEncontrado(
+    throw new ErrorLlamada(
       `Twilio no pudo llamar (${r.status}${cuerpo.code ? `, código ${cuerpo.code}` : ""}): ${cuerpo.message ?? "sin detalle"}.`,
     );
   }

@@ -1,32 +1,28 @@
-// Contrato de la puerta de voz (D29, #36): lo que el agente de ElevenLabs manda durante la llamada
-// y el crimen que se registra en el mundo vivo (hack-agents, D28). hack-agents puede importar este
-// archivo directo: no depende de nada exclusivo del MCP, solo de zod.
+// Contrato de la puerta de voz (D29): lo que se entiende de una llamada y el crimen que se registra
+// en el mundo vivo. Lo escribe argos-voz, lo lee argos-mcp (llamadas_recientes, mapa) y argos-agents
+// lo recibe como Señal. Solo tipos y funciones puras: sin dependencias, para que cualquiera lo importe.
 //
-// Privacidad (Ley 21.719): nunca viaja el número que llama ni el audio. El vehículo va sin patente
-// y la ubicación redondeada a ~100 m.
+// Privacidad (Ley 21.719): nunca viaja el número que llama ni el audio. La ubicación va redondeada
+// a ~100 m.
 
-import { z } from "zod";
-
-const texto = (max: number) => z.string().trim().max(max);
-
-/**
- * Lo que manda la webhook tool `registrar_crimen` del agente. El LLM de ElevenLabs llena los campos
- * desde la conversación; `conversation_id` y `token_llamada` son variables dinámicas de la llamada.
- * Todo lo que la persona no dijo llega vacío o null: no se inventa.
- */
-export const EntradaLlamada = z.object({
-  conversation_id: texto(120).min(1),
-  token_llamada: texto(200).min(1),
-  tipo: texto(80).min(1).describe('Qué pasó, en palabras simples: "portonazo", "robo a transeúnte".'),
-  lugar: texto(200).min(1).describe('Dónde, como lo dijo la persona: "Kennedy con Manquehue".'),
-  comuna: texto(60).nullish().describe("Comuna si la persona la dijo."),
-  huida: texto(200).nullish().describe('Hacia dónde huyeron: "por Kennedy hacia el poniente".'),
-  vehiculo: texto(120).nullish().describe('Vehículo, con la patente si la dijo: "sedán gris BBCL12".'),
-  personas: z.coerce.number().int().min(1).max(20).nullish(),
-  arma: z.enum(["si", "no", "no_se_sabe"]).default("no_se_sabe"),
-  descripcion: texto(400).nullish().describe("Resumen breve de lo que pasó."),
-});
-export type EntradaLlamada = z.infer<typeof EntradaLlamada>;
+/** Lo que se entendió de la llamada en un paso de la conversación. Lo no dicho llega null: no se inventa. */
+export interface EntradaLlamada {
+  /** CallSid de Twilio: estable durante toda la llamada. */
+  conversation_id: string;
+  /** Qué pasó, en palabras simples: "portonazo", "robo a transeúnte". */
+  tipo: string;
+  /** Dónde, como lo dijo la persona: "Kennedy con Manquehue". */
+  lugar: string;
+  comuna?: string | null;
+  /** Hacia dónde huyeron: "por Kennedy hacia el poniente". */
+  huida?: string | null;
+  /** Vehículo, con la patente si la dijo: "sedán gris BBCL12". */
+  vehiculo?: string | null;
+  personas?: number | null;
+  arma: "si" | "no" | "no_se_sabe";
+  /** Resumen breve de lo que pasó. */
+  descripcion?: string | null;
+}
 
 /** "comuna": solo se sabe la comuna; el punto es el centro de la comuna (aproximado). */
 export type Precision = "lugar_conocido" | "esquina" | "geocodificado" | "comuna" | "sin_ubicar";
@@ -40,7 +36,7 @@ export interface CrimenLlamada {
   recibido_en: string;
   /** ISO 8601. Última corrección. */
   actualizado_en: string;
-  /** Cuántas veces el agente lo registró o corrigió en la llamada. */
+  /** Cuántas veces se registró o corrigió en la llamada. */
   version: number;
   tipo: string;
   /** Categoría de Carabineros inferida del tipo, si calza (para la gravedad). */
@@ -63,17 +59,19 @@ export interface CrimenLlamada {
   personas: number | null;
   arma: "si" | "no" | "no_se_sabe";
   descripcion: string | null;
-  fuente: "Llamada a la central (agente de voz ElevenLabs)" | "Llamada a la central (Twilio)";
+  /** La de ElevenLabs solo aparece en llamadas viejas guardadas antes de sacar esa vía. */
+  fuente: "Llamada a la central (Twilio)" | "Llamada a la central (agente de voz ElevenLabs)";
   /** Siempre true: la demo no recibe denuncias reales. */
   simulado: true;
 }
 
-/** Lo que el webhook le responde al agente para que lo diga en la llamada. */
-export interface RespuestaAlAgente {
-  registrado: boolean;
-  crimen_id?: string;
-  /** Frase corta para que el agente confirme en voz alta. */
-  mensaje: string;
-  /** Campos importantes que siguen faltando, para que el agente los pregunte. */
-  faltan: string[];
+/** Datos importantes que faltan en el crimen, para preguntarlos o para que el operador los revise. */
+export function faltantes(c: CrimenLlamada): string[] {
+  const f: string[] = [];
+  if (c.lugar.opciones?.length) f.push(`la comuna: hay varias esquinas con ese nombre (${c.lugar.opciones.join("; ")})`);
+  else if (c.lugar.precision === "sin_ubicar" || c.lugar.precision === "comuna") f.push("una esquina o un punto de referencia del lugar");
+  if (!c.huida) f.push("hacia dónde huyeron");
+  if (!c.vehiculo) f.push("en qué vehículo y su patente");
+  if (c.arma === "no_se_sabe") f.push("si vio un arma");
+  return f;
 }

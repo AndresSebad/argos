@@ -25,7 +25,7 @@ import {
 } from "../src/replay/linea";
 import { centralDesdeMcp, escenarioDesdeMcp } from "../src/replay/mcp";
 import { comunaDe } from "../src/tactico";
-import escenarioMcp from "../../mcp/src/escenarios/las-condes-vitacura.json";
+import escenarioMcp from "../../shared/escenarios/las-condes-vitacura.json";
 
 const ESCENARIOS: Escenario[] = Object.values(ESCENARIOS_EMPAQUETADOS).map(validarEscenario);
 const CODIGOS_SANTIAGO = new Set(COMUNAS_SANTIAGO.map((c) => c.codigo));

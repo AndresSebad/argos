@@ -7,6 +7,7 @@ MCP := backend/mcp
 AGENTS := backend/agents
 INGEST := backend/ingest
 SOSAFE := backend/collectors/sosafe/worker
+VOZ := backend/voz
 # La cuenta de Cloudflare sale del entorno (en CI, del secreto CLOUDFLARE_ACCOUNT_ID). En local,
 # si el login de wrangler tiene varias cuentas: export CLOUDFLARE_ACCOUNT_ID=<id> antes de make.
 export CLOUDFLARE_ACCOUNT_ID
@@ -21,12 +22,13 @@ help: ## Mostrar comandos disponibles
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
-install: ## Instalar dependencias de web, orchestrator, recolector, MCP, agentes e ingest
+install: ## Instalar dependencias de web, orchestrator, recolector, MCP, agentes, voz e ingest
 	cd $(WEB) && bun install
 	cd $(API) && uv sync
 	cd $(LEYSTOP) && uv sync
 	cd $(MCP) && bun install
 	cd $(AGENTS) && bun install
+	cd $(VOZ) && bun install
 	cd $(INGEST) && uv sync
 	cd $(SOSAFE) && bun install
 
@@ -37,19 +39,22 @@ dev: ## Local: Next (:3000) + Granian (:8080)
 		(cd $(API) && uv run poe dev) & \
 		wait
 
-test: ingest-sync-sources ## Tests del orchestrator, recolector, agentes e ingest
+test: ingest-sync-sources ## Tests del orchestrator, recolector, agentes, MCP, voz, ingest y sosafe
 	cd $(API) && uv run poe test
 	cd $(LEYSTOP) && uv run poe test
 	cd $(AGENTS) && bun run test
+	cd $(MCP) && bun test
+	cd $(VOZ) && bun run test
 	cd $(INGEST) && uv run poe test
 	cd $(SOSAFE) && bun run test
 
-lint: ## Lint de web, orchestrator, recolector, MCP, agentes e ingest
+lint: ## Lint de web, orchestrator, recolector, MCP, agentes, voz e ingest
 	cd $(WEB) && bun run lint
 	cd $(API) && uv run poe lint
 	cd $(LEYSTOP) && uv run poe lint
 	cd $(MCP) && bun run build:ui && bun run typecheck
 	cd $(AGENTS) && bun run typecheck
+	cd $(VOZ) && bun run typecheck
 	cd $(INGEST) && uv run poe lint
 	cd $(SOSAFE) && bun run typecheck
 
@@ -75,19 +80,20 @@ infra: ## Crear lo que wrangler deploy no crea (R2, retención, colas, config de
 
 # Cada dueño versiona sus tablas en su carpeta migrations/, con su propia tabla de control.
 # Las tablas de Carabineros no: las reemplaza entera la carga (make leystop-sync).
-migrate: ## Migraciones D1: argos (agents, ingest, mcp) y sosafe
+migrate: ## Migraciones D1: argos (agents, ingest, voz) y sosafe
 	cd $(AGENTS) && bunx wrangler d1 migrations apply argos --remote
 	cd $(INGEST) && bunx wrangler@4.171.0 d1 migrations apply argos --remote
-	cd $(MCP) && bunx wrangler d1 migrations apply argos --remote
+	cd $(VOZ) && bunx wrangler d1 migrations apply argos --remote
 	cd $(SOSAFE) && bunx wrangler d1 migrations apply sosafe --remote
 
 secretos: ## Subir los secretos que estén en el entorno (ver infra/secretos.sh)
 	infra/secretos.sh
 
 # Orden por los service bindings: cada Worker después de aquellos a los que llama.
-deploy: ingest-sync-sources ## Desplegar todo a producción (API, agentes, MCP, web, ingest y SoSafe)
+deploy: ingest-sync-sources ## Desplegar todo a producción (API, agentes, voz, MCP, web, ingest y SoSafe)
 	cd $(API) && uv run poe deploy
 	cd $(AGENTS) && bun run deploy
+	cd $(VOZ) && bun run deploy
 	cd $(MCP) && bun run deploy
 	cd $(WEB) && bun run deploy
 	cd $(INGEST) && uv run poe deploy

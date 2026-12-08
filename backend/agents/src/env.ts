@@ -59,7 +59,6 @@ export interface Env {
 
   // Secretos (opcionales: en replay no hacen falta)
   LLM_API_KEY?: string;
-  ELEVENLABS_API_KEY?: string;
   HACK_API_TOKEN?: string;
 }
 

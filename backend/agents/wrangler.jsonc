@@ -4,7 +4,6 @@
 //
 // Secretos: los sube CI desde GitHub Secrets (infra/secretos.sh), nunca a mano:
 //   LLM_API_KEY         clave del endpoint OpenAI-compatible del LLM (Inkling 2 Mini)
-//   (ELEVENLABS_API_KEY ya no: la voz es solo Twilio y la ruta /api/llamada/token no la usa nadie)
 //   HACK_API_TOKEN      el SEARCH_TOKEN de argos-api para POST /api/social/search
 //                       (argos-api lo exige como Bearer aunque se llame por service binding)
 //   MODO_DIOS_CLAVE     clave de /dios (la compara este Worker)

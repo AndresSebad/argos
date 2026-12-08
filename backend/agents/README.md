@@ -154,7 +154,7 @@ calzar). La llamada trae su transcripción por trozos, cada uno con hora opciona
 tests y para mover el auto en el panel; el motor nunca la lee.
 
 El escenario principal (`las-condes-vitacura`) es el mismo del MCP (#50): vive en
-`backend/mcp/src/escenarios/las-condes-vitacura.json` y `src/replay/mcp.ts` lo traduce a este
+`backend/shared/escenarios/las-condes-vitacura.json` y `src/replay/mcp.ts` lo traduce a este
 contrato. La llamada sale de su campo `llamada` (central `sc-las-condes` → `municipal-13114`),
 las unidades iniciales de `unidades` (ids en minúsculas) y los pasos `gps`/`senal`/`decision`
 y `verdad` de su sección `replay`. Para cambiar la demo se edita ese JSON; no hay copia aquí.
@@ -220,7 +220,6 @@ return salida(d); // { es_hecho, justificacion, origen, simulada }
 | Secreto | Para qué |
 |---|---|
 | `LLM_API_KEY` | Endpoint OpenAI-compatible del LLM (`LLM_BASE_URL`, `LLM_MODEL` en vars) |
-| `ELEVENLABS_API_KEY` | Token de Scribe realtime y transcripción de archivos |
 | `HACK_API_TOKEN` | El `SEARCH_TOKEN` de hack-api para `POST /api/social/search` |
 
 El `TREG_TOKEN` no va aquí: lo tiene hack-api.
@@ -252,7 +251,6 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `GET /api/replay` | Estado del replay: último evento inyectado y el siguiente |
 | `POST /api/replay/iniciar` | `{ escenario }`. Carga el escenario en su hora de inicio, sin inyectar nada. 400 si no existe |
 | `POST /api/replay/avanzar` | `{ hasta? }` ("HH:MM:SS"). Inyecta el siguiente evento o todos hasta esa hora. Devuelve `inyectados`, `ultimo`, `siguiente` y `notas`. 400 si la hora no es válida, 409 sin replay iniciado |
-| `POST /api/llamada/token` | `{ central }`: token de un solo uso de ElevenLabs Scribe |
 | `POST /voz/crimen` | `CrimenLlamada` de hack-mcp (D29) → `ResultadoCrimen`. 400 con `detalle` si no es válido |
 | `GET /api/mundo/estado` | Móviles e incidentes abiertos, sin la ruta del criminal |
 | `GET /api/tablero` | `Tablero`: móviles e incidentes abiertos con la ruta más probable (≤80 puntos), las propuestas pendientes y las llamadas que los abrieron. Sin la verdad del criminal |

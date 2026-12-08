@@ -1,0 +1,35 @@
+// argos-voz: la puerta de voz (D29). Twilio llama a /voz/entrante; este Worker entiende la llamada,
+// guarda el crimen en la D1 `argos` (crimenes_llamada) y lo pasa a argos-agents. argos-mcp lo usa
+// por service binding (RPC `llamar`) para la tool llamar_denunciante y lee la tabla.
+//
+// Secretos (los sube CI desde GitHub Secrets, infra/secretos.sh): TWILIO_ACCOUNT_SID,
+// TWILIO_AUTH_TOKEN, TWILIO_NUMERO, VOZ_NUMEROS y LLM_API_KEY (Mistral).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "argos-voz",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-04",
+  "compatibility_flags": ["nodejs_compat"],
+  // URL pública (argos-voz.<subdominio>.workers.dev): el webhook del número en Twilio apunta aquí.
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "argos",
+      // Tabla de control propia: la D1 es compartida con argos-agents, argos-ingest y argos-mcp.
+      "migrations_dir": "migrations",
+      "migrations_table": "d1_migrations_voz"
+    }
+  ],
+  // El crimen entra al mundo vivo (MundoAgent) por POST /voz/crimen.
+  "services": [{ "binding": "AGENTS", "service": "argos-agents" }],
+  "vars": {
+    // La URL de este Worker que alcanza Twilio, para las llamadas salientes. Cambia con la cuenta
+    // (el subdominio de workers.dev): ver infra/README.md.
+    "VOZ_URL_PUBLICA": "https://argos-voz.andres-seba-ai.workers.dev",
+    // Token público (pk.) de Mapbox para el geocodificador. El mismo de argos-mcp.
+    "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
+  }
+}

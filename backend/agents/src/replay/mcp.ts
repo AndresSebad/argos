@@ -1,7 +1,7 @@
 // Escenario del MCP → escenario del orquestador (#50). Dueño: replay.
 //
 // La demo tiene un solo escenario de Las Condes–Vitacura, como datos y no como código:
-// backend/mcp/src/escenarios/las-condes-vitacura.json. Aquí solo se traduce al contrato
+// backend/shared/escenarios/las-condes-vitacura.json. Aquí solo se traduce al contrato
 // `Escenario` (src/contrato.ts), sin repetir nada:
 // - el paso `llamada` sale del campo `llamada` del MCP (central del MCP → central del orquestador);
 // - las unidades iniciales salen de `unidades` del MCP (ids en minúsculas, lng → lon);

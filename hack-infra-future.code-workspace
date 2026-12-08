@@ -5,6 +5,7 @@
     { "path": "backend/ingest", "name": "ingest" },
     { "path": "backend/collectors/leystop", "name": "leystop" },
     { "path": "backend/mcp", "name": "mcp" },
+    { "path": "backend/voz", "name": "voz" },
   ],
   "settings": {
     "python.languageServer": "Pylance"

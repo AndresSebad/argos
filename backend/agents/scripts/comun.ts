@@ -94,7 +94,7 @@ export function crimenDeEnsayo(conversacion: string, ahora = new Date().toISOStr
     personas: 2,
     arma: "si" as const,
     descripcion: "Le quitaron el auto con un arma y huyeron por Kennedy.",
-    fuente: "Llamada a la central (agente de voz ElevenLabs)" as const,
+    fuente: "Llamada a la central (Twilio)" as const,
     simulado: true as const,
   };
 }

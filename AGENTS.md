@@ -52,8 +52,9 @@ Implicaciones al diseñar cualquier funcionalidad:
 | Ruta | Qué es |
 |---|---|
 | [backend/mcp/](backend/mcp/README.md) | Servidor MCP + panel (Worker TS, D1). **La puerta de entrada del producto** |
+| [backend/voz/](backend/voz/README.md) | `argos-voz`: la puerta de voz. Twilio llama aquí; registra el crimen de la llamada y lo pasa al mundo vivo. El MCP solo lee las llamadas |
 | [backend/agents/](backend/agents/README.md) | Orquestador `hack-agents`: agentes (DOs), playbooks (Workflows), Queue y replay. El MCP lo llama por service binding |
-| [backend/shared/](backend/shared/README.md) | Motor táctico único (rutas, zona, intercepción) y cliente de rutas (Mapbox con fixtures). Lo importan el MCP y hack-agents |
+| [backend/shared/](backend/shared/README.md) | Código puro común (no se despliega): motor táctico, escenario de la demo, contrato de la voz, `normalizar` y gravedad D11. Lo importan mcp, agents y voz |
 | [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP, Python) que exporta a D1 |
 | [backend/collectors/sosafe/worker/](backend/collectors/sosafe/worker/README.md) | Recolector `hack-sosafe` de reportes ciudadanos de SoSafe: cron, quadtree y prueba de hueco que escriben en la D1 `sosafe`, que leen el MCP y la web |
 | `backend/orchestrator/` | API FastAPI y fuentes de datos (`app/sources/`) |
