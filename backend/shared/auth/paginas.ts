@@ -73,7 +73,8 @@ form.fila{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0}
 
 function marco(o: { titulo: string; barraDerecha?: string; cuerpo: string }): string {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${esc(o.titulo)} · Argos</title><style>${ESTILO}</style></head>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="32x32 48x48"><link rel="icon" href="/icon.svg" type="image/svg+xml"><title>${esc(o.titulo)} · Argos</title><style>${ESTILO}</style></head>
 <body><header class="barra">${BANDERA}<span class="marca">Argos</span><span class="der">${o.barraDerecha ?? ""}</span></header>
 <main>${o.cuerpo}</main></body></html>`;
 }
@@ -91,7 +92,7 @@ export const respuestaHtml = (html: string, status = 200, headers?: HeadersInit)
   h.set("content-type", "text/html; charset=utf-8");
   h.set("cache-control", "no-store");
   h.set("x-frame-options", "DENY");
-  h.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self' https://accounts.google.com; frame-ancestors 'none'");
+  h.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self' https://accounts.google.com; frame-ancestors 'none'");
   h.set("referrer-policy", "no-referrer");
   return new Response(html, { status, headers: h });
 };
