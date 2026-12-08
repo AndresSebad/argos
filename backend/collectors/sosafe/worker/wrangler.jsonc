@@ -19,8 +19,9 @@
   "preview_urls": false,
   "observability": { "enabled": true },
 
-  // Cada minuto; el lease en D1 evita corridas solapadas (aunque otro Worker escriba en la misma base).
-  "triggers": { "crons": ["* * * * *"] },
+  // Sin cron: nada corre solo. Cada `make sosafe-run` hace una pasada (CELDAS_POR_CORRIDA celdas).
+  // Para volver a automático: "crons": ["* * * * *"]; el lease en D1 evita corridas solapadas.
+  "triggers": { "crons": [] },
 
   "d1_databases": [
     {

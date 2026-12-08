@@ -13,7 +13,7 @@ export CLOUDFLARE_ACCOUNT_ID ?= 659eb51bdead676dfe2b57714dcec01b
 .PHONY: help install dev test lint fmt cf-preview cf-login infra migrate secretos deploy diagrams \
 	mcp-dev mcp-db-local mcp-db-remote \
 	agents-dev agents-db-local agents-test agents-e2e agents-deploy \
-	ingest-sync-sources ingest-dev ingest-test ingest-cf-dev ingest-deploy leystop-sync \
+	ingest-sync-sources ingest-dev ingest-test ingest-cf-dev ingest-run ingest-deploy leystop-sync \
 	sosafe-dev sosafe-test sosafe-db-local sosafe-token sosafe-deploy sosafe-run sosafe-estado sosafe-parar sosafe-reanudar sosafe-reset-grilla
 
 help: ## Mostrar comandos disponibles
@@ -139,7 +139,7 @@ sosafe-deploy: ## Desplegar argos-sosafe
 
 # `SOSAFE_URL` es https://argos-sosafe.<subdominio>.workers.dev
 
-sosafe-run: ## Adelantar una pasada (SOSAFE_URL=...)
+sosafe-run: ## Hacer una pasada de recolección (no hay cron: nada corre solo) (SOSAFE_URL=...)
 	curl -sS -X POST -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" "$${SOSAFE_URL:?falta SOSAFE_URL}/api/run" -d '{}'
 
 sosafe-parar: ## Frenar la recolección sin borrar nada (SOSAFE_URL=...)
@@ -170,6 +170,9 @@ ingest-test: ingest-sync-sources ## Tests del servicio de ingesta
 
 ingest-cf-dev: ingest-sync-sources ## Worker argos-ingest en local con Wrangler (:8788)
 	cd $(INGEST) && uv run poe cf-dev
+
+ingest-run: ## Correr la ingesta una vez (no hay cron: nada corre solo)
+	cd $(INGEST) && bunx wrangler workflows trigger argos-ingest-fuentes '{"trigger": "manual"}'
 
 ingest-deploy: ingest-sync-sources ## Desplegar argos-ingest
 	cd $(INGEST) && uv run poe deploy

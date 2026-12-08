@@ -20,9 +20,10 @@
       "class_name": "IngestWorkflow"
     }
   ],
-  // Cada 15 min el Worker crea una instancia del Workflow (scheduled en src/worker.py); cada
-  // búsqueda corre según su `every_minutes`. X reciente (`x_recientes`, en `rm-violentos`) va cada 15.
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // Sin cron: nada corre solo (cada corrida gasta LLM y, con TREG_TOKEN, treg). Se lanza con
+  // `make ingest-run`. Para volver a automático: "crons": ["*/15 * * * *"] (cada búsqueda corre
+  // según su `every_minutes`).
+  "triggers": { "crons": [] },
   "r2_buckets": [{ "binding": "INGEST_BUCKET", "bucket_name": "argos-ingest" }],
   // Sin Pipelines: los hechos quedan solo en D1 (la copia Parquet en R2 no la leía nadie).
   "ai": { "binding": "AI" },

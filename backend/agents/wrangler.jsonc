@@ -80,9 +80,9 @@
   "ai": { "binding": "AI", "remote": true },
   "services": [{ "binding": "HACK_API", "service": "argos-api" }],
 
-  // Rondas de la ingesta (src/cron.ts → CONFIG.ingesta.rondas_por_cron): ciudad cada 5 min,
-  // local cada 60. A la hora en punto corren las dos.
-  "triggers": { "crons": ["*/5 * * * *", "0 * * * *"] },
+  // Sin crons: nada corre solo. Las rondas de ingesta (src/cron.ts) solo hacen algo en MODO
+  // "vivo"; para activarlas: "crons": ["*/5 * * * *", "0 * * * *"] (ciudad cada 5 min, local cada 60).
+  "triggers": { "crons": [] },
 
     "vars": {
     "MODO": "replay",
