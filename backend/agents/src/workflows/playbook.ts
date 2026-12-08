@@ -211,7 +211,7 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
             : undefined,
           tipo_plan: def.plan,
           // D20: fixtures, o Mapbox si falta la fixture (mixto). En replay, siempre fixtures.
-          cliente: clienteRutas(this.env),
+          cliente: clienteRutas(),
           // T28 (CONFIG.agentes_ia.rutas): el agente ajusta la distribución, no elige una ruta.
           ajustarRutas: CONFIG.agentes_ia.rutas ? ajusteRutasDelAgente(this.env, e) : undefined,
           hechos: historial.hechos,

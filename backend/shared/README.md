@@ -32,17 +32,12 @@ asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comun
 | `rutas/motor.ts` | Rutas de huida (#18, #19): `rutasProbables` y `actualizar` |
 | `limites.ts` | Comunas que toca cada ruta y `centralesPorRutas`: la única regla D19 |
 | `rutas/grabaciones.ts` | Qué se graba como fixture para cada escenario |
-| `fixtures/rutas/` | Respuestas de Mapbox grabadas. `index.ts` se genera solo |
+| `fixtures/rutas/` | Rutas grabadas de Mapbox (ya no se graban más) |
 
 ### Rutas por calle (D20)
 
-- `RUTAS_PROVEEDOR=fixtures` (por defecto): lee las fixtures. La demo corre sin red.
-- `RUTAS_PROVEEDOR=mixto`: primero la fixture; si no hay y existe `MAPBOX_TOKEN`, Mapbox, con
-  caché en memoria. Lo usa hack-agents en el mundo vivo (el crimen puede ser en cualquier
-  esquina). Sin token, igual que fixtures.
-- `RUTAS_PROVEEDOR=mapbox`: llama a Mapbox con `MAPBOX_TOKEN`.
-- Si falta una fixture o Mapbox falla, el cliente devuelve `{ ok: false, mensaje }` y no lanza.
-- Cada salida cita "© Mapbox, © OpenStreetMap" y trae `supuestos` (pesos, umbrales, fuente).
+- Argos no llama a Mapbox para las rutas: usa las grabadas y, si falta una, la inventa
+  (`tactico/rutas/estimadas.ts`). Cada salida cita su fuente y trae `supuestos` (pesos, umbrales, fuente).
 - Sin matriz para una unidad, su ETA va en línea recta × tortuosidad: último recurso, avisado
   en `supuestos.avisos`. Sin isócronas, la zona va en círculos (también avisado).
 
@@ -66,16 +61,6 @@ asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comun
   señales posteriores las siguen moviendo.
 - Con fixtures, si no hay rutas grabadas desde el origen exacto, se usa el punto clave más
   cercano a ≤ 300 m y se avisa en `supuestos`.
-
-Grabar (con red), desde `backend/agents` o desde aquí:
-
-```sh
-bun run rutas:grabar                      # escenarios del replay (el principal, el del MCP)
-bun run rutas:grabar -- otro.json --todo  # otro escenario; --todo vuelve a pedir todo
-```
-
-Para grabar lo que pide otro módulo, agrega una `Grabacion` en `tactico/rutas/grabaciones.ts`
-que llame al cliente con las mismas coordenadas que usará el módulo.
 
 ## Pruebas
 

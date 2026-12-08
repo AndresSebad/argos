@@ -15,6 +15,7 @@ import {
   rutaDesde,
 } from "../src/durante";
 import { CORREDORES, EVENTOS, LUGARES, UNIDADES } from "../src/escenario";
+import { FUENTE_RUTAS } from "../../shared/tactico";
 
 const PORTONAZO = {
   tipo: "portonazo",
@@ -168,9 +169,9 @@ describe("proponer", async () => {
 describe("proponer con el motor compartido (#21)", async () => {
   const p = await proponer(PORTONAZO);
 
-  test("tiempos por calle de Mapbox leídos de fixtures, sin red ni avisos de respaldo", () => {
+  test("tiempos por calle leídos de rutas grabadas, sin red ni avisos de respaldo", () => {
     assert.equal(p.supuestos.proveedor_rutas, "fixtures");
-    assert.equal(p.supuestos.fuente_tiempos, "© Mapbox, © OpenStreetMap");
+    assert.equal(p.supuestos.fuente_tiempos, FUENTE_RUTAS);
     assert.equal(p.supuestos.tramos_con_ruta, p.supuestos.tramos_total);
     assert.equal(p.supuestos.intercepcion?.etas_con_matriz, p.supuestos.intercepcion?.etas_total);
     assert.ok(p.linea.length > p.ruta.length, "la línea sigue las calles");

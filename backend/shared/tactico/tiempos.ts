@@ -36,7 +36,7 @@ export async function medirRed(cliente: ClienteRutas, red: ArchivoRed = RED): Pr
   respuestas.forEach((r, i) => {
     const t = lista[i];
     if (r.ok) tramos.set(claveTramo(t.desde, t.hasta), { linea: r.linea, metros: r.metros, segundos: r.segundos });
-    else errores.add(r.codigo === "sin_fixture" ? "Faltan fixtures de algunos tramos: graba con bun run rutas:grabar." : r.mensaje);
+    else errores.add(r.codigo === "sin_fixture" ? "Faltan rutas grabadas de algunos tramos." : r.mensaje);
   });
   return { tramos, proveedor: cliente.proveedor, fuente: FUENTE_RUTAS, errores: [...errores] };
 }
@@ -51,7 +51,7 @@ export function medirRedConFixtures(red: ArchivoRed = RED, fixtures?: Record<str
     if (ruta) tramos.set(claveTramo(t.desde, t.hasta), ruta);
     else faltan += 1;
   }
-  const errores = faltan ? [`Faltan fixtures de ${faltan} tramos: graba con bun run rutas:grabar.`] : [];
+  const errores = faltan ? [`Faltan rutas grabadas de ${faltan} tramos.`] : [];
   return { tramos, proveedor: "fixtures", fuente: FUENTE_RUTAS, errores };
 }
 
@@ -84,7 +84,7 @@ export async function cargarGrafo(
   const red = opciones.red ?? RED;
   const ahora = opciones.ahora_ms ?? Date.now();
   const previo = cacheGrafos.get(cliente);
-  if (previo && previo.red === red && previo.parametros === p && (cliente.proveedor === "fixtures" || cliente.proveedor === "mixto" || ahora - previo.cargado < VIGENCIA_MS)) {
+  if (previo && previo.red === red && previo.parametros === p && (cliente.proveedor === "fixtures" || cliente.proveedor === "estimado" || ahora - previo.cargado < VIGENCIA_MS)) {
     return previo.grafo;
   }
   const grafo = construirGrafo(red, await medirRed(cliente, red), p);

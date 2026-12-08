@@ -221,35 +221,10 @@ describe("red y tiempos de viaje", async () => {
     expect(r.notas.join(" ")).toContain("Sin rutas por calle");
   });
 
-  it("en replay usa fixtures aunque pidan Mapbox, sin red", async () => {
-    const cliente = clienteRutas({ MODO: "replay", RUTAS_PROVEEDOR: "mapbox", MAPBOX_TOKEN: "pk.prueba" });
-    expect(cliente.proveedor).toBe("fixtures");
-    const g = await cargarGrafo({ MODO: "replay" });
-    expect(g.proveedor).toBe("fixtures");
+  it("el grafo sale de las rutas grabadas, sin líneas rectas, y se calcula una vez", async () => {
+    const g = await cargarGrafo();
     expect(g.conteo.linea_recta).toBe(0);
-    expect(await cargarGrafo({ MODO: "replay" })).toBe(g);
-  });
-
-  it("mixto usa la fixture y, si falta, Mapbox con caché; sin token no sale a la red", async () => {
-    expect(clienteRutas({ MODO: "vivo", RUTAS_PROVEEDOR: "mixto" }).proveedor).toBe("mixto");
-    let llamadas = 0;
-    const respuesta = { code: "Ok", routes: [{ geometry: { coordinates: [[-70.6, -33.4], [-70.61, -33.41]] }, distance: 1500, duration: 120 }] };
-    const f = (async () => {
-      llamadas += 1;
-      return new Response(JSON.stringify(respuesta), { status: 200 });
-    }) as unknown as typeof fetch;
-    const mixto = crearClienteRutas({ proveedor: "mixto", token: "pk.prueba", fetch: f });
-    const a = await mixto.ruta([-70.6001, -33.4001], [-70.6101, -33.4101]);
-    const b = await mixto.ruta([-70.6001, -33.4001], [-70.6101, -33.4101]);
-    expect(a.ok && b.ok).toBe(true);
-    expect(llamadas).toBe(1);
-    // Con fixture no llama a Mapbox.
-    const conFixture = await mixto.ruta(KENNEDY_MANQUEHUE, PARQUE_ARAUCO);
-    expect(llamadas).toBe(1);
-    expect(conFixture.ok || (!conFixture.ok && conFixture.codigo !== "red")).toBe(true);
-    const sinToken = await crearClienteRutas({ proveedor: "mixto" }).ruta([-70.6002, -33.4002], [-70.6102, -33.4102]);
-    expect(sinToken.ok).toBe(false);
-    if (!sinToken.ok) expect(sinToken.codigo).toBe("sin_fixture");
+    expect(await cargarGrafo()).toBe(g);
   });
 
   it("las ETAs de las unidades salen de la matriz grabada", async () => {
@@ -391,7 +366,7 @@ it("propone un corte para la llamada de demo dentro del plazo del auto y con mar
     ahora,
     ahora_demo: () => ahora,
     tipo_plan: "huida",
-    cliente: clienteRutas({ MODO: "replay" }),
+    cliente: clienteRutas(),
   });
   const corte = r?.propuestas.find((p) => p.accion === "ruta.cortar");
   expect(corte?.unidad).toBe("CB-P2");
@@ -416,7 +391,7 @@ it("propone un corte para la llamada de demo dentro del plazo del auto y con mar
     ahora: despues,
     ahora_demo: () => despues,
     tipo_plan: "huida",
-    cliente: clienteRutas({ MODO: "replay" }),
+    cliente: clienteRutas(),
   });
   expect(replan?.propuestas).toContainEqual(vigente);
 });

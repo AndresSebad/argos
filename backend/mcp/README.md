@@ -204,9 +204,8 @@ Piezas:
   `plan_despliegue` y `plan_recursos` las usan como sectores con `unidades_vecinales`: reparten los
   casos de Carabineros de la comuna según hogares o comercio (`src/sectores.ts`). Los casos por UV son
   **estimados**; los totales por delito son exactamente los de Carabineros.
-- **Token de Mapbox** en `vars.MAPBOX_TOKEN` de `wrangler.jsonc` (repetido en cada env: las
-  vars no se heredan). Es un token público (`pk.*`); conviene restringirlo por URL en Mapbox.
-  El servidor lo inyecta en el HTML al servir el recurso, así no pasa por el modelo. Sin token,
+- **Token de Mapbox:** secreto `MAPBOX_TOKEN` de GitHub (infra/secretos.sh); en local, en
+  `.dev.vars`. Es un token público (`pk.*`); conviene restringirlo por URL en Mapbox. Sin token
   o si Mapbox lo rechaza, el mapa se dibuja igual sobre un fondo liso.
 - **CSP:** el recurso declara `api.mapbox.com`, `events.mapbox.com` y `*.tiles.mapbox.com` en
   `_meta.ui.csp`, para que el host deje cargar el mapa base.

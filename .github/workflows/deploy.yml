@@ -38,10 +38,9 @@ jobs:
 
       - name: Test and lint
         run: |
-          cp backend/orchestrator/.env.example backend/orchestrator/.env
           cp backend/ingest/.env.example backend/ingest/.env
           make test lint
-          rm backend/orchestrator/.env backend/ingest/.env
+          rm backend/ingest/.env
 
       - name: Infra (R2, retención, colas, config de ingest)
         run: make infra
@@ -56,9 +55,11 @@ jobs:
         run: make deploy
 
       # Después del deploy: el Worker tiene que existir. Un secreto vacío no se toca.
-      # SOSAFE_TOKEN no pasa por aquí: se renueva con `make sosafe-token` (llamada + 4 dígitos).
+      # SOSAFE_TOKEN lo renueva `make sosafe-token` (llamada + 4 dígitos) y queda en GitHub.
       - name: Secretos
         env:
+          MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+          SOSAFE_TOKEN: ${{ secrets.SOSAFE_TOKEN }}
           INKLING_API_KEY: ${{ secrets.INKLING_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           MODO_DIOS_CLAVE: ${{ secrets.MODO_DIOS_CLAVE }}
@@ -66,9 +67,7 @@ jobs:
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           TWILIO_NUMERO: ${{ secrets.TWILIO_NUMERO }}
           VOZ_NUMEROS: ${{ secrets.VOZ_NUMEROS }}
-          SEARCH_TOKEN: ${{ secrets.SEARCH_TOKEN }}
           TREG_TOKEN: ${{ secrets.TREG_TOKEN }}
-          UPLOAD_TOKEN: ${{ secrets.UPLOAD_TOKEN }}
           SOSAFE_ADMIN_TOKEN: ${{ secrets.SOSAFE_ADMIN_TOKEN }}
         run: make secretos
 

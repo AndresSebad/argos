@@ -1,4 +1,4 @@
-// Rutas /api/argos/* de hack-web (las llama worker.ts antes de reenviar /api a hack-api).
+// Rutas /api/argos/* de hack-web (las llama worker.ts antes que a Next).
 //
 //   GET  /api/argos/tablero                               → hack-agents GET /api/tablero
 //   GET  /api/argos/incidentes/:id/caso?central=&t=       → hack-agents GET /api/incidentes/:id/caso

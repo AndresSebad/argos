@@ -2,7 +2,7 @@
 // provisionales: la decisión está abierta en docs/product/08-decisiones-abiertas.md.
 // No los fijes en la lógica: léelos de aquí, para cambiarlos en un solo lugar.
 
-import type { CentralId, CodigoComuna, Comuna, RolUnidad, RondaProgramada, TipoFuerza, TipoIncidente, TipoPlaybook } from "./contrato";
+import type { CentralId, CodigoComuna, Comuna, RolUnidad, TipoFuerza, TipoIncidente, TipoPlaybook } from "./contrato";
 import type { TipoVia } from "./tactico";
 
 /** Todas las comunas del Gran Santiago (34). El diseño sirve para todas. */
@@ -290,63 +290,6 @@ export const CONFIG = {
   aprobacion: {
     /** Plazo para decidir una propuesta. Al vencer se propone escalar a Carabineros. */
     plazo: "3 minutes" as const,
-  },
-
-  /** Ingesta. */
-  ingesta: {
-    /** POR DEFINIR D15: páginas por búsqueda. Se pide 1; la siguiente solo si viene llena. */
-    paginas_inicial: 1,
-    /** POR DEFINIR D15: máximo de páginas por búsqueda. */
-    paginas_max: 3,
-    /** Resultados por página y por red (límite de hack-api: 1 a 50). */
-    por_pagina: 20,
-    /** Rondas por cron (wrangler.jsonc → triggers.crons). La dirigida no tiene cron. */
-    rondas_por_cron: {
-      "*/5 * * * *": "ciudad",
-      "0 * * * *": "local",
-    } as Record<string, RondaProgramada>,
-    /**
-     * Fuentes fuera de treg de la ronda ciudad. No tienen costo.
-     * hack-api todavía no las expone por HTTP (ver src/clientes/hackapi.ts → buscarFuente).
-     */
-    fuentes_ciudad: ["fiscalia", "transporte"] as readonly ("fiscalia" | "transporte")[],
-    /** Minutos hacia atrás de cada ronda (since = t − ventana). Provisional. */
-    ventanas_min: { ciudad: 60, local: 24 * 60 },
-    /** La ronda local solo consulta cuentas "verificada". */
-    solo_cuentas_verificadas: true,
-    /** Confianza inicial por fuente, antes de mezclarla con Jev. Provisional. */
-    confianza_fuente: { fiscalia: 0.9, transporte: 0.8, x_oficial: 0.75, x: 0.4 } as Record<string, number>,
-    /** Ítems por paso de Jev en el workflow (un step.do por lote). */
-    items_por_paso_jev: 10,
-  },
-
-  /** Términos de delito de la ronda ciudad, unidos con OR y sin lugar. */
-  terminos_ciudad: [
-    "portonazo",
-    "encerrona",
-    "turbazo",
-    "balazos",
-    "disparos",
-    "asalto",
-    "robo con violencia",
-    "secuestro",
-    "auto robado",
-  ] as readonly string[],
-
-  /**
-   * treg (lo llama hack-api). Ver docs/architecture/orquestador.md#costos.
-   * Decisión D31 (cerrada): en modo vivo, de treg se usa SOLO X. Nada de TikTok, Instagram
-   * ni Facebook. hackapi.ts filtra `sources` con esta lista.
-   */
-  treg: {
-    /** Redes de treg habilitadas en modo vivo. */
-    redes: ["x"] as readonly "x"[],
-    /** Herramientas de treg que usa la red X (las elige hack-api según query o username). */
-    herramientas_x: ["treg.x.search.posts", "treg.x.user.posts"] as readonly string[],
-    /** Tope por llamada a X, en USD (cabecera X-Treg-Route-Max-Cost). */
-    tope_usd: 0.005 as number,
-    /** Sin cascada: una búsqueda vacía no prueba con el proveedor siguiente y no cobra dos veces. */
-    cabeceras: { "X-Treg-Route-Waterfall": "0" } as Record<string, string>,
   },
 
   /** Jev en Workers AI. */

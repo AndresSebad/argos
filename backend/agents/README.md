@@ -1,8 +1,8 @@
 # hack-agents
 
 El orquestador de Argos: un Worker de Cloudflare con todos los agentes (Durable
-Objects con el SDK `agents`), los workflows de ingesta y de playbook, la Queue `senales` y los
-crons de las rondas.
+Objects con el SDK `agents`), el workflow de playbook y la Queue `senales`. No sale a buscar
+noticias: lee los hechos que argos-ingest guarda en la D1 `argos`.
 
 Diseño: [arquitectura del orquestador](../../docs/architecture/orquestador.md) y
 [el orquestador (producto)](../../docs/product/12-orquestador.md).
@@ -10,13 +10,13 @@ Diseño: [arquitectura del orquestador](../../docs/architecture/orquestador.md) 
 ## Reglas
 
 - **Jev decide, el LLM escribe.** Los especialistas y el copiloto usan el LLM (Inkling 2 Mini).
-  La ingesta, los vigías y el orquestador deciden con reglas más Jev; los agentes de IA de la
+  Los vigías y el orquestador deciden con reglas más Jev; los agentes de IA de la
   capa T27 solo agregan texto o propuestas con aprobación (ver "Capa de agentes de IA").
 - **El sistema propone, una persona decide.** Toda acción pasa por `src/supervisor.ts`.
   Despachar una unidad o cortar una ruta espera la aprobación de la central dueña.
 - **Incidente compartido.** Un incidente, un expediente, visto en vivo por todas las centrales
   sumadas. Nunca hay "traspaso".
-- **Modo replay sin red.** Con `MODO=replay`, todo cliente externo (Jev, LLM, hack-api,
+- **Modo replay sin red.** Con `MODO=replay`, todo cliente externo (Jev, LLM,
   ElevenLabs) responde desde la caché por hash (`src/clientes/cache.ts`) o con un respaldo
   determinista. No llames a `fetch` ni a `env.AI` directo: usa `src/clientes/**`.
 - **De treg, solo X** (`x.search.posts`, `x.user.posts`). Fiscalía RSS y Transporte Informa no
@@ -58,12 +58,6 @@ bun run deploy         # producción; deploy:preview para preview
 
 Desde la raíz: `make agents-dev`, `make agents-test`, `make agents-e2e`, `make agents-deploy`.
 
-Probar un cron en local (en replay no hace nada; con `MODO=vivo` crea una ronda):
-
-```sh
-curl "localhost:8790/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"
-```
-
 ### Migraciones D1
 
 La D1 `leystop` es la misma de hack-mcp y hack-ingest. hack-agents suma sus tablas con
@@ -72,7 +66,7 @@ choca con otros Workers.
 
 | Migración | Tablas |
 |---|---|
-| `ingesta_0001_senales.sql` | `senales`, `urls_vistas` |
+| `ingesta_0001_senales.sql`, `ingesta_0002_borrar_senales.sql` | Crean y borran `senales` y `urls_vistas`, ya sin uso |
 | `incidente_0001_hechos_cerrados.sql` | `hechos_cerrados` |
 
 ```sh
@@ -126,15 +120,13 @@ La guía del ensayo con los prompts está en [05-flujo-demo.md](../../docs/produ
 
 | | `MODO=replay` (por defecto) | `MODO=vivo` |
 |---|---|---|
-| Entradas | `ReplayRunner` inyecta el escenario por las mismas entradas: Queue, copiloto, GPS y decisiones | Llamadas reales, rondas de ingesta por cron, GPS |
-| Jev, LLM, hack-api, ElevenLabs | Caché por hash (`data/cache` empaquetada, luego R2). Sin caché: respaldo determinista | Llaman al servicio y guardan la respuesta en R2 (`cache/`) |
-| Crons | No hacen nada | Ronda ciudad cada 5 min, local cada 60 |
-| Rutas por calle (D20) y perfiles | Fixtures de Mapbox empaquetadas (`../shared/tactico/fixtures/rutas`), sin red (`mixto` se respeta: lo grabado sale de la fixture) | Según `RUTAS_PROVEEDOR`: `mixto` (wrangler.jsonc: fixture y, si falta, Mapbox con caché), `fixtures` o `mapbox` con `MAPBOX_TOKEN` |
+| Entradas | `ReplayRunner` inyecta el escenario por las mismas entradas: Queue, copiloto, GPS y decisiones | Llamadas reales, GPS |
+| Jev, LLM, ElevenLabs | Caché por hash (`data/cache` empaquetada, luego R2). Sin caché: respaldo determinista | Llaman al servicio y guardan la respuesta en R2 (`cache/`) |
+| Rutas por calle (D20) | La grabada o, si no hay, una inventada. Sin red | Igual |
 
 **Rutas por calle (D20).** El motor táctico vive en `../shared/tactico` y lo usan igual
-hack-agents y hack-mcp. Los tiempos y trazados salen de Mapbox (Directions y Matrix) por el
-cliente de rutas, con cada respuesta grabada como fixture. En replay siempre se leen las
-fixtures. Para grabar lo que pide el escenario (con red): `bun run rutas:grabar`.
+argos-agents y argos-mcp. No llaman a Mapbox: leen las rutas grabadas y, si falta una, la inventan
+(`../shared/tactico/rutas/estimadas.ts`).
 
 Para dejar la demo como al principio, `bun run casos:borrar-demo` borra los casos cerrados de la demo de `hechos_cerrados` (local: D1 de hack-agents y de hack-mcp; `--remote` o `--preview` para las desplegadas). Los reales no se tocan.
 
@@ -220,9 +212,6 @@ return salida(d); // { es_hecho, justificacion, origen, simulada }
 | Secreto | Para qué |
 |---|---|
 | `LLM_API_KEY` | Endpoint OpenAI-compatible del LLM (`LLM_BASE_URL`, `LLM_MODEL` en vars) |
-| `HACK_API_TOKEN` | El `SEARCH_TOKEN` de hack-api para `POST /api/social/search` |
-
-El `TREG_TOKEN` no va aquí: lo tiene hack-api.
 
 ## Rutas HTTP
 
@@ -264,8 +253,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/contrato.ts` | Ontología, contrato de eventos con el front y esquemas zod |
 | `src/config.ts` | Umbrales y parámetros (`CONFIG`, `POR DEFINIR Dnn`) |
 | `src/eventos.ts`, `src/ids.ts`, `src/stubs.ts` | Eventos con `seq`, IDs y nombres, stubs de agentes |
-| `src/clientes/**` | Caché por hash, Jev, LLM, hack-api y ElevenLabs |
-| `src/workflows/ingesta.ts`, `src/cron.ts`, `src/ingesta/**` | Rondas de ingesta |
+| `src/clientes/**` | Caché por hash, Jev, LLM y ElevenLabs |
 | `src/perfiles/**`, `data/perfiles/**`, `scripts/perfiles.ts` | Perfiles de zona (OSM) y reconocimiento de comuna |
 | `src/agentes/capa.ts` | Capa de agentes de IA (T27): `decidir` + `salida`. Cableo en `src/vigia/opinion.ts`, `src/orquestador/narrativa.ts` y `src/playbooks/agentes-ia.ts` (T33) |
 | `src/agentes/orquestador.ts`, `src/orquestador/**`, `src/cola.ts` | Orquestador y consumer de la Queue |
@@ -384,9 +372,7 @@ hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (con
 
 | Variable | Para qué |
 |---|---|
-| `RUTAS_PROVEEDOR` | `mixto` (wrangler.jsonc): fixture si existe, si no Mapbox con caché. `fixtures` sin red |
-| `MAPBOX_TOKEN` | Token público (`pk.`) para `mixto` o `mapbox` |
-| `MODO_DIOS_CLAVE` | Secreto para `GET /api/mundo/dios`. `wrangler secret put MODO_DIOS_CLAVE` en cada env; sin él, la ruta da 404 |
+| `MODO_DIOS_CLAVE` | Secreto para `GET /api/mundo/dios`. Lo sube CI desde GitHub; sin él, la ruta da 404 |
 
 Probar en local con los dos workers:
 
@@ -414,11 +400,8 @@ Los radios, la velocidad del auto y la ETA sin matriz son valores de simulación
 - **Workers AI en local.** `bun run dev` no tiene `env.AI` (Jev): en replay no hace falta. Para
   Jev en vivo, `bun run dev:remoto` con login de Cloudflare.
 - **Caché del replay.** Cubre la extracción del copiloto (LLM) y la clasificación de apertura
-  (Jev). El desempate "mismo hecho", los especialistas, los mensajes y hack-api usan su respaldo
+  (Jev). El desempate "mismo hecho", los especialistas, los mensajes usan su respaldo
   determinista: el replay sale igual, pero sin texto del LLM.
-- **hack-api.** No expone Fiscalía ni Transporte por HTTP todavía (`POST
-  /api/sources/{fuente}/search`): la ronda ciudad trae solo X. No tiene cursor: la página 2 de
-  X usa `until` y hoy trae los mismos posts (para en 1 llamada extra).
 - **Perfiles de zona.** Hay perfiles de las 4 comunas de la etapa. Faltan los tramos por
   numeración (la pasada de direcciones de OSM no corrió): "Kennedy 5413" no decide la comuna
   por el número. Los cruces a desnivel (Kennedy con Manquehue) no están en OSM como cruce: el

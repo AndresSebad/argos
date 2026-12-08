@@ -28,8 +28,6 @@
   "vars": {
     // La URL de este Worker que alcanza Twilio, para las llamadas salientes. Cambia con la cuenta
     // (el subdominio de workers.dev): ver infra/README.md.
-    "VOZ_URL_PUBLICA": "https://argos-voz.andres-seba-ai.workers.dev",
-    // Token público (pk.) de Mapbox para el geocodificador. El mismo de argos-mcp.
-    "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
+    "VOZ_URL_PUBLICA": "https://argos-voz.andres-seba-ai.workers.dev"
   }
 }

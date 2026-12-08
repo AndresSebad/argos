@@ -545,7 +545,7 @@ export async function rutasProbables(incidente: EntradaMotor | IncidenteRutas, o
     pesos: { ...p.pesos },
     sigma_m: p.sigma_m,
     radio_candidatas_m: p.radio_candidatas_m,
-    velocidad: { fuente: `Mapbox driving, sin tráfico en vivo (${FUENTE_RUTAS})`, factor: a.factor_velocidad, media_kmh: null, margen: a.margen_velocidad },
+    velocidad: { fuente: `En auto, sin tráfico en vivo (${FUENTE_RUTAS})`, factor: a.factor_velocidad, media_kmh: null, margen: a.margen_velocidad },
     escape_min: a.escape_min,
     primer_tramo_m: a.primer_tramo_m,
     solape_max: a.solape_max,
@@ -581,7 +581,7 @@ export async function rutasProbables(incidente: EntradaMotor | IncidenteRutas, o
   // Origen: el exacto o, con fixtures sin ese origen, el punto clave más cercano.
   let desde = origen.coord;
   let ajuste: { id: string; d: number } | null = null;
-  if (salidas.length && cliente.proveedor !== "mapbox") {
+  if (salidas.length && cliente.proveedor === "fixtures") {
     const prueba = await pedirRutas(cliente, desde, salidas[0]);
     if (!prueba.ok && prueba.codigo === "sin_fixture") {
       for (const c of puntosClaveCerca(origen.coord, a.ajuste_origen_m)) {
@@ -729,7 +729,7 @@ export async function rutasProbables(incidente: EntradaMotor | IncidenteRutas, o
         distancia_ajuste_m: ajuste ? Math.round(ajuste.d) : 0,
       },
       velocidad: {
-        fuente: `Mapbox driving, sin tráfico en vivo (${FUENTE_RUTAS})`,
+        fuente: `En auto, sin tráfico en vivo (${FUENTE_RUTAS})`,
         factor: a.factor_velocidad,
         media_kmh: velocidades.length ? una(velocidades.reduce((s, x) => s + x, 0) / velocidades.length) : null,
         margen: a.margen_velocidad,

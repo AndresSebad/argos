@@ -16,6 +16,7 @@ import {
   type SenalZona,
   type UnidadMotor,
 } from "../index";
+import { FUENTE_RUTAS } from "../index";
 
 // Señal de Kennedy a la altura de Parque Arauco (escenario las-condes-vitacura): tiene
 // isócronas de 1, 2, 3 y 4 min grabadas.
@@ -28,12 +29,7 @@ const SENALES: SenalZona[] = [
   { id: "sen-x-dudosa", lat: -33.40348, lon: -70.58448, hora: "2026-12-05T21:07:00-03:00", confianza: 0.5 },
 ];
 const mas = (s: number) => new Date(Date.parse(HORA) + s * 1000).toISOString();
-const sinRed = () =>
-  crearClienteRutas({
-    fetch: (() => {
-      throw new Error("sin red");
-    }) as unknown as typeof fetch,
-  });
+const sinRed = () => crearClienteRutas();
 
 describe("zona de búsqueda con isócronas (#20)", () => {
   it("usa la última señal con confianza ≥ 0,6 (no la dudosa)", () => {
@@ -44,7 +40,7 @@ describe("zona de búsqueda con isócronas (#20)", () => {
   it("a los 30 s marca la de 1 min, desde la señal y su hora", async () => {
     const z = await zonaBusquedaIsocronas(sinRed(), SENALES, ORIGEN, mas(30));
     expect(z.proveedor).toBe("fixtures");
-    expect(z.fuente).toBe("© Mapbox, © OpenStreetMap");
+    expect(z.fuente).toBe(FUENTE_RUTAS);
     expect(z.isocronas.map((x) => x.minutos)).toEqual([1, 2, 3, 4]);
     expect(z.isocronas.every((x) => x.fuente === "mapbox" && x.poligono[0].length > 3)).toBe(true);
     expect(z.desde).toMatchObject({ tipo: "senal", senal_id: "sen-camara", hora: HORA, confianza: 0.7 });

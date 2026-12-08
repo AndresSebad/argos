@@ -21,8 +21,8 @@ import type {
 export const FUENTE_AGENTES = {
   nombre: "Orquestador de Argos (hack-agents): incidentes compartidos entre centrales",
   nota:
-    "Señales de X, llamadas y monitoreo, clasificadas con Jev. Fiscalía RSS y Transporte " +
-    "Informa todavía no están conectadas (hack-api no las expone): ninguna señal viene de ellas. " +
+    "Señales de llamadas y de monitoreo, clasificadas con Jev. Las noticias de prensa y redes no " +
+    "abren incidentes: se usan como historial de hechos del lugar. " +
     "Las propuestas " +
     "son del sistema: solo una persona de la central dueña las confirma.",
 } as const;

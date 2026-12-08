@@ -1,25 +1,24 @@
 // Cliente de rutas (D20, issue #16): una sola interfaz para rutas, isócronas y matrices de
-// tiempo por calle. Tres proveedores detrás de la misma interfaz:
-// - "fixtures" (por defecto): lee respuestas de Mapbox grabadas en fixtures/rutas. Sin red.
-// - "mapbox": llama a la API de Mapbox con el token que se le da.
-// - "grabar": llama a Mapbox y entrega cada respuesta a `guardar` (lo usa bun run rutas:grabar).
-// - "mixto": primero la fixture; si no hay y existe el token, Mapbox, con caché en memoria. Lo
-//   usa el mundo vivo: el crimen puede ser en cualquier esquina.
-// OSRM puede sumarse como otro Transporte. Nunca lanza: si falta una fixture o Mapbox falla,
-// devuelve { ok: false } con un mensaje que el modelo puede leer.
+// tiempo por calle. Argos no llama a ningún servicio de mapas para esto (cuesta por llamada).
+// Dos proveedores detrás de la misma interfaz:
+// - "fixtures" (por defecto): solo las respuestas grabadas en fixtures/rutas.
+// - "estimado": la grabada si existe; si no, una inventada (./estimadas). Lo usa el mundo vivo: el
+//   crimen puede ser en cualquier esquina.
+// Nunca lanza: si algo falta, devuelve { ok: false } con un mensaje que el modelo puede leer.
 
 import type { Coordenada, Poligono, Polilinea } from "../tipos";
 import { FIXTURES_RUTAS } from "../fixtures/rutas/index";
-import { canonica, claveDe, describir, type Peticion, type Perfil } from "./clave";
+import { claveDe, describir, type Peticion, type Perfil } from "./clave";
+import { estimar } from "./estimadas";
 
 export { claveDe, canonica, describir, type Peticion, type Perfil } from "./clave";
 
-/** Fuente que se cita en cada salida que usa rutas de Mapbox. */
-export const FUENTE_RUTAS = "© Mapbox, © OpenStreetMap";
+/** Fuente que se cita en cada salida que usa rutas. Las grabadas son de Mapbox y piden atribución. */
+export const FUENTE_RUTAS = "Rutas estimadas por Argos (las grabadas: © Mapbox, © OpenStreetMap)";
 
-export type ProveedorRutas = "mapbox" | "fixtures" | "grabar" | "mixto";
+export type ProveedorRutas = "fixtures" | "estimado";
 
-/** Límites de la API de Mapbox (perfil driving). */
+/** Tamaño de cada petición: el de Mapbox, con el que se grabaron las fixtures. */
 export const LIMITES_MAPBOX = {
   /** Coordenadas por petición de la Matrix API. */
   matriz_coordenadas: 25,
@@ -49,7 +48,7 @@ export interface MatrizCalle {
   metros: (number | null)[][];
 }
 
-export type CodigoErrorRutas = "sin_fixture" | "sin_token" | "mapbox" | "red" | "peticion_invalida";
+export type CodigoErrorRutas = "sin_fixture" | "formato" | "peticion_invalida";
 
 export interface ErrorRutas {
   ok: false;
@@ -104,72 +103,6 @@ const error = (proveedor: ProveedorRutas, codigo: CodigoErrorRutas, mensaje: str
   clave,
 });
 
-const coords = (lista: Coordenada[]) => lista.map((c) => `${c[0]},${c[1]}`).join(";");
-
-/** URL de Mapbox para una petición (sin el token). */
-export function urlMapbox(p: Peticion, base = "https://api.mapbox.com"): string {
-  const q = canonica(p);
-  switch (q.tipo) {
-    case "ruta":
-      return `${base}/directions/v5/mapbox/${q.perfil}/${coords([q.origen, q.destino])}?geometries=geojson&overview=full&alternatives=false&steps=false`;
-    case "alternativas":
-      return `${base}/directions/v5/mapbox/${q.perfil}/${coords([q.origen, q.destino])}?geometries=geojson&overview=full&alternatives=true&steps=false`;
-    case "isocronas":
-      return `${base}/isochrone/v1/mapbox/${q.perfil}/${coords([q.origen])}?contours_minutes=${q.minutos.join(",")}&polygons=true&denoise=1`;
-    case "matriz": {
-      const n = q.origenes.length;
-      const fuentes = q.origenes.map((_, i) => i).join(";");
-      const destinos = q.destinos.map((_, j) => n + j).join(";");
-      return `${base}/directions-matrix/v1/mapbox/${q.perfil}/${coords([...q.origenes, ...q.destinos])}?sources=${fuentes}&destinations=${destinos}&annotations=duration,distance`;
-    }
-  }
-}
-
-export interface OpcionesMapbox {
-  /** Token público de Mapbox (pk.). Se pasa por parámetro: nunca escrito en el código. */
-  token: string | undefined;
-  /** fetch a usar (en pruebas, uno simulado). */
-  fetch?: typeof fetch;
-  base?: string;
-  proveedor?: ProveedorRutas;
-}
-
-/** Transporte que llama a Mapbox. */
-export function transporteMapbox(o: OpcionesMapbox): Transporte {
-  const proveedor = o.proveedor ?? "mapbox";
-  const f = o.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
-  return {
-    proveedor,
-    async pedir(p) {
-      const clave = claveDe(p);
-      if (!o.token) return error(proveedor, "sin_token", "Falta MAPBOX_TOKEN: no se pueden pedir rutas a Mapbox.", clave);
-      let r: Response;
-      try {
-        r = await f(`${urlMapbox(p, o.base)}&access_token=${encodeURIComponent(o.token)}`);
-      } catch (e) {
-        return error(proveedor, "red", `Mapbox no respondió (${describir(p)}): ${e instanceof Error ? e.message : String(e)}.`, clave);
-      }
-      let cuerpo: unknown = null;
-      try {
-        cuerpo = await r.json();
-      } catch {
-        cuerpo = null;
-      }
-      const msg = (cuerpo as { message?: string; code?: string } | null)?.message ?? (cuerpo as { code?: string } | null)?.code ?? "";
-      if (!r.ok) {
-        const pista = r.status === 401 || r.status === 403 ? " Revisa MAPBOX_TOKEN." : r.status === 429 ? " Límite de peticiones." : "";
-        return error(proveedor, "mapbox", `Mapbox respondió ${r.status} (${describir(p)})${msg ? `: ${msg}` : ""}.${pista}`, clave);
-      }
-      const code = (cuerpo as { code?: string } | null)?.code;
-      if (p.tipo !== "isocronas" && code !== "Ok") {
-        return error(proveedor, "mapbox", `Mapbox no encontró ${describir(p)} (código ${code ?? "desconocido"}).`, clave);
-      }
-      if (cuerpo && typeof cuerpo === "object" && "uuid" in cuerpo) delete (cuerpo as { uuid?: unknown }).uuid;
-      return { ok: true, respuesta: cuerpo };
-    },
-  };
-}
-
 /** Busca la fixture de una petición. Síncrono: sirve para armar el grafo empaquetado. */
 export function leerFixture(p: Peticion, fixtures: Record<string, FixtureRuta> = FIXTURES_RUTAS): Crudo {
   const clave = claveDe(p);
@@ -178,7 +111,7 @@ export function leerFixture(p: Peticion, fixtures: Record<string, FixtureRuta> =
     return error(
       "fixtures",
       "sin_fixture",
-      `No hay fixture para la ${describir(p)} (clave ${clave}). Grábala con bun run rutas:grabar o usa RUTAS_PROVEEDOR=mapbox.`,
+      `No hay una ruta grabada para la ${describir(p)} (clave ${clave}).`,
       clave,
     );
   }
@@ -190,44 +123,13 @@ export function transporteFixtures(fixtures: Record<string, FixtureRuta> = FIXTU
   return { proveedor: "fixtures", pedir: async (p) => leerFixture(p, fixtures) };
 }
 
-/** Respuestas de Mapbox del proveedor mixto, por clave. Vive lo que vive el aislado. */
-const CACHE_MIXTO = new Map<string, unknown>();
-/** Tope de la caché en memoria (las más viejas salen primero). */
-const MAX_CACHE_MIXTO = 2000;
-
-/**
- * Transporte mixto: la fixture si existe; si no, Mapbox (con token) y guarda la respuesta en
- * memoria. Sin token se comporta como fixtures (devuelve sin_fixture).
- */
-export function transporteMixto(o: OpcionesMapbox & { fixtures?: Record<string, FixtureRuta> }): Transporte {
-  const mapbox = transporteMapbox({ ...o, proveedor: "mixto" });
+/** La grabada si existe; si no, una inventada. Sin red. */
+export function transporteEstimado(fixtures: Record<string, FixtureRuta> = FIXTURES_RUTAS): Transporte {
   return {
-    proveedor: "mixto",
+    proveedor: "estimado",
     async pedir(p) {
-      const f = leerFixture(p, o.fixtures);
-      if (f.ok) return f;
-      if (!o.token) return { ...f, proveedor: "mixto" };
-      const clave = claveDe(p);
-      if (CACHE_MIXTO.has(clave)) return { ok: true, respuesta: CACHE_MIXTO.get(clave) };
-      const r = await mapbox.pedir(p);
-      if (r.ok) {
-        if (CACHE_MIXTO.size >= MAX_CACHE_MIXTO) CACHE_MIXTO.delete(CACHE_MIXTO.keys().next().value!);
-        CACHE_MIXTO.set(clave, r.respuesta);
-      }
-      return r;
-    },
-  };
-}
-
-/** Transporte que llama a Mapbox y entrega cada respuesta buena a `guardar`. */
-export function transporteGrabar(o: OpcionesMapbox & { guardar: (f: FixtureRuta) => void | Promise<void> }): Transporte {
-  const mapbox = transporteMapbox({ ...o, proveedor: "grabar" });
-  return {
-    proveedor: "grabar",
-    async pedir(p) {
-      const r = await mapbox.pedir(p);
-      if (r.ok) await o.guardar({ clave: claveDe(p), peticion: canonica(p), grabado_en: new Date().toISOString(), respuesta: r.respuesta });
-      return r;
+      const f = leerFixture(p, fixtures);
+      return f.ok ? f : { ok: true, respuesta: estimar(p, claveDe(p)) };
     },
   };
 }
@@ -325,7 +227,7 @@ const valida = (c: Coordenada) =>
 export function clienteSobre(t: Transporte): ClienteRutas {
   const p = t.proveedor;
   const malaRespuesta = (q: Peticion) =>
-    error(p, "mapbox", `La respuesta de Mapbox para la ${describir(q)} no tiene el formato esperado.`, claveDe(q));
+    error(p, "formato", `La respuesta para la ${describir(q)} no tiene el formato esperado.`, claveDe(q));
   return {
     proveedor: p,
 
@@ -389,31 +291,14 @@ export function clienteSobre(t: Transporte): ClienteRutas {
 }
 
 export interface OpcionesCliente {
-  /** RUTAS_PROVEEDOR: "mapbox", "mixto" o "fixtures". Cualquier otro valor (o nada) usa "fixtures". */
+  /** "estimado" o "fixtures". Cualquier otro valor (o nada) usa "fixtures". */
   proveedor?: string | null;
-  /** MAPBOX_TOKEN (para "mapbox", "mixto" y "grabar"). */
-  token?: string;
-  fetch?: typeof fetch;
   /** Fixtures a leer en vez de las empaquetadas (pruebas). */
   fixtures?: Record<string, FixtureRuta>;
-  /** Solo "grabar": dónde guardar cada respuesta. */
-  guardar?: (f: FixtureRuta) => void | Promise<void>;
 }
 
-/** Elige el proveedor. Por defecto "fixtures": la demo nunca depende de la red. */
-export function elegirProveedor(valor: string | null | undefined): ProveedorRutas {
-  const v = (valor ?? "").trim().toLowerCase();
-  return v === "mapbox" ? "mapbox" : v === "grabar" ? "grabar" : v === "mixto" ? "mixto" : "fixtures";
-}
-
-/** Cliente de rutas según RUTAS_PROVEEDOR. "grabar" exige `guardar`. */
+/** Cliente de rutas según el proveedor. */
 export function crearClienteRutas(o: OpcionesCliente = {}): ClienteRutas {
-  const proveedor = elegirProveedor(o.proveedor);
-  if (proveedor === "mapbox") return clienteSobre(transporteMapbox({ token: o.token, fetch: o.fetch }));
-  if (proveedor === "mixto") return clienteSobre(transporteMixto({ token: o.token, fetch: o.fetch, fixtures: o.fixtures }));
-  if (proveedor === "grabar") {
-    if (!o.guardar) throw new Error("RUTAS_PROVEEDOR=grabar necesita una función guardar (solo en el script rutas:grabar).");
-    return clienteSobre(transporteGrabar({ token: o.token, fetch: o.fetch, guardar: o.guardar }));
-  }
-  return clienteSobre(transporteFixtures(o.fixtures));
+  const estimado = (o.proveedor ?? "").trim().toLowerCase() === "estimado";
+  return clienteSobre(estimado ? transporteEstimado(o.fixtures) : transporteFixtures(o.fixtures));
 }

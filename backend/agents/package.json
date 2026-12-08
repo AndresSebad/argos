@@ -16,7 +16,6 @@
     "dev:remoto": "wrangler dev --port 8790",
     "db:local": "wrangler d1 migrations apply argos --local",
     "db:remote": "wrangler d1 migrations apply argos --remote",
-    "rutas:grabar": "bun ../shared/scripts/grabar-rutas.ts",
     "casos:borrar-demo": "bun scripts/borrar-casos-demo.ts"
   },
   "dependencies": {

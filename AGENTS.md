@@ -57,8 +57,7 @@ Implicaciones al diseñar cualquier funcionalidad:
 | [backend/shared/](backend/shared/README.md) | Código puro común (no se despliega): motor táctico, escenario de la demo, contrato de la voz, `normalizar` y gravedad D11. Lo importan mcp, agents y voz |
 | [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP, Python) que exporta a D1 |
 | [backend/collectors/sosafe/worker/](backend/collectors/sosafe/worker/README.md) | Recolector `hack-sosafe` de reportes ciudadanos de SoSafe: cron, quadtree y prueba de hueco que escriben en la D1 `sosafe`, que leen el MCP y la web |
-| `backend/orchestrator/` | API FastAPI y fuentes de datos (`app/sources/`) |
-| [backend/ingest/](backend/ingest/README.md) | Job `hack-ingest` (Workflow Python): prensa y redes → hechos con comuna y gravedad, en D1 y Parquet en R2 |
+| [backend/ingest/](backend/ingest/README.md) | Job `hack-ingest` (Workflow Python): prensa y redes → hechos con comuna y gravedad, en D1. Ahí viven las fuentes de datos (`src/app/sources/`) |
 | [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común (mock con datos simulados). Tiene su propio `AGENTS.md` |
 | [docs/product/](docs/product/README.md) | Definición de producto y decisiones abiertas |
 | [Issues](https://github.com/AndresSebad/hack-infra-future-26/issues/13) | Tareas en GitHub Issues: la épica #13 agrupa las de la fase Durante |
@@ -69,10 +68,10 @@ Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
 
 ## Reglas
 
-- **Fuentes de datos:** una por archivo en `backend/orchestrator/src/app/sources/`, con el
+- **Fuentes de datos:** una por archivo en `backend/ingest/src/app/sources/`, con el
   contrato `SourceInput` / `SourceOutput` de `base.py`. No cambies `base.py` sin acordarlo con
   el equipo. `occurred_at` es la fecha del hecho, no la de publicación.
-- **Tests con fixtures** de respuestas reales (como `tests/fixtures/treg/`), para que corran
+- **Tests con fixtures** de respuestas reales (como `backend/ingest/tests/fixtures/treg/`), para que corran
   sin conexión.
 - **La demo es en vivo** (D22, D29): el mundo vivo corre siempre y el crimen entra por una
   llamada real. No se arma un guion maqueteado. El replay (`iniciar_replay`) es solo el

@@ -60,15 +60,15 @@ export const SUPUESTOS = {
    * (2×) porque los tramos del corredor van por una misma avenida.
    */
   max_rodeo_corredor: 1.5,
-  /** Respaldo sin ruta de Mapbox. */
+  /** Respaldo sin ruta por calle. */
   respaldo_velocidad_kmh: 40,
   respaldo_factor_calles: 1.3,
 } as const;
 
 export const SUPUESTOS_NOTA =
-  `Tiempos por calle de Mapbox (${FUENTE_RUTAS}): el vehículo va al tiempo de Mapbox y una ` +
+  `Tiempos por calle (${FUENTE_RUTAS}): el vehículo va al tiempo de la ruta y una ` +
   `unidad en emergencia tarda ${String(SUPUESTOS.factor_unidad_emergencia).replace(".", ",")} × ese tiempo. ` +
-  `Sin ruta de Mapbox, respaldo en línea recta × ${String(SUPUESTOS.respaldo_factor_calles).replace(".", ",")} a ` +
+  `Sin ruta, respaldo en línea recta × ${String(SUPUESTOS.respaldo_factor_calles).replace(".", ",")} a ` +
   `${SUPUESTOS.respaldo_velocidad_kmh} km/h (se avisa). La ruta es la más probable según el corredor ` +
   "indicado, no una certeza.";
 
@@ -704,7 +704,7 @@ function desdePropuesta(p: PropuestaIntercepcion, accion: Accion["accion"], moti
 
 /**
  * Propuesta de respuesta. Cliente de rutas por defecto: fixtures (sin red). El servidor pasa el
- * de RUTAS_PROVEEDOR (clienteRutasMcp).
+ * clienteRutasMcp.
  */
 export async function proponer(inc: IncidenteEntrada, opciones: { cliente?: ClienteRutas; ahora?: string } = {}): Promise<Propuesta> {
   const cliente = opciones.cliente ?? crearClienteRutas();

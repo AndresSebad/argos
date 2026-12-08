@@ -27,6 +27,5 @@ jobs:
         run: make install
       - name: Test and lint
         run: |
-          cp backend/orchestrator/.env.example backend/orchestrator/.env
           cp backend/ingest/.env.example backend/ingest/.env
           make test lint

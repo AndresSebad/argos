@@ -186,7 +186,7 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
         console.error(`alternativas: no se pudo leer las unidades de ${audiencia}`, e);
         unidadesCentral = v.unidades.filter((u) => u.central === audiencia);
       }
-      return json(await alternativasPropuesta(v, r.propuesta, unidadesCentral, clienteRutas(env), parametrosMotor(), new Date().toISOString()));
+      return json(await alternativasPropuesta(v, r.propuesta, unidadesCentral, clienteRutas(), parametrosMotor(), new Date().toISOString()));
     }
 
     const cierre = ruta.match(/^\/api\/incidentes\/([\w-]+)\/cerrar$/);

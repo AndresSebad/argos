@@ -1076,40 +1076,6 @@ export interface EstadoEspecialista {
 
 // ─── Ingesta ─────────────────────────────────────────────────────────────────
 
-/**
- * Ronda de la ingesta (docs/architecture/orquestador.md, flujo 2). De treg solo X (D31).
- * - ciudad: Fiscalía RSS, Transporte Informa y búsqueda por delito en X, cada 5 min.
- * - local: cuentas de X del municipio y de su seguridad municipal, cada 60 min.
- * - dirigida: lo que pide un especialista, en X.
- */
-export type RondaIngesta = "ciudad" | "local" | "dirigida";
-export type RondaProgramada = Exclude<RondaIngesta, "dirigida">;
-
-/** Búsqueda dirigida: "auto gris" con los hitos de una comuna unidos con OR, desde una hora. */
-export interface ConsultaDirigida {
-  incidente_id: string;
-  /** Rol del especialista que la pide. */
-  especialista: string;
-  /** Texto sin lugar ("auto gris"). No se agrega la comuna. */
-  texto: string;
-  /** Comuna cuyos hitos se unen con OR. */
-  comuna: CodigoComuna;
-  /** Desde la hora del incidente. */
-  desde: string;
-}
-
-/** Lo que devuelve una ejecución de IngestaWorkflow. */
-export interface ResultadoIngesta {
-  ronda: RondaIngesta;
-  /** Llamadas hechas a hack-api (para medir D15). */
-  llamadas: number;
-  items: number;
-  nuevos: number;
-  /** IDs de las Señales guardadas en D1 y puestas en la Queue. */
-  senales: string[];
-  origen: OrigenRespuesta;
-}
-
 // ─── Replay ──────────────────────────────────────────────────────────────────
 
 /**

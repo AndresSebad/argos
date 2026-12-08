@@ -1,3 +1,2 @@
 # Copia a .dev.vars para `bun run dev`. En replay no hace falta ninguna.
 LLM_API_KEY=
-HACK_API_TOKEN=

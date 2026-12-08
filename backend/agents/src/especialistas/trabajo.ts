@@ -15,7 +15,6 @@ import { choice, noul, type EnvJev } from "../clientes/jev";
 import { bucleHerramientas, Presupuesto, type EnvLLM, type Herramienta } from "../clientes/llm";
 import { COMUNAS_SANTIAGO, CONFIG } from "../config";
 import type {
-  ConsultaDirigida,
   ConsultaInvestigacion,
   Expediente,
   Hallazgo,
@@ -40,8 +39,6 @@ export interface DependenciasTrabajo {
   entregarHallazgo: (h: Hallazgo) => Promise<void>;
   /** Pide otro especialista al incidente. Devuelve su ID. */
   pedirEspecialista: (p: PedidoEspecialista) => Promise<string>;
-  /** Crea una búsqueda dirigida (IngestaWorkflow). Devuelve el ID de la instancia. */
-  busquedaDirigida: (c: ConsultaDirigida) => Promise<string>;
   /** Tiempo de viaje en segundos entre dos puntos. Por defecto, estimación por distancia. */
   tiempoViaje?: (desde: PuntoSimple, hasta: PuntoSimple) => Promise<{ segundos: number; fuente: string }>;
   /** Cada paso del hilo (para el state del agente). */
@@ -200,27 +197,6 @@ export async function trabajar(pedido: PedidoEspecialista, deps: DependenciasTra
   };
 
   const todas: Record<NombreHerramienta, Herramienta<any>> = {
-    busqueda_dirigida: {
-      descripcion:
-        'Busca en X un texto sin lugar ("auto gris") con los hitos de una comuna, desde la hora del incidente. ' +
-        "Los resultados llegan después como señales nuevas del incidente",
-      argumentos: z.object({ texto: z.string().min(2).max(120), comuna: z.string().min(2) }),
-      ejecutar: async (a: { texto: string; comuna: string }) => {
-        parar();
-        const comuna = resolverComuna(a.comuna);
-        if (!comuna) return { error: `No reconozco la comuna "${a.comuna}". Usa el código o el nombre completo.` };
-        const desde = expediente.incidente?.abierto_en ?? deps.ahora();
-        const instancia = await deps.busquedaDirigida({
-          incidente_id: pedido.incidente_id,
-          especialista: rolTexto,
-          texto: limpiarTexto(a.texto),
-          comuna,
-          desde,
-        });
-        const id = await consultar("busqueda_dirigida", `"${a.texto}" en ${comuna} desde ${desde}`, `Búsqueda creada (${instancia})`);
-        return { consulta: id, nota: "Los resultados llegan como señales nuevas al incidente" };
-      },
-    },
     jev_noul: {
       descripcion: "Pregunta a Jev la probabilidad de que una afirmación sobre el caso sea verdad",
       argumentos: z.object({ afirmacion: z.string().min(5).max(300) }),
