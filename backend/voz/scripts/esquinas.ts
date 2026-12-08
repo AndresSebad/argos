@@ -51,7 +51,7 @@ out skel qt;`;
 
 const res = await fetch(OVERPASS, {
   method: "POST",
-  headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "hack-infra-future-26 (demo)" },
+  headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "argos (demo)" },
   body: new URLSearchParams({ data: consulta }),
 });
 if (!res.ok) throw new Error(`Overpass: HTTP ${res.status}`);

@@ -32,7 +32,7 @@ logger = logging.getLogger("leystop")
 BASE_URL = "https://leystop.carabineros.cl"
 DEFAULT_USER_AGENT = (
     "leystop-collector/0.1 (recolector de datos abiertos; "
-    "+https://github.com/AndresSebad/hack-infra-future-26)"
+    "+https://github.com/AndresSebad/argos)"
 )
 
 BROWSER_USER_AGENT = (

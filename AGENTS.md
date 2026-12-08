@@ -60,7 +60,7 @@ Implicaciones al diseñar cualquier funcionalidad:
 | [backend/ingest/](backend/ingest/README.md) | Job `argos-ingest` (Workflow Python): prensa y redes → hechos con comuna y gravedad, en D1. Ahí viven las fuentes de datos (`src/app/sources/`) |
 | [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común, con login y administración de usuarios. Tiene su propio `AGENTS.md` |
 | [docs/product/](docs/product/README.md) | Definición de producto y decisiones abiertas |
-| [Issues](https://github.com/AndresSebad/hack-infra-future-26/issues/13) | Tareas en GitHub Issues: la épica #13 agrupa las de la fase Durante |
+| [Issues](https://github.com/AndresSebad/argos/issues/13) | Tareas en GitHub Issues: la épica #13 agrupa las de la fase Durante |
 | `docs/architecture/` | Diagramas D2 (`make diagrams`) |
 
 Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
