@@ -1,6 +1,6 @@
 // Patrullas del mundo vivo (D22, D27): posición, estado y central de cada unidad a la hora
 // actual. Es simulado (no tenemos el GPS de las fuerzas) y siempre se marca así. Reusa el
-// cliente de hack-agents: la posición se calcula en el Durable Object (función pura del tiempo).
+// cliente de argos-agents: la posición se calcula en el Durable Object (función pura del tiempo).
 //
 // No se importa de backend/agents: cada Worker compila solo (ver agentes_cliente.ts).
 
@@ -16,7 +16,7 @@ export const CENTRALES_MUNDO: readonly CentralId[] = [
   "carabineros",
 ];
 
-/** Texto legible del estado de una unidad (del contrato de hack-agents). */
+/** Texto legible del estado de una unidad (del contrato de argos-agents). */
 export function estadoTexto(estado: string): string {
   switch (estado) {
     case "disponible":
@@ -35,7 +35,7 @@ export function conMision(estado: string): boolean {
   return estado === "en_ruta" || estado === "ocupada";
 }
 
-/** incidente del orquestador → llamadas que lo abrieron (del tablero de hack-agents). */
+/** incidente del orquestador → llamadas que lo abrieron (del tablero de argos-agents). */
 export type LlamadasPorIncidente = ReadonlyMap<string, readonly string[]>;
 
 /** Lee el par incidente → llamadas. Si el tablero no responde, vacío: las misiones despachadas a una llamada siguen sirviendo. */
@@ -139,7 +139,7 @@ export interface Resolucion {
 /**
  * Llamadas resueltas al llegar su patrulla: llamada → quién y cuándo. Lee las llegadas de las
  * centrales del mundo; una misión al incidente del orquestador se lleva a sus llamadas con el
- * tablero. Si hack-agents no responde, vacío (el mapa sigue).
+ * tablero. Si argos-agents no responde, vacío (el mapa sigue).
  */
 export async function llamadasResueltas(
   agentes: ClienteAgentes,

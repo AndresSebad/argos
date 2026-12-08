@@ -1,4 +1,4 @@
-# hack-mcp (Argos)
+# argos-mcp (Argos)
 
 Servidor MCP de **Argos**, con los datos semanales de Carabineros por comuna, para usarlos desde Claude,
 ChatGPT o cualquier cliente MCP. Incluye un mapa semáforo (MCP App, Mapbox) que el host
@@ -56,7 +56,7 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `bandeja_central` | Propuestas pendientes de una central (Carabineros, PDI o la seguridad municipal de una comuna) |
 | `decidir_propuesta` | Aprobar o cambiar UNA propuesta. Exige `confirmado_por_operador: true` y la central dueña; la vista general no decide |
 | `cerrar_caso` | Cierra un incidente (#31). Exige `confirmado_por_operador: true` y una central sumada; si está `corroborado`, queda en `hechos_cerrados` (lugar a ~100 m) y entra al próximo `plan_despliegue`. Los simulados se borran con `bun run casos:borrar-demo` en `backend/agents` |
-| `iniciar_replay` | Carga el replay de demo Las Condes → Vitacura en hack-agents y deja el caso en su hora de inicio |
+| `iniciar_replay` | Carga el replay de demo Las Condes → Vitacura en argos-agents y deja el caso en su hora de inicio |
 | `avanzar_replay` | Avanza el caso de demo al siguiente evento o, con `hasta` ("HH:MM:SS"), hasta esa hora. Sin reloj ni velocidad (D22). No retrocede y no despacha nada |
 | `patrullas` | Mundo vivo: posición, estado y central de cada patrulla en ronda (municipalidades de D23 y Carabineros), moviéndose (MCP App) |
 | `mover_patrulla` | Mundo vivo: manda una patrulla a un punto o la devuelve a su ronda. Exige `confirmado_por_operador: true` y la central dueña; no mete crímenes |
@@ -83,10 +83,10 @@ contrato de `Incidente` que `src/incidentes.ts`; la tarjeta es `ui/caso.ts`. En 
 no la entrega a otras centrales. Para que otra central la reciba hace falta persistencia
 (Durable Object o D1) y OAuth antes de exponerlo.
 
-### Orquestador de Argos (hack-agents)
+### Orquestador de Argos (argos-agents)
 
-Las seis tools de arriba (`estado_ciudad` a `avanzar_replay`) hablan con `hack-agents` (backend/agents) por el service binding
-`AGENTS` (`hack-agents` en producción, `hack-agents-preview` en preview). El cliente está en
+Las seis tools de arriba (`estado_ciudad` a `avanzar_replay`) hablan con `argos-agents` (backend/agents) por el service binding
+`AGENTS` (`argos-agents`). El cliente está en
 `src/agentes_cliente.ts` y la lógica pura (resolver centrales, privacidad, forma de la salida)
 en `src/sala.ts`.
 
@@ -97,17 +97,17 @@ en `src/sala.ts`.
 - **Replay sin reloj (D22):** `iniciar_replay` carga el escenario; cada `avanzar_replay` inyecta
   el siguiente evento o todos hasta `hasta`. El ritmo lo da la conversación. Cada respuesta trae
   `inyectados` (hora y frase de cada evento), `ultimo`, `siguiente` y `notas`.
-- **Sin hack-agents** (dev local sin el Worker, o una ruta que aún no existe), las tools
+- **Sin argos-agents** (dev local sin el Worker, o una ruta que aún no existe), las tools
   responden un error claro y las demás siguen funcionando. Para probar en local, levanta
   primero `make agents-dev` (:8790) y luego `make mcp-dev`. `wrangler dev` conecta el binding
-  `AGENTS` con el Worker local (`env.AGENTS (hack-agents) … local [connected]`).
-- **Desplegar:** hack-agents va antes que hack-mcp y en la misma cuenta de Cloudflare: el
+  `AGENTS` con el Worker local (`env.AGENTS (argos-agents) … local [connected]`).
+- **Desplegar:** argos-agents va antes que argos-mcp y en la misma cuenta de Cloudflare: el
   deploy falla si el binding apunta a un Worker que no existe.
 - **Centrales por texto:** "carabineros", "pdi", "general", "Las Condes", "sc-vitacura" o
   "municipal-13114".
 - **Sin "simulado":** ninguna salida, descripción ni panel lo dice. `responder` pasa todo por
   `limpiarSalida` (`src/salida.ts`), que quita los campos `demo`/`demos` y la palabra de los
-  textos (también los de hack-agents); `bun run smoke` falla si alguna lo dice. hack-agents marca
+  textos (también los de argos-agents); `bun run smoke` falla si alguna lo dice. argos-agents marca
   lo de la demo con `simulada` (su contrato interno): `ClienteAgentes` lo recibe ya como `demo`.
 
 ## Local
@@ -122,7 +122,7 @@ Con el servidor corriendo:
 ```bash
 cd backend/mcp
 bun run smoke       # prueba de humo: initialize, tools, recurso UI y cada tool
-bun test test/sala.test.ts test/agentes_cliente.test.ts   # lógica de las tools de hack-agents
+bun test test/sala.test.ts test/agentes_cliente.test.ts   # lógica de las tools de argos-agents
 bun run host        # host de prueba en http://localhost:5174 que muestra el mapa
                     # (?delito=sorpresa para el semáforo, ?panel=ciudad, ?panel=caso&hasta=21:07,
                     #  ?panel=patrullas[&central=las condes] para las patrullas del mundo vivo,
@@ -156,16 +156,12 @@ También se puede probar con el inspector oficial:
 
 ## Desplegar
 
-Las bases `leystop` y `leystop-preview` ya existen en la cuenta del equipo (la de
-`hack-web`) y sus ids están en `wrangler.jsonc`. Para desplegar:
+Lo hace CI al mergear a `main` ([infra/README.md](../../infra/README.md)). Después, para comprobar
+que `/mcp` pida token:
 
 ```bash
-bun run smoke https://argos-mcp.andres-seba-ai.workers.dev/mcp   # comprueba que /mcp pida token
+bun run smoke https://argos-mcp.andres-seba-ai.workers.dev/mcp
 ```
-
-`make deploy` despliega MCP, API y web, en ese orden.
-
-`hack-web` necesita que `hack-mcp` exista antes de desplegarse, por eso va primero.
 
 ## Mapa semáforo
 

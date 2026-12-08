@@ -1,6 +1,6 @@
 {
   "id": "plan-las-condes-vitacura",
-  "nota": "Salida de plan_despliegue (hack-mcp) grabada con scripts/grabar-plan.ts. Período fijo: la demo no cambia con la próxima semana de Ley STOP. Casos por unidad vecinal ESTIMADOS (ver fuente.reparto). Móviles simulados.",
+  "nota": "Salida de plan_despliegue (argos-mcp) grabada con scripts/grabar-plan.ts. Período fijo: la demo no cambia con la próxima semana de Ley STOP. Casos por unidad vecinal ESTIMADOS (ver fuente.reparto). Móviles simulados.",
   "grabado_en": "2026-12-06T09:27:07.618Z",
   "periodo": {
     "semana_id_desde": 206,

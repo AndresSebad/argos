@@ -56,14 +56,14 @@ describe("ClienteAgentes", () => {
     assert.deepEqual(pedidos[8].cuerpo, {});
   });
 
-  test("devuelve el JSON con `simulada` de hack-agents traducido a `demo`", async () => {
-    // hack-agents responde con su nombre interno; el MCP lo recibe como `demo`.
+  test("devuelve el JSON con `simulada` de argos-agents traducido a `demo`", async () => {
+    // argos-agents responde con su nombre interno; el MCP lo recibe como `demo`.
     const crudo = JSON.parse(JSON.stringify(CIUDAD).replaceAll('"demo":', '"simulada":'));
     const { e } = enlace(() => Response.json(crudo));
     assert.deepEqual(await new ClienteAgentes(e).estadoCiudad(), CIUDAD);
   });
 
-  test("traduce los errores de hack-agents", async () => {
+  test("traduce los errores de argos-agents", async () => {
     const con = (estado: number, error: string) =>
       new ClienteAgentes(enlace(() => Response.json({ error }, { status: estado })).e);
     await assert.rejects(con(404, "Ruta no encontrada").bandeja("pdi"), (e) => e instanceof AgentesNoDisponible && /todavía no expone GET \/api\/centrales\/pdi\/bandeja/.test(e.message));
@@ -74,6 +74,6 @@ describe("ClienteAgentes", () => {
 
   test("si el binding falla, lo dice", async () => {
     const c = new ClienteAgentes({ fetch: () => Promise.reject(new Error("sin red")) });
-    await assert.rejects(c.estadoCiudad(), /No pude conectar con hack-agents/);
+    await assert.rejects(c.estadoCiudad(), /No pude conectar con argos-agents/);
   });
 });

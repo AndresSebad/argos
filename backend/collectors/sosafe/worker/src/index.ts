@@ -1,8 +1,8 @@
-// hack-sosafe: recolector del feed público de reportes de SoSafe.
+// argos-sosafe: recolector del feed público de reportes de SoSafe.
 //
 // Sin URL pública de producto: solo un tablero de administración con Bearer. El cron corre cada
 // minuto, toma un lease en D1 y pide las celdas vencidas de un quadtree sobre Gran Santiago; los
-// reportes quedan en la D1 `sosafe`, que es la misma que leen `hack-mcp` y `hack-web`.
+// reportes quedan en la D1 `sosafe`, que es la misma que leen `argos-mcp` y `argos-web`.
 //
 // El token es un secret (`wrangler secret put SOSAFE_TOKEN`) y se renueva con el script local
 // `bun scripts/login.ts`; el Worker no se loguea solo.
@@ -44,9 +44,7 @@ export default {
     const url = new URL(peticion.url);
     if (peticion.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
-    if (url.pathname === "/") {
-      return json({ nombre: "hack-sosafe", rutas: ["POST /api/run", "POST /api/parar", "POST /api/reanudar", "GET /api/health", "GET /api/estado", "GET /api/frescura"] });
-    }
+    // Sin portada: no se anuncia qué rutas hay a quien no trae la clave.
     if (!autorizado(peticion, env)) {
       return json({ error: "falta el Bearer de administración (SOSAFE_ADMIN_TOKEN)" }, 401);
     }

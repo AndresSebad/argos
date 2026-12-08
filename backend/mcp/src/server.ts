@@ -1756,7 +1756,7 @@ export function crearServidor(env: Env, urlPublica?: string): McpServer {
   return server;
 }
 
-// ─── Orquestador de Argos: tools que hablan con hack-agents (service binding AGENTS) ──────────
+// ─── Orquestador de Argos: tools que hablan con argos-agents (service binding AGENTS) ──────────
 
 /** Código de comuna → nombre legible, desde D1. Si D1 falla, las salidas usan el código. */
 async function nombresComunas(datos: Datos): Promise<NombresComunas> {
@@ -1996,7 +1996,7 @@ function registrarOrquestador(
         cambio_punto?: string;
         operador?: string;
       }) => {
-        // La confirmación se revisa antes de tocar hack-agents.
+        // La confirmación se revisa antes de tocar argos-agents.
         exigirConfirmacion(args);
         const central = await resolverCentral(args.central, resolverComuna);
         exigirCentralQueDecide(central);
@@ -2141,7 +2141,7 @@ function registrarOrquestador(
         corroborado: boolean;
         operador?: string;
       }) => {
-        // La confirmación se revisa antes de tocar hack-agents.
+        // La confirmación se revisa antes de tocar argos-agents.
         if (args.confirmado_por_operador !== true) {
           throw new FaltaConfirmacion(
             "No se cerró nada: cerrar un caso lo decide una persona. Pregúntale al operador si lo cierra, " +
@@ -2195,7 +2195,7 @@ function registrarOrquestador(
         "tiene reloj. Para avanzar usa avanzar_replay. OJO: " +
         "reinicia la demo para TODAS las centrales (archiva los incidentes anteriores del replay y " +
         "limpia bandejas y vigías). Úsala solo si el usuario pide la demo. Con " +
-        "hack-agents en modo vivo responde un error y no corre.",
+        "argos-agents en modo vivo responde un error y no corre.",
       inputSchema: {
         escenario: z
           .string()

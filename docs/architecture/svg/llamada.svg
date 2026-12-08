@@ -67,12 +67,12 @@
   <text x="360" y="242" class="body">Hecho, lugar y detalles</text>
 
   <rect x="632" y="155" width="226" height="112" class="box"/>
-  <text x="650" y="188" class="name">hack-mcp /voz</text>
+  <text x="650" y="188" class="name">argos-mcp /voz</text>
   <text x="650" y="216" class="body">LLM extrae tipo y lugar,</text>
   <text x="650" y="242" class="body">vehículo, arma y huida</text>
 
   <rect x="922" y="155" width="226" height="112" class="box"/>
-  <text x="940" y="191" class="name">hack-agents</text>
+  <text x="940" y="191" class="name">argos-agents</text>
   <text x="940" y="229" class="body">Convierte en una señal</text>
 
   <text x="52" y="302" class="label">COORDINACIÓN DEL INCIDENTE</text>

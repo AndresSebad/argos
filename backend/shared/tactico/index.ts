@@ -1,4 +1,4 @@
-// Motor táctico compartido (hack-agents y hack-mcp). Funciones puras, sin nada de un Worker.
+// Motor táctico compartido (argos-agents y argos-mcp). Funciones puras, sin nada de un Worker.
 // Rutas probables, zona de búsqueda, intercepción, asignación por fuerza, cobertura mínima,
 // tramos sin cobertura y cruce de comuna. Los tiempos por calle salen del cliente de rutas
 // (D20: Mapbox con fixtures grabadas; por defecto, fixtures).

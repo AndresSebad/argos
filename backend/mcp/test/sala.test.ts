@@ -227,7 +227,7 @@ describe("bandeja y decisión", () => {
         { unidad: "vit-m3", punto: "p1", eta_unidad_s: 300, eta_auto_s: 400, margen_s: 100, eta_fuente: "matriz" },
         { unidad: "vit-m2", punto: "destino", eta_unidad_s: 335, eta_auto_s: null, margen_s: null, eta_fuente: "matriz" },
       ],
-      fuente: "hack-agents",
+      fuente: "argos-agents",
       limites: "ETA por matriz",
       avisos: [],
     });

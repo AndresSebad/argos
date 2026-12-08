@@ -1,6 +1,6 @@
 // Casos cerrados como término aparte del plan de despliegue (#31, T17).
 //
-// Cuando una persona cierra un caso en hack-agents y dice que está corroborado, el caso queda en
+// Cuando una persona cierra un caso en argos-agents y dice que está corroborado, el caso queda en
 // la tabla `hechos_cerrados` (D1 compartida, D28). Aquí se leen y se suman al daño esperado de la
 // zona como un término APARTE: nunca se suman a las cifras de Carabineros (Ley STOP). El plan
 // declara el término, su peso y qué cambió respecto del plan sin casos cerrados.
@@ -10,14 +10,14 @@ import { recencia, type Plan, type Zona } from "./prevencion";
 /** Cómo se cita el término. */
 export const FUENTE_CASOS_CERRADOS = {
   nombre: "Caso cerrado en la sala común",
-  tabla: "hechos_cerrados (hack-agents)",
+  tabla: "hechos_cerrados (argos-agents)",
   nota:
     "Casos que una persona cerró en la sala común y marcó como corroborados. Se suman como un " +
     "término aparte del daño esperado: no cambian las cifras de Carabineros (Ley STOP).",
 } as const;
 
 /**
- * Gravedad del incidente (1 a 5, hack-agents) a la escala de puntos de D11 (10/6/3/1), para que
+ * Gravedad del incidente (1 a 5, argos-agents) a la escala de puntos de D11 (10/6/3/1), para que
  * un caso cerrado pese como un caso de Carabineros de la misma gravedad.
  */
 export const PUNTOS_POR_GRAVEDAD: Record<number, number> = { 5: 10, 4: 6, 3: 3, 2: 1, 1: 1 };

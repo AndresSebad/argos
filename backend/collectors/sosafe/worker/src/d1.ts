@@ -111,7 +111,7 @@ export async function insertar(db: D1Database, filas: readonly Fila[]): Promise<
   return { intentos: filas.length, entraron };
 }
 
-/** Nombre de tipo tal como lo espera `hack-mcp` (en español, del catálogo). */
+/** Nombre de tipo tal como lo espera `argos-mcp` (en español, del catálogo). */
 export async function guardarTipos(db: D1Database, tipos: Map<number, string>): Promise<void> {
   if (!tipos.size) return;
   const sentencias: D1PreparedStatement[] = [];

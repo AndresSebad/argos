@@ -193,7 +193,7 @@ describe("caso", () => {
 });
 
 describe("decisiones", () => {
-  test("el clic del operador arma el cuerpo, sin operador (lo pone hack-web); rechazar es explícito", () => {
+  test("el clic del operador arma el cuerpo, sin operador (lo pone argos-web); rechazar es explícito", () => {
     assert.deepEqual(cuerpoDecision("confirmar"), { resultado: "confirmada" });
     assert.deepEqual(cuerpoDecision("rechazar", "la unidad está en otro procedimiento"), {
       resultado: "rechazada",
@@ -226,7 +226,7 @@ describe("decisiones", () => {
 });
 
 describe("contexto del lugar (#26, #30)", () => {
-  // Forma de hack-agents (src/historial/hechos.ts y src/mundo/plan.ts): datos de prueba.
+  // Forma de argos-agents (src/historial/hechos.ts y src/mundo/plan.ts): datos de prueba.
   const calor: CapaPuntosCalientes = {
     fuente: "Publicaciones recolectadas por ingest (prensa, fuentes web y redes sociales), sin verificar.",
     periodo: { desde: "2026-11-06", hasta: "2026-12-06", texto: "hechos recientes, 06/11 a 06/12/2026" },
@@ -255,7 +255,7 @@ describe("contexto del lugar (#26, #30)", () => {
     assert.deepEqual(g.features[0].geometry, { type: "Point", coordinates: [-70.571, -33.398] });
     assert.deepEqual(g.features[0].properties, { n: 2, tipos: "Robo de vehículo, Robo violento", ultima: "2026-12-05" });
     assert.equal(calorGeo({ puntos_calientes: null }).features.length, 0);
-    assert.equal(calorGeo({}).features.length, 0, "hack-agents anterior a #26");
+    assert.equal(calorGeo({}).features.length, 0, "argos-agents anterior a #26");
   });
 
   test("la leyenda cita período y fuente; el popup, fecha y que no está verificado", () => {
@@ -299,11 +299,11 @@ describe("vista del caso (#25)", () => {
   test("las vencidas van aparte y no se pueden decidir", () => {
     const p = casoLasCondes.propuestas.find((x) => x.id === "pro_c1phabnp2wpj")!;
     const vencida = { ...p, estado: "vencida" as const, puede_confirmar: false };
-    // hack-agents nuevo: vienen en propuestas_vencidas.
+    // argos-agents nuevo: vienen en propuestas_vencidas.
     const nuevo: VistaCaso = { ...casoLasCondes, propuestas: [], propuestas_vencidas: [vencida] };
     assert.deepEqual(vencidasPara(nuevo, "municipal-13114").map((x) => x.id), ["pro_c1phabnp2wpj"]);
     assert.equal(propuestasPara(nuevo, "municipal-13114").length, 0);
-    // hack-agents anterior: venían mezcladas; la web las separa igual.
+    // argos-agents anterior: venían mezcladas; la web las separa igual.
     const viejo: VistaCaso = { ...casoLasCondes, propuestas: [vencida] };
     assert.equal(propuestasPara(viejo, "municipal-13114").length, 0);
     assert.equal(vencidasPara(viejo, "municipal-13114").length, 1);
@@ -405,7 +405,7 @@ describe("ventana de veto (D32) con el ciclo de decisión (#25)", () => {
     assert.equal(normalizarDecision({ resultado: "frenada" }, "ana@muni.cl").ok, false);
   });
 
-  test("cambiar manda la unidad y el punto elegidos: hack-agents ejecuta esa versión", () => {
+  test("cambiar manda la unidad y el punto elegidos: argos-agents ejecuta esa versión", () => {
     const c = cuerpoCambio(alt, "lc-r2", "pi_a");
     assert.equal(typeof c, "object");
     assert.deepEqual((c as { alternativa: unknown }).alternativa, { unidad: "lc-r2", punto: "pi_a" });

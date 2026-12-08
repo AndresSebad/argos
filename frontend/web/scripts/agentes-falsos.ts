@@ -1,12 +1,12 @@
-// hack-agents falso para probar Argos en `next dev` sin levantar el orquestador. Responde las rutas
+// argos-agents falso para probar Argos en `next dev` sin levantar el orquestador. Responde las rutas
 // que usa la web con los fixtures de fixtures/argos (armados con el contrato Tablero y VistaCaso a
-// partir de respuestas reales de hack-agents), con las horas corridas a ahora y las patrullas
+// partir de respuestas reales de argos-agents), con las horas corridas a ahora y las patrullas
 // moviéndose. Las decisiones cambian el estado de la propuesta en memoria.
 //
-//   node scripts/agentes-falsos.ts            # puerto 8796 (el de hack-agents en local)
+//   node scripts/agentes-falsos.ts            # puerto 8796 (el de argos-agents en local)
 //   PUERTO=8796 node scripts/agentes-falsos.ts
 //
-// Todo es simulado. No es la fuente de la demo: la demo usa hack-agents.
+// Todo es simulado. No es la fuente de la demo: la demo usa argos-agents.
 
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -66,7 +66,7 @@ function verCaso(central: string) {
     p.estado = estadoDe(p);
     if (p.estado !== "pendiente") p.puede_confirmar = false;
   }
-  // Como hack-agents: las vencidas aparte y la cuenta del operador solo para su central.
+  // Como argos-agents: las vencidas aparte y la cuenta del operador solo para su central.
   c.propuestas_vencidas = c.propuestas.filter((p: { estado: string }) => p.estado === "vencida");
   c.propuestas = c.propuestas.filter((p: { estado: string }) => p.estado !== "vencida");
   c.unidades = c.unidades.map(mover);
@@ -83,7 +83,7 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify(datos));
   };
   try {
-    if (req.method === "GET" && ruta === "/health") return enviar({ ok: true, servicio: "hack-agents (falso)", modo: "fixtures" });
+    if (req.method === "GET" && ruta === "/health") return enviar({ ok: true, servicio: "argos-agents (falso)", modo: "fixtures" });
     if (req.method === "GET" && ruta === "/api/tablero") return enviar(verTablero());
     if (req.method === "GET" && ruta === "/api/ciudad") return enviar(correr(ciudad));
     const caso = /^\/api\/incidentes\/([\w-]+)\/caso$/.exec(ruta);
@@ -122,7 +122,7 @@ const server = createServer(async (req, res) => {
     }
     // El servidor falso no tiene motor táctico: no inventa tiempos para «Cambiar».
     if (req.method === "GET" && /^\/api\/incidentes\/[\w-]+\/alternativas$/.test(ruta)) {
-      return enviar({ error: "El servidor falso no calcula alternativas: usa hack-agents (wrangler dev) para «Cambiar»." }, 501);
+      return enviar({ error: "El servidor falso no calcula alternativas: usa argos-agents (wrangler dev) para «Cambiar»." }, 501);
     }
     return enviar({ error: `Ruta no encontrada: ${req.method} ${ruta}` }, 404);
   } catch (error) {
@@ -131,4 +131,4 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(PUERTO, () => console.log(`hack-agents falso en http://localhost:${PUERTO} (fixtures de fixtures/argos)`));
+server.listen(PUERTO, () => console.log(`argos-agents falso en http://localhost:${PUERTO} (fixtures de fixtures/argos)`));

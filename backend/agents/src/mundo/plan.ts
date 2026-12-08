@@ -1,6 +1,6 @@
 // Posiciones iniciales del mundo vivo desde el plan de despliegue del turno (#30, D27).
 //
-// El plan es la salida de plan_despliegue (hack-mcp) grabada con período fijo en
+// El plan es la salida de plan_despliegue (argos-mcp) grabada con período fijo en
 // data/planes/ (scripts/grabar-plan.ts). Aquí no se recalcula: el MCP es dueño del algoritmo
 // (src/prevencion.ts y src/sectores.ts de backend/mcp) y este módulo solo lee su salida. Así
 // el plan que ve el director y el que mueve las patrullas son el mismo, con el mismo período.

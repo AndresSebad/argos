@@ -51,7 +51,7 @@ export function parametrosDeConfig(): CambiosParametros {
   };
 }
 
-/** Lo que devuelve el motor, con los tipos del contrato de hack-agents. */
+/** Lo que devuelve el motor, con los tipos del contrato de argos-agents. */
 export type ResultadoPlan = Omit<ResultadoPlanTactico, "plan" | "propuestas_base"> & {
   plan: PlanTactico;
   propuestas_base: Propuesta[];

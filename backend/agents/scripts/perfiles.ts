@@ -90,7 +90,7 @@ function leerCuentas(): Record<string, CuentaX[]> {
 }
 
 /** Caché local de respuestas de Overpass: correr el script de nuevo no repite consultas. */
-const CACHE_OSM = join(tmpdir(), "hack-agents-osm");
+const CACHE_OSM = join(tmpdir(), "argos-agents-osm");
 
 async function overpassUna(consulta: string): Promise<ElementoOsm[]> {
   mkdirSync(CACHE_OSM, { recursive: true });
@@ -110,7 +110,7 @@ async function overpassRed(consulta: string): Promise<ElementoOsm[]> {
       try {
         const r = await fetch(url, {
           method: "POST",
-          headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "hack-agents-perfiles/1" },
+          headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "argos-agents-perfiles/1" },
           body: `data=${encodeURIComponent(consulta)}`,
           signal: AbortSignal.timeout(180_000),
         });

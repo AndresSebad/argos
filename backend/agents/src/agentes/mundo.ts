@@ -4,7 +4,7 @@
 // Se guarda en el storage del DO, nunca en el estado del Agent (useAgent lo transmitiría), y no
 // acepta conexiones WebSocket. La ruta sorteada nunca va al motor, al incidente ni al panel.
 //
-// - recibirCrimen: el CrimenLlamada de hack-mcp → Señal { puerta: "llamada" } por el camino
+// - recibirCrimen: el CrimenLlamada de argos-mcp → Señal { puerta: "llamada" } por el camino
 //   normal (Queue SENALES y orquestador) → incidente → playbook. Propone la patrulla más
 //   cercana a la central dueña (src/mundo/cercana.ts). Sortea la huida del criminal.
 // - revisarMundo: alarma cada CONFIG.criminal.revision_s mientras haya un criminal activo (sin

@@ -170,7 +170,7 @@ describe("rutasProbables (#18)", () => {
     expect(con.supuestos.origen_datos.hechos).toBe("simulado");
   });
 
-  it("acepta el expediente de hack-agents (origen = primera señal con lugar)", async () => {
+  it("acepta el expediente de argos-agents (origen = primera señal con lugar)", async () => {
     const expediente: ExpedienteMotor = {
       incidente: {
         id: "inc_lcv",

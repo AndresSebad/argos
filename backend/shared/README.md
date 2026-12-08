@@ -15,13 +15,13 @@ wrangler lo empaqueta dentro de su Worker. No se despliega solo.
 ## Motor táctico (`tactico/`)
 
 El único motor táctico del producto: rutas probables, zona de búsqueda, intercepción,
-asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comuna. hack-agents
-(`src/tactico`) y hack-mcp (`src/durante.ts`) llaman al mismo `planTactico`.
+asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comuna. argos-agents
+(`src/tactico`) y argos-mcp (`src/durante.ts`) llaman al mismo `planTactico`.
 
 | Archivo | Qué es |
 |---|---|
 | `index.ts` | API pública. Importar siempre desde aquí |
-| `tipos.ts` | Entrada y salida del motor (el contrato de hack-agents calza tal cual) |
+| `tipos.ts` | Entrada y salida del motor (el contrato de argos-agents calza tal cual) |
 | `parametros.ts` | Parámetros por defecto: D19, D26 y umbrales. Se cambian por argumento |
 | `plan.ts` | `planTactico` (async): `rutasProbables` + `actualizar` por señal, `zonaBusquedaIsocronas`, `centralesPorRutas` (D19) e `intercepcion` |
 | `zona.ts` | Zona de búsqueda con isócronas desde la última señal confiable (#20) |

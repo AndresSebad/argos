@@ -47,18 +47,18 @@
   <text x="70" y="229" class="body">Conector MCP</text>
 
   <rect x="52" y="279" width="256" height="104" class="box"/>
-  <text x="70" y="310" class="heading">hack-web</text>
+  <text x="70" y="310" class="heading">argos-web</text>
   <text x="70" y="333" class="body">Next.js · Cloudflare Access</text>
-  <text x="70" y="359" class="body">/agents/ hacia hack-agents</text>
+  <text x="70" y="359" class="body">/agents/ hacia argos-agents</text>
 
   <rect x="388" y="156" width="236" height="146" class="box"/>
-  <text x="406" y="198" class="heading">hack-mcp</text>
+  <text x="406" y="198" class="heading">argos-mcp</text>
   <text x="406" y="228" class="body">Worker · tools MCP</text>
   <text x="406" y="252" class="body">Paneles MCP Apps</text>
   <text x="406" y="276" class="body">Voz con Twilio</text>
 
   <rect x="724" y="156" width="424" height="282" class="box"/>
-  <text x="744" y="195" class="heading">hack-agents</text>
+  <text x="744" y="195" class="heading">argos-agents</text>
   <text x="1128" y="195" text-anchor="end" class="body">Worker</text>
   <path d="M744 210H1128 M744 358H1128 M934 249V337" class="rule"/>
   <text x="744" y="238" class="label">DURABLE OBJECTS</text>
@@ -77,9 +77,9 @@
   <rect x="52" y="406" width="256" height="195" class="box"/>
   <text x="70" y="441" class="name">Ley STOP</text>
   <text x="70" y="464" class="body">Recolector de Carabineros</text>
-  <text x="70" y="505" class="name">hack-ingest</text>
+  <text x="70" y="505" class="name">argos-ingest</text>
   <text x="70" y="528" class="body">Workflow de prensa y redes</text>
-  <text x="70" y="569" class="name">hack-sosafe</text>
+  <text x="70" y="569" class="name">argos-sosafe</text>
   <text x="70" y="592" class="body">Reportes · cron en preview</text>
   <path d="M70 475H290 M70 539H290" class="rule"/>
 

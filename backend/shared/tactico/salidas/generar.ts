@@ -8,7 +8,7 @@
 //   bun backend/shared/tactico/salidas/generar.ts
 //
 // Red: una sola consulta a Overpass (accesos). Las vías salen de la caché local que dejó
-// backend/agents/scripts/perfiles.ts en os.tmpdir()/hack-agents-osm. La respuesta de Overpass
+// backend/agents/scripts/perfiles.ts en os.tmpdir()/argos-agents-osm. La respuesta de Overpass
 // queda en esa misma caché: correr el script de nuevo no repite la consulta.
 //
 // Datos de OpenStreetMap © colaboradores de OSM, licencia ODbL.
@@ -27,7 +27,7 @@ type Poligono = Anillo[];
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const LIMITES = join(AQUI, "..", "..", "..", "mcp", "ui", "geo", "comunas.json");
 const SALIDA = join(AQUI, "salidas.json");
-const CACHE_OSM = join(tmpdir(), "hack-agents-osm");
+const CACHE_OSM = join(tmpdir(), "argos-agents-osm");
 
 /** Comunas de la etapa 1: Las Condes, Lo Barnechea, Providencia y Vitacura. */
 const ETAPA = ["13114", "13115", "13123", "13132"];
@@ -237,7 +237,7 @@ async function overpass(consulta: string): Promise<ElementoOsm[]> {
     try {
       const r = await fetch(url, {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "hack-agents-salidas/1" },
+        headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "argos-agents-salidas/1" },
         body: `data=${encodeURIComponent(consulta)}`,
         signal: AbortSignal.timeout(60_000),
       });

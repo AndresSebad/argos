@@ -1,8 +1,8 @@
-// Router HTTP mínimo de hack-agents. Dueño: base e integrador.
+// Router HTTP mínimo de argos-agents. Dueño: base e integrador.
 //
-// hack-agents no tiene URL pública (workers_dev: false). Lo alcanzan:
-// - hack-web, que reenvía /agents/* (WebSocket de useAgent) por service binding;
-// - hack-mcp, que llama a /api/* por service binding para sus tools.
+// argos-agents no tiene URL pública (workers_dev: false). Lo alcanzan:
+// - argos-web, que reenvía /agents/* (WebSocket de useAgent) por service binding;
+// - argos-mcp, que llama a /api/* por service binding para sus tools.
 //
 // Rutas:
 //   GET  /health                                   estado del Worker y modo
@@ -70,7 +70,7 @@ const cierreSchema = z.object({
 /**
  * DatosDecision (src/contrato.ts). "cambiada" exige `alternativa` (otra unidad u otro punto de
  * GET .../alternativas: se ejecuta esa versión) o el texto en `cambio`. "rechazada" exige el
- * motivo en `cambio`; "frenada" lo acepta (hack-mcp frena sin motivo). Frenar y rechazar son el
+ * motivo en `cambio`; "frenada" lo acepta (argos-mcp frena sin motivo). Frenar y rechazar son el
  * mismo rechazo explícito (ver ResultadoOperador).
  */
 const decisionSchema = z
@@ -127,7 +127,7 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
   const post = request.method === "POST";
 
   try {
-    if (ruta === "/health") return json({ ok: true, servicio: "hack-agents", modo: env.MODO });
+    if (ruta === "/health") return json({ ok: true, servicio: "argos-agents", modo: env.MODO });
 
     if (ruta.startsWith("/agents/")) {
       return (await routeAgentRequest(request, env)) ?? json({ error: "Agente no encontrado" }, 404);

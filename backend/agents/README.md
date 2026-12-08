@@ -1,4 +1,4 @@
-# hack-agents
+# argos-agents
 
 El orquestador de Argos: un Worker de Cloudflare con todos los agentes (Durable
 Objects con el SDK `agents`), el workflow de playbook y la Queue `senales`. No sale a buscar
@@ -53,27 +53,23 @@ bun run e2e:mundo      # con dev corriendo: crimen por llamada y criminal (ver "
 bun run ensayo         # con dev corriendo: ensayo de la demo (ver "Ensayo de la demo")
 bun run ensayo:prod    # MCP de producción, solo lectura
 bun run dev:remoto     # wrangler dev con Workers AI remoto (Jev en vivo, pide login)
-bun run deploy         # producción; deploy:preview para preview
+bun run deploy         # normalmente lo hace CI al mergear a main
 ```
 
-Desde la raíz: `make agents-dev`, `make agents-test`, `make agents-e2e`, `make agents-deploy`.
+Desde la raíz: `make agents-dev`, `make agents-db-local`, `make agents-e2e`.
 
 ### Migraciones D1
 
-La D1 `leystop` es la misma de hack-mcp y hack-ingest. hack-agents suma sus tablas con
-`migrations/` y su propia tabla de control (`d1_migrations_agents`, en `wrangler.jsonc`), así no
-choca con otros Workers.
+La D1 `argos` es la que comparten argos-mcp, argos-ingest, argos-voz y la web. argos-agents suma
+sus tablas con `migrations/` y su propia tabla de control (`d1_migrations_agents`, en
+`wrangler.jsonc`), así no choca con otros Workers.
 
 | Migración | Tablas |
 |---|---|
 | `ingesta_0001_senales.sql`, `ingesta_0002_borrar_senales.sql` | Crean y borran `senales` y `urls_vistas`, ya sin uso |
 | `incidente_0001_hechos_cerrados.sql` | `hechos_cerrados` |
 
-```sh
-bun run db:local                                         # local
-bunx wrangler d1 migrations apply leystop --remote       # producción
-bunx wrangler d1 migrations apply leystop-preview --env preview --remote
-```
+En local, `bun run db:local`. En producción las aplica CI (`make migrate`).
 
 En replay no hacen falta para la demo: `cerrar()` crea `hechos_cerrados` si no existe.
 
@@ -128,7 +124,7 @@ La guía del ensayo con los prompts está en [05-flujo-demo.md](../../docs/produ
 argos-agents y argos-mcp. No llaman a Mapbox: leen las rutas grabadas y, si falta una, la inventan
 (`../shared/tactico/rutas/estimadas.ts`).
 
-Para dejar la demo como al principio, `bun run casos:borrar-demo` borra los casos cerrados de la demo de `hechos_cerrados` (local: D1 de hack-agents y de hack-mcp; `--remote` o `--preview` para las desplegadas). Los reales no se tocan.
+Para dejar la demo como al principio, `bun run casos:borrar-demo` borra los casos cerrados de la demo de `hechos_cerrados` (local: D1 de argos-agents y de argos-mcp; `--remote` o `--preview` para las desplegadas). Los reales no se tocan.
 
 **Sin reloj (D22).** El replay no tiene velocidad ni schedule: el caso avanza solo cuando
 alguien llama a `avanzar(hasta?)` (la tool `avanzar_replay` del MCP o un botón del panel). Sin
@@ -206,7 +202,7 @@ return salida(d); // { es_hecho, justificacion, origen, simulada }
 
 ## Secretos
 
-`wrangler secret put <NOMBRE>` (también con `--env preview`). En local van en `.dev.vars` (ver
+Los sube CI desde GitHub Secrets (`infra/secretos.sh`). En local van en `.dev.vars` (ver
 `dev.vars.example`). En replay no hace falta ninguno.
 
 | Secreto | Para qué |
@@ -215,7 +211,7 @@ return salida(d); // { es_hecho, justificacion, origen, simulada }
 
 ## Rutas HTTP
 
-hack-agents no tiene URL pública. hack-web reenvía `/agents/*` y hack-mcp llama a `/api/*` por
+argos-agents no tiene URL pública. argos-web reenvía `/agents/*` y argos-mcp llama a `/api/*` por
 service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 `municipal-<código de comuna>`.
 
@@ -236,11 +232,11 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `POST /api/centrales/:id/moviles/:uid/liberar` | `{ operador }`: vuelve a su ronda desde donde está |
 | `GET /api/centrales/:id/llamada` | Llamada en curso o la última (copiloto) |
 | `POST /api/incidentes/:id/cerrar` | `{ central, operador, motivo, corroborado, confirmado_por_operador: true, t? }` → `Incidente`. Sin la confirmación, 400; central no sumada o vista general, 409. Lo corroborado queda en `hechos_cerrados` con el lugar a ~100 m (#31) |
-| `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", operador, cambio?, alternativa?, t? }` → `Decision`. Un solo camino de decisión (D32 + #25): en la ventana de veto, **frenar** y **rechazar** son el mismo rechazo explícito (`resultado: "frenada"`, `rechazada: true`, motivo en `cambio`; hack-mcp puede frenar sin motivo); si la propuesta espera aprobación, el rechazo se guarda como "cambiada" con `rechazada: true` (exige motivo). **Cambiar** con `alternativa: { unidad, punto }` (de `GET .../alternativas`) recalcula esa opción, la guarda en `cambio_a` y ejecuta esa versión; sin `alternativa` exige el texto en `cambio` (en la ventana se ejecuta la propuesta con la nota). Cuando la acción se ejecuta (el sistema al vencer la ventana, con `decidido_por: "sistema"`, o el operador al confirmar o cambiar) se arma un `aviso.armado` para cada otra central sumada (no si la propuesta ya era un aviso): queda en la bitácora como simulado y no se envía. Frenar o rechazar no arma aviso. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
+| `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", operador, cambio?, alternativa?, t? }` → `Decision`. Un solo camino de decisión (D32 + #25): en la ventana de veto, **frenar** y **rechazar** son el mismo rechazo explícito (`resultado: "frenada"`, `rechazada: true`, motivo en `cambio`; argos-mcp puede frenar sin motivo); si la propuesta espera aprobación, el rechazo se guarda como "cambiada" con `rechazada: true` (exige motivo). **Cambiar** con `alternativa: { unidad, punto }` (de `GET .../alternativas`) recalcula esa opción, la guarda en `cambio_a` y ejecuta esa versión; sin `alternativa` exige el texto en `cambio` (en la ventana se ejecuta la propuesta con la nota). Cuando la acción se ejecuta (el sistema al vencer la ventana, con `decidido_por: "sistema"`, o el operador al confirmar o cambiar) se arma un `aviso.armado` para cada otra central sumada (no si la propuesta ya era un aviso): queda en la bitácora como simulado y no se envía. Frenar o rechazar no arma aviso. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
 | `GET /api/replay` | Estado del replay: último evento inyectado y el siguiente |
 | `POST /api/replay/iniciar` | `{ escenario }`. Carga el escenario en su hora de inicio, sin inyectar nada. 400 si no existe |
 | `POST /api/replay/avanzar` | `{ hasta? }` ("HH:MM:SS"). Inyecta el siguiente evento o todos hasta esa hora. Devuelve `inyectados`, `ultimo`, `siguiente` y `notas`. 400 si la hora no es válida, 409 sin replay iniciado |
-| `POST /voz/crimen` | `CrimenLlamada` de hack-mcp (D29) → `ResultadoCrimen`. 400 con `detalle` si no es válido |
+| `POST /voz/crimen` | `CrimenLlamada` de argos-mcp (D29) → `ResultadoCrimen`. 400 con `detalle` si no es válido |
 | `GET /api/mundo/estado` | Móviles e incidentes abiertos, sin la ruta del criminal |
 | `GET /api/tablero` | `Tablero`: móviles e incidentes abiertos con la ruta más probable (≤80 puntos), las propuestas pendientes y las llamadas que los abrieron. Sin la verdad del criminal |
 
@@ -260,7 +256,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/agentes/incidente.ts`, `src/incidente/**`, `src/supervisor.ts` | Expediente con bitácora y supervisor |
 | `src/workflows/playbook.ts`, `src/playbooks/**` | Playbook por tipo de incidente |
 | `src/agentes/especialista.ts`, `src/especialistas/**` | Especialistas (LLM con salida JSON y reglas de respaldo) |
-| `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con hack-mcp (rutas, zona, intercepción, D19, D20, D26) |
+| `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con argos-mcp (rutas, zona, intercepción, D19, D20, D26) |
 | `src/agentes/central.ts`, `src/copiloto/**` | Central y copiloto de voz |
 | `src/historial/**` | Hechos recientes de D1 (`hechos`): término historial del plan táctico y puntos calientes del caso (#26) |
 | `src/mundo/**`, `data/planes/**`, `scripts/grabar-plan.ts` | Mundo vivo: flota en ronda por el sector del plan del turno y misiones (#37, #30) |
@@ -301,7 +297,7 @@ Un móvil sale de la ronda solo con la confirmación del operador: al confirmar 
 
 **Sectores del plan del turno (#30).** El sector de cada móvil sale del plan de despliegue
 (`src/mundo/plan.ts`, `posicionesIniciales`). El plan es la salida de `plan_despliegue` de
-hack-mcp, grabada con período fijo en `data/planes/las-condes-vitacura.json`
+argos-mcp, grabada con período fijo en `data/planes/las-condes-vitacura.json`
 (`bun scripts/grabar-plan.ts`): la demo no cambia con la próxima semana de Ley STOP. Aquí no se
 recalcula el plan: solo se lee. Regla: Carabineros reparte sus móviles entre comunas (nivel
 comuna); en cada comuna, los móviles municipales y los de Carabineros toman las unidades
@@ -339,7 +335,7 @@ y redes, sin verificar). No crea ni cambia la tabla. Solo toma hechos con punto 
 ## Crimen por llamada y criminal (#38, #39)
 
 Sin crimen no pasa nada (D22). Un crimen entra solo por la llamada (D29): el agente de voz de
-hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (contrato en
+argos-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (contrato en
 `../mcp/src/voz-contrato.ts`). `MundoAgent` (uno solo, `santiago`):
 
 1. Convierte el crimen en una Señal `puerta: llamada` y la manda por el camino normal (Queue y
@@ -372,12 +368,12 @@ hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (con
 Probar en local con los dos workers:
 
 ```sh
-bun run dev    # hack-agents en :8790
+bun run dev    # argos-agents en :8790
 bun run e2e:mundo                                # móviles, crimen, propuesta, confirmar, corrección, dios
 cd ../mcp && bunx wrangler dev --port 8788 --var VOZ_SECRETO:x --var VOZ_NUMEROS:56900000000
 ```
 
-Con los dos en `wrangler dev`, el binding `AGENTS` de hack-mcp llega a hack-agents: un
+Con los dos en `wrangler dev`, el binding `AGENTS` de argos-mcp llega a argos-agents: un
 `POST /voz/crimen` al MCP (con el `token_llamada` de `/voz/inicio`) aparece en `/api/mundo/estado`.
 Los radios, la velocidad del auto y la ETA sin matriz son valores de simulación
 (`CONFIG.criminal`, `src/mundo/cercana.ts`).

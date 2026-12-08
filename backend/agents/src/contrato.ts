@@ -222,7 +222,7 @@ export interface Senal {
 /** Mensaje de la Queue "senales". */
 export interface MensajeSenales {
   senal: Senal;
-  /** "voz": crimen de la llamada (D29, vía hack-mcp). "mundo": avistamiento en terreno simulado. */
+  /** "voz": crimen de la llamada (D29, vía argos-mcp). "mundo": avistamiento en terreno simulado. */
   origen: "ingesta" | "copiloto" | "replay" | "voz" | "mundo";
 }
 
@@ -470,7 +470,7 @@ export type ResultadoOperador = ResultadoDecision | "rechazada";
 
 /**
  * La otra unidad u otro punto que eligió el operador al cambiar una propuesta (opciones de GET
- * /api/incidentes/:id/alternativas). hack-agents recalcula la opción al decidir.
+ * /api/incidentes/:id/alternativas). argos-agents recalcula la opción al decidir.
  */
 export interface AlternativaElegida {
   unidad: string;

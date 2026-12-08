@@ -285,7 +285,9 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
   }
   if (request.method !== "POST") return new Response("Método no permitido", { status: 405 });
 
-  const form = await request.formData();
+  // Una petición sin formulario no es de Twilio: se rechaza igual que una sin firma.
+  const form = await request.formData().catch(() => null);
+  if (!form) return new Response("Firma de Twilio no válida", { status: 403 });
   const params: Record<string, string> = {};
   form.forEach((v, k) => {
     if (typeof v === "string") params[k] = v;

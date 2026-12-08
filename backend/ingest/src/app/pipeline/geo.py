@@ -30,7 +30,7 @@ PRECISIONS = ("fuente", "esquina", "calle", "sector", "hito", "comuna")
 DECIMALS = 3
 # Política de uso de Nominatim: máximo 1 consulta por segundo
 DELAY_SECONDS = 1.1
-USER_AGENT = "hack-ingest/1.0 (mapa territorial de seguridad, RM)"
+USER_AGENT = "argos-ingest/1.0 (mapa territorial de seguridad, RM)"
 
 Ring = list[list[float]]  # [[lon, lat], ...]
 

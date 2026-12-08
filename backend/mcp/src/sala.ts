@@ -1,4 +1,4 @@
-// Lógica pura de las tools que hablan con hack-agents: resolver centrales e incidentes,
+// Lógica pura de las tools que hablan con argos-agents: resolver centrales e incidentes,
 // limpiar textos y dar forma a las salidas para el modelo. Sin red ni D1: se prueba con bun test.
 
 import { DatoNoEncontrado, normalizar } from "./datos";
@@ -19,7 +19,7 @@ import type {
 // ─── Fuente, límites y escenario ─────────────────────────────────────────────
 
 export const FUENTE_AGENTES = {
-  nombre: "Orquestador de Argos (hack-agents): incidentes compartidos entre centrales",
+  nombre: "Orquestador de Argos (argos-agents): incidentes compartidos entre centrales",
   nota:
     "Señales de llamadas y de monitoreo, clasificadas con Jev. Las noticias de prensa y redes no " +
     "abren incidentes: se usan como historial de hechos del lugar. " +
@@ -35,7 +35,7 @@ export const LIMITES_AGENTES =
 
 /**
  * Escenario de demo que arranca iniciar_replay. D22: el formato y los nombres de los escenarios
- * los fija el replay de hack-agents; aquí solo se elige el id por defecto.
+ * los fija el replay de argos-agents; aquí solo se elige el id por defecto.
  */
 export const ESCENARIO_DEMO = "las-condes-vitacura";
 
@@ -141,7 +141,7 @@ const TELEFONO = /(?:\+?56[\s-]?)?\b9[\s-]?\d{4}[\s-]?\d{4}\b/g;
 const PATENTE = /\b[A-Za-z]{2}[·.-]?[A-Za-z]{2}[·.-]?\d{2}\b|\b[A-Za-z]{2}[·.-]?\d{2}[·.-]?\d{2}\b/g;
 
 // Nombre que alguien dice al presentarse: "me llamo X", "mi nombre es X", "soy X" o "habla X"
-// (estos dos, solo con mayúscula). Respaldo por si un texto llega sin limpiar desde hack-agents.
+// (estos dos, solo con mayúscula). Respaldo por si un texto llega sin limpiar desde argos-agents.
 const PRESENTACION =
   /\b([Mm]e llamo|[Mm]i nombre es)\s+[\p{L}'-]+(?:\s+(?!y\b|e\b|de\b|del\b|en\b|que\b|vivo\b|estoy\b|desde\b)[\p{L}'-]+){0,2}|\b([Ss]oy|[Ll]e habla|[Hh]abla)\s+\p{Lu}[\p{L}'-]*(?:\s+\p{Lu}[\p{L}'-]*){0,2}/gu;
 
@@ -425,7 +425,7 @@ export function textoEvento(e: Evento, nombres: NombresComunas): string {
   }
 }
 
-/** Mismo filtro que la vista de hack-agents: cada central ve sus propuestas y sus mensajes. */
+/** Mismo filtro que la vista de argos-agents: cada central ve sus propuestas y sus mensajes. */
 export function eventoVisible(e: Evento, audiencia: CentralId): boolean {
   if (audiencia === "general") return true;
   const p = (e.payload ?? {}) as P;

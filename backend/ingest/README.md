@@ -1,4 +1,4 @@
-# ingest (hack-ingest)
+# ingest (argos-ingest)
 
 Job en Cloudflare (Cron Trigger cada 15 min en producción; en preview se lanza a mano) que lee las fuentes, etiqueta cada ítem con comuna y
 tipo de delito, le asigna gravedad (1 a 5) y guarda todo en R2. Los incidentes quedan en
@@ -94,12 +94,8 @@ instancia propia); vacío, todo queda en el centro de la comuna.
 ## Gravedad y MCP
 
 Con `SEVERITY_MODEL=none` (hoy) `severity`, `confidence` y `requires_patrol` van vacíos: se
-llenarán cuando se integre Jev. Cada fila también se guarda en la D1 que lee `hack-mcp`
-(tabla `hechos`, sin títulos ni enlaces) y la tool `hechos_recientes` la consulta. Si el stream
-de Basin rechaza filas, la D1 igual queda escrita y el resumen lo dice en `sink_error`.
-
-Para cambiar el esquema del stream: `make ingest-stream-reset ENV=preview|production` y
-copiar el id nuevo en `wrangler.jsonc`.
+llenarán cuando se integre Jev. Cada hecho se guarda en la D1 `argos` (tabla `hechos`, sin títulos
+ni enlaces), que consultan `argos-mcp` (tool `hechos_recientes`) y `argos-agents`.
 
 ## API
 
@@ -123,18 +119,19 @@ su caso en `tests/sources/` con una respuesta guardada.
 - Feed: todo lo de `sources/registry.py` salvo `autoseguro` y `csirt`: Fiscalía, CMF,
   Transporte Informa y prensa (RSS de La Tercera, ADN Radio, Cooperativa, La Cuarta, Publimetro
   y La Nación). Se miran los últimos 30 días (7 en prensa); lo ya visto no se repite.
-- `google_news` (query, gratis): **la fuente que más aporta**. Una consulta por comuna × 4
-  delitos (`when:30d "Vitacura" (homicidio OR balacera OR ...)`): 52 comunas = 104 consultas por
-  corrida, hasta 100 notas cada una. Solo medios chilenos (`.cl` y una lista de `.com`). Google
-  corta las consultas de más de ~12 términos y, si pierde el `when:`, devuelve notas de hace
-  años: por eso la ventana va primero y `search_terms` tiene pocas palabras. Búsquedas del seed:
-  `d23-prensa` (las 4 comunas de D23, cada 15 min) y `rm-prensa` (las 52, cada hora).
-- Query: `x`, `tiktok`, `instagram` y `facebook` vía treg, solo si hay `TREG_TOKEN`. Una
-  llamada por combinación comuna × delito, con las palabras clave unidas con OR. Cada llamada
-  cuesta hasta USD 0,05 y **no se reintenta**. La búsqueda `rm-redes-violentos` del seed usa X en
-  las 4 comunas de D23 y Ñuñoa × 2 delitos (disparos, robo de vehículo) = 10 consultas: hasta
-  USD 0,50 por corrida, una vez por hora. `x_recientes` (cada 15 min) cubre las 52 comunas: busca
-  por palabra de delito en todo X y la comuna sale del texto.
+- `google_news` (query, gratis): **la fuente que más aporta**. Una consulta por comuna × grupo de
+  delitos (`when:30d "Vitacura" (homicidio OR balacera OR ...)`), hasta 100 notas cada una. Solo
+  medios chilenos (`.cl` y una lista de `.com`). Google corta las consultas de más de ~12 términos
+  y, si pierde el `when:`, devuelve notas de hace años: por eso la ventana va primero y
+  `search_terms` tiene pocas palabras. Hoy Google responde 503 a muchas consultas desde Cloudflare.
+- Query: `x`, `tiktok`, `instagram` y `facebook` vía treg, solo si hay `TREG_TOKEN`. Cada llamada
+  cuesta hasta USD 0,05 y **no se reintenta**. La búsqueda `rm-redes-violentos` del seed usa X en 5
+  comunas × 2 delitos = 10 consultas; `x_recientes` busca por palabra de delito en todo X.
+
+## Cuánto hace una corrida
+
+Nada corre solo: `make ingest-run`. Una corrida con la config del repo hace **~416 consultas a
+Google News** (gratis, tarda más de una hora) y **~13 llamadas de pago** a X (menos de USD 1).
 
 ## Local
 
@@ -149,18 +146,6 @@ En local el job corre en el mismo proceso al llamar `POST /api/ingest/run`, y la
 
 ## Cloudflare (requiere Workers Paid)
 
-```bash
-make ingest-infra ENV=preview      # bucket, retención, catálogo y pipeline
-# copiar el id del stream en wrangler.jsonc (pipelines[].stream) y cargar secrets
-make ingest-seed BUCKET=hack-ingest-preview
-make ingest-deploy-preview
-# Correr el job (manual: aplica todas las búsquedas sin mirar su frecuencia)
-bunx wrangler workflows trigger ingest-workflow-preview '{"trigger": "manual"}'
-bunx wrangler workflows instances list ingest-workflow-preview
-```
-
-### Por validar en el primer deploy
-
-- El cron: Cron Trigger cada 15 min con `scheduled` en `src/worker.py`, que llama a `INGEST_WORKFLOW.create()`.
-- El binding del stream (`INCIDENTS_STREAM.send`) desde Python y los tipos `int32` del esquema.
-- El formato exacto de la respuesta de Jev (`answers.severity.score`) y de Basin SQL; ambos se leen de forma tolerante.
+Lo despliega CI al mergear a `main`; el bucket y su retención los crea `infra/bootstrap.sh`.
+La corrida se lanza a mano con `make ingest-run` y se sigue con
+`bunx wrangler workflows instances list argos-ingest-fuentes`.

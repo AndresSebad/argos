@@ -1,13 +1,13 @@
-// Rutas /api/argos/* de hack-web (las llama worker.ts antes que a Next).
+// Rutas /api/argos/* de argos-web (las llama worker.ts antes que a Next).
 //
-//   GET  /api/argos/tablero                               → hack-agents GET /api/tablero
-//   GET  /api/argos/incidentes/:id/caso?central=&t=       → hack-agents GET /api/incidentes/:id/caso
+//   GET  /api/argos/tablero                               → argos-agents GET /api/tablero
+//   GET  /api/argos/incidentes/:id/caso?central=&t=       → argos-agents GET /api/incidentes/:id/caso
 //   GET  /api/argos/incidentes/:id/alternativas?central=&propuesta=
-//                                                         → hack-agents GET /api/incidentes/:id/alternativas
-//   GET  /api/argos/centrales/:c/bandeja                  → hack-agents GET /api/centrales/:c/bandeja
-//   POST /api/argos/centrales/:c/propuestas/:p/decision   → hack-agents POST .../decision
-//   POST /api/argos/centrales/:c/moviles/:u/liberar       → hack-agents POST .../liberar (vuelve a su ronda)
-//   GET  /api/argos/ciudad                                → hack-agents GET /api/ciudad (vigías y alertas)
+//                                                         → argos-agents GET /api/incidentes/:id/alternativas
+//   GET  /api/argos/centrales/:c/bandeja                  → argos-agents GET /api/centrales/:c/bandeja
+//   POST /api/argos/centrales/:c/propuestas/:p/decision   → argos-agents POST .../decision
+//   POST /api/argos/centrales/:c/moviles/:u/liberar       → argos-agents POST .../liberar (vuelve a su ronda)
+//   GET  /api/argos/ciudad                                → argos-agents GET /api/ciudad (vigías y alertas)
 //   GET  /api/argos/sosafe?desde=<ms>                     → D1 `sosafe` (reportes ciudadanos, no verificados;
 //                                                           503 legible si la D1 falla o tarda)
 //   POST /api/argos/incidentes/:id/cerrar                { central, motivo, corroborado } (solo con el clic)
@@ -16,7 +16,7 @@
 // El operador de cada decisión sale de la sesión de Argos (cabecera x-argos-operador, que pone
 // worker.ts tras el login con Google), nunca del cuerpo. Sin esa cabecera solo se acepta en local
 // con ARGOS_LOCAL=1 (operador ARGOS_OPERADOR_LOCAL ?? "operador-local"); si no, 401. El correo no
-// se guarda ni se registra en logs: solo se pasa a hack-agents como operador.
+// se guarda ni se registra en logs: solo se pasa a argos-agents como operador.
 //
 // Central del operador: con sesión, la de su cuenta en la tabla `usuarios` (la asigna un admin en
 // /admin; ver cuentaDe). Sin sesión (next dev), lo de antes:
@@ -27,15 +27,15 @@
 // - Sin el mapa: modo demo, como antes. Cualquier operador decide por cualquier central y elige la
 //   audiencia con «Ver como». /yo lo dice (modo "demo") y la web lo muestra en el caso.
 //
-// Si hack-agents falla o no responde: 502 con { error } legible. Si tarda más de ESPERA_AGENTES_MS
+// Si argos-agents falla o no responde: 502 con { error } legible. Si tarda más de ESPERA_AGENTES_MS
 // (8 s al leer, 15 s al decidir): 504 con { error } legible, para que la web lo muestre y reintente
 // en vez de quedar congelada esperando. Nunca sale la verdad del criminal
-// ni una patente: además de lo que ya filtra hack-agents, aquí se borran esas claves.
+// ni una patente: además de lo que ya filtra argos-agents, aquí se borran esas claves.
 
 import { normalizarDecision } from "./adaptadores.ts";
 import { type BaseD1, consultarSosafe, desdeSosafe } from "./sosafe.ts";
 
-/** Service binding a hack-agents (lo mínimo de un Fetcher). */
+/** Service binding a argos-agents (lo mínimo de un Fetcher). */
 export interface Agentes {
   fetch(request: Request): Promise<Response>;
 }
@@ -143,7 +143,7 @@ const DECISION = new RegExp(`^${PREFIJO}/centrales/(${ID})/propuestas/(${ID})/de
 const LIBERAR = new RegExp(`^${PREFIJO}/centrales/(${ID})/moviles/(${ID})/liberar$`);
 const CERRAR = new RegExp(`^${PREFIJO}/incidentes/(${ID})/cerrar$`);
 
-/** Claves que nunca salen de hack-web (verdad del criminal y patentes). */
+/** Claves que nunca salen de argos-web (verdad del criminal y patentes). */
 export const CLAVES_PROHIBIDAS: ReadonlySet<string> = new Set([
   "patente",
   "semilla",
@@ -178,7 +178,7 @@ const error = (mensaje: string, estado: number) => json({ error: mensaje }, esta
 /** Tope del cuerpo de una decisión (caracteres). Una decisión real ocupa menos de 1 KB. */
 export const MAXIMO_CUERPO = 16_000;
 
-/** Cuánto se espera a hack-agents (respuesta y cuerpo) antes de responder 504. */
+/** Cuánto se espera a argos-agents (respuesta y cuerpo) antes de responder 504. */
 export const ESPERA_AGENTES_MS = { leer: 8_000, decidir: 15_000 } as const;
 
 class Demora extends Error {}
@@ -199,10 +199,10 @@ async function aTiempo<T>(trabajo: Promise<T>, ms: number, control: AbortControl
   }
 }
 
-/** Pide a hack-agents y lee su JSON (null si no trae JSON). */
+/** Pide a argos-agents y lee su JSON (null si no trae JSON). */
 async function pedirAgentes(agentes: Agentes, ruta: string, init: { metodo: "POST"; cuerpo: unknown } | undefined, signal: AbortSignal) {
   const respuesta = await agentes.fetch(
-    new Request(`https://hack-agents${ruta}`, {
+    new Request(`https://argos-agents${ruta}`, {
       method: init?.metodo ?? "GET",
       headers: init ? { "content-type": "application/json" } : { accept: "application/json" },
       body: init ? JSON.stringify(init.cuerpo) : undefined,
@@ -219,7 +219,7 @@ async function pedirAgentes(agentes: Agentes, ruta: string, init: { metodo: "POS
 }
 
 /**
- * Llama a hack-agents y devuelve su JSON depurado. Sus errores 4xx pasan con su texto; si tarda
+ * Llama a argos-agents y devuelve su JSON depurado. Sus errores 4xx pasan con su texto; si tarda
  * más de `espera` ms, 504; el resto, 502. Los logs no llevan el cuerpo ni la consulta.
  */
 async function reenviar(
@@ -229,7 +229,7 @@ async function reenviar(
   espera: number = init ? ESPERA_AGENTES_MS.decidir : ESPERA_AGENTES_MS.leer,
 ): Promise<Response> {
   if (!env.AGENTS) {
-    return error("hack-web no tiene el service binding AGENTS: el orquestador de Argos no está conectado.", 502);
+    return error("argos-web no tiene el service binding AGENTS: el orquestador de Argos no está conectado.", 502);
   }
   const control = new AbortController();
   let respuesta: Response;
@@ -239,22 +239,22 @@ async function reenviar(
   } catch (e) {
     const donde = ruta.split("?")[0];
     if (e instanceof Demora) {
-      console.error(`argos: hack-agents tardó más de ${espera} ms en ${donde}`);
+      console.error(`argos: argos-agents tardó más de ${espera} ms en ${donde}`);
       return error(
-        `El orquestador de Argos (hack-agents) tardó más de ${Math.round(espera / 1000)} s. Vuelve a intentar en unos segundos.`,
+        `El orquestador de Argos (argos-agents) tardó más de ${Math.round(espera / 1000)} s. Vuelve a intentar en unos segundos.`,
         504,
       );
     }
-    console.error(`argos: hack-agents no respondió en ${donde}:`, e instanceof Error ? e.message : String(e));
-    return error("El orquestador de Argos (hack-agents) no respondió. Vuelve a intentar en unos segundos.", 502);
+    console.error(`argos: argos-agents no respondió en ${donde}:`, e instanceof Error ? e.message : String(e));
+    return error("El orquestador de Argos (argos-agents) no respondió. Vuelve a intentar en unos segundos.", 502);
   }
   if (respuesta.ok && datos !== null) return json(depurar(datos));
   const suyo = datos && typeof datos === "object" && "error" in datos ? String((datos as { error: unknown }).error).slice(0, 300) : null;
   if (respuesta.status >= 400 && respuesta.status < 500) {
-    return error(suyo ?? `hack-agents respondió ${respuesta.status}.`, respuesta.status);
+    return error(suyo ?? `argos-agents respondió ${respuesta.status}.`, respuesta.status);
   }
-  console.error("argos: hack-agents falló", respuesta.status, suyo);
-  return error(`El orquestador de Argos (hack-agents) falló (${respuesta.status})${suyo ? `: ${suyo}` : "."}`, 502);
+  console.error("argos: argos-agents falló", respuesta.status, suyo);
+  return error(`El orquestador de Argos (argos-agents) falló (${respuesta.status})${suyo ? `: ${suyo}` : "."}`, 502);
 }
 
 /** Atiende /api/argos/*. Para otras rutas devuelve null (worker.ts sigue con las suyas). */

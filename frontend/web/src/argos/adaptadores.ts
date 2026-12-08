@@ -1,4 +1,4 @@
-// Adaptadores puros entre el contrato de hack-agents y lo que dibuja la web: textos, niveles de
+// Adaptadores puros entre el contrato de argos-agents y lo que dibuja la web: textos, niveles de
 // gravedad, colores por central, GeoJSON de las capas y el cuerpo de una decisión. Sin DOM ni
 // Mapbox, para probarlos con node:test.
 
@@ -116,7 +116,7 @@ export function nombreCentral(central: CentralId): string {
 // ─── Gravedad ────────────────────────────────────────────────────────────────
 
 /**
- * Prioridad y gravedad (1 a 5) de hack-agents → 4 niveles de las tarjetas. Manda la prioridad del
+ * Prioridad y gravedad (1 a 5) de argos-agents → 4 niveles de las tarjetas. Manda la prioridad del
  * playbook; sin ella, la gravedad. La escala está abierta (D11): cambiarla solo aquí.
  */
 export function nivelDe(prioridad: Prioridad | null | undefined, gravedad: GravedadOrquestador | number | null | undefined): Nivel {
@@ -510,7 +510,7 @@ const NUMERO = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 /** 92.6 → "92,6". */
 export const numero = (n: number) => NUMERO.format(n);
 
-/** "Hechos recientes, 06/11 a 06/12/2026" con mayúscula: el período tal como lo manda hack-agents. */
+/** "Hechos recientes, 06/11 a 06/12/2026" con mayúscula: el período tal como lo manda argos-agents. */
 export function periodoCalor(capa: Pick<CapaPuntosCalientes, "periodo">): string {
   const t = capa.periodo.texto;
   return t ? t[0].toUpperCase() + t.slice(1) : "";
@@ -591,7 +591,7 @@ export function centralesVerComo(
   caso: VistaCaso | null | undefined,
   yo?: { modo?: "asignada" | "sin_asignar" | "demo"; central?: CentralId | null } | null,
 ): CentralId[] {
-  // Con central asignada (ARGOS_CENTRALES en hack-web): la general y la suya. Sin asignar: la general.
+  // Con central asignada (ARGOS_CENTRALES en argos-web): la general y la suya. Sin asignar: la general.
   if (yo?.modo === "asignada" && yo.central) return ["general", yo.central];
   if (yo?.modo === "sin_asignar") return ["general"];
   const ids = new Set<CentralId>();
@@ -607,13 +607,13 @@ export function propuestasPara(caso: VistaCaso, central: CentralId): PropuestaCa
   return [...lista].sort((a, b) => Number(b.estado === "pendiente") - Number(a.estado === "pendiente"));
 }
 
-/** Las vencidas de esa central (aparte y sin botones). Acepta un hack-agents que aún las mezcla. */
+/** Las vencidas de esa central (aparte y sin botones). Acepta un argos-agents que aún las mezcla. */
 export function vencidasPara(caso: VistaCaso, central: CentralId): PropuestaCaso[] {
   const lista = [...(caso.propuestas_vencidas ?? []), ...caso.propuestas.filter((p) => p.estado === "vencida")];
   return central === "general" ? lista : lista.filter((p) => p.central === central);
 }
 
-/** Solo la central dueña decide, y solo lo pendiente que hack-agents marca como confirmable. */
+/** Solo la central dueña decide, y solo lo pendiente que argos-agents marca como confirmable. */
 export function puedeDecidir(p: PropuestaCaso, central: CentralId): boolean {
   return central !== "general" && p.central === central && p.estado === "pendiente" && p.puede_confirmar;
 }
@@ -621,7 +621,7 @@ export function puedeDecidir(p: PropuestaCaso, central: CentralId): boolean {
 /**
  * Con qué central cierra el caso esta persona: la de su cuenta o, sin central asignada (admin en
  * modo demo), la que está en «Ver como». Si el caso tiene centrales sumadas, tiene que ser una de
- * ellas. Devuelve el porqué cuando no puede (hack-agents vuelve a validar).
+ * ellas. Devuelve el porqué cuando no puede (argos-agents vuelve a validar).
  */
 export function centralQueCierra(
   caso: VistaCaso,
@@ -641,8 +641,8 @@ export type Accion = "confirmar" | "rechazar" | "frenar";
 /**
  * Cuerpo de la decisión que el operador toma con un clic. Un solo rechazo explícito con motivo:
  * «Frenar» en la ventana de veto (D32, `resultado: "frenada"`: no se ejecuta) y «Rechazar» en
- * una propuesta que espera aprobación (`resultado: "rechazada"`). hack-agents los guarda como
- * rechazo (`rechazada: true`). No lleva operador: hack-web lo pone con la identidad de
+ * una propuesta que espera aprobación (`resultado: "rechazada"`). argos-agents los guarda como
+ * rechazo (`rechazada: true`). No lleva operador: argos-web lo pone con la identidad de
  * la sesión de Argos. Devuelve un texto de error si falta el motivo.
  */
 export function cuerpoDecision(accion: Accion, motivo = ""): CuerpoDecision | string {
@@ -657,7 +657,7 @@ export function cuerpoDecision(accion: Accion, motivo = ""): CuerpoDecision | st
 }
 
 /**
- * Cuerpo de «Cambiar» con la opción elegida entre las alternativas: hack-agents recalcula la
+ * Cuerpo de «Cambiar» con la opción elegida entre las alternativas: argos-agents recalcula la
  * opción con el motor y ejecuta esa versión. El texto es el que vio el operador (textoCambio).
  */
 export function cuerpoCambio(alt: AlternativasPropuesta, unidad: string, punto: string): CuerpoDecision | string {
@@ -666,7 +666,7 @@ export function cuerpoCambio(alt: AlternativasPropuesta, unidad: string, punto: 
   return { resultado: "cambiada", cambio: texto, alternativa: { unidad, punto } };
 }
 
-/** Quita el prefijo que pone hack-agents a un rechazo o un freno ("Rechazada por el operador: …"). */
+/** Quita el prefijo que pone argos-agents a un rechazo o un freno ("Rechazada por el operador: …"). */
 export function sinPrefijoRechazo(texto: string): string {
   return texto.replace(/^(rechazada|frenada) por el operador(:\s*|\.$)/i, "");
 }
@@ -753,7 +753,7 @@ export function textoEstadoPropuesta(
   return ESTADO_PROPUESTA_TEXTO[p.estado] ?? p.estado;
 }
 
-/** Quién decidió: el sistema (D32) o la cuenta, solo si la ve esta central (hack-agents manda null a las otras). */
+/** Quién decidió: el sistema (D32) o la cuenta, solo si la ve esta central (argos-agents manda null a las otras). */
 export function quienDecidio(d: Pick<DecisionCaso, "central" | "operador"> & Partial<Pick<DecisionCaso, "decidido_por">>): string {
   if (d.decidido_por === "sistema") return "Argos (sistema)";
   return d.operador ?? `operador de ${nombreCentral(d.central)}`;

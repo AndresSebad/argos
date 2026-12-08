@@ -8,7 +8,7 @@
 // - Confirmada (por el operador o por el sistema al vencer la ventana): se ejecuta tal cual.
 // - Cambiada con una alternativa (otra unidad u otro punto, con el margen recalculado): se
 //   ejecuta la versión cambiada, en la ventana de veto o en aprobación.
-// - Cambiada solo con texto (hack-mcp): en la ventana de veto se ejecuta la propuesta con la
+// - Cambiada solo con texto (argos-mcp): en la ventana de veto se ejecuta la propuesta con la
 //   nota (el texto no dice qué otra unidad ni qué punto); fuera de la ventana no mueve a nadie.
 // - Frenada o rechazada: no se ejecuta nada.
 

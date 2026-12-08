@@ -1,6 +1,6 @@
-// Cliente HTTP de hack-agents (el orquestador de Argos) por service binding AGENTS.
+// Cliente HTTP de argos-agents (el orquestador de Argos) por service binding AGENTS.
 //
-// hack-agents no tiene URL pública: este MCP lo llama por el binding con rutas /api/...
+// argos-agents no tiene URL pública: este MCP lo llama por el binding con rutas /api/...
 // Los tipos de abajo son una copia mínima de backend/agents/src/contrato.ts. No se importan
 // de allá para que cada Worker compile solo. Si el contrato cambia, actualizar aquí.
 
@@ -84,7 +84,7 @@ export interface Incidente {
   demo: boolean;
 }
 
-/** Datos para cerrar un incidente (DatosCierre de hack-agents). */
+/** Datos para cerrar un incidente (DatosCierre de argos-agents). */
 export interface DatosCierre {
   central: CentralId;
   operador: string;
@@ -132,7 +132,7 @@ export interface Unidad {
   ronda?: Polilinea;
 }
 
-/** A dónde va una unidad del mundo vivo y por dónde (MisionUnidad de hack-agents). */
+/** A dónde va una unidad del mundo vivo y por dónde (MisionUnidad de argos-agents). */
 export interface MisionUnidad {
   /** Incidente del orquestador o ID de la llamada, según quién la despachó. */
   incidente_id: string | null;
@@ -371,7 +371,7 @@ export interface AvanceReplay extends EstadoReplay {
 
 // ─── Errores ─────────────────────────────────────────────────────────────────
 
-/** hack-agents no está conectado, no responde o todavía no expone la ruta. */
+/** argos-agents no está conectado, no responde o todavía no expone la ruta. */
 export class AgentesNoDisponible extends DatoNoEncontrado {}
 
 /** Lo mínimo del service binding (Fetcher). Así se prueba con un fetch falso. */
@@ -380,8 +380,8 @@ export interface Enlace {
 }
 
 const SIN_BINDING =
-  "hack-agents no está conectado a este servidor MCP (falta el service binding AGENTS). " +
-  "Sin él no hay sala de situación, incidentes ni bandejas. En local, levanta hack-agents " +
+  "argos-agents no está conectado a este servidor MCP (falta el service binding AGENTS). " +
+  "Sin él no hay sala de situación, incidentes ni bandejas. En local, levanta argos-agents " +
   "(cd backend/agents && bun run dev:local) y luego este MCP. Las demás tools siguen funcionando.";
 
 // ─── Cliente ─────────────────────────────────────────────────────────────────
@@ -431,7 +431,7 @@ export class ClienteAgentes {
 
   /**
    * POST /api/incidentes/:id/cerrar → Incidente. Lo decide una persona: el cuerpo lleva
-   * confirmado_por_operador: true y hack-agents lo vuelve a exigir.
+   * confirmado_por_operador: true y argos-agents lo vuelve a exigir.
    */
   cerrarIncidente(id: string, datos: DatosCierre): Promise<Incidente> {
     return this.pedir("POST", `/api/incidentes/${encodeURIComponent(id)}/cerrar`, { ...datos, confirmado_por_operador: true });
@@ -511,7 +511,7 @@ export class ClienteAgentes {
   private async pedir<T>(metodo: "GET" | "POST", ruta: string, cuerpo?: unknown): Promise<T> {
     if (!this.enlace) throw new AgentesNoDisponible(SIN_BINDING);
     // El host de la URL no importa con un service binding: solo cuentan la ruta y el método.
-    const request = new Request(`https://hack-agents${ruta}`, {
+    const request = new Request(`https://argos-agents${ruta}`, {
       method: metodo,
       headers: cuerpo === undefined ? undefined : { "content-type": "application/json" },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
@@ -522,7 +522,7 @@ export class ClienteAgentes {
     } catch (error) {
       console.error(error);
       throw new AgentesNoDisponible(
-        "No pude conectar con hack-agents. Puede estar detenido o desplegándose. Intenta de nuevo en un momento.",
+        "No pude conectar con argos-agents. Puede estar detenido o desplegándose. Intenta de nuevo en un momento.",
       );
     }
     const texto = await res.text();
@@ -534,14 +534,14 @@ export class ClienteAgentes {
     }
     if (!res.ok) throw errorDeRespuesta(res.status, metodo, ruta.split("?")[0], json, texto);
     if (json === undefined) {
-      throw new AgentesNoDisponible(`hack-agents respondió sin JSON en ${metodo} ${ruta.split("?")[0]}.`);
+      throw new AgentesNoDisponible(`argos-agents respondió sin JSON en ${metodo} ${ruta.split("?")[0]}.`);
     }
     return deHackAgents(json) as T;
   }
 }
 
 /**
- * hack-agents marca lo de la demo con `simulada` (su contrato interno). En el MCP ese campo se
+ * argos-agents marca lo de la demo con `simulada` (su contrato interno). En el MCP ese campo se
  * llama `demo`: se traduce una vez, al recibir.
  */
 function deHackAgents(v: unknown): unknown {
@@ -554,7 +554,7 @@ function deHackAgents(v: unknown): unknown {
   return v;
 }
 
-/** Traduce un error HTTP de hack-agents a un mensaje útil para el modelo. */
+/** Traduce un error HTTP de argos-agents a un mensaje útil para el modelo. */
 export function errorDeRespuesta(
   estado: number,
   metodo: string,
@@ -567,19 +567,19 @@ export function errorDeRespuesta(
       ? json.error
       : texto.slice(0, 200) || `HTTP ${estado}`;
   if (estado === 404 && detalle === "Ruta no encontrada") {
-    return new AgentesNoDisponible(`hack-agents todavía no expone ${metodo} ${ruta}.`);
+    return new AgentesNoDisponible(`argos-agents todavía no expone ${metodo} ${ruta}.`);
   }
   if (estado === 501) {
-    return new AgentesNoDisponible(`hack-agents todavía no implementa esta parte (${detalle}).`);
+    return new AgentesNoDisponible(`argos-agents todavía no implementa esta parte (${detalle}).`);
   }
   if (estado === 503) {
     return new AgentesNoDisponible(
-      `hack-agents no responde (${detalle}). Puede estar detenido o desplegándose. En local: ` +
+      `argos-agents no responde (${detalle}). Puede estar detenido o desplegándose. En local: ` +
         "cd backend/agents && bun run dev:local. Las demás tools siguen funcionando.",
     );
   }
   if (estado === 400 || estado === 404 || estado === 409) {
-    return new DatoNoEncontrado(`hack-agents: ${detalle}`);
+    return new DatoNoEncontrado(`argos-agents: ${detalle}`);
   }
-  return new AgentesNoDisponible(`hack-agents respondió con error ${estado}: ${detalle}`);
+  return new AgentesNoDisponible(`argos-agents respondió con error ${estado}: ${detalle}`);
 }

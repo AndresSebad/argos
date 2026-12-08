@@ -1,7 +1,7 @@
 "use client";
 
 // Argos en la web: la segunda pantalla de la central. Dos vistas sobre los mismos datos que usan
-// las tarjetas del chat, leídos de hack-agents por /api/argos/*:
+// las tarjetas del chat, leídos de argos-agents por /api/argos/*:
 // - Ciudad: incidentes vivos, ruta probable, patrullas, alertas de vigías y reportes de SoSafe.
 // - Caso: rutas probables, zona, puntos de intercepción, unidades y propuestas por central, con
 //   el contexto del lugar: calor de hechos recientes y el plan del turno (#26, #30).

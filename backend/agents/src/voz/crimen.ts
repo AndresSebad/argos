@@ -25,7 +25,7 @@ export type { CrimenLlamada };
 const texto = (max: number) => z.string().trim().max(max);
 const iso = z.string().refine((s) => Number.isFinite(Date.parse(s)), "Debe ser una fecha ISO 8601");
 
-/** Valida el CrimenLlamada que manda hack-mcp. Los mensajes de error son legibles. */
+/** Valida el CrimenLlamada que manda argos-mcp. Los mensajes de error son legibles. */
 export const crimenLlamadaSchema = z.object({
   id: texto(140).regex(/^LLA-[\w-]+$/, 'El id debe ser "LLA-" + conversation_id'),
   conversation_id: texto(120).min(1),

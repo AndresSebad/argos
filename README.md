@@ -69,7 +69,7 @@ Consulta la [arquitectura](#arquitectura) para ver el sistema y sus flujos.
 Agrega el conector en Claude o ChatGPT con esta URL:
 
 ```
-https://hack-mcp.andres-seba-ai.workers.dev/mcp
+https://argos-mcp.andres-seba-ai.workers.dev/mcp
 ```
 
 Y pregúntale, por ejemplo:
@@ -80,7 +80,8 @@ Y pregúntale, por ejemplo:
 - *¿Qué denuncias entraron por teléfono?* → *Proponme una respuesta para la última.*
 - *Llámame* (Twilio llama a un número de la lista blanca y toma la denuncia).
 
-La puerta de voz y WhatsApp están en [backend/mcp/voz/README.md](backend/mcp/voz/README.md).
+Al conectar pide entrar con Google; un admin tiene que habilitar la cuenta.
+La puerta de voz está en [backend/voz/README.md](backend/voz/README.md).
 Todas las tools están en [backend/mcp/README.md](backend/mcp/README.md#tools).
 
 ## Arquitectura
@@ -89,8 +90,8 @@ Todas las tools están en [backend/mcp/README.md](backend/mcp/README.md#tools).
 
 ![Arquitectura del sistema Argos](docs/architecture/svg/sistema.svg)
 
-Claude y ChatGPT abren las herramientas y los paneles de `hack-mcp`. El Worker pasa los casos a
-`hack-agents` por un enlace interno de Cloudflare. La sala web y el MCP piden login con Google; las cuentas las habilita un admin.
+Claude y ChatGPT abren las herramientas y los paneles de `argos-mcp`. El Worker pasa los casos a
+`argos-agents` por un enlace interno de Cloudflare. La sala web y el MCP piden login con Google; las cuentas las habilita un admin.
 
 ### De la llamada al cierre
 
@@ -135,11 +136,12 @@ Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagram
 
 | Pieza | Qué es | Tecnología |
 |---|---|---|
-| [backend/mcp](backend/mcp/README.md) | **La puerta de entrada del producto:** servidor MCP, paneles (MCP Apps) y puerta de voz y WhatsApp | Worker TS, D1, Mapbox GL, Twilio, Mistral |
-| [backend/agents](backend/agents/README.md) | Orquestador `hack-agents`: incidente compartido entre centrales, mundo vivo y replay | Durable Objects, Workflows, Queues |
+| [backend/mcp](backend/mcp/README.md) | **La puerta de entrada del producto:** servidor MCP con OAuth y paneles (MCP Apps) | Worker TS, D1, KV, Mapbox GL |
+| [backend/voz](backend/voz/README.md) | La puerta de voz: llamadas de Twilio | Worker TS, Twilio, Mistral |
+| [backend/agents](backend/agents/README.md) | Orquestador `argos-agents`: incidente compartido entre centrales, mundo vivo y replay | Durable Objects, Workflows, Queues |
 | [backend/shared](backend/shared/README.md) | Motor táctico único: rutas probables, zona e intercepción | TypeScript, rutas grabadas o estimadas |
 | [backend/collectors/leystop](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP) | Python, exporta a D1 |
-| [backend/collectors/sosafe/worker](backend/collectors/sosafe/worker/README.md) | Recolector de reportes ciudadanos de SoSafe | Worker `hack-sosafe`, escribe en D1 |
+| [backend/collectors/sosafe/worker](backend/collectors/sosafe/worker/README.md) | Recolector de reportes ciudadanos de SoSafe | Worker `argos-sosafe`, escribe en D1 |
 | [backend/ingest](backend/ingest/README.md) | Fuentes de datos, ingesta y gravedad de prensa y redes | Workflow, R2, Parquet |
 | [frontend/web](frontend/web/README.md) | La sala común (secundaria: el producto vive en el chat) | Next.js 16, React 19, Tailwind 4 |
 | [docs/product](docs/product/README.md) | Definición de producto y decisiones | Markdown |
@@ -163,8 +165,9 @@ léelas antes de tocar código.
 
 ```
 .
-├── backend/mcp/                # servidor MCP, paneles y puerta de voz/WhatsApp
-├── backend/agents/             # orquestador hack-agents
+├── backend/mcp/                # servidor MCP y paneles
+├── backend/voz/                # puerta de voz (Twilio)
+├── backend/agents/             # orquestador argos-agents
 ├── backend/shared/             # motor táctico compartido
 ├── backend/collectors/leystop/ # datos de Carabineros
 ├── backend/ingest/             # fuentes, ingesta y gravedad (Workflow + R2)
@@ -206,7 +209,7 @@ make dev
 | `make deploy` | Deploy a producción |
 | `make diagrams` | Regenera los diagramas |
 | `make mcp-dev` | MCP en local (:8788) con la D1 local |
-| `make agents-dev` | hack-agents en local (:8790), modo replay sin red |
+| `make agents-dev` | argos-agents en local (:8790), modo replay sin red |
 | `make leystop-sync` | Baja las últimas semanas de Carabineros y las carga en la D1 del MCP |
 
 ### Deploy en Cloudflare

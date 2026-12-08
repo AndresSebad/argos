@@ -218,7 +218,7 @@ export interface ResultadoRutas {
   historial: CambioRutas[];
 }
 
-/** Lo que actualizar lee de una señal (la Senal de hack-agents calza). */
+/** Lo que actualizar lee de una señal (la Senal de argos-agents calza). */
 export interface SenalRutas {
   id: string;
   lat: number | null;
@@ -531,7 +531,7 @@ interface Candidata {
 
 /**
  * Rutas de huida más probables desde el origen del incidente (#18).
- * @param incidente El incidente o expediente de hack-agents, o { origen, hora, direccion }.
+ * @param incidente El incidente o expediente de argos-agents, o { origen, hora, direccion }.
  */
 export async function rutasProbables(incidente: EntradaMotor | IncidenteRutas, opciones: OpcionesRutas = {}): Promise<ResultadoRutas> {
   const p = opciones.parametros ? conParametros(opciones.parametros) : PARAMETROS;

@@ -1,7 +1,7 @@
 # Web: Argos
 
 Segunda pantalla de la central (Next.js 16 en Cloudflare Workers). Muestra los mismos datos que
-las tarjetas del chat, leídos de hack-agents. Tiene dos vistas:
+las tarjetas del chat, leídos de argos-agents. Tiene dos vistas:
 
 - **Ciudad** (`/`): incidentes vivos (abiertos por una llamada), la ruta probable de cada uno,
   las patrullas en movimiento, las alertas de los vigías por comuna y los reportes de SoSafe.
@@ -20,17 +20,17 @@ camino de decisión. La web pide login con Google (`src/argos/acceso.ts`): el op
 correo de la sesión, no un nombre escrito a mano. Las cuentas se habilitan en `/admin`.
 
 - **Sin intervención**, el sistema ejecuta la propuesta al vencer la ventana y la bitácora dice
-  «Ejecutó sin veto · Argos (sistema)». hack-agents arma un aviso para cada otra central sumada
+  «Ejecutó sin veto · Argos (sistema)». argos-agents arma un aviso para cada otra central sumada
   al caso (Carabineros, la central vecina). El aviso queda en la bitácora y en «Avisos a otras
   centrales» con la marca «Simulado, no enviado»: no se envía a nadie.
-- **Cambiar** pide a hack-agents otras unidades disponibles de esa central y los puntos del
+- **Cambiar** pide a argos-agents otras unidades disponibles de esa central y los puntos del
   último plan, con la llegada de cada unidad que calcula el motor táctico y el margen
   recalculado (llegada del auto − llegada de la unidad). La web no calcula tiempos. Al confirmar
-  el cambio se manda `resultado: "cambiada"` con `alternativa: { unidad, punto }`: hack-agents
+  el cambio se manda `resultado: "cambiada"` con `alternativa: { unidad, punto }`: argos-agents
   recalcula esa opción, la guarda en `cambio_a` y la ejecuta (sale esa unidad a ese punto) en vez
   de la propuesta. También se arma el aviso. Hay que elegir antes de que termine la ventana.
 - **Frenar** (ventana de veto) y **Rechazar** (aprobación) son el mismo rechazo explícito: piden
-  el motivo y hack-agents lo guarda con `rechazada: true` («frenada» en la ventana; «cambiada» si
+  el motivo y argos-agents lo guarda con `rechazada: true` («frenada» en la ventana; «cambiada» si
   esperaba aprobación, para que el playbook siga igual). No se ejecuta nada ni se arma aviso.
 - **Confirmar** (aprobación) registra «confirmada», ejecuta y arma el aviso.
 - Las propuestas vencidas van aparte («Vencidas sin decisión»), sin botones.
@@ -43,21 +43,21 @@ correo de la sesión, no un nombre escrito a mano. Las cuentas se habilitan en `
 
 | Ruta de la web | Origen | Refresco |
 |---|---|---|
-| `GET /api/argos/tablero` | hack-agents `GET /api/tablero` (móviles e incidentes vivos) | 5 s; 1 s con propuestas pendientes |
-| `GET /api/argos/incidentes/:id/caso?central=&t=` | hack-agents `GET /api/incidentes/:id/caso` | 5 s; 1 s con propuestas pendientes |
-| `GET /api/argos/incidentes/:id/alternativas?central=&propuesta=` | hack-agents `GET /api/incidentes/:id/alternativas` (solo lectura) | al abrir «Cambiar» |
-| `GET /api/argos/centrales/:c/bandeja` | hack-agents `GET /api/centrales/:c/bandeja` | — |
-| `POST /api/argos/centrales/:c/propuestas/:p/decision` | hack-agents, con `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", cambio?, alternativa? }` más el operador de la sesión | al clic |
-| `POST /api/argos/incidentes/:id/cerrar` | hack-agents `POST /api/incidentes/:id/cerrar` con `{ central, motivo, corroborado }`: el botón «Cerrar caso», por la central de la cuenta | al clic |
+| `GET /api/argos/tablero` | argos-agents `GET /api/tablero` (móviles e incidentes vivos) | 5 s; 1 s con propuestas pendientes |
+| `GET /api/argos/incidentes/:id/caso?central=&t=` | argos-agents `GET /api/incidentes/:id/caso` | 5 s; 1 s con propuestas pendientes |
+| `GET /api/argos/incidentes/:id/alternativas?central=&propuesta=` | argos-agents `GET /api/incidentes/:id/alternativas` (solo lectura) | al abrir «Cambiar» |
+| `GET /api/argos/centrales/:c/bandeja` | argos-agents `GET /api/centrales/:c/bandeja` | — |
+| `POST /api/argos/centrales/:c/propuestas/:p/decision` | argos-agents, con `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", cambio?, alternativa? }` más el operador de la sesión | al clic |
+| `POST /api/argos/incidentes/:id/cerrar` | argos-agents `POST /api/incidentes/:id/cerrar` con `{ central, motivo, corroborado }`: el botón «Cerrar caso», por la central de la cuenta | al clic |
 | `GET /api/argos/yo` | `{ operador, rol, modo, central }`: la cuenta de la sesión (o el operador local) y su central | al cargar |
-| `GET /api/argos/ciudad` | hack-agents `GET /api/ciudad` (vigías y alertas) | 30 s |
+| `GET /api/argos/ciudad` | argos-agents `GET /api/ciudad` (vigías y alertas) | 30 s |
 | `GET /api/argos/sosafe?desde=<ms>` | D1 `sosafe` del recolector (últimas 48 h) | 60 s |
 
-En Cloudflare las atiende `worker.ts` con [src/argos/servidor.ts](src/argos/servidor.ts). Usa el service binding `AGENTS` (hack-agents) y la D1
+En Cloudflare las atiende `worker.ts` con [src/argos/servidor.ts](src/argos/servidor.ts). Usa el service binding `AGENTS` (argos-agents) y la D1
 `SOSAFE` (ver `wrangler.jsonc`). Reglas:
 
-- Si hack-agents falla o no responde: 502 con `{ error }`. Sus errores 4xx pasan con su texto.
-- Si hack-agents tarda más de 8 s al leer o 15 s al decidir (`ESPERA_AGENTES_MS`), hack-web corta
+- Si argos-agents falla o no responde: 502 con `{ error }`. Sus errores 4xx pasan con su texto.
+- Si argos-agents tarda más de 8 s al leer o 15 s al decidir (`ESPERA_AGENTES_MS`), argos-web corta
   la petición y responde 504 con `{ error }`. El navegador corta a los 10 s (20 s al decidir), así
   SWR recibe el error, la web lo muestra con la última versión y reintenta cada 2,5 s. Sin estos
   cortes, una petición colgada dejaba la ciudad congelada sin aviso.
@@ -66,7 +66,7 @@ En Cloudflare las atiende `worker.ts` con [src/argos/servidor.ts](src/argos/serv
 - El operador sale de la cabecera `x-argos-operador` que pone `worker.ts` tras validar la sesión
   (lo que mande el navegador se borra). El correo no se guarda en la bitácora de logs.
 - La decisión acepta `resultado: "frenada"` o `"rechazada"` con el motivo en `cambio` o `motivo`,
-  y `"cambiada"` con `alternativa: { unidad, punto }`. Necesita un hack-agents con D32 y #25:
+  y `"cambiada"` con `alternativa: { unidad, punto }`. Necesita un argos-agents con D32 y #25:
   uno anterior responde 400.
 - Las respuestas pasan por un filtro que borra `patente` y las claves de la verdad del criminal
   (`semilla`, `posicion_ahora`, `ruta_inicial`, `ruta_final`, `cambio_en_m`, `reobjetivos`, `criminal`).
@@ -88,14 +88,14 @@ decidir. Con `wrangler dev`, pon `ARGOS_LOCAL=1` en `.dev.vars`. `/api/argos/sos
 [src/app/api/argos/sosafe/route.ts](src/app/api/argos/sosafe/route.ts) con una lista vacía, o
 con las filas de prueba de `fixtures/argos/sosafe-filas.json` si `ARGOS_SOSAFE_FIXTURE=1`.
 
-Con hack-agents de verdad:
+Con argos-agents de verdad:
 
 ```bash
 cd backend/agents && bun run db:local && bunx wrangler dev --port 8796 --local
 cd frontend/web && ARGOS_LOCAL=1 bun run dev
 ```
 
-Sin hack-agents, con un servidor falso que responde los fixtures de `fixtures/argos/` (armados
+Sin argos-agents, con un servidor falso que responde los fixtures de `fixtures/argos/` (armados
 con el contrato a partir de respuestas reales, con las horas corridas a ahora):
 
 ```bash
@@ -108,7 +108,7 @@ ARGOS_LOCAL=1 ARGOS_SOSAFE_FIXTURE=1 bun run dev
 
 | Archivo | Qué hace |
 |---|---|
-| `src/argos/tipos.ts` | Copia del contrato de hack-agents (`Tablero`, `VistaCaso`, …) |
+| `src/argos/tipos.ts` | Copia del contrato de argos-agents (`Tablero`, `VistaCaso`, …) |
 | `src/argos/adaptadores.ts` | Funciones puras: textos, gravedad en 4 niveles, GeoJSON, cuerpo de la decisión |
 | `src/argos/sosafe.ts` | Filtro y limpieza de los reportes de SoSafe |
 | `src/argos/servidor.ts` | Rutas `/api/argos/*` del Worker |
