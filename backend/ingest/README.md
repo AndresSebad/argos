@@ -40,7 +40,8 @@ Comunas: las 52 de la Región Metropolitana.
   todas las fuentes `feed`; las de pago por consulta (redes sociales) se nombran explícitamente.
 - `sources`: `feed` o `query`, y presupuesto (`max_queries_per_run`, `combos_per_query`).
 
-Se cambia sin deploy con `PUT /api/ingest/config` (sube `version` y guarda historial).
+En producción manda el repo: cada deploy sube `seed/search_config.json` y pisa la del bucket.
+`PUT /api/ingest/config` (sube `version` y guarda historial) sirve para probar en local.
 `POST /api/ingest/config/preview` muestra en qué pasos se expande sin correr nada.
 
 ## R2
@@ -86,7 +87,7 @@ El LLM nunca da coordenadas (las inventaría). Sin `MATCH_MODEL=llm` casi todo q
 y, si falla, la primera calle (`calle`). Se quitan los números de casa y el punto se redondea a
 3 decimales (~100 m). Respuestas en caché en `state/geocode.json`, 1 consulta/s (política de
 Nominatim) y atribución a © OpenStreetMap en la fuente del MCP. Los polígonos se copian de
-`backend/mcp/ui/geo/comunas.json` a `src/app/geo_data.py` con `make ingest-sync-sources`.
+`backend/mcp/ui/geo/comunas.json` a `src/app/geo_data.py` con `make ingest-geo`.
 `GEOCODER_URL` acepta cualquier servicio compatible (LocationIQ con `GEOCODER_KEY`, una
 instancia propia); vacío, todo queda en el centro de la comuna.
 
@@ -115,9 +116,9 @@ Sin URL pública; se alcanza por service binding. Escritura con `Authorization: 
 
 ## Fuentes
 
-El servicio reusa `backend/orchestrator/src/app/{sources,clients,utils}` sin moverlos:
-`make ingest-sync-sources` los copia a `src/app/` (ignorados por git). Todos los targets
-`ingest-*` lo hacen solos.
+Viven en `src/app/sources/`, una por archivo, con el contrato de `base.py`. Para agregar una:
+hereda de `DataSource` (o de `WebSource` si es un sitio web), regístrala en `registry.py` y agrega
+su caso en `tests/sources/` con una respuesta guardada.
 
 - Feed: todo lo de `sources/registry.py` salvo `autoseguro` y `csirt`: Fiscalía, CMF,
   Transporte Informa y prensa (RSS de La Tercera, ADN Radio, Cooperativa, La Cuarta, Publimetro

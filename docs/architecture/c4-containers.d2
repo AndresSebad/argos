@@ -16,7 +16,6 @@ argos: "Argos [Cloudflare]" {
   mcp: "hack-mcp\n[Worker TS · MCP]\nTools, paneles (MCP Apps),\npuerta de voz y WhatsApp" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
   agents: "hack-agents\n[Worker TS · Durable Objects]\nOrquestador, incidente compartido,\nmundo vivo, workflows y crons" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
   web: "hack-web\n[Worker · Next.js 16]\nSala común" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
-  api: "hack-api\n[Python Worker · FastAPI]\nFuentes de datos" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/fastapi/fastapi-original.svg }
   ingest: "hack-ingest\n[Python Workflow]\nPrensa y redes → hechos\ncon comuna y gravedad" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
   leystop: "hack-leystop\n[Python Workflow]\nDatos de Carabineros" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
 
@@ -39,11 +38,9 @@ navegador -> argos.web: "[HTTPS + Access]"
 
 argos.web -> argos.mcp: "[service binding]"
 argos.web -> argos.agents: "[service binding]"
-argos.web -> argos.api: "/api/*\n[service binding]"
 argos.mcp -> argos.agents: "Crímenes y decisiones\n[service binding]"
 argos.mcp -> argos.d1: Lee y escribe
 argos.mcp -> argos.sosafe: Lee
-argos.agents -> argos.api: "[service binding]"
 argos.agents <-> argos.senales: Señales
 argos.agents -> argos.d1: Lee y escribe
 argos.agents -> argos.r2: Archiva
@@ -55,6 +52,5 @@ argos.leystop -> argos.d1: "make leystop-sync"
 argos.mcp -> ia: "Extrae y transcribe"
 argos.agents -> ia: "Decide (Jev) y redacta"
 argos.mcp -> mapbox
-argos.api -> externos
 argos.ingest -> externos
 argos.leystop -> externos

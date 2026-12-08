@@ -407,7 +407,7 @@ describe("carga de escenarios", () => {
 describe("caché empaquetada", () => {
   it("tiene claves <servicio>/<sha256>", () => {
     for (const clave of Object.keys(CACHE_EMPAQUETADA)) {
-      expect(clave).toMatch(/^(jev|llm|hackapi|elevenlabs)\/[0-9a-f]{64}$/);
+      expect(clave).toMatch(/^(jev|llm|elevenlabs)\/[0-9a-f]{64}$/);
     }
   });
 

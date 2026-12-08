@@ -29,16 +29,13 @@ cloudflare: Cloudflare {
   mcp: "hack-mcp\nservidor MCP + paneles\npuerta de voz y WhatsApp" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
   agents: "hack-agents\norquestador\n(Durable Objects)" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
   web: "hack-web\nNext.js (OpenNext)\ndetrás de Access" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
-  api: "hack-api\nFastAPI (Python Worker)" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/fastapi/fastapi-original.svg }
   jobs: "hack-ingest · hack-leystop\nWorkflows Python" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
   d1: "D1\nleystop · sosafe" { class: data }
   r2: "R2 + Pipelines\nParquet (Iceberg)" { class: data }
 
   web -> mcp: "/mcp"
   web -> agents
-  web -> api: "/api/*"
   mcp -> agents: "service binding"
-  agents -> api
   mcp -> d1
   agents -> d1
   jobs -> d1
@@ -58,6 +55,5 @@ cloudflare.mcp -> ia
 cloudflare.agents -> ia
 cloudflare.mcp -> mapbox
 cloudflare.jobs -> fuentes
-cloudflare.api -> fuentes
 dev -> github.repo: git push
 github.actions -> cloudflare: wrangler deploy

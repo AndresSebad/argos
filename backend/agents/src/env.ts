@@ -9,7 +9,6 @@ import type { OrquestadorAgent } from "./agentes/orquestador";
 import type { ReplayRunner } from "./agentes/replay";
 import type { VigiaAgent } from "./agentes/vigia";
 import type { MensajeSenales } from "./contrato";
-import type { ParamsIngesta } from "./workflows/ingesta";
 import type { ParamsPlaybook } from "./workflows/playbook";
 
 /** "replay": sin red, todo sale de la caché por hash. "vivo": llama a los servicios y guarda. */
@@ -27,7 +26,6 @@ export interface Env {
   MundoAgent: DurableObjectNamespace<MundoAgent>;
 
   // Workflows
-  INGESTA: Workflow<ParamsIngesta>;
   /** Se crea solo con IncidenteAgent.runWorkflow("PLAYBOOK", ...): el SDK agrega sus campos. */
   PLAYBOOK: Workflow<ParamsPlaybook>;
 
@@ -41,17 +39,10 @@ export interface Env {
   // Jev (typesafe/jev) en Workers AI
   AI: Ai;
 
-  // hack-api (Python): las fuentes como herramientas
-  HACK_API: Fetcher;
-
   // Vars
   MODO: Modo;
   LLM_BASE_URL: string;
   LLM_MODEL: string;
-  /** D20: "fixtures" (por defecto, sin red), "mixto" (fixture y, si falta, Mapbox) o "mapbox". En replay, "mapbox" pasa a fixtures. */
-  RUTAS_PROVEEDOR?: string;
-  /** Token público de Mapbox (pk.) para RUTAS_PROVEEDOR=mixto o mapbox. */
-  MAPBOX_TOKEN?: string;
   /** Servicios que se llaman en vivo aunque MODO sea "replay", separados por coma ("llm,jev"). */
   SERVICIOS_EN_VIVO?: string;
   /** Clave de GET /api/mundo/dios (header X-Modo-Dios). Sin ella, esa ruta responde 404. */
@@ -59,7 +50,6 @@ export interface Env {
 
   // Secretos (opcionales: en replay no hacen falta)
   LLM_API_KEY?: string;
-  HACK_API_TOKEN?: string;
 }
 
 // El SDK de Agents tipa `Agent<Env>` y `AgentWorkflow` contra Cloudflare.Env.

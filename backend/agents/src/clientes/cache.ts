@@ -1,4 +1,4 @@
-// Caché por hash de entrada. Todo cliente externo (Jev, LLM, hack-api, ElevenLabs) pasa por
+// Caché por hash de entrada. Todo cliente externo (Jev, LLM, ElevenLabs) pasa por
 // aquí para que la demo funcione sin red y dé siempre el mismo resultado.
 //
 // MODO "replay": lee la caché empaquetada (data/cache) y luego R2 (cache/<servicio>/<hash>.json).
@@ -6,14 +6,14 @@
 // MODO "vivo": llama al servicio y guarda la respuesta en R2. Si la llamada falla, usa la
 //   caché si existe y si no, el fallback.
 // SERVICIOS_EN_VIVO ("llm,jev"): esos servicios se llaman en vivo aunque MODO sea "replay".
-//   Sirve para el mundo vivo: el LLM y Jev responden de verdad y la ingesta (treg) sigue apagada.
+//   Sirve para el mundo vivo: el LLM y Jev responden de verdad y no se gasta en nada más.
 
 import { CACHE_EMPAQUETADA } from "../../data/cache/index";
 import { CONFIG } from "../config";
 import type { OrigenRespuesta } from "../contrato";
 import type { Env } from "../env";
 
-export type Servicio = "jev" | "llm" | "hackapi" | "elevenlabs";
+export type Servicio = "jev" | "llm" | "elevenlabs";
 
 /** Lo que la caché necesita del Env. ARCHIVO es opcional para poder probar en Node. */
 export type EnvCache = Pick<Env, "MODO"> & { ARCHIVO?: Pick<R2Bucket, "get" | "put">; SERVICIOS_EN_VIVO?: string };

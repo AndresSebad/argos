@@ -25,7 +25,6 @@ export type RolEspecialista = (typeof ROLES_ESPECIALISTA)[number];
 
 /** Herramientas que puede usar un especialista (ver src/especialistas/herramientas.ts). */
 export type NombreHerramienta =
-  | "busqueda_dirigida"
   | "jev_noul"
   | "jev_choice"
   | "tiempo_viaje"
@@ -60,7 +59,7 @@ export const ROLES: Record<RolEspecialista, DefinicionRol> = {
     tarea:
       "Busca la patente y la descripción del vehículo. Une las lecturas de patente de distintas señales. " +
       "Si hay dos patentes distintas, regístralo como contradicción.",
-    herramientas: [...BASICAS, "busqueda_dirigida"],
+    herramientas: [...BASICAS],
     plazo: "2 minutes",
     pregunta: (i) => `¿Cuál es la patente y la descripción de ${vehiculo(i)}?`,
   },
@@ -70,7 +69,7 @@ export const ROLES: Record<RolEspecialista, DefinicionRol> = {
     tarea:
       "Determina la dirección de huida y el último punto conocido, con su hora. " +
       "Usa tiempo_viaje para estimar dónde puede estar ahora.",
-    herramientas: [...BASICAS, "busqueda_dirigida", "tiempo_viaje", "jev_choice"],
+    herramientas: [...BASICAS, "tiempo_viaje", "jev_choice"],
     plazo: "2 minutes",
     pregunta: (i) => `¿Hacia dónde huyó ${vehiculo(i)} y cuál es su último punto conocido?`,
   },
@@ -90,7 +89,7 @@ export const ROLES: Record<RolEspecialista, DefinicionRol> = {
     tarea:
       "Busca si este hecho se parece a otros de otras comunas: modus operandi, vehículo y horario. " +
       "Sin perfiles de personas: el foco es el hecho y el lugar.",
-    herramientas: [...BASICAS, "busqueda_dirigida", "jev_choice"],
+    herramientas: [...BASICAS, "jev_choice"],
     plazo: "3 minutes",
     pregunta: () => "¿Este hecho es parte de una serie con otros incidentes recientes?",
   },
@@ -100,7 +99,7 @@ export const ROLES: Record<RolEspecialista, DefinicionRol> = {
     tarea:
       "Determina la ubicación actual más probable con la última señal. " +
       "Si la víctima comparte la ubicación de su teléfono, úsala solo si está en el expediente.",
-    herramientas: [...BASICAS, "busqueda_dirigida", "tiempo_viaje"],
+    herramientas: [...BASICAS, "tiempo_viaje"],
     plazo: "2 minutes",
     pregunta: () => "¿Dónde está ahora lo buscado, según la última señal?",
   },
@@ -108,7 +107,7 @@ export const ROLES: Record<RolEspecialista, DefinicionRol> = {
     rol: "zona_busqueda",
     nombre: "Zona de búsqueda",
     tarea: "Acota la zona de búsqueda con el último avistamiento y el tiempo que pasó.",
-    herramientas: [...BASICAS, "busqueda_dirigida", "tiempo_viaje"],
+    herramientas: [...BASICAS, "tiempo_viaje"],
     plazo: "2 minutes",
     pregunta: () => "¿Cuál es la zona de búsqueda más acotada con lo que sabemos?",
   },
@@ -134,11 +133,11 @@ export const ROLES: Record<RolEspecialista, DefinicionRol> = {
     rol: "redes",
     nombre: "Redes",
     tarea:
-      "Busca en X relatos del hecho en la zona con búsqueda dirigida. " +
+      "Revisa los relatos del hecho entre las señales del incidente. " +
       "Marca los ecos: copias del mismo relato son una sola fuente.",
-    herramientas: [...BASICAS, "busqueda_dirigida"],
+    herramientas: [...BASICAS],
     plazo: "3 minutes",
-    pregunta: () => "¿Qué relatos públicos en X hay sobre este hecho y cuáles son independientes?",
+    pregunta: () => "¿Qué relatos públicos hay sobre este hecho y cuáles son independientes?",
   },
   reventa: {
     rol: "reventa",
@@ -146,7 +145,7 @@ export const ROLES: Record<RolEspecialista, DefinicionRol> = {
     tarea:
       "Busca coincidencias de reventa del objeto robado. " +
       "Todo resultado es para revisión humana: nunca es una alerta automática.",
-    herramientas: [...BASICAS, "busqueda_dirigida"],
+    herramientas: [...BASICAS],
     plazo: "5 minutes",
     pregunta: () => "¿Hay avisos de reventa que calcen con el objeto robado? (para revisión humana)",
   },
@@ -156,7 +155,7 @@ export const ROLES: Record<RolEspecialista, DefinicionRol> = {
     tarea:
       "Busca el patrón de la serie: horario, tipo de lugar, vehículo y modus operandi. " +
       "Sin perfiles de personas.",
-    herramientas: [...BASICAS, "busqueda_dirigida", "jev_choice"],
+    herramientas: [...BASICAS, "jev_choice"],
     plazo: "5 minutes",
     pregunta: () => "¿Qué patrón comparten los incidentes de la serie (horario, lugar, vehículo, modus operandi)?",
   },
@@ -184,7 +183,7 @@ export const ROLES: Record<RolEspecialista, DefinicionRol> = {
     tarea:
       "Busca evidencia contra el plan y contra los datos del incidente: señales que no calzan, " +
       "datos que se contradicen y ecos que inflan la confianza. Tu trabajo es dudar.",
-    herramientas: [...BASICAS, "busqueda_dirigida", "jev_choice"],
+    herramientas: [...BASICAS, "jev_choice"],
     plazo: "2 minutes",
     pregunta: () => "¿Qué evidencia contradice los datos del incidente o el plan?",
   },

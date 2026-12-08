@@ -14,7 +14,7 @@
 // - "decision" → CentralAgent.decidirPropuesta (la propuesta SIMULADA pendiente con ese rol)
 // Con MODO "vivo" no corre, salvo CONFIG.replay.permitir_en_vivo: no debe tocar lo real.
 // iniciar y avanzar van en fila (una cadena de promesas): dos clics no cruzan corridas.
-// Con MODO "replay", Jev, el LLM, hack-api y ElevenLabs responden desde la caché por hash
+// Con MODO "replay", Jev, el LLM y ElevenLabs responden desde la caché por hash
 // (src/clientes/cache.ts): sin red y siempre igual.
 
 import { Agent, callable } from "agents";

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 
@@ -7,10 +6,9 @@ import { defineConfig, type Plugin } from "vite";
 // No necesita servidor MCP: usa las respuestas grabadas en fixtures/ (`bun run vitrina:grabar`).
 const raiz = fileURLToPath(new URL("../..", import.meta.url));
 
-// El servidor reemplaza __MAPBOX_TOKEN__ al servir el recurso; aquí lo hace Vite. El token es
-// público (pk.*) y está en wrangler.jsonc.
-const wrangler = readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8");
-const token = process.env.MAPBOX_TOKEN ?? wrangler.match(/"MAPBOX_TOKEN":\s*"([^"]+)"/)?.[1] ?? "";
+// El servidor reemplaza __MAPBOX_TOKEN__ al servir el recurso; aquí lo hace Vite, con
+// MAPBOX_TOKEN del entorno.
+const token = process.env.MAPBOX_TOKEN ?? "";
 const tokenMapbox: Plugin = {
   name: "token-mapbox",
   transformIndexHtml: (html) => html.replace("__MAPBOX_TOKEN__", token),

@@ -1,8 +1,4 @@
-"""Fuentes del job: el registro del orchestrator más las redes sociales (si hay TREG_TOKEN).
-
-`app/sources`, `app/clients` y `app/utils` son copias del orchestrator que genera
-`make ingest-sync-sources`.
-"""
+"""Fuentes del job: el registro de `app/sources` más las redes sociales (si hay TREG_TOKEN)."""
 
 import httpx
 
@@ -28,7 +24,7 @@ def _social_sources(client: httpx.AsyncClient) -> dict[str, DataSource]:
         from app.sources.instagram import InstagramSource
         from app.sources.tiktok import TikTokSource
         from app.sources.x import XSource
-    except ImportError as exc:  # copia de fuentes sin redes sociales
+    except ImportError as exc:
         logger.warning("Fuentes sociales no disponibles: %s", exc)
         return {}
     from app.services.x_recientes import XRecientesSource

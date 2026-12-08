@@ -1,13 +1,11 @@
 // argos-agents: el orquestador de Argos. Todos los agentes (Durable Objects),
-// los workflows de ingesta y de playbook, la Queue de señales y los crons de las rondas.
+// el workflow de playbook y la Queue de señales. Los hechos de prensa y redes los trae argos-ingest
+// y aquí solo se leen de la D1 `argos`.
 // Diseño: docs/architecture/orquestador.md y docs/product/12-orquestador.md.
 //
 // Secretos: los sube CI desde GitHub Secrets (infra/secretos.sh), nunca a mano:
 //   LLM_API_KEY         clave del endpoint OpenAI-compatible del LLM (Inkling 2 Mini)
-//   HACK_API_TOKEN      el SEARCH_TOKEN de argos-api para POST /api/social/search
-//                       (argos-api lo exige como Bearer aunque se llame por service binding)
 //   MODO_DIOS_CLAVE     clave de /dios (la compara este Worker)
-// El TREG_TOKEN no va aquí: lo tiene argos-api.
 // En MODO "replay" ninguno hace falta: todo sale de la caché por hash.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -49,7 +47,6 @@
   ],
 
   "workflows": [
-    { "name": "argos-agents-senales", "binding": "INGESTA", "class_name": "IngestaWorkflow" },
     { "name": "argos-agents-playbook", "binding": "PLAYBOOK", "class_name": "PlaybookWorkflow" }
   ],
 
@@ -61,8 +58,8 @@
     ]
   },
 
-  // D1 operativa `argos`, la misma de argos-mcp y argos-ingest (casos de Carabineros, hechos). Aquí se suman las Señales.
-  // Migraciones propias en ./migrations (senales, urls_vistas, hechos_cerrados), con su propia
+  // D1 operativa `argos`, la misma de argos-mcp y argos-ingest (casos de Carabineros, hechos). Aquí se suman los hechos cerrados.
+  // Migraciones propias en ./migrations (hechos_cerrados), con su propia
   // tabla de control para no chocar con otros Workers que usan la misma D1.
   "d1_databases": [
     {
@@ -76,10 +73,8 @@
   "r2_buckets": [{ "binding": "ARCHIVO", "bucket_name": "argos-agents" }],
   // Jev (typesafe/jev) corre en Workers AI.
   "ai": { "binding": "AI", "remote": true },
-  "services": [{ "binding": "HACK_API", "service": "argos-api" }],
 
-  // Sin crons: nada corre solo. Las rondas de ingesta (src/cron.ts) solo hacen algo en MODO
-  // "vivo"; para activarlas: "crons": ["*/5 * * * *", "0 * * * *"] (ciudad cada 5 min, local cada 60).
+  // Sin crons: nada corre solo.
   "triggers": { "crons": [] },
 
     "vars": {
@@ -87,12 +82,6 @@
     // Endpoint OpenAI-compatible de Inkling 2 Mini (Thinking Machines). Confirmar URL y modelo.
     "LLM_BASE_URL": "https://inkling.velum.sh/v1",
     "LLM_MODEL": "inkling-2-mini",
-    // D20: rutas por calle. "mixto": primero la fixture y, si no hay (el crimen del mundo vivo
-    // puede ser en cualquier esquina), Mapbox con caché en memoria. También "fixtures" (sin red)
-    // o "mapbox". En replay, "mapbox" se fuerza a fixtures; "mixto" se respeta.
-    "RUTAS_PROVEEDOR": "mixto",
-    "SERVICIOS_EN_VIVO": "llm,jev",
-    // Token público (pk.) de Mapbox, el mismo de argos-mcp. Para RUTAS_PROVEEDOR=mixto o mapbox.
-    "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
+    "SERVICIOS_EN_VIVO": "llm,jev"
   }
 }

@@ -44,8 +44,6 @@ de Access (la barra dice «Operando como …»), no un nombre escrito a mano.
   general. Sin el mapa queda el **modo demo**: cualquier cuenta ve y decide como cualquier central,
   y el caso lo dice junto a «Ver como».
 
-`/estado` muestra la salud del backend.
-
 ## Datos
 
 | Ruta de la web | Origen | Refresco |
@@ -59,8 +57,7 @@ de Access (la barra dice «Operando como …»), no un nombre escrito a mano.
 | `GET /api/argos/ciudad` | hack-agents `GET /api/ciudad` (vigías y alertas) | 30 s |
 | `GET /api/argos/sosafe?desde=<ms>` | D1 `sosafe` del recolector (últimas 48 h) | 60 s |
 
-En Cloudflare las atiende `worker.ts` con [src/argos/servidor.ts](src/argos/servidor.ts), antes de
-enviar el resto de `/api/*` a hack-api. Usa el service binding `AGENTS` (hack-agents) y la D1
+En Cloudflare las atiende `worker.ts` con [src/argos/servidor.ts](src/argos/servidor.ts). Usa el service binding `AGENTS` (hack-agents) y la D1
 `SOSAFE` (ver `wrangler.jsonc`). Reglas:
 
 - Si hack-agents falla o no responde: 502 con `{ error }`. Sus errores 4xx pasan con su texto.
@@ -98,8 +95,8 @@ Todo lo del mundo vivo (móviles, incidentes, propuestas) es simulado, y la web 
 
 ## Local
 
-`next dev` reenvía `/api/argos/*` a `ARGOS_AGENTS_URL` (por defecto `http://localhost:8796`) y
-el resto de `/api/*` a `API_URL`. `/api/argos/yo` y la decisión pasan por el mismo código del
+`next dev` reenvía `/api/argos/*` a `ARGOS_AGENTS_URL` (por defecto `http://localhost:8796`).
+`/api/argos/yo` y la decisión pasan por el mismo código del
 Worker ([src/argos/local.ts](src/argos/local.ts)), así que en local hace falta `ARGOS_LOCAL=1` para
 decidir. Con `wrangler dev`, pon `ARGOS_LOCAL=1` en `.dev.vars`. `/api/argos/sosafe` no tiene D1 en local: responde
 [src/app/api/argos/sosafe/route.ts](src/app/api/argos/sosafe/route.ts) con una lista vacía, o

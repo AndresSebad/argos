@@ -1,4 +1,4 @@
-// Caché empaquetada para el replay: respuestas guardadas de Jev, LLM, hack-api y ElevenLabs.
+// Caché empaquetada para el replay: respuestas guardadas de Jev, LLM y ElevenLabs.
 // Clave: "<servicio>/<sha256 de la entrada canónica>" (ver src/clientes/cache.ts).
 // Dueño: replay. Los JSON los genera `bun scripts/grabar-cache.ts` a partir de los guiones
 // (data/cache/guiones.ts) y de los escenarios (data/escenarios). Para sumar un archivo:

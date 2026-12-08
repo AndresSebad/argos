@@ -28,7 +28,7 @@ dev = [
 ]
 
 [tool.poe.tasks]
-sync-sources = { shell = "for d in sources clients utils; do rm -rf src/app/$d && cp -r ../orchestrator/src/app/$d src/app/$d; done && python scripts/sync_geo.py" }
+sync-geo = "python scripts/sync_geo.py"
 cf-dev = { cmd = "pywrangler dev --port 8788", env = { npm_config_package = "wrangler@4.171.0" } }
 deploy = { cmd = "pywrangler deploy", env = { npm_config_package = "wrangler@4.171.0" } }
 dev = "granian --interface asgi --host 0.0.0.0 --port 8081 --reload --reload-paths src --working-dir src app.main:app"
@@ -43,9 +43,4 @@ pythonpath = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py314"
-extend-exclude = ["python_modules", ".venv-workers", "src/app/sources", "src/app/clients", "src/app/utils", "src/app/geo_data.py"]
-
-[tool.ruff.lint.isort]
-# src/app/sources, clients y utils se copian desde orchestrator (sync-sources) y no están en git:
-# sin esto, ruff los clasifica distinto en local y en CI.
-known-first-party = ["app"]
+extend-exclude = ["python_modules", ".venv-workers", "src/app/geo_data.py"]

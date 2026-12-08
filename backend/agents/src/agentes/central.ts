@@ -219,7 +219,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     const v = (await (await incidente(this.env, p.incidente_id)).vistaPara(this.name)) as VistaIncidente;
     const r = propuestaParaCambiar(v, this.name, p.id);
     if (!r.ok) throw new Error(r.error);
-    const alt = await alternativasPropuesta(v, r.propuesta, await this.unidades(), clienteRutas(this.env), parametrosMotor(), new Date().toISOString());
+    const alt = await alternativasPropuesta(v, r.propuesta, await this.unidades(), clienteRutas(), parametrosMotor(), new Date().toISOString());
     const e = elegirAlternativa(alt, elegida);
     if (!e.ok) throw new Error(e.error);
     return e.cambio;
@@ -369,7 +369,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     if (distanciaCorta(desde, hasta)) return null;
     try {
       const r = await Promise.race([
-        clienteRutas(this.env).ruta(desde, hasta),
+        clienteRutas().ruta(desde, hasta),
         new Promise<null>((ok) => setTimeout(() => ok(null), ESPERA_RUTA_MS)),
       ]);
       if (!r || !r.ok || r.linea.length < 2) {
@@ -390,7 +390,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
 
   private async cargarMoviles(): Promise<Movil[]> {
     if (this.moviles) return this.moviles;
-    const base = armarMoviles(await cargarGrafo(this.env), this.name, undefined, this.env.MODO === "replay");
+    const base = armarMoviles(await cargarGrafo(), this.name, undefined, this.env.MODO === "replay");
     const guardados = (await this.ctx.storage.get<Record<string, EventosMovil>>(CLAVE_MUNDO)) ?? {};
     this.moviles = base.map((m) => ({ ...m, ...(guardados[m.unidad_id] ?? {}) }));
     return this.moviles;
@@ -458,7 +458,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     const m = actuales.find((x) => x.unidad_id === unidadId)!;
     const ahora = Date.now();
     await this.anotarLlegadas(actuales, ahora);
-    const nuevo = asignarMision(await cargarGrafo(this.env), m, ahora, {
+    const nuevo = asignarMision(await cargarGrafo(), m, ahora, {
       destino,
       incidente_id: incidenteId,
       propuesta_id: propuestaId,
@@ -498,7 +498,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     const m = moviles.find((x) => x.unidad_id === unidadId);
     if (!m) return false;
     const ahora = Date.now();
-    const grafo = await cargarGrafo(this.env);
+    const grafo = await cargarGrafo();
     const prueba = liberarAutomatico(grafo, m, ahora, { incidente_id: incidenteId, incluye_escena: incluyeEscena });
     if (!prueba.volvio) return false;
     const aqui = posicionMovil(m, ahora);
@@ -538,7 +538,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     const m2 = actuales.find((x) => x.unidad_id === unidadId)!;
     const ahora = Date.now();
     await this.anotarLlegadas(actuales, ahora);
-    const nuevo = liberar(await cargarGrafo(this.env), m2, ahora, calle);
+    const nuevo = liberar(await cargarGrafo(), m2, ahora, calle);
     await this.guardarMoviles(actuales.map((x) => (x === m2 ? nuevo : x)));
     const u = unidadDeMovil(nuevo, ahora);
     if (u) await this.avisarUnidad(u);

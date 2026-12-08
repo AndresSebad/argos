@@ -8,7 +8,6 @@
   // AGENTS: el orquestador de Argos (tablero, caso, bandejas y decisiones) para /api/argos/*.
   // SOSAFE: reportes ciudadanos del recolector de SoSafe (tabla reports), solo lectura.
   "services": [
-    { "binding": "API", "service": "argos-api" },
     { "binding": "MCP", "service": "argos-mcp" },
     { "binding": "AGENTS", "service": "argos-agents" }
   ],

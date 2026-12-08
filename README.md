@@ -137,11 +137,10 @@ Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagram
 |---|---|---|
 | [backend/mcp](backend/mcp/README.md) | **La puerta de entrada del producto:** servidor MCP, paneles (MCP Apps) y puerta de voz y WhatsApp | Worker TS, D1, Mapbox GL, Twilio, Mistral |
 | [backend/agents](backend/agents/README.md) | Orquestador `hack-agents`: incidente compartido entre centrales, mundo vivo y replay | Durable Objects, Workflows, Queues |
-| [backend/shared](backend/shared/README.md) | Motor táctico único: rutas probables, zona e intercepción | TypeScript, Mapbox Directions (con fixtures) |
+| [backend/shared](backend/shared/README.md) | Motor táctico único: rutas probables, zona e intercepción | TypeScript, rutas grabadas o estimadas |
 | [backend/collectors/leystop](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP) | Python, exporta a D1 |
 | [backend/collectors/sosafe/worker](backend/collectors/sosafe/worker/README.md) | Recolector de reportes ciudadanos de SoSafe | Worker `hack-sosafe`, escribe en D1 |
-| [backend/ingest](backend/ingest/README.md) | Ingesta y gravedad de prensa y redes | Workflow, R2, Parquet |
-| `backend/orchestrator` | API y fuentes de datos (`app/sources/`) | FastAPI, Python Workers |
+| [backend/ingest](backend/ingest/README.md) | Fuentes de datos, ingesta y gravedad de prensa y redes | Workflow, R2, Parquet |
 | [frontend/web](frontend/web/README.md) | La sala común (secundaria: el producto vive en el chat) | Next.js 16, React 19, Tailwind 4 |
 | [docs/product](docs/product/README.md) | Definición de producto y decisiones | Markdown |
 
@@ -168,8 +167,7 @@ léelas antes de tocar código.
 ├── backend/agents/             # orquestador hack-agents
 ├── backend/shared/             # motor táctico compartido
 ├── backend/collectors/leystop/ # datos de Carabineros
-├── backend/ingest/             # ingesta y gravedad (Workflow + R2/Parquet)
-├── backend/orchestrator/       # API FastAPI y fuentes de datos
+├── backend/ingest/             # fuentes, ingesta y gravedad (Workflow + R2)
 ├── frontend/web/               # Next.js
 ├── docs/product/               # producto
 ├── docs/architecture/          # diagramas SVG y fuentes D2
@@ -187,9 +185,6 @@ léelas antes de tocar código.
 
 ```bash
 make install
-
-# El backend exige todas las variables de entorno
-cp backend/orchestrator/.env.example backend/orchestrator/.env
 ```
 
 ### Desarrollo
@@ -199,71 +194,25 @@ make dev
 ```
 
 - Web: http://localhost:3000
-- API: http://localhost:8080/api/health
-
-Para apuntar el rewrite a otra API: `API_URL=http://host:puerto bun run dev`.
-
-Local usa Granian y producción no, así que antes de desplegar conviene probar los
-Workers con `make cf-preview` (http://localhost:3000).
 
 ### Comandos (`make help`)
 
 | Comando | Descripción |
 |---|---|
 | `make install` | Instala dependencias |
-| `make dev` | Next + Granian |
+| `make dev` | Web en local |
 | `make test` | Tests del backend |
 | `make lint` | ESLint y Ruff |
-| `make fmt` | Ruff format |
-| `make cf-preview` | Los dos Workers en local |
-| `make cf-login` | `wrangler login` |
 | `make deploy` | Deploy a producción |
-| `make deploy-preview` | Deploy a preview |
 | `make diagrams` | Regenera los diagramas |
 | `make mcp-dev` | MCP en local (:8788) con la D1 local |
 | `make agents-dev` | hack-agents en local (:8790), modo replay sin red |
 | `make leystop-sync` | Baja las últimas semanas de Carabineros y las carga en la D1 del MCP |
 
-#### Llamar al backend desde el frontend
-
-1. Define el tipo y la función en `src/api/<recurso>.ts` usando `apiFetch`.
-2. Crea el hook en `src/hooks/use-<recurso>.ts`.
-3. Úsalo en un componente con `"use client"`; las páginas siguen siendo Server Components.
-
-No crees `src/app/api/`: en Cloudflare `/api/*` va al backend FastAPI.
-
-### Variables de entorno
-
-El backend no tiene defaults: `APP_ENV`, `APP_HOST`, `APP_PORT` y `HTTP_TIMEOUT`.
-
-- Local: `backend/orchestrator/.env`.
-- Cloudflare: `vars` en `backend/orchestrator/wrangler.jsonc`; las sensibles con
-  `bunx wrangler secret put NOMBRE --name hack-api`.
-- Cada variable nueva se agrega también a la lista de `src/worker.py`.
-
 ### Deploy en Cloudflare
 
-| Entorno | Rama | URL |
-|---|---|---|
-| production | `main` | https://hack-web.andres-seba-ai.workers.dev |
-| preview | `dev` | https://hack-web-preview.andres-seba-ai.workers.dev |
-
-La API no tiene URL pública; se accede por `/api/*` en la URL de la web.
-Los Workers se crean solos en el primer deploy.
-
-Desde tu máquina:
-
-```bash
-make cf-login
-make deploy-preview   # o make deploy
-```
-
-Desde GitHub Actions (secrets `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`):
-
-```bash
-gh workflow run deploy-cloudflare.yml --ref dev -f environment=preview
-gh workflow run deploy-cloudflare.yml --ref main -f environment=production
-```
+Un solo entorno: producción. Cada push a `main` lo prueba y despliega. Los secretos y los pasos
+están en [infra/README.md](infra/README.md).
 
 ### Tests y calidad
 
@@ -274,7 +223,7 @@ make lint   # eslint + ruff
 
 ### VS Code
 
-Abrir el workspace con `web` y `orchestrator` como raíces:
+Abrir el workspace con las carpetas principales como raíces:
 
 ```bash
 code hack-infra-future.code-workspace
@@ -282,9 +231,9 @@ code hack-infra-future.code-workspace
 ### Capa de datos (fuentes)
 
 Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contrato de
-[`app/sources/base.py`](backend/orchestrator/src/app/sources/base.py):
+[`app/sources/base.py`](backend/ingest/src/app/sources/base.py):
 
-- Crea un archivo por fuente en `backend/orchestrator/src/app/sources/` (ej. `pdi.py`).
+- Crea un archivo por fuente en `backend/ingest/src/app/sources/` (ej. `pdi.py`).
 - Hereda de `DataSource` e implementa `async search(data: SourceInput) -> list[SourceOutput]`.
 - Solo lectura de datos: sin lógica de API, worker ni MCP.
 - Para sitios web, hereda de `WebSource` (`sources/common.py`) e implementa `_fetch()`.
@@ -296,7 +245,7 @@ Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contr
 
 `tiktok.py`, `instagram.py` y `facebook.py` buscan contenido público a través de
 [treg.to](https://treg.to) (`clients/treg_client.py`). Requieren `TREG_TOKEN`
-(en `.env` y con `bunx wrangler secret put TREG_TOKEN --name hack-api`).
+(en local, en `backend/ingest/.env`; en producción, el secreto `TREG_TOKEN` de GitHub, que va a argos-ingest).
 
 | `SourceInput` | Qué hace |
 |---|---|

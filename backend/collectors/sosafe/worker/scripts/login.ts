@@ -6,7 +6,7 @@
 // refresh: cuando el token muere, se corre esto.
 //
 //   bun scripts/login.ts                      # imprime el token
-//   bun scripts/login.ts --subir              # además lo deja como secret en argos-sosafe
+//   bun scripts/login.ts --subir              # además lo deja como secret en argos-sosafe y en GitHub
 //   bun scripts/login.ts --dev-vars           # además lo escribe en .dev.vars para `wrangler dev`
 //
 // Teléfono por defecto en SOSAFE_PHONE o --telefono. Device por --device, SOSAFE_DEVICE_ID o el
@@ -100,6 +100,9 @@ async function principal() {
     aviso("Subiendo el secret a argos-sosafe…");
     const r = spawnSync("bunx", args, { cwd: join(AQUI, ".."), input: token, stdio: ["pipe", "inherit", "inherit"] });
     if (r.status !== 0) throw new Error("wrangler secret put falló");
+    // GitHub es el lugar central de los secretos: el próximo deploy sube este mismo valor.
+    const g = spawnSync("gh", ["secret", "set", "SOSAFE_TOKEN"], { cwd: AQUI, input: token, stdio: ["pipe", "inherit", "inherit"] });
+    if (g.status !== 0) aviso("No se pudo guardar en GitHub (¿`gh auth login`?). El Worker sí quedó actualizado.");
     aviso("Secret actualizado. El Worker sale de `degradado` en el próximo tick.");
   } else {
     aviso(`Para cargarlo:\n  bunx wrangler secret put SOSAFE_TOKEN`);

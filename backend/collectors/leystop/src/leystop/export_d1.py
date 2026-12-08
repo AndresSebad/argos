@@ -69,7 +69,6 @@ CREATE TABLE delitos_semana (
 CREATE INDEX idx_casos_comuna ON casos_semana (comuna_id, semana_id);
 CREATE INDEX idx_delitos_comuna ON delitos_semana (comuna_id, delito, semana_id);
 CREATE INDEX idx_delitos_semana ON delitos_semana (semana_id, delito);
-CREATE TABLE metadata (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
 """
 
 
@@ -163,7 +162,6 @@ def export_d1(origen: Path, salida: Path) -> dict[str, int]:
             "SELECT semana_id, unidad_id, delito, ultima_semana, ultima_semana_anterior "
             "FROM estadistica_delito WHERE nivel = 'COMUNA' ORDER BY semana_id, unidad_id, delito"
         ).fetchall()
-        generado = con.execute("SELECT MAX(fetched_at) FROM estadistica").fetchone()[0]
     finally:
         con.close()
 
@@ -200,14 +198,6 @@ def export_d1(origen: Path, salida: Path) -> dict[str, int]:
                 "delitos_semana",
                 ("semana_id", "comuna_id", "delito", "casos", "casos_anno_anterior"),
                 (tuple(r) for r in delitos),
-            ),
-            _inserts(
-                "metadata",
-                ("clave", "valor"),
-                [
-                    ("fuente", "Ley STOP, Carabineros de Chile (leystop.carabineros.cl)"),
-                    ("descargado_hasta", generado or ""),
-                ],
             ),
         ]
         for bloque in bloques:

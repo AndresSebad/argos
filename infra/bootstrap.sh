@@ -47,13 +47,9 @@ for q in argos-senales argos-senales-dlq; do
   crear $WRANGLER queues create "$q"
 done
 
-paso "Config inicial de ingest (solo si falta)"
-if ! $WRANGLER r2 object get argos-ingest/config/search_config.json --remote --pipe >/dev/null 2>&1; then
-  $WRANGLER r2 object put argos-ingest/config/search_config.json \
-    --file backend/ingest/seed/search_config.json --content-type application/json --remote
-else
-  echo "  ya existe: no se pisa (se edita en el bucket)"
-fi
+paso "Config de ingest (manda la del repo)"
+$WRANGLER r2 object put argos-ingest/config/search_config.json \
+  --file backend/ingest/seed/search_config.json --content-type application/json --remote
 
 echo
 echo "Infra lista."

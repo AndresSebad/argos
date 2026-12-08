@@ -1,5 +1,6 @@
 // Servidor MCP de Argos (datos de Carabineros y hechos recientes). Lo sirve argos-web en /mcp (service binding).
-// Sin secretos: la voz (Twilio y su LLM) vive en argos-voz, que este Worker llama por service binding.
+// Secreto: MAPBOX_TOKEN (mapas), lo sube CI desde GitHub (infra/secretos.sh). La voz vive en argos-voz,
+// que este Worker llama por service binding.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "argos-mcp",
@@ -24,9 +25,6 @@
       "database_name": "sosafe"
     }
   ],
-  // Token público de Mapbox (pk.*) para el mapa. Es público por diseño (va al navegador);
-  // restringirlo por URL en la cuenta de Mapbox.
-  "vars": { "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw" },
   // argos-agents (orquestador de Argos) por service binding: lo usan estado_ciudad,
   // ver_incidente, bandeja_central, decidir_propuesta e iniciar_replay. argos-agents debe estar
   // desplegado en la misma cuenta antes que este Worker. Sin él, esas tools responden un error claro.

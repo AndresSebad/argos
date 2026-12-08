@@ -134,7 +134,7 @@ describe("rutasProbables (#18)", () => {
     expect(supuestos.velocidad.factor).toBe(1);
     expect(supuestos.velocidad.media_kmh).toBeGreaterThan(10);
     expect(supuestos.velocidad.fuente).toContain("Mapbox");
-    expect(supuestos.fuente_rutas).toBe("© Mapbox, © OpenStreetMap");
+    expect(supuestos.fuente_rutas).toBe(FUENTE_RUTAS);
     expect(supuestos.proveedor_rutas).toBe("fixtures");
     expect(supuestos.sin_ruta).toBe(0);
     expect(supuestos.candidatas).toBeGreaterThan(supuestos.salidas_en_radio - 1);
@@ -204,7 +204,7 @@ describe("rutasProbables (#18)", () => {
     const r = await rutasProbables(llamada(), { cliente: crearClienteRutas({ fixtures: {} }) });
     expect(r.rutas).toEqual([]);
     expect(r.supuestos.sin_ruta).toBe(r.supuestos.salidas_en_radio);
-    expect(r.supuestos.avisos.join(" ")).toContain("No hay fixture");
+    expect(r.supuestos.avisos.join(" ")).toContain("No hay una ruta grabada");
   });
 });
 

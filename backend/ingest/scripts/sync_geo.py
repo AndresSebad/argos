@@ -1,7 +1,7 @@
 """Genera `src/app/geo_data.py` desde los límites comunales del MCP (`ui/geo/comunas.json`).
 
 Es un módulo .py (no un .json) para que el Python Worker lo empaquete sin configuración extra.
-Lo corre `poe sync-sources`; el archivo generado está en .gitignore.
+Lo corre `poe sync-geo`; el archivo generado está en .gitignore.
 """
 
 import json

@@ -112,8 +112,6 @@ export interface Env {
   AGENTS?: Fetcher;
   /** argos-voz por service binding (RPC `llamar`): la tool llamar_denunciante. Opcional en dev. */
   VOZ?: ServicioVoz;
-  /** D20: proveedor de rutas del motor táctico ("mapbox" o "fixtures"). Sin valor: fixtures, sin red. */
-  RUTAS_PROVEEDOR?: string;
 }
 
 // La URI lleva una huella del HTML: los hosts (Claude, ChatGPT) guardan el recurso por URI, así
@@ -1138,7 +1136,7 @@ export function crearServidor(env: Env, urlPublica?: string): McpServer {
     .string()
     .regex(/^\d{1,2}:\d{2}$/)
     .optional();
-  const casoSeguro = (cliente = clienteRutasMcp(env)) =>
+  const casoSeguro = (cliente = clienteRutasMcp()) =>
     async (args: { escenario?: string; hora?: string; hasta?: string }) => {
       try {
         const estado = await estadoCaso({ escenario: args.escenario, hora: args.hora ?? args.hasta, cliente });
@@ -1274,7 +1272,7 @@ export function crearServidor(env: Env, urlPublica?: string): McpServer {
       try {
         const categoria = args.categoria ? await datos.resolverDelito(args.categoria) : undefined;
         resolverLugar(args.lugar); // falla temprano con las opciones si no lo ubica
-        const propuesta = await proponer({ ...args, categoria }, { cliente: clienteRutasMcp(env) });
+        const propuesta = await proponer({ ...args, categoria }, { cliente: clienteRutasMcp() });
         return responder({
           ...propuesta,
           demo: true,

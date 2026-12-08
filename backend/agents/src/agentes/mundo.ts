@@ -194,7 +194,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
             senal_id: senal.id,
             simulada: true,
           },
-          { cliente: clienteRutas(this.env), parametros: parametrosDeConfig() },
+          { cliente: clienteRutas(), parametros: parametrosDeConfig() },
         );
         await this.iniciarCriminal(c, rutas.rutas, reg);
       } catch (e) {
@@ -263,7 +263,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
         propuestas: e.propuestas,
         evidencia: reg.senales,
         ahora: new Date().toISOString(),
-        cliente: clienteRutas(this.env),
+        cliente: clienteRutas(),
         plazo_s: plazoAprobacionS(),
       });
       if (r.accion === "proponer") {
