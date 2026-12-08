@@ -59,6 +59,10 @@ jobs:
       - name: Secretos
         env:
           MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SESION_CLAVE: ${{ secrets.SESION_CLAVE }}
+          ADMIN_CORREOS: ${{ secrets.ADMIN_CORREOS }}
           SOSAFE_TOKEN: ${{ secrets.SOSAFE_TOKEN }}
           INKLING_API_KEY: ${{ secrets.INKLING_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}

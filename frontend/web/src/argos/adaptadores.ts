@@ -625,7 +625,7 @@ export type Accion = "confirmar" | "rechazar" | "frenar";
  * «Frenar» en la ventana de veto (D32, `resultado: "frenada"`: no se ejecuta) y «Rechazar» en
  * una propuesta que espera aprobación (`resultado: "rechazada"`). hack-agents los guarda como
  * rechazo (`rechazada: true`). No lleva operador: hack-web lo pone con la identidad de
- * Cloudflare Access. Devuelve un texto de error si falta el motivo.
+ * la sesión de Argos. Devuelve un texto de error si falta el motivo.
  */
 export function cuerpoDecision(accion: Accion, motivo = ""): CuerpoDecision | string {
   if (accion === "confirmar") return { resultado: "confirmada" };
@@ -663,7 +663,7 @@ export function segundosVeto(p: Pick<PropuestaCaso, "autonomia" | "vence_en" | "
 
 /**
  * Normaliza un cuerpo de decisión que llega a /api/argos (worker.ts) y le pone el `operador` que
- * sale de Cloudflare Access: el `operador` del cuerpo se ignora. `resultado: "rechazada"` lleva
+ * sale de la sesión de Argos: el `operador` del cuerpo se ignora. `resultado: "rechazada"` lleva
  * el motivo en `cambio` o `motivo`.
  */
 export function normalizarDecision(

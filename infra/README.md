@@ -12,9 +12,28 @@ Un solo entorno: producción, en Cloudflare. Cada push a `main` lo despliega
 5. `make secretos` ([secretos.sh](secretos.sh)): sube los secretos desde GitHub Secrets. Si un secreto
    viene vacío, no lo toca.
 
-Los Workers con URL `workers.dev` (argos-web, argos-mcp, argos-voz, argos-sosafe) son públicos. Para dejar la web
-solo a los miembros de la cuenta: panel → Workers → argos-web → Settings → Domains & Routes →
-`workers.dev` → Cloudflare Access (a mano, una vez).
+## Quién puede entrar
+
+- **argos-web** y **argos-mcp** piden iniciar sesión con Google. La cuenta nueva queda pendiente
+  (rol `operador`, deshabilitada) hasta que un admin la habilite y le asigne su central en
+  `https://argos-web.<subdominio>.workers.dev/admin`.
+- **argos-mcp** usa el OAuth de MCP: Claude y ChatGPT abren la página de Argos al conectar. Sus
+  tokens viven en un KV que crea `wrangler deploy`. argos-web lo usa por dentro (`McpInterno`).
+- **argos-voz** (webhooks de Twilio, valida la firma) y **argos-sosafe** (pide `SOSAFE_ADMIN_TOKEN`)
+  tienen URL pública con su propia llave. Los demás Workers no tienen URL.
+
+### Crear el cliente de Google (una vez por cuenta)
+
+1. https://console.cloud.google.com → un proyecto → **APIs y servicios** → **Pantalla de
+   consentimiento OAuth**: tipo *Externo*, nombre Argos, y publicarla.
+2. **Credenciales** → **Crear credenciales** → **ID de cliente de OAuth** → *Aplicación web*.
+3. En **URIs de redireccionamiento autorizados**:
+   `https://argos-web.<subdominio>.workers.dev/auth/callback` y
+   `https://argos-mcp.<subdominio>.workers.dev/auth/callback`.
+4. Guardar el ID y el secreto en GitHub: `gh secret set GOOGLE_CLIENT_ID` y
+   `gh secret set GOOGLE_CLIENT_SECRET`.
+
+Sin esos secretos la web y el MCP quedan cerrados para todos.
 
 Nada corre solo: no hay crons. Los datos se traen a mano con `make ingest-run`, `make sosafe-run` y
 `make leystop-sync`.
@@ -23,13 +42,16 @@ Nada corre solo: no hay crons. Los datos se traen a mano con `make ingest-run`, 
 
 | Secreto | Va a |
 |---|---|
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | CI. Permisos del token (edición): Workers Scripts, D1, Workers R2 Storage, Queues |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | CI. Permisos del token (edición): Workers Scripts, D1, Workers R2 Storage, Workers KV Storage, Queues |
 | `MAPBOX_TOKEN` | argos-web (al compilar), argos-mcp y argos-voz. Solo mapas y búsqueda de lugares: las rutas no usan Mapbox |
 | `INKLING_API_KEY` | argos-agents (`LLM_API_KEY`) |
 | `MISTRAL_API_KEY` | argos-voz y argos-ingest (`LLM_API_KEY`) |
 | `TREG_TOKEN` | argos-ingest. Opcional: sin él no se busca en redes |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_NUMERO`, `VOZ_NUMEROS` | argos-voz |
 | `SOSAFE_ADMIN_TOKEN` | argos-sosafe |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | argos-web y argos-mcp: login con Google |
+| `SESION_CLAVE` | argos-web: firma la cookie de sesión. Un texto largo al azar (`openssl rand -base64 48`) |
+| `ADMIN_CORREOS` | argos-web y argos-mcp: correos (separados por coma) que siempre son admin |
 | `SOSAFE_TOKEN` | argos-sosafe. Es la sesión de SoSafe y vence: se renueva con `make sosafe-token` (llama al teléfono de la cuenta y pide 4 dígitos), que la deja en GitHub y en el Worker |
 
 GitHub es el único lugar donde se guardan los secretos: ninguno va escrito en el repo. Para
@@ -43,6 +65,7 @@ El repo no guarda ids de la cuenta: las D1 van solo por nombre y la cuenta sale 
    - Plan Workers Paid (lo piden los Workflows y las colas).
    - Subdominio de `workers.dev`. Cambia las URLs: `argos-mcp.<subdominio>.workers.dev` y la de
      argos-voz, que además va en `VOZ_URL_PUBLICA` de `backend/voz/wrangler.jsonc`.
+   - El cliente de Google con las URIs de vuelta de la cuenta nueva (ver arriba).
 2. Cambiar `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` en GitHub y hacer push a `main`.
 3. Datos: la cuenta nueva parte vacía. `make leystop-sync` (Carabineros), `make sosafe-token` y
    `make sosafe-run`, `make ingest-run`. La historia vieja solo se trae copiándola a mano.

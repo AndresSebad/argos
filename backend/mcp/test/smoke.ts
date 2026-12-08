@@ -1,7 +1,10 @@
 // Prueba de humo contra un servidor corriendo: `bun test/smoke.ts [url]`.
+// En local (`bun run dev`, con MCP_SIN_LOGIN=1 en .dev.vars) corre todas las tools sin login.
+// Contra producción /mcp pide OAuth: sin ARGOS_MCP_TOKEN solo comprueba que se cierre bien.
 export {};
 // Habla JSON-RPC por Streamable HTTP, como lo haría Claude o ChatGPT.
 const URL_MCP = process.argv[2] ?? "http://localhost:8788/mcp";
+const TOKEN = process.env.ARGOS_MCP_TOKEN?.trim();
 const PROTOCOLO = "2025-11-25";
 let id = 0;
 
@@ -12,6 +15,7 @@ async function rpc(method: string, params?: unknown): Promise<any> {
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "mcp-protocol-version": PROTOCOLO,
+      ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}),
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
   });
@@ -28,6 +32,25 @@ async function rpc(method: string, params?: unknown): Promise<any> {
 function check(cond: unknown, mensaje: string) {
   if (!cond) throw new Error(`FALLA: ${mensaje}`);
   console.log(`ok  ${mensaje}`);
+}
+
+// Sin token, /mcp responde 401 y dice dónde está el servidor de autorización (MCP OAuth).
+const sinToken = await fetch(URL_MCP, {
+  method: "POST",
+  headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 0, method: "tools/list" }),
+});
+const local = /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(URL_MCP);
+if (!local || sinToken.status === 401) {
+  check(sinToken.status === 401, `/mcp sin token responde 401 (HTTP ${sinToken.status})`);
+  check(/resource_metadata=/.test(sinToken.headers.get("www-authenticate") ?? ""), "el 401 apunta a los metadatos OAuth del recurso");
+  const meta = await fetch(new URL("/.well-known/oauth-authorization-server", URL_MCP));
+  const m = (await meta.json()) as { authorization_endpoint?: string; registration_endpoint?: string };
+  check(meta.ok && m.authorization_endpoint?.endsWith("/authorize") && !!m.registration_endpoint, "publica /authorize y el registro de clientes");
+  if (!TOKEN) {
+    console.log("\nSin ARGOS_MCP_TOKEN: las tools se prueban en local (bun run dev con MCP_SIN_LOGIN=1).\nTodo bien.");
+    process.exit(0);
+  }
 }
 
 const init = await rpc("initialize", {
@@ -77,7 +100,9 @@ check([URI_MAPA, URI_INCIDENTES, URI_CASO, URI_PATRULLAS].every((u) => resources
 const recurso = await rpc("resources/read", { uri: URI_MAPA });
 const html = recurso.contents[0];
 check(html.mimeType === "text/html;profile=mcp-app" && html.text.startsWith("<!doctype html>"), `recurso UI: ${html.text.length} bytes`);
-check(/content="pk\./.test(html.text), "el recurso trae el token de Mapbox");
+if (/content="pk\./.test(html.text)) check(true, "el recurso trae el token de Mapbox");
+else if (local) console.log("aviso: sin MAPBOX_TOKEN en .dev.vars, el mapa local sale sin fondo");
+else check(false, "el recurso trae el token de Mapbox");
 check(html._meta?.ui?.csp?.connectDomains?.includes("https://api.mapbox.com"), "el recurso declara la CSP de Mapbox");
 
 // Ninguna respuesta dice "simulado": ni en los campos ni en los textos (ver src/sin_simulado.ts).

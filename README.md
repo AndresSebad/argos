@@ -90,7 +90,7 @@ Todas las tools están en [backend/mcp/README.md](backend/mcp/README.md#tools).
 ![Arquitectura del sistema Argos](docs/architecture/svg/sistema.svg)
 
 Claude y ChatGPT abren las herramientas y los paneles de `hack-mcp`. El Worker pasa los casos a
-`hack-agents` por un enlace interno de Cloudflare. La sala web se protege con Cloudflare Access.
+`hack-agents` por un enlace interno de Cloudflare. La sala web y el MCP piden login con Google; las cuentas las habilita un admin.
 
 ### De la llamada al cierre
 
