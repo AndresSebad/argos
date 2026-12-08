@@ -688,7 +688,7 @@ function Propuesta({
   const cambioA = decision?.cambio_a ?? null;
   const unidad = cambioA?.unidad ?? p.unidad;
   const destino = cambioA?.destino ?? p.destino;
-  const sinOperador = !operador ? <span className="nota">Falta la identidad de Cloudflare Access: no puedes decidir.</span> : null;
+  const sinOperador = !operador ? <span className="nota">Falta iniciar sesión: no puedes decidir.</span> : null;
   const lugar = destino.nombre ?? `${destino.lat.toFixed(4)}, ${destino.lon.toFixed(4)}`;
 
   const eta = cambioA ? cambioA.eta_unidad_s : p.eta_s;

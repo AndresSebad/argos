@@ -69,3 +69,9 @@ No tiene `node_modules` propio. Typecheck y pruebas corren desde `backend/agents
 ```sh
 cd backend/agents && bun run typecheck && bun run test
 ```
+
+## Login (`auth/`)
+
+`usuarios.ts` (tabla `usuarios` de la D1 `argos`), `google.ts` (OpenID Connect con PKCE),
+`sesion.ts` (cookie firmada de la web) y `paginas.ts` (entrar, pendiente, conectar y admin, con el
+estilo del tablero). Los usan `frontend/web/src/argos/acceso.ts` y `backend/mcp/src/index.ts`.

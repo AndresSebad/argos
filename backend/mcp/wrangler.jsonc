@@ -1,14 +1,16 @@
-// Servidor MCP de Argos (datos de Carabineros y hechos recientes). Lo sirve argos-web en /mcp (service binding).
-// Secreto: MAPBOX_TOKEN (mapas), lo sube CI desde GitHub (infra/secretos.sh). La voz vive en argos-voz,
-// que este Worker llama por service binding.
+// Servidor MCP de Argos (datos de Carabineros, hechos recientes y el durante). Lo conectan Claude y
+// ChatGPT en /mcp con OAuth (login con Google, cuentas en la tabla usuarios). argos-web lo usa por
+// la puerta interna McpInterno (service binding, sin URL pública).
+// Secretos (los sube CI desde GitHub, infra/secretos.sh): MAPBOX_TOKEN, GOOGLE_CLIENT_ID,
+// GOOGLE_CLIENT_SECRET y ADMIN_CORREOS. La voz vive en argos-voz, que se llama por service binding.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "argos-mcp",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-04",
-  "compatibility_flags": ["nodejs_compat"],
-  // URL pública propia (argos-mcp.<subdominio>.workers.dev) para conectarlo en Claude y
-  // ChatGPT: argos-web está detrás de Cloudflare Access y esos clientes no pasan el login.
+  // global_fetch_strictly_public: lo pide la librería OAuth para leer los documentos de cliente (CIMD).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // URL pública propia (argos-mcp.<subdominio>.workers.dev) para Claude y ChatGPT. /mcp pide token.
   "workers_dev": true,
   "preview_urls": false,
   // El panel (MCP App) se compila a un solo HTML y se importa como texto.
@@ -16,8 +18,11 @@
   "d1_databases": [
     {
       "binding": "DB",
-      // Solo lee: hechos (argos-ingest), crimenes_llamada (argos-voz) y Carabineros. Sin migraciones propias.
-      "database_name": "argos"
+      // Lee hechos (argos-ingest), crimenes_llamada (argos-voz) y Carabineros. Es dueño de la tabla
+      // usuarios (login), que también usa argos-web.
+      "database_name": "argos",
+      "migrations_dir": "migrations",
+      "migrations_table": "d1_migrations_mcp"
     },
     // Reportes ciudadanos de SoSafe (la misma base que lee la web), solo lectura.
     {
@@ -25,6 +30,8 @@
       "database_name": "sosafe"
     }
   ],
+  // Tokens y clientes OAuth del conector. Sin id: lo crea `wrangler deploy` la primera vez.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   // argos-agents (orquestador de Argos) por service binding: lo usan estado_ciudad,
   // ver_incidente, bandeja_central, decidir_propuesta e iniciar_replay. argos-agents debe estar
   // desplegado en la misma cuenta antes que este Worker. Sin él, esas tools responden un error claro.

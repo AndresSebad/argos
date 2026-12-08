@@ -16,8 +16,8 @@ El sistema coordina y la persona supervisa (D32). Un despacho o un corte de ruta
 al terminar la ventana de veto (`CONFIG.autonomia.veto_s`, 15 s): la propuesta dice «se ejecuta en
 N s» y la central dueña ve **Frenar** y **Cambiar**. Lo que espera aprobación (cerrar el caso, o
 todo si `CONFIG.autonomia` vuelve a `aprobacion`) muestra **Confirmar** y **Rechazar**. Hay un solo
-camino de decisión. La web va detrás de Cloudflare Access: el operador de cada decisión es el correo
-de Access (la barra dice «Operando como …»), no un nombre escrito a mano.
+camino de decisión. La web pide login con Google (`src/argos/acceso.ts`): el operador de cada decisión es el
+correo de la sesión, no un nombre escrito a mano. Las cuentas se habilitan en `/admin`.
 
 - **Sin intervención**, el sistema ejecuta la propuesta al vencer la ventana y la bitácora dice
   «Ejecutó sin veto · Argos (sistema)». hack-agents arma un aviso para cada otra central sumada
@@ -36,13 +36,8 @@ de Access (la barra dice «Operando como …»), no un nombre escrito a mano.
 - Las propuestas vencidas van aparte («Vencidas sin decisión»), sin botones.
 - En «Decisiones» la cuenta del operador solo la ve su propia central; las otras ven «operador de
   <central>». Las del sistema dicen «Argos (sistema)».
-- Qué central opera cada cuenta está **[POR DEFINIR]** (no está en
-  [08](../../docs/product/08-decisiones-abiertas.md)). Es configurable en hack-web con
-  `ARGOS_CENTRALES` (JSON `{"correo": "municipal-13114"}`; en local, `ARGOS_CENTRAL_LOCAL`). Con
-  el mapa, cada cuenta decide solo por su central (403 si no) y «Ver como» ofrece solo su central y
-  la vista general (403 con otra audiencia). Una cuenta que no está en el mapa solo ve la vista
-  general. Sin el mapa queda el **modo demo**: cualquier cuenta ve y decide como cualquier central,
-  y el caso lo dice junto a «Ver como».
+- Qué central opera cada cuenta se asigna en `/admin`: con central, decide solo por ella; un admin
+  sin central decide por cualquiera (modo demo); un operador sin central solo mira.
 
 ## Datos
 
@@ -52,8 +47,8 @@ de Access (la barra dice «Operando como …»), no un nombre escrito a mano.
 | `GET /api/argos/incidentes/:id/caso?central=&t=` | hack-agents `GET /api/incidentes/:id/caso` | 5 s; 1 s con propuestas pendientes |
 | `GET /api/argos/incidentes/:id/alternativas?central=&propuesta=` | hack-agents `GET /api/incidentes/:id/alternativas` (solo lectura) | al abrir «Cambiar» |
 | `GET /api/argos/centrales/:c/bandeja` | hack-agents `GET /api/centrales/:c/bandeja` | — |
-| `POST /api/argos/centrales/:c/propuestas/:p/decision` | hack-agents, con `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", cambio?, alternativa? }` más el operador de Access | al clic |
-| `GET /api/argos/yo` | `{ operador, modo, central }`: el correo de Access (o el operador local) y su central (`ARGOS_CENTRALES`; `modo: "demo"` sin mapa) | al cargar |
+| `POST /api/argos/centrales/:c/propuestas/:p/decision` | hack-agents, con `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", cambio?, alternativa? }` más el operador de la sesión | al clic |
+| `GET /api/argos/yo` | `{ operador, rol, modo, central }`: la cuenta de la sesión (o el operador local) y su central | al cargar |
 | `GET /api/argos/ciudad` | hack-agents `GET /api/ciudad` (vigías y alertas) | 30 s |
 | `GET /api/argos/sosafe?desde=<ms>` | D1 `sosafe` del recolector (últimas 48 h) | 60 s |
 
@@ -67,18 +62,8 @@ En Cloudflare las atiende `worker.ts` con [src/argos/servidor.ts](src/argos/serv
   cortes, una petición colgada dejaba la ciudad congelada sin aviso.
 - El cuerpo de una decisión tiene un tope de 16 000 caracteres (413 si lo pasa). Los logs llevan
   solo la ruta sin consulta, el estado y el mensaje de error, nunca el cuerpo ni el correo.
-- El operador sale de la cabecera `Cf-Access-Authenticated-User-Email` que pone Cloudflare Access;
-  el `operador` del cuerpo se ignora. Sin la cabecera, la decisión y `/yo` responden 401 («Falta la
-  identidad de Cloudflare Access»), salvo en local con `ARGOS_LOCAL=1`, que usa
-  `ARGOS_OPERADOR_LOCAL` (por defecto `operador-local`). El correo no se guarda ni va a los logs.
-- **Límite conocido:** hack-web confía en esa cabecera y no valida el JWT de Access
-  (`Cf-Access-Jwt-Assertion`). Es seguro solo si toda entrada a hack-web pasa por Access: cualquier
-  URL sin Access (por ejemplo una `*.workers.dev` o una de preview sin la política) deja escribir
-  la cabecera a mano y decidir como otro operador. Revisar en el panel de Access que cubra todas
-  las URLs de hack-web. Antes de exponer datos de una central real: además, validar el JWT con las
-  claves de `https://<equipo>.cloudflareaccess.com/cdn-cgi/access/certs`
-  y el AUD de la aplicación (firma RS256, `aud`, `iss` y `exp`). No se hizo para la demo porque
-  pide el AUD y el equipo de Access, que no están en el repo.
+- El operador sale de la cabecera `x-argos-operador` que pone `worker.ts` tras validar la sesión
+  (lo que mande el navegador se borra). El correo no se guarda en la bitácora de logs.
 - La decisión acepta `resultado: "frenada"` o `"rechazada"` con el motivo en `cambio` o `motivo`,
   y `"cambiada"` con `alternativa: { unidad, punto }`. Necesita un hack-agents con D32 y #25:
   uno anterior responde 400.

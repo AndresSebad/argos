@@ -10,14 +10,15 @@
 //   GET  /api/argos/ciudad                                → hack-agents GET /api/ciudad (vigías y alertas)
 //   GET  /api/argos/sosafe?desde=<ms>                     → D1 `sosafe` (reportes ciudadanos, no verificados;
 //                                                           503 legible si la D1 falla o tarda)
-//   GET  /api/argos/yo                                    → { operador, central, modo } (identidad de Cloudflare Access)
+//   GET  /api/argos/yo                                    → { operador, rol, central, modo } (la cuenta de la sesión)
 //
-// El operador de cada decisión sale de Cloudflare Access (cabecera
-// Cf-Access-Authenticated-User-Email), nunca del cuerpo. Sin esa cabecera solo se acepta en local
+// El operador de cada decisión sale de la sesión de Argos (cabecera x-argos-operador, que pone
+// worker.ts tras el login con Google), nunca del cuerpo. Sin esa cabecera solo se acepta en local
 // con ARGOS_LOCAL=1 (operador ARGOS_OPERADOR_LOCAL ?? "operador-local"); si no, 401. El correo no
 // se guarda ni se registra en logs: solo se pasa a hack-agents como operador.
 //
-// Central del operador [POR DEFINIR en docs/product/08: qué cuenta opera qué central]. Configurable:
+// Central del operador: con sesión, la de su cuenta en la tabla `usuarios` (la asigna un admin en
+// /admin; ver cuentaDe). Sin sesión (next dev), lo de antes:
 // - ARGOS_CENTRALES = JSON {"correo": "municipal-13114", ...} (y ARGOS_CENTRAL_LOCAL en local). Con
 //   el mapa, cada operador decide solo por su central (403 si no) y ve el caso como su central o
 //   como la vista general (403 con otra audiencia: la cuenta del operador de otra central no sale).
@@ -41,7 +42,7 @@ export interface Agentes {
 export interface EnvArgos {
   AGENTS?: Agentes;
   SOSAFE?: BaseD1;
-  /** "1" solo en local (next dev, wrangler dev): permite decidir sin Cloudflare Access. */
+  /** "1" solo en local (next dev, wrangler dev): permite decidir sin iniciar sesión. */
   ARGOS_LOCAL?: string;
   ARGOS_OPERADOR_LOCAL?: string;
   /** JSON {"correo": "central"}: la central que opera cada cuenta. Sin él, modo demo. */
@@ -50,9 +51,14 @@ export interface EnvArgos {
   ARGOS_CENTRAL_LOCAL?: string;
 }
 
-/** Cabecera que pone Cloudflare Access con el correo de la persona que inició sesión. */
-export const CABECERA_ACCESS = "cf-access-authenticated-user-email";
-export const SIN_ACCESS = "Falta la identidad de Cloudflare Access";
+/**
+ * Identidad de la cuenta que inició sesión. Las pone worker.ts después de validar la sesión (y
+ * borra las que traiga el navegador): aquí se confía en ellas.
+ */
+export const CABECERA_OPERADOR = "x-argos-operador";
+export const CABECERA_ROL = "x-argos-rol";
+export const CABECERA_CENTRAL = "x-argos-central";
+export const SIN_ACCESS = "Falta iniciar sesión en Argos";
 
 /** Variable de env (binding del Worker) o, si no está, de process.env. */
 function variable(
@@ -62,9 +68,9 @@ function variable(
   return env[nombre] ?? globalThis.process?.env?.[nombre];
 }
 
-/** Quién opera: el correo de Cloudflare Access o, solo con ARGOS_LOCAL=1, el operador local. */
+/** Quién opera: el correo de la sesión o, solo con ARGOS_LOCAL=1, el operador local. */
 export function operadorDe(request: Request, env: EnvArgos): string | null {
-  const access = request.headers.get(CABECERA_ACCESS)?.trim();
+  const access = request.headers.get(CABECERA_OPERADOR)?.trim();
   if (access) return access.slice(0, 200);
   if (variable(env, "ARGOS_LOCAL") === "1") return variable(env, "ARGOS_OPERADOR_LOCAL")?.trim() || "operador-local";
   return null;
@@ -102,6 +108,19 @@ export function centralDe(operador: string | null, env: EnvArgos): CentralOperad
   if (!mapa && !local) return { modo: "demo", central: null };
   const central = (operador ? mapa?.get(operador.trim().toLowerCase()) : undefined) ?? local;
   return central ? { modo: "asignada", central } : { modo: "sin_asignar", central: null };
+}
+
+/**
+ * La central de quien hace la petición. Con sesión, la de su cuenta (tabla usuarios): sin central,
+ * un admin decide por cualquiera (modo demo) y un operador solo mira la vista general. Sin sesión
+ * (next dev), ARGOS_CENTRALES o el modo demo, como antes.
+ */
+export function cuentaDe(request: Request, env: EnvArgos): CentralOperador {
+  const rol = request.headers.get(CABECERA_ROL)?.trim();
+  if (!rol) return centralDe(operadorDe(request, env), env);
+  const central = request.headers.get(CABECERA_CENTRAL)?.trim();
+  if (central && /^[\w-]+$/.test(central)) return { modo: "asignada", central };
+  return rol === "admin" ? { modo: "demo", central: null } : { modo: "sin_asignar", central: null };
 }
 
 /** Error si ese operador no puede ver el caso como esa audiencia. Null si puede. */
@@ -255,7 +274,7 @@ export async function manejarArgos(
     if (request.method !== "POST") return error("Usa POST para liberar una unidad.", 405);
     const operador = operadorDe(request, env);
     if (!operador) return error(SIN_ACCESS, 401);
-    const cuenta = centralDe(operador, env);
+    const cuenta = cuentaDe(request, env);
     if (cuenta.modo === "sin_asignar") return error("Tu cuenta no tiene central asignada: no libera unidades.", 403);
     if (cuenta.modo === "asignada" && cuenta.central !== liberar[1]) {
       return error(`Tu cuenta opera ${cuenta.central}: solo ${liberar[1]} libera sus unidades.`, 403);
@@ -276,7 +295,7 @@ export async function manejarArgos(
     }
     const operador = operadorDe(request, env);
     if (!operador) return error(SIN_ACCESS, 401);
-    const cuenta = centralDe(operador, env);
+    const cuenta = cuentaDe(request, env);
     if (cuenta.modo === "sin_asignar") return error("Tu cuenta no tiene central asignada: no decide propuestas.", 403);
     if (cuenta.modo === "asignada" && cuenta.central !== decision[1]) {
       return error(`Tu cuenta opera ${cuenta.central}: solo ${decision[1]} decide sobre sus propuestas.`, 403);
@@ -295,7 +314,9 @@ export async function manejarArgos(
 
   if (ruta === `${PREFIJO}/yo`) {
     const operador = operadorDe(request, env);
-    return operador ? json({ operador, ...centralDe(operador, env) }) : error(SIN_ACCESS, 401);
+    return operador
+      ? json({ operador, rol: request.headers.get(CABECERA_ROL)?.trim() || null, ...cuentaDe(request, env) })
+      : error(SIN_ACCESS, 401);
   }
 
   if (ruta === `${PREFIJO}/tablero`) return leer("/api/tablero");
@@ -305,7 +326,7 @@ export async function manejarArgos(
   if (caso) {
     const q = new URLSearchParams();
     const central = url.searchParams.get("central");
-    const prohibida = audienciaProhibida(central, centralDe(operadorDe(request, env), env));
+    const prohibida = audienciaProhibida(central, cuentaDe(request, env));
     if (prohibida) return error(prohibida, 403);
     const t = url.searchParams.get("t");
     if (central) q.set("central", central);

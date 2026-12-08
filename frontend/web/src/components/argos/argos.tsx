@@ -109,12 +109,17 @@ export function Argos() {
         </nav>
         {/* La cuenta solo se ve en la pantalla de su propio operador: no va al panel ni a la bitácora. */}
         {yo.data?.operador ? (
-          <span className="operando" title="Tu identidad de Cloudflare Access: firma cada decisión de tu central.">
+          <span className="operando" title="Tu cuenta de Argos: firma cada decisión de tu central.">
             {yo.data.operador}
           </span>
         ) : null}
-        {/* Cierra la sesión de Cloudflare Access (endpoint estándar de Access en el mismo dominio). */}
-        <a className="salir" href="/cdn-cgi/access/logout">
+        {yo.data?.rol === "admin" ? (
+          <a className="salir" href="/admin">
+            Usuarios
+          </a>
+        ) : null}
+        {/* Cierra la sesión de Argos (worker.ts borra la cookie y vuelve a /login). */}
+        <a className="salir" href="/salir">
           Salir
         </a>
         <span className="sello">

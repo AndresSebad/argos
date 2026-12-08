@@ -4,17 +4,23 @@
   "main": "worker.ts",
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Solo la URL de producción: sin URLs de versiones de prueba.
+  "preview_urls": false,
+  // run_worker_first: los archivos estáticos también pasan por el login (worker.ts).
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+  // Secretos (los sube CI desde GitHub, infra/secretos.sh): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+  // SESION_CLAVE y ADMIN_CORREOS. Sin ellos nadie entra (src/argos/acceso.ts).
   // AGENTS: el orquestador de Argos (tablero, caso, bandejas y decisiones) para /api/argos/*.
-  // SOSAFE: reportes ciudadanos del recolector de SoSafe (tabla reports), solo lectura.
+  // MCP: la puerta interna de argos-mcp (entrypoint McpInterno, sin OAuth). Solo se alcanza por este
+  // binding; la web la abre en /mcp después de validar la sesión (panel de fuentes).
   "services": [
-    { "binding": "MCP", "service": "argos-mcp" },
-    { "binding": "AGENTS", "service": "argos-agents" }
+    { "binding": "AGENTS", "service": "argos-agents" },
+    { "binding": "MCP", "service": "argos-mcp", "entrypoint": "McpInterno" }
   ],
   "d1_databases": [
-    {
-      "binding": "SOSAFE",
-      "database_name": "sosafe"
-    }
+    // Cuentas de Argos (tabla usuarios, migración en backend/mcp/migrations).
+    { "binding": "DB", "database_name": "argos" },
+    // SOSAFE: reportes ciudadanos del recolector de SoSafe (tabla reports), solo lectura.
+    { "binding": "SOSAFE", "database_name": "sosafe" }
   ]
 }

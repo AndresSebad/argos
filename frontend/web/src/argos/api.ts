@@ -13,6 +13,8 @@ import type { AlternativasPropuesta, CentralId, CuerpoDecision, EstadoCiudad, Re
  */
 export interface Yo {
   operador: string;
+  /** Rol de la cuenta (tabla usuarios). Null sin sesión (next dev). */
+  rol?: "operador" | "admin" | null;
   modo?: "asignada" | "sin_asignar" | "demo";
   central?: CentralId | null;
 }
@@ -108,7 +110,7 @@ export function useSosafe() {
   return useSWR<ReporteSosafe[], ErrorArgos>("/sosafe", leer, { refreshInterval: SOSAFE_CADA_MS });
 }
 
-/** Quién opera: el correo de Cloudflare Access (o el operador local en dev). 401 si no hay. */
+/** Quién opera: el correo de la sesión de Argos (o el operador local en dev). 401 si no hay. */
 export function useYo() {
   return useSWR<Yo, ErrorArgos>("/yo", leer, { revalidateOnFocus: false, shouldRetryOnError: false });
 }

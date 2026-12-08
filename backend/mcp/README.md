@@ -10,10 +10,8 @@ muestra dentro del chat.
 - **Mapa** en `ui/`, compilado a un solo HTML y servido como `ui://argos/mapa-<huella>.html`
   (`text/html;profile=mcp-app`). Usa el puente estándar de MCP Apps, no `window.openai`, así
   que el mismo mapa sirve en Claude y en ChatGPT. Ver [Mapa semáforo](#mapa-semáforo).
-- **URL para Claude y ChatGPT:** `https://hack-mcp.andres-seba-ai.workers.dev/mcp` (cuenta de
-  Cloudflare del equipo). `hack-web` también reenvía `/mcp` (service binding `MCP`), pero
-  está detrás de Cloudflare Access y esos clientes no pasan el login; por eso `hack-mcp`
-  tiene su propia URL pública en `workers.dev`. `hack-mcp-preview` no tiene URL pública.
+- **URL para Claude y ChatGPT:** `https://argos-mcp.andres-seba-ai.workers.dev/mcp`. Pide OAuth
+  (login con Google). `argos-web` usa el MCP por dentro (service binding a `McpInterno`).
 
 ## Tools
 
@@ -162,10 +160,7 @@ Las bases `leystop` y `leystop-preview` ya existen en la cuenta del equipo (la d
 `hack-web`) y sus ids están en `wrangler.jsonc`. Para desplegar:
 
 ```bash
-export CLOUDFLARE_ACCOUNT_ID=659eb51bdead676dfe2b57714dcec01b   # cuenta del equipo
-make mcp-db-remote            # o ENV=preview make mcp-db-remote
-cd backend/mcp && bun run deploy                # solo el MCP
-bun run smoke https://hack-mcp.andres-seba-ai.workers.dev/mcp
+bun run smoke https://argos-mcp.andres-seba-ai.workers.dev/mcp   # comprueba que /mcp pida token
 ```
 
 `make deploy` despliega MCP, API y web, en ese orden.
@@ -271,17 +266,19 @@ Lo usa `mostrar_incidentes` con `lugar`. En este orden:
 
 ## Conectarlo en Claude y ChatGPT
 
-No hace falta publicarlo en ningún directorio para usarlo:
+No hace falta publicarlo en ningún directorio:
 
 - **Claude** (web y escritorio): Configuración → Conectores → Agregar conector personalizado
-  → `https://hack-mcp.andres-seba-ai.workers.dev/mcp`. En planes Team/Enterprise lo agrega un Owner para la
-  organización. El plan Free permite un conector personalizado.
-- **ChatGPT**: Plugins → + → *Add custom MCP server* →
-  `https://hack-mcp.andres-seba-ai.workers.dev/mcp`. Las
-  políticas de la cuenta o del workspace deciden quién puede hacerlo.
+  → `https://argos-mcp.andres-seba-ai.workers.dev/mcp`.
+- **ChatGPT**: Plugins → + → *Add custom MCP server* → la misma URL.
 
-No pide autenticación: los datos son públicos y agregados por comuna. Si se agregan datos de
-municipios o de otra fuerza, hay que agregar OAuth antes de compartir la URL.
+Al conectar se abre la página de Argos: aceptar y entrar con Google. La cuenta tiene que estar
+habilitada (admin → `argos-web/admin`); si no, la página dice que está pendiente. Deshabilitarla
+corta el acceso del conector al instante.
+
+Cómo funciona: el Worker es el servidor de autorización OAuth de MCP
+(`@cloudflare/workers-oauth-provider`, `src/index.ts`). Los clientes se registran solos (DCR en
+`/oauth/register` o su documento CIMD) y usan PKCE.
 
 ### Ícono
 

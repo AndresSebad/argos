@@ -59,7 +59,7 @@ function ubicados(filas: unknown[], omitirCerrados: boolean): HechoUbicado[] {
 }
 
 export async function leerFuentesCiudad(): Promise<FuentesCiudad> {
-  // hack-web ya enruta /mcp por el mismo origen. La herramienta es de solo lectura y no usa sesión MCP.
+  // argos-web abre /mcp (la puerta interna de argos-mcp) solo con sesión. Solo lectura.
   const res = await fetch("/mcp", {
     method: "POST",
     headers: {

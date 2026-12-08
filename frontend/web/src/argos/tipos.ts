@@ -347,7 +347,7 @@ export interface CambioEjecutado {
   calculado_en: string;
 }
 
-/** Lo que manda la web a /api/argos/.../decision: hack-web agrega el operador (Cloudflare Access). */
+/** Lo que manda la web a /api/argos/.../decision: hack-web agrega el operador (la sesión de Argos). */
 export type CuerpoDecision = Omit<DatosDecision, "operador">;
 
 /** Un reporte ciudadano de SoSafe ya limpio (GET /api/argos/sosafe). No está verificado. */
