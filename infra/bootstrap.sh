@@ -16,7 +16,7 @@ paso() { printf '\n== %s\n' "$*"; }
 crear() {
   local salida
   if salida=$("$@" 2>&1); then echo "  ok: $*"; return 0; fi
-  if grep -qiE "already exists|already taken|already own|already in use|10004|11009" <<<"$salida"; then
+  if grep -qiE "already exists|already taken|already own|already in use|must be unique|10004|10061|11009" <<<"$salida"; then
     echo "  ya existe: $*"; return 0
   fi
   echo "$salida" >&2; return 1
