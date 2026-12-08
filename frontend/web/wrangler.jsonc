@@ -15,8 +15,7 @@
   "d1_databases": [
     {
       "binding": "SOSAFE",
-      "database_name": "sosafe",
-      "database_id": "9d936317-1f18-48c8-bba0-8bc5ae26540e"
+      "database_name": "sosafe"
     }
   ]
 }

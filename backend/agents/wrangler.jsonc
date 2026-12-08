@@ -69,7 +69,6 @@
     {
       "binding": "DB",
       "database_name": "argos",
-      "database_id": "e54b1e6e-e63c-4e5f-a303-9a40be414dca",
       "migrations_dir": "migrations",
       "migrations_table": "d1_migrations_agents"
     }

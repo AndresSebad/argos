@@ -1,0 +1,48 @@
+# Infraestructura
+
+Un solo entorno: producción, en Cloudflare. Cada push a `main` lo despliega
+([.github/workflows/deploy.yml](../.github/workflows/deploy.yml)):
+
+1. `make test lint`
+2. `make infra` ([bootstrap.sh](bootstrap.sh)): crea las D1, los buckets R2 y su retención, las colas
+   y la config inicial de ingest. Si ya existen, no los toca.
+3. `make migrate`: migraciones D1 de cada dueño (agents, ingest y mcp en `argos`; sosafe en `sosafe`).
+4. `make deploy`: los Workers en orden de dependencias. Después de la web corre [acceso.sh](acceso.sh),
+   que la deja detrás de Cloudflare Access (solo entran los miembros de la cuenta).
+5. `make secretos` ([secretos.sh](secretos.sh)): sube los secretos desde GitHub Secrets. Si un secreto
+   viene vacío, no lo toca.
+
+Nada corre solo: no hay crons. Los datos se traen a mano con `make ingest-run`, `make sosafe-run` y
+`make leystop-sync`.
+
+## Secretos de GitHub
+
+| Secreto | Va a |
+|---|---|
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | CI. Permisos del token (edición): Workers Scripts, D1, Workers R2 Storage, Queues, Access: Apps and Policies |
+| `MAPBOX_TOKEN` | argos-web (al compilar) |
+| `INKLING_API_KEY` | argos-agents (`LLM_API_KEY`) |
+| `MISTRAL_API_KEY` | argos-mcp y argos-ingest (`LLM_API_KEY`) |
+| `MODO_DIOS_CLAVE` | argos-agents |
+| `SEARCH_TOKEN` | argos-api y argos-agents (`HACK_API_TOKEN`) |
+| `TREG_TOKEN` | argos-api y argos-ingest. Opcional: sin él no se busca en redes |
+| `UPLOAD_TOKEN` | argos-api |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_NUMERO`, `VOZ_NUMEROS` | argos-mcp (voz) |
+| `SOSAFE_ADMIN_TOKEN` | argos-sosafe |
+
+`SOSAFE_TOKEN` no pasa por GitHub: es la sesión de SoSafe y se renueva con `make sosafe-token`
+(llama al teléfono de la cuenta y pide 4 dígitos).
+
+## Llevarlo a otra cuenta de Cloudflare
+
+El repo no guarda ids de la cuenta: las D1 van solo por nombre y la cuenta sale de los secretos.
+
+1. En la cuenta nueva, una sola vez desde el panel:
+   - Plan Workers Paid (lo piden los Workflows y las colas).
+   - Subdominio de `workers.dev`. Cambia las URLs: `argos-mcp.<subdominio>.workers.dev`.
+   - Zero Trust activado (trae el proveedor de identidad que usa `acceso.sh`).
+2. Cambiar `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` en GitHub y hacer push a `main`.
+3. Datos: la cuenta nueva parte vacía. `make leystop-sync` (Carabineros), `make sosafe-token` y
+   `make sosafe-run`, `make ingest-run`. La historia vieja solo se trae copiándola a mano.
+4. Fuera de Cloudflare: la URL del MCP en el conector de Claude y ChatGPT, el webhook del número en
+   Twilio (`/voz/entrante`) y las URLs permitidas del token de Mapbox.

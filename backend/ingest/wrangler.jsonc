@@ -32,7 +32,6 @@
     {
       "binding": "DB",
       "database_name": "argos",
-      "database_id": "e54b1e6e-e63c-4e5f-a303-9a40be414dca",
       // Tabla de control propia: la D1 es compartida con argos-agents y argos-mcp.
       "migrations_dir": "migrations",
       "migrations_table": "d1_migrations_ingest"

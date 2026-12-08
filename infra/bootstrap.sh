@@ -3,7 +3,9 @@
 # sigue. Lo corre CI antes de cada deploy (y se puede correr a mano con `make infra`).
 #
 # Lo que SÍ crea wrangler deploy y por eso no está aquí: Workers, Durable Objects y Workflows.
-# Las D1 se declaran con su id en cada wrangler.jsonc; aquí solo se verifica que existan.
+# Las D1 van en los wrangler.jsonc solo por nombre (sin id): wrangler las busca en la cuenta. Se
+# crean aquí y no en el deploy porque las migraciones (make migrate) corren antes del deploy.
+# Así el repo no queda atado a una cuenta: otra cuenta = otros secretos en GitHub y push.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,8 +24,11 @@ crear() {
 
 paso "D1"
 for db in argos sosafe; do
-  $WRANGLER d1 info "$db" >/dev/null 2>&1 || { echo "::error::falta la D1 $db (crearla y copiar el id al wrangler.jsonc)"; exit 1; }
-  echo "  ok: $db"
+  if $WRANGLER d1 info "$db" >/dev/null 2>&1; then
+    echo "  ya existe: $db"
+  else
+    $WRANGLER d1 create "$db" >/dev/null && echo "  creada: $db"
+  fi
 done
 
 paso "R2"

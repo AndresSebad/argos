@@ -17,7 +17,6 @@
     {
       "binding": "DB",
       "database_name": "argos",
-      "database_id": "e54b1e6e-e63c-4e5f-a303-9a40be414dca",
       // Tabla de control propia: la D1 es compartida con argos-agents y argos-ingest.
       "migrations_dir": "migrations",
       "migrations_table": "d1_migrations_mcp"
@@ -25,8 +24,7 @@
     // Reportes ciudadanos de SoSafe (la misma base que lee la web), solo lectura.
     {
       "binding": "SOSAFE",
-      "database_name": "sosafe",
-      "database_id": "9d936317-1f18-48c8-bba0-8bc5ae26540e"
+      "database_name": "sosafe"
     }
   ],
   // Token público de Mapbox (pk.*) para el mapa. Es público por diseño (va al navegador);
