@@ -48,6 +48,7 @@ correo de la sesión, no un nombre escrito a mano. Las cuentas se habilitan en `
 | `GET /api/argos/incidentes/:id/alternativas?central=&propuesta=` | hack-agents `GET /api/incidentes/:id/alternativas` (solo lectura) | al abrir «Cambiar» |
 | `GET /api/argos/centrales/:c/bandeja` | hack-agents `GET /api/centrales/:c/bandeja` | — |
 | `POST /api/argos/centrales/:c/propuestas/:p/decision` | hack-agents, con `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", cambio?, alternativa? }` más el operador de la sesión | al clic |
+| `POST /api/argos/incidentes/:id/cerrar` | hack-agents `POST /api/incidentes/:id/cerrar` con `{ central, motivo, corroborado }`: el botón «Cerrar caso», por la central de la cuenta | al clic |
 | `GET /api/argos/yo` | `{ operador, rol, modo, central }`: la cuenta de la sesión (o el operador local) y su central | al cargar |
 | `GET /api/argos/ciudad` | hack-agents `GET /api/ciudad` (vigías y alertas) | 30 s |
 | `GET /api/argos/sosafe?desde=<ms>` | D1 `sosafe` del recolector (últimas 48 h) | 60 s |

@@ -618,6 +618,24 @@ export function puedeDecidir(p: PropuestaCaso, central: CentralId): boolean {
   return central !== "general" && p.central === central && p.estado === "pendiente" && p.puede_confirmar;
 }
 
+/**
+ * Con qué central cierra el caso esta persona: la de su cuenta o, sin central asignada (admin en
+ * modo demo), la que está en «Ver como». Si el caso tiene centrales sumadas, tiene que ser una de
+ * ellas. Devuelve el porqué cuando no puede (hack-agents vuelve a validar).
+ */
+export function centralQueCierra(
+  caso: VistaCaso,
+  como: CentralId,
+  yo?: { modo?: "asignada" | "sin_asignar" | "demo"; central?: CentralId | null } | null,
+): { central: CentralId } | { porQue: string } {
+  if (yo?.modo === "sin_asignar") return { porQue: "Tu cuenta no tiene central asignada: no cierra casos." };
+  const central = yo?.modo === "asignada" && yo.central ? yo.central : como;
+  if (central === "general") return { porQue: "Para cerrar, elige una central en «Ver como»." };
+  const sumadas = caso.incidente.centrales.map((c) => c.central);
+  if (sumadas.length && !sumadas.includes(central)) return { porQue: `${nombreCentral(central)} no está en este caso: no puede cerrarlo.` };
+  return { central };
+}
+
 export type Accion = "confirmar" | "rechazar" | "frenar";
 
 /**

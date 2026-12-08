@@ -251,6 +251,25 @@ describe("manejarArgos", () => {
     assert.equal(decision.status, 504);
   });
 
+  test("cerrar: por la central de la cuenta, con motivo y confirmado por la persona", async () => {
+    const { env, pedidos } = agentes(() => Response.json({ estado: "cerrado" }));
+    const cerrar = (headers: Record<string, string>, cuerpo: unknown) =>
+      manejarArgos(pedir("/api/argos/incidentes/inc_1/cerrar", { method: "POST", headers, body: JSON.stringify(cuerpo) }), env);
+    const admin = { "x-argos-operador": "jefe@argos.cl", "x-argos-rol": "admin" };
+    const operador = { "x-argos-operador": "op@x.cl", "x-argos-rol": "operador", "x-argos-central": "carabineros" };
+    const datos = { central: "carabineros", motivo: "Fue una prueba" };
+    assert.equal((await cerrar({}, datos))!.status, 401);
+    assert.equal((await cerrar(admin, { ...datos, central: "general" }))!.status, 400);
+    assert.equal((await cerrar(admin, { ...datos, motivo: "  " }))!.status, 400);
+    assert.equal((await cerrar(operador, { ...datos, central: "municipal-13114" }))!.status, 403);
+    assert.equal((await cerrar({ "x-argos-operador": "op@x.cl", "x-argos-rol": "operador" }, datos))!.status, 403);
+    assert.equal(pedidos.length, 0);
+    assert.equal((await cerrar(operador, { ...datos, operador: "otro", corroborado: "sí" }))!.status, 200);
+    assert.equal(pedidos.length, 1);
+    assert.match(JSON.stringify(pedidos[0]), /confirmado_por_operador/);
+    assert.match(JSON.stringify(pedidos[0]), /op@x.cl/);
+  });
+
   test("decisión demasiado grande: 413 sin llamar a hack-agents", async () => {
     const { env, pedidos } = agentes(() => Response.json({}));
     const r = (await manejarArgos(

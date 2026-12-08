@@ -132,3 +132,12 @@ export function liberarUnidad(central: CentralId, unidad: string) {
     body: "{}",
   });
 }
+
+/** Solo con el clic del operador (D32). hack-web pone el operador. */
+export function cerrarCaso(incidente: string, datos: { central: CentralId; motivo: string; corroborado: boolean }) {
+  return pedir<{ estado: string }>(
+    `/incidentes/${encodeURIComponent(incidente)}/cerrar`,
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos) },
+    ESPERA_DECIDIR_MS,
+  );
+}

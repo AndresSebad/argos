@@ -10,6 +10,7 @@
 //   GET  /api/argos/ciudad                                → hack-agents GET /api/ciudad (vigías y alertas)
 //   GET  /api/argos/sosafe?desde=<ms>                     → D1 `sosafe` (reportes ciudadanos, no verificados;
 //                                                           503 legible si la D1 falla o tarda)
+//   POST /api/argos/incidentes/:id/cerrar                { central, motivo, corroborado } (solo con el clic)
 //   GET  /api/argos/yo                                    → { operador, rol, central, modo } (la cuenta de la sesión)
 //
 // El operador de cada decisión sale de la sesión de Argos (cabecera x-argos-operador, que pone
@@ -140,6 +141,7 @@ const ALTERNATIVAS = new RegExp(`^${PREFIJO}/incidentes/(${ID})/alternativas$`);
 const BANDEJA = new RegExp(`^${PREFIJO}/centrales/(${ID})/bandeja$`);
 const DECISION = new RegExp(`^${PREFIJO}/centrales/(${ID})/propuestas/(${ID})/decision$`);
 const LIBERAR = new RegExp(`^${PREFIJO}/centrales/(${ID})/moviles/(${ID})/liberar$`);
+const CERRAR = new RegExp(`^${PREFIJO}/incidentes/(${ID})/cerrar$`);
 
 /** Claves que nunca salen de hack-web (verdad del criminal y patentes). */
 export const CLAVES_PROHIBIDAS: ReadonlySet<string> = new Set([
@@ -280,6 +282,37 @@ export async function manejarArgos(
       return error(`Tu cuenta opera ${cuenta.central}: solo ${liberar[1]} libera sus unidades.`, 403);
     }
     return reenviar(env, `/api/centrales/${liberar[1]}/moviles/${liberar[2]}/liberar`, { metodo: "POST", cuerpo: { operador } });
+  }
+
+  // Cerrar un caso lo decide una persona (D32): con el clic, por la central de su cuenta.
+  const cerrar = CERRAR.exec(ruta);
+  if (cerrar) {
+    if (request.method !== "POST") return error("Usa POST para cerrar un caso.", 405);
+    const texto = await request.text().catch(() => "");
+    if (texto.length > MAXIMO_CUERPO) return error("El cierre es demasiado grande.", 413);
+    const operador = operadorDe(request, env);
+    if (!operador) return error(SIN_ACCESS, 401);
+    let cuerpo: { central?: unknown; motivo?: unknown; corroborado?: unknown } = {};
+    try {
+      cuerpo = (JSON.parse(texto) ?? {}) as typeof cuerpo;
+    } catch {
+      return error("El cierre no es un JSON válido.", 400);
+    }
+    const central = typeof cuerpo.central === "string" ? cuerpo.central.trim() : "";
+    const motivo = typeof cuerpo.motivo === "string" ? cuerpo.motivo.trim().slice(0, 500) : "";
+    if (!/^[\w-]+$/.test(central) || central === "general") return error("Elige la central que cierra: la vista general no cierra.", 400);
+    if (!motivo) return error("Escribe el motivo del cierre.", 400);
+    const cuenta = cuentaDe(request, env);
+    if (cuenta.modo === "sin_asignar") return error("Tu cuenta no tiene central asignada: no cierra casos.", 403);
+    if (cuenta.modo === "asignada" && cuenta.central !== central) {
+      return error(`Tu cuenta opera ${cuenta.central}: no cierra por ${central}.`, 403);
+    }
+    return reenviar(
+      env,
+      `/api/incidentes/${cerrar[1]}/cerrar`,
+      { metodo: "POST", cuerpo: { central, operador, motivo, corroborado: cuerpo.corroborado === true, confirmado_por_operador: true } },
+      espera.decidir,
+    );
   }
 
   const decision = DECISION.exec(ruta);
