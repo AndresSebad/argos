@@ -59,7 +59,8 @@ jobs:
       # SOSAFE_TOKEN no pasa por aquí: se renueva con `make sosafe-token` (llamada + 4 dígitos).
       - name: Secretos
         env:
-          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          INKLING_API_KEY: ${{ secrets.INKLING_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           MODO_DIOS_CLAVE: ${{ secrets.MODO_DIOS_CLAVE }}
           TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
