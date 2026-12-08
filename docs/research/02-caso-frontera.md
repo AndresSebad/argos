@@ -2,7 +2,7 @@
 
 Pregunta 2 del [portafolio](00-portafolio-ideas.md): ¿qué caso público sostiene la historia de la
 demo, un delito en una comuna con huida a la comuna vecina? Issue
-[#32](https://github.com/AndresSebad/hack-infra-future-26/issues/32).
+[#32](https://github.com/AndresSebad/argos/issues/32).
 
 Notas leídas el 2026-12-06. Sin nombres, RUT ni patentes: solo hechos, lugares e instituciones.
 
@@ -72,7 +72,7 @@ municipal → Carabineros como un aviso, no como un caso compartido.
 - **Fuente:** [Emol, 22/02/2026](https://www.emol.com/noticias/Nacional/2026/02/22/1192249/carabineros-persecucion-abordazo.html)
 
 **Por qué sirve:** la huida busca la autopista, que es el supuesto del término `escape` del
-motor de rutas ([#18](https://github.com/AndresSebad/hack-infra-future-26/issues/18)). Además
+motor de rutas ([#18](https://github.com/AndresSebad/argos/issues/18)). Además
 hay un arma, y la coordinación entre dos comisarías funciona.
 
 ### 4. Portonazo en Vitacura con captura en Providencia (diciembre de 2022)

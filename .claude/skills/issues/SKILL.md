@@ -1,11 +1,11 @@
 ---
 name: issues
-description: Cómo trabaja el equipo las tareas de hack-infra-future-26 en GitHub Issues (épica #13, T##, etiquetas, decisiones D##, ramas, PRs y cierre). Úsala al tomar, implementar, actualizar o cerrar un issue, al preguntar "qué falta" o "quién tiene qué", o al abrir un PR de una tarea.
+description: Cómo trabaja el equipo las tareas de argos en GitHub Issues (épica #13, T##, etiquetas, decisiones D##, ramas, PRs y cierre). Úsala al tomar, implementar, actualizar o cerrar un issue, al preguntar "qué falta" o "quién tiene qué", o al abrir un PR de una tarea.
 ---
 
 # Cómo trabajamos los issues
 
-Las tareas viven **solo en GitHub Issues** del repo `AndresSebad/hack-infra-future-26`
+Las tareas viven **solo en GitHub Issues** del repo `AndresSebad/argos`
 (se sacó el kanban de `docs/plan`; no hay GitHub Project). Todo con `gh`.
 
 ## Estructura

@@ -133,7 +133,7 @@ clasificar ─► lanzar especialistas en paralelo ─► esperar hallazgos ─�
 
 ### 7. Una central decide
 
-> **D32 (pendiente de implementar, [#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)):** despachar y cortar una ruta pasan a ejecutarse solos tras una ventana de veto corta. Este flujo queda para el veto (frenar o cambiar) y para cerrar el incidente.
+> **D32 (pendiente de implementar, [#71](https://github.com/AndresSebad/argos/issues/71)):** despachar y cortar una ruta pasan a ejecutarse solos tras una ventana de veto corta. Este flujo queda para el veto (frenar o cambiar) y para cerrar el incidente.
 
 1. El operador aprueba o cambia la propuesta desde el panel o pidiéndolo en el chat. Las dos formas llaman a la misma tool del MCP (`decidir_propuesta`), con confirmación explícita.
 2. `CentralAgent` pasa la decisión a `IncidenteAgent.decidir()`. Este la anota y manda el evento `aprobacion_<id>` al workflow (`sendWorkflowEvent`).
