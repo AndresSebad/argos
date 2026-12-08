@@ -45,6 +45,12 @@ export interface SesionSosafe {
 export function sesionDesde(data: string, deviceId: string): SesionSosafe {
   const json = JSON.parse(descifrar(data, deviceId)) as { success?: boolean; user?: SesionSosafe["user"] & { access_token?: string } };
   const token = json?.user?.access_token;
-  if (!token || !/^[0-9a-f]{32}$/i.test(token)) throw new Error("la respuesta del login no trae access_token");
+  if (!token || !/^[0-9a-f]{32}$/i.test(token)) {
+    // Solo los nombres de los campos (nunca los valores): sirve para ver qué respondió SoSafe,
+    // por ejemplo un número sin cuenta registrada.
+    const campos = Object.keys(json ?? {}).join(", ") || "ninguno";
+    const deUsuario = json?.user ? Object.keys(json.user).join(", ") || "ninguno" : "sin user";
+    throw new Error(`la respuesta del login no trae access_token (campos: ${campos}; user: ${deUsuario})`);
+  }
   return { access_token: token, user: json.user };
 }
