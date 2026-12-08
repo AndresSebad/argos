@@ -84,12 +84,12 @@ import {
   type CaminoCalle,
   type Movil,
 } from "../mundo/rondas";
-import { incidente, orquestador } from "../stubs";
+import { incidente, orquestador, mundo } from "../stubs";
 import { cargarGrafo, clienteRutas, parametrosMotor } from "../tactico";
 import type { CentralId, Coordenada } from "../contrato";
 
 /** Lo que se guarda de cada móvil: la ronda se vuelve a armar desde la flota. */
-type EventosMovil = Pick<Movil, "ronda_desde_ms" | "desfase_m" | "mision">;
+export type EventosMovil = Pick<Movil, "ronda_desde_ms" | "desfase_m" | "mision">;
 const CLAVE_MUNDO = "mundo:moviles";
 /** Incidentes resueltos al llegar una unidad (asignar_patrulla): incidente → quién y cuándo. */
 const CLAVE_LLEGADAS = "mundo:llegadas";
@@ -97,6 +97,12 @@ const CLAVE_LLEGADAS = "mundo:llegadas";
 const MAX_LLEGADAS = 200;
 /** Lo más que se espera a Mapbox por una ruta; si no, la red de la demo. */
 const ESPERA_RUTA_MS = 4000;
+
+/** Estado de una central para el mundo (resumenMundo). */
+export interface ResumenCentral {
+  activa: boolean;
+  eventos: Record<string, EventosMovil>;
+}
 
 /** Un incidente resuelto porque llegó la unidad asignada. */
 export interface Llegada {
@@ -203,6 +209,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
 
     const aplicado = aplicarDecision(this.state, r.decision);
     this.guardar({ bandeja: aplicado.bandeja, unidades: aplicado.unidades, decisiones: aplicado.decisiones });
+    await this.avisarMundo();
     if (aplicado.unidad) await this.avisarUnidad(aplicado.unidad);
     // Solo una decisión que ejecuta mueve el móvil: confirmar, o cambiar (la versión cambiada).
     // Frenar o rechazar no mueve a nadie. La interceptora queda en la escena (#42).
@@ -280,6 +287,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     if (!r.ok) throw new Error(r.error);
     if (!r.cambio) return;
     this.guardar({ unidades: r.unidades });
+    await this.avisarMundo();
     await this.avisarUnidad(u);
     await this.avisarIncidentes([u], this.state.incidentes);
   }
@@ -402,6 +410,26 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     for (const m of moviles) eventos[m.unidad_id] = { ronda_desde_ms: m.ronda_desde_ms, desfase_m: m.desfase_m, mision: m.mision };
     await this.ctx.storage.put(CLAVE_MUNDO, eventos);
     await this.agendarMundo();
+    await this.avisarMundo();
+  }
+
+  /**
+   * Lo que el mundo necesita para dibujar esta central: los eventos de sus móviles y si tiene algo
+   * en curso (una misión o unidades reportadas). Sin nada en curso, el tablero no le pregunta.
+   */
+  async resumenMundo(): Promise<ResumenCentral> {
+    const eventos = (await this.ctx.storage.get<Record<string, EventosMovil>>(CLAVE_MUNDO)) ?? {};
+    const activa = this.state.unidades.length > 0 || Object.values(eventos).some((e) => e.mision != null);
+    return { activa, eventos };
+  }
+
+  /** Avisa al mundo que algo cambió. Si falla, la central sigue (el mundo la verá en el próximo aviso). */
+  private async avisarMundo(): Promise<void> {
+    try {
+      await (await mundo(this.env)).anotarCentral(this.name, await this.resumenMundo());
+    } catch (e) {
+      console.error(`CentralAgent ${this.name}: no se pudo avisar al mundo`, e);
+    }
   }
 
   /** Agenda la próxima alarma: el primer cambio de fase de cualquier móvil. */
@@ -528,6 +556,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
       const suelta = liberarUnidad(this.state.unidades, unidadId, new Date().toISOString());
       if (!suelta) return null;
       this.guardar({ unidades: suelta.unidades });
+      await this.avisarMundo();
       await this.avisarUnidad(suelta.unidad);
       return suelta.unidad;
     }

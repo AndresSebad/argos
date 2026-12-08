@@ -23,8 +23,12 @@ function conIdentidad(request: Request, u: Usuario): Request {
   return new Request(request, { headers: h });
 }
 
+/** El ícono se ve también antes de entrar (pestaña del login). */
+const SIN_SESION = new Set(["/favicon.ico", "/icon.svg"]);
+
 const worker = {
   async fetch(request: Request, env: Env, ctx: unknown) {
+    if (SIN_SESION.has(new URL(request.url).pathname)) return env.ASSETS.fetch(request);
     const acceso = await controlarAcceso(request, env);
     if (acceso.respuesta) return acceso.respuesta;
     const conCuenta = conIdentidad(request, acceso.usuario);
