@@ -72,8 +72,12 @@ cf-login: ## Iniciar sesión en Cloudflare
 infra: ## Crear lo que wrangler deploy no crea (R2, retención, colas, config de ingest). Idempotente
 	infra/bootstrap.sh
 
-migrate: ## Migraciones D1 de agentes (argos) y de SoSafe (sosafe)
+# Cada dueño versiona sus tablas en su carpeta migrations/, con su propia tabla de control.
+# Las tablas de Carabineros no: las reemplaza entera la carga (make leystop-sync).
+migrate: ## Migraciones D1: argos (agents, ingest, mcp) y sosafe
 	cd $(AGENTS) && bunx wrangler d1 migrations apply argos --remote
+	cd $(INGEST) && bunx wrangler@4.171.0 d1 migrations apply argos --remote
+	cd $(MCP) && bunx wrangler d1 migrations apply argos --remote
 	cd $(SOSAFE) && bunx wrangler d1 migrations apply sosafe --remote
 
 secretos: ## Subir los secretos que estén en el entorno (ver infra/secretos.sh)
