@@ -382,6 +382,8 @@ export const CONFIG = {
      * centrales y decide propuestas con un operador de guion, así que no se mezcla con lo real.
      */
     permitir_en_vivo: false,
+    /** Minutos que una unidad del replay sigue en la lista después de su última actualización. */
+    unidades_vigentes_min: 30,
   },
 
   /**
