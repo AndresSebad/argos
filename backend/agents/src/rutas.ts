@@ -30,7 +30,6 @@
 //   GET  /api/mundo/estado                         móviles e incidentes abiertos (sin la verdad)
 //   GET  /api/tablero                              Tablero: móviles, incidentes abiertos con ruta principal,
 //                                                  propuestas pendientes y llamadas (sin la verdad)
-//   GET  /api/mundo/dios                           la verdad del criminal; solo con X-Modo-Dios = MODO_DIOS_CLAVE
 
 import { routeAgentRequest } from "agents";
 import { z } from "zod";
@@ -292,12 +291,6 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
     }
     if (get && ruta === "/api/mundo/estado") return json(await (await mundo(env)).estado());
     if (get && ruta === "/api/tablero") return json(await (await mundo(env)).tablero());
-    if (get && ruta === "/api/mundo/dios") {
-      const clave = env.MODO_DIOS_CLAVE;
-      if (!clave) return json({ error: "Ruta no encontrada" }, 404);
-      if (request.headers.get("x-modo-dios") !== clave) return json({ error: "No autorizado." }, 401);
-      return json(await (await mundo(env)).dios());
-    }
 
     return json({ error: "Ruta no encontrada" }, 404);
   } catch (error) {

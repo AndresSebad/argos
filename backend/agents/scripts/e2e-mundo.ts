@@ -1,9 +1,9 @@
 // Prueba de punta a punta del mundo vivo y el crimen por llamada (D22, D28, D29, D30; #38, #39).
 //
-//   bun run dev -- --var MODO_DIOS_CLAVE:e2e-dios   # en otra terminal (:8790)
+//   bun run dev   # en otra terminal (:8790)
 //   bun run e2e:mundo
 //
-// Variables: AGENTS_URL (por defecto http://localhost:8790), MODO_DIOS_CLAVE (por defecto e2e-dios).
+// Variables: AGENTS_URL (por defecto http://localhost:8790).
 //
 // Qué revisa, con evidencia de las rutas HTTP:
 //  1. /api/mundo/estado: los móviles se mueven (dos lecturas a horas distintas cambian).
@@ -12,12 +12,11 @@
 //     central y Carabineros sumado.
 //  4. La central dueña confirma: el móvil pasa a "ida".
 //  5. Corrección (versión 2, "eran tres"): actualiza el mismo incidente.
-//  6. /api/mundo/estado no trae la ruta real; /api/mundo/dios con clave sí (sin clave, 401).
+//  6. /api/mundo/estado no trae la ruta real.
 
 import { clienteHttp, crimenDeEnsayo, esperar } from "./comun";
 
 const BASE = (process.env.AGENTS_URL ?? "http://localhost:8790").replace(/\/+$/, "");
-const CLAVE_DIOS = process.env.MODO_DIOS_CLAVE ?? "e2e-dios";
 const PLAZO_MS = 15_000;
 
 interface Movil {
@@ -138,21 +137,12 @@ async function main(): Promise<void> {
   const rep = await pedir("POST", "/voz/crimen", v2);
   registrar("Una versión repetida se ignora", rep.datos.estado === "ignorado", [`estado=${rep.datos.estado}`]);
 
-  // ─── 6. La verdad no sale; el modo dios sí ────────────────────────────────
+  // ─── 6. La verdad no sale ────────────────────────────────
   const pub = await pedir("GET", "/api/mundo/estado");
   const textoPub = JSON.stringify(pub.datos);
   const filtra = /"(huida|linea|ruta_inicial|ruta_final|posicion_ahora)"/.test(textoPub);
   registrar("/api/mundo/estado no trae la ruta real", pub.estado === 200 && !filtra, [
     `claves de la verdad en la respuesta: ${filtra ? "sí" : "no"}; incidentes abiertos: ${pub.datos.incidentes?.length}`,
-  ]);
-  const sin = await pedir("GET", "/api/mundo/dios", undefined, { "x-modo-dios": "otra" });
-  const con = await pedir("GET", "/api/mundo/dios", undefined, { "x-modo-dios": CLAVE_DIOS });
-  const verdad = (con.datos?.crimenes ?? []).find((c: any) => c.crimen_id === crimen.id);
-  registrar("/api/mundo/dios con clave trae la ruta real", sin.estado === 401 && con.estado === 200 && !!verdad?.huida?.linea?.length, [
-    `sin clave: HTTP ${sin.estado}; con clave: HTTP ${con.estado}`,
-    verdad?.huida
-      ? `huida: ${verdad.huida.ruta_inicial} → ${verdad.huida.ruta_final}, ${verdad.huida.largo_m} m, ${verdad.huida.linea.length} puntos`
-      : "sin huida",
   ]);
 
   console.log(fallas ? `\n${fallas} paso(s) fallaron.` : "\nTodo bien.");

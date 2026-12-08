@@ -4,7 +4,7 @@
 //
 // Dos objetivos:
 //
-//   1. hack-agents local (por defecto). Con `bun run dev -- --var MODO_DIOS_CLAVE:x` corriendo:
+//   1. hack-agents local (por defecto). Con `bun run dev` corriendo:
 //        bun run ensayo                                    # pregunta antes de cada confirmación
 //        bun run ensayo -- --web http://localhost:3000     # además, por la web Argos (next dev con ARGOS_LOCAL=1)
 //        bun run ensayo -- --confirmar                     # ensayo desatendido: confirma sin preguntar

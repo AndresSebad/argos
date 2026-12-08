@@ -17,7 +17,7 @@
 //   expediente, nunca la ruta sorteada (D30). La unidad sigue al punto viejo hasta que el
 //   operador confirma.
 // - estado(): lo público. tablero(): lo público con rutas, propuestas pendientes y llamadas
-//   (src/mundo/tablero.ts). dios(): la verdad, solo con X-Modo-Dios (src/rutas.ts).
+//   (src/mundo/tablero.ts).
 //
 // Sin crimen no pasa nada: nada abre incidentes solo.
 
@@ -494,27 +494,6 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
   async resultadoDe(incidenteId: string): Promise<FinalPublico["resultado"] | null> {
     const { finales } = await this.publicoDeCrimenes();
     return finales[incidenteId]?.resultado ?? null;
-  }
-
-  /** La verdad (modo dios): cada crimen con su huida y dónde va el auto ahora. */
-  async dios(): Promise<unknown> {
-    const ahora = Date.now();
-    const lista = await this.ctx.storage.list<RegistroCrimen>({ prefix: "crimen:" });
-    const crimenes = [...lista.values()].map((r) => ({
-      crimen_id: r.crimen.id,
-      version: r.version,
-      incidente_id: r.incidente_id,
-      cercana: r.cercana,
-      reobjetivos: r.reobjetivos ?? [],
-      final: r.final,
-      cerca: r.cerca,
-      huida: r.criminal?.huida ?? null,
-      inicio: r.criminal ? new Date(r.criminal.inicio_ms).toISOString() : null,
-      // Tras el final el auto desaparece: ni activo ni con posición (#42).
-      activo: r.criminal !== null && r.final === null,
-      posicion_ahora: autoEnMundo(r.criminal, r.final, ahora),
-    }));
-    return { generado_en: new Date(ahora).toISOString(), simulado: true, crimenes };
   }
 
   // ─── Ayudas ──────────────────────────────────────────────────────────────

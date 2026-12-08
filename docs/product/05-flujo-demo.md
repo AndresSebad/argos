@@ -183,7 +183,7 @@ Si falla la llamada pero hay red, usa el replay desde el chat:
 Si no hay red, en el computador de la demo:
 
 ```sh
-cd backend/agents && bun run db:local && bun run dev -- --var MODO_DIOS_CLAVE:x         # :8790, modo replay
+cd backend/agents && bun run db:local && bun run dev         # :8790, modo replay
 cd frontend/web && ARGOS_LOCAL=1 ARGOS_AGENTS_URL=http://localhost:8790 bun run dev    # :3000
 cd backend/agents && bun run ensayo -- --web http://localhost:3000                      # pregunta antes de confirmar y de cerrar
 ```

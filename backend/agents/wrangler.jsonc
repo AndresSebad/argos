@@ -5,7 +5,6 @@
 //
 // Secretos: los sube CI desde GitHub Secrets (infra/secretos.sh), nunca a mano:
 //   LLM_API_KEY         clave del endpoint OpenAI-compatible del LLM (Inkling 2 Mini)
-//   MODO_DIOS_CLAVE     clave de /dios (la compara este Worker)
 // En MODO "replay" ninguno hace falta: todo sale de la caché por hash.
 {
   "$schema": "node_modules/wrangler/config-schema.json",

@@ -12,7 +12,6 @@ WRANGLER="${WRANGLER:-bunx wrangler@4.171.0}"
 # wrangler.jsonc); argos-voz y argos-ingest usan Mistral (su valor por defecto).
 MAPA=(
   "argos-agents:LLM_API_KEY=INKLING_API_KEY"
-  "argos-agents:MODO_DIOS_CLAVE=MODO_DIOS_CLAVE"
   "argos-mcp:MAPBOX_TOKEN=MAPBOX_TOKEN"
   "argos-voz:MAPBOX_TOKEN=MAPBOX_TOKEN"
   "argos-voz:LLM_API_KEY=MISTRAL_API_KEY"

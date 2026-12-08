@@ -243,7 +243,6 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `POST /voz/crimen` | `CrimenLlamada` de hack-mcp (D29) → `ResultadoCrimen`. 400 con `detalle` si no es válido |
 | `GET /api/mundo/estado` | Móviles e incidentes abiertos, sin la ruta del criminal |
 | `GET /api/tablero` | `Tablero`: móviles e incidentes abiertos con la ruta más probable (≤80 puntos), las propuestas pendientes y las llamadas que los abrieron. Sin la verdad del criminal |
-| `GET /api/mundo/dios` | La verdad del criminal. Pide `X-Modo-Dios: <MODO_DIOS_CLAVE>`: 401 con otra clave, 404 sin la var |
 
 ## Mapa de archivos
 
@@ -354,7 +353,7 @@ hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (con
 4. Con una alarma cada `CONFIG.criminal.revision_s` (solo si hay un criminal activo): un móvil a
    ≤ 150 m emite una Señal `terreno` (avistamiento) y el final (atrapado o escapado) queda en la
    bitácora del incidente.
-5. Final (#42): el auto desaparece (no se simula ni se expone más, ni en el modo dios). Al
+5. Final (#42): el auto desaparece (no se simula ni se expone más). Al
    capturar, la interceptora (rol `interceptar` o la que capturó) queda en la escena con atención
    sin fin: solo sale con `liberarMovil` (el operador). Las demás unidades con misión en el
    incidente vuelven solas a su ronda, con el aviso «`<unidad>` volvió a su ronda» en la
@@ -370,20 +369,16 @@ hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (con
    La tabla de qué hace solo el mundo vivo y qué espera al operador está en `src/autonomia.ts`
    (`AUTONOMIA_MUNDO`) y en el doc 12.
 
-| Variable | Para qué |
-|---|---|
-| `MODO_DIOS_CLAVE` | Secreto para `GET /api/mundo/dios`. Lo sube CI desde GitHub; sin él, la ruta da 404 |
-
 Probar en local con los dos workers:
 
 ```sh
-bun run dev -- --var MODO_DIOS_CLAVE:e2e-dios    # hack-agents en :8790
+bun run dev    # hack-agents en :8790
 bun run e2e:mundo                                # móviles, crimen, propuesta, confirmar, corrección, dios
 cd ../mcp && bunx wrangler dev --port 8788 --var VOZ_SECRETO:x --var VOZ_NUMEROS:56900000000
 ```
 
 Con los dos en `wrangler dev`, el binding `AGENTS` de hack-mcp llega a hack-agents: un
-`POST /voz/crimen` al MCP (con el `token_llamada` de `/voz/inicio`) aparece en `/api/mundo/dios`.
+`POST /voz/crimen` al MCP (con el `token_llamada` de `/voz/inicio`) aparece en `/api/mundo/estado`.
 Los radios, la velocidad del auto y la ETA sin matriz son valores de simulación
 (`CONFIG.criminal`, `src/mundo/cercana.ts`).
 

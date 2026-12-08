@@ -25,9 +25,6 @@ const PORTADA = `<!doctype html><html lang="es"><head><meta charset="utf-8"><tit
 <link rel="icon" href="/favicon.ico" sizes="32x32 48x48"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"></head>
 <body><h1>Argos</h1><p>Servidor MCP en <code>/mcp</code>.</p></body></html>`;
-import { esRutaDios, manejarDios } from "./dios";
-// Página del modo dios (#39). La genera `bun run build:ui`. No es un recurso ui:// del MCP.
-import diosHtml from "../dist-ui/dios.html";
 
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -35,9 +32,6 @@ export default {
     if (pathname === "/mcp/health") {
       return Promise.resolve(Response.json({ ok: true, servidor: "argos" }));
     }
-    // Modo dios (#39): la ruta real del criminal, solo para el equipo durante el ensayo. Página
-    // aparte, fuera del MCP: no es tool ni recurso, así que nunca llega al chat ni al operador.
-    if (esRutaDios(pathname)) return manejarDios(request, env, diosHtml);
     const icono = servirIcono(pathname);
     if (icono) return Promise.resolve(icono);
     if (pathname === "/") {

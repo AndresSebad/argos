@@ -27,7 +27,6 @@ Nada corre solo: no hay crons. Los datos se traen a mano con `make ingest-run`, 
 | `MAPBOX_TOKEN` | argos-web (al compilar), argos-mcp y argos-voz. Solo mapas y búsqueda de lugares: las rutas no usan Mapbox |
 | `INKLING_API_KEY` | argos-agents (`LLM_API_KEY`) |
 | `MISTRAL_API_KEY` | argos-voz y argos-ingest (`LLM_API_KEY`) |
-| `MODO_DIOS_CLAVE` | argos-agents |
 | `TREG_TOKEN` | argos-ingest. Opcional: sin él no se busca en redes |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_NUMERO`, `VOZ_NUMEROS` | argos-voz |
 | `SOSAFE_ADMIN_TOKEN` | argos-sosafe |
