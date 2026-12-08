@@ -6,12 +6,12 @@ Un solo entorno: producción, en Cloudflare. Cada push a `main` lo despliega
 1. `make test lint`
 2. `make infra` ([bootstrap.sh](bootstrap.sh)): crea las D1, los buckets R2 y su retención, las colas
    y la config inicial de ingest. Si ya existen, no los toca.
-3. `make migrate`: migraciones D1 de cada dueño (agents, ingest y mcp en `argos`; sosafe en `sosafe`).
+3. `make migrate`: migraciones D1 de cada dueño (agents, ingest y voz en `argos`; sosafe en `sosafe`).
 4. `make deploy`: los Workers en orden de dependencias.
 5. `make secretos` ([secretos.sh](secretos.sh)): sube los secretos desde GitHub Secrets. Si un secreto
    viene vacío, no lo toca.
 
-Los Workers con URL `workers.dev` (argos-web, argos-mcp, argos-sosafe) son públicos. Para dejar la web
+Los Workers con URL `workers.dev` (argos-web, argos-mcp, argos-voz, argos-sosafe) son públicos. Para dejar la web
 solo a los miembros de la cuenta: panel → Workers → argos-web → Settings → Domains & Routes →
 `workers.dev` → Cloudflare Access (a mano, una vez).
 
@@ -25,12 +25,12 @@ Nada corre solo: no hay crons. Los datos se traen a mano con `make ingest-run`, 
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | CI. Permisos del token (edición): Workers Scripts, D1, Workers R2 Storage, Queues |
 | `MAPBOX_TOKEN` | argos-web (al compilar) |
 | `INKLING_API_KEY` | argos-agents (`LLM_API_KEY`) |
-| `MISTRAL_API_KEY` | argos-mcp y argos-ingest (`LLM_API_KEY`) |
+| `MISTRAL_API_KEY` | argos-voz y argos-ingest (`LLM_API_KEY`) |
 | `MODO_DIOS_CLAVE` | argos-agents |
 | `SEARCH_TOKEN` | argos-api y argos-agents (`HACK_API_TOKEN`) |
 | `TREG_TOKEN` | argos-api y argos-ingest. Opcional: sin él no se busca en redes |
 | `UPLOAD_TOKEN` | argos-api |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_NUMERO`, `VOZ_NUMEROS` | argos-mcp (voz) |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_NUMERO`, `VOZ_NUMEROS` | argos-voz |
 | `SOSAFE_ADMIN_TOKEN` | argos-sosafe |
 
 `SOSAFE_TOKEN` no pasa por GitHub: es la sesión de SoSafe y se renueva con `make sosafe-token`
@@ -42,9 +42,10 @@ El repo no guarda ids de la cuenta: las D1 van solo por nombre y la cuenta sale 
 
 1. En la cuenta nueva, una sola vez desde el panel:
    - Plan Workers Paid (lo piden los Workflows y las colas).
-   - Subdominio de `workers.dev`. Cambia las URLs: `argos-mcp.<subdominio>.workers.dev`.
+   - Subdominio de `workers.dev`. Cambia las URLs: `argos-mcp.<subdominio>.workers.dev` y la de
+     argos-voz, que además va en `VOZ_URL_PUBLICA` de `backend/voz/wrangler.jsonc`.
 2. Cambiar `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` en GitHub y hacer push a `main`.
 3. Datos: la cuenta nueva parte vacía. `make leystop-sync` (Carabineros), `make sosafe-token` y
    `make sosafe-run`, `make ingest-run`. La historia vieja solo se trae copiándola a mano.
 4. Fuera de Cloudflare: la URL del MCP en el conector de Claude y ChatGPT, el webhook del número en
-   Twilio (`/voz/entrante`) y las URLs permitidas del token de Mapbox.
+   Twilio (`https://argos-voz.<subdominio>.workers.dev/voz/entrante`) y las URLs permitidas del token de Mapbox.

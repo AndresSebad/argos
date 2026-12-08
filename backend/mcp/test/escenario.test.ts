@@ -8,7 +8,7 @@ import { validarEscenario } from "../src/escenarios/esquema";
 
 // El JSON es la única fuente del escenario. Este test comprueba que el dato sigue siendo
 // el mismo que tenía el código antes de pasar a JSON (#15).
-const JSON_RAW = JSON.parse(readFileSync(join(process.cwd(), "src/escenarios/las-condes-vitacura.json"), "utf8"));
+const JSON_RAW = JSON.parse(readFileSync(join(process.cwd(), "../shared/escenarios/las-condes-vitacura.json"), "utf8"));
 
 describe("escenario (JSON)", () => {
   test("el JSON valida con zod", () => {

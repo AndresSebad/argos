@@ -25,14 +25,12 @@ const PORTADA = `<!doctype html><html lang="es"><head><meta charset="utf-8"><tit
 <link rel="icon" href="/favicon.ico" sizes="32x32 48x48"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"></head>
 <body><h1>Argos</h1><p>Servidor MCP en <code>/mcp</code>.</p></body></html>`;
-import { manejarVoz } from "./voz";
-import { esRutaTwilio, manejarTwilio, type TwilioEnv } from "./voz-twilio";
 import { esRutaDios, manejarDios } from "./dios";
 // Página del modo dios (#39). La genera `bun run build:ui`. No es un recurso ui:// del MCP.
 import diosHtml from "../dist-ui/dios.html";
 
 export default {
-  fetch(request: Request, env: Env & TwilioEnv, ctx: ExecutionContext): Promise<Response> {
+  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/mcp/health") {
       return Promise.resolve(Response.json({ ok: true, servidor: "argos" }));
@@ -45,16 +43,10 @@ export default {
     if (pathname === "/") {
       return Promise.resolve(new Response(PORTADA, { headers: { "content-type": "text/html; charset=utf-8" } }));
     }
-    // Puerta de voz con Twilio (D29): "A call comes in" del número y los pasos de la conversación.
-    // Funciona en cuentas trial (<Gather input="speech">). Va antes del enrutador de ElevenLabs.
-    if (esRutaTwilio(pathname)) return manejarTwilio(request, env);
-    // Puerta de voz (D29): webhooks del agente de ElevenLabs. La única forma de meter un crimen.
-    // Va después de las rutas de Twilio.
-    if (pathname.startsWith("/voz/")) return manejarVoz(request, env);
+    // La puerta de voz (llamadas por Twilio) vive en argos-voz (backend/voz), no aquí.
     // El handler se arma por petición para cerrar sobre `env` (D1). Sin notificaciones
     // ni suscripciones, no hay estado que compartir entre peticiones.
-    // La URL que Twilio usa al contestar una llamada saliente: la de este worker.
     const handler = createMcpHandler(() => crearServidor(env, new URL(request.url).origin), { route: "/mcp" });
     return handler(request, env, ctx);
   },
-} satisfies ExportedHandler<Env & TwilioEnv>;
+} satisfies ExportedHandler<Env>;

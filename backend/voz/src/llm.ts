@@ -3,12 +3,12 @@
 // Mistral por defecto (LLM_BASE_URL, LLM_MODEL, LLM_API_KEY). El LLM solo EXTRAE: tipo, categoría
 // Ley STOP, lugar como texto, comuna, huida, vehículo, personas y arma. Las coordenadas las pone el
 // geocodificador y la gravedad sale de la categoría (escala D11). Si no hay clave o la llamada falla,
-// quedan las reglas de voz-twilio.ts.
+// quedan las reglas de twilio.ts.
 
-import comunasGeo from "../ui/geo/comunas.json";
-import { normalizar } from "./datos";
-import { GRAVEDAD } from "./prevencion";
-import type { EntradaLlamada } from "./voz-contrato";
+import { normalizar } from "../../shared/texto";
+import { GRAVEDAD } from "../../shared/gravedad";
+import type { EntradaLlamada } from "../../shared/voz/contrato";
+import { NOMBRES_COMUNAS } from "./crimen";
 
 export interface LlmEnv {
   /** Clave de la API (Mistral por defecto). Sin clave no se usa el LLM. Secret. */
@@ -41,9 +41,7 @@ export interface TextosLlamada {
 const TIMEOUT_MS = 7000;
 
 export const CATEGORIAS = Object.keys(GRAVEDAD);
-const COMUNAS = (comunasGeo as unknown as { features: { properties: { nombre: string } }[] }).features.map(
-  (f) => f.properties.nombre,
-);
+const COMUNAS = NOMBRES_COMUNAS;
 
 const SISTEMA = `Eres operador de una central de seguridad de la Región Metropolitana de Chile.
 Recibes lo que dijo una persona por teléfono, transcrito por reconocimiento de voz: puede tener
@@ -134,13 +132,13 @@ export async function extraerLlamada(env: LlmEnv, t: TextosLlamada, f: typeof fe
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!r.ok) {
-      console.error("voz-llm: el LLM respondió", r.status);
+      console.error("llm: el LLM respondió", r.status);
       return null;
     }
     const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
     return interpretar(j.choices?.[0]?.message?.content ?? "", modelo);
   } catch (err) {
-    console.error("voz-llm: falló la extracción", String(err));
+    console.error("llm: falló la extracción", String(err));
     return null;
   }
 }

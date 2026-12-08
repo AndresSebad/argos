@@ -9,16 +9,16 @@ WRANGLER="${WRANGLER:-bunx wrangler@4.171.0}"
 
 # worker:SECRETO_EN_WORKER=VARIABLE_DE_ENTORNO
 # Ojo: LLM_API_KEY no es la misma en todos. argos-agents usa Inkling (LLM_BASE_URL en su
-# wrangler.jsonc); argos-mcp y argos-ingest usan Mistral (su valor por defecto).
+# wrangler.jsonc); argos-voz y argos-ingest usan Mistral (su valor por defecto).
 MAPA=(
   "argos-agents:LLM_API_KEY=INKLING_API_KEY"
   "argos-agents:HACK_API_TOKEN=SEARCH_TOKEN"
   "argos-agents:MODO_DIOS_CLAVE=MODO_DIOS_CLAVE"
-  "argos-mcp:LLM_API_KEY=MISTRAL_API_KEY"
-  "argos-mcp:TWILIO_ACCOUNT_SID=TWILIO_ACCOUNT_SID"
-  "argos-mcp:TWILIO_AUTH_TOKEN=TWILIO_AUTH_TOKEN"
-  "argos-mcp:TWILIO_NUMERO=TWILIO_NUMERO"
-  "argos-mcp:VOZ_NUMEROS=VOZ_NUMEROS"
+  "argos-voz:LLM_API_KEY=MISTRAL_API_KEY"
+  "argos-voz:TWILIO_ACCOUNT_SID=TWILIO_ACCOUNT_SID"
+  "argos-voz:TWILIO_AUTH_TOKEN=TWILIO_AUTH_TOKEN"
+  "argos-voz:TWILIO_NUMERO=TWILIO_NUMERO"
+  "argos-voz:VOZ_NUMEROS=VOZ_NUMEROS"
   "argos-api:SEARCH_TOKEN=SEARCH_TOKEN"
   "argos-api:TREG_TOKEN=TREG_TOKEN"
   "argos-api:UPLOAD_TOKEN=UPLOAD_TOKEN"

@@ -100,8 +100,7 @@ import {
   resumirAlternativas,
   validarDecision,
 } from "./sala";
-import { almacenD1, faltantes, incidentesDeLlamadas } from "./voz";
-import { llamarDenunciante, type TwilioEnv } from "./voz-twilio";
+import { faltantes, incidentesDeLlamadas, llamadasRecientes, type ServicioVoz } from "./llamadas";
 
 export interface Env {
   DB: D1Database;
@@ -109,8 +108,10 @@ export interface Env {
   SOSAFE?: D1Database;
   /** Token público de Mapbox (pk.*) para el mapa. Restringirlo por URL en la cuenta de Mapbox. */
   MAPBOX_TOKEN?: string;
-  /** hack-agents (orquestador, incidentes, centrales, replay) por service binding. Opcional en dev. */
+  /** argos-agents (orquestador, incidentes, centrales, replay) por service binding. Opcional en dev. */
   AGENTS?: Fetcher;
+  /** argos-voz por service binding (RPC `llamar`): la tool llamar_denunciante. Opcional en dev. */
+  VOZ?: ServicioVoz;
   /** D20: proveedor de rutas del motor táctico ("mapbox" o "fixtures"). Sin valor: fixtures, sin red. */
   RUTAS_PROVEEDOR?: string;
 }
@@ -567,7 +568,7 @@ async function ubicar(texto: string, env: Env): Promise<Lugar[]> {
   }
 }
 
-export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpServer {
+export function crearServidor(env: Env, urlPublica?: string): McpServer {
   const datos = new Datos(env.DB);
   /** Llamadas recibidas (D1 crimenes_llamada) con punto, como incidentes del mapa. Nunca rompe el mapa. */
   const agentesMapa = new ClienteAgentes(env.AGENTS);
@@ -577,7 +578,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
    */
   const llamadasEnMapa = async (desde: number, cerca?: { lng: number; lat: number }) => {
     try {
-      const [crimenes, resueltas] = await Promise.all([almacenD1(env.DB).recientes(50), llamadasResueltas(agentesMapa)]);
+      const [crimenes, resueltas] = await Promise.all([llamadasRecientes(env.DB, 50), llamadasResueltas(agentesMapa)]);
       return incidentesDeLlamadas(crimenes, Math.min(desde, Date.now() - VENTANA_LLAMADAS_MS), cerca).map((i) => {
         const r = resueltas.get(i.id);
         return r ? { ...i, estado: "cerrado" as const, resuelto: { unidad: r.unidad, central: r.central, en: r.en } } : i;
@@ -1333,7 +1334,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       annotations: SOLO_LECTURA,
     },
     seguro(async ({ cantidad, minutos }: { cantidad?: number; minutos?: number }) => {
-      const todas = await almacenD1(env.DB).recientes(cantidad ?? 5);
+      const todas = await llamadasRecientes(env.DB, cantidad ?? 5);
       const desde = minutos ? Date.now() - minutos * 60_000 : 0;
       const llamadas = todas
         .filter((c) => Date.parse(c.actualizado_en) >= desde)
@@ -1398,11 +1399,12 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     seguro(async ({ numero }: { numero?: string }) => {
-      const url = env.VOZ_URL_PUBLICA ?? urlPublica;
-      if (!url) throw new DatoNoEncontrado("Falta la URL pública del worker (VOZ_URL_PUBLICA).");
-      const llamada = await llamarDenunciante(env, url, numero);
+      // La llamada la hace argos-voz (dueño de Twilio y de sus secretos); aquí solo se pide.
+      if (!env.VOZ) throw new DatoNoEncontrado("La puerta de voz (argos-voz) no está conectada a este servidor.");
+      const r = await env.VOZ.llamar(numero);
+      if (!r.ok) throw new DatoNoEncontrado(r.error);
       return {
-        ...llamada,
+        ...r.llamada,
         siguiente_paso:
           "Dile a la persona que su teléfono va a sonar (en cuenta trial primero suena un aviso: " +
           "que apriete una tecla). Cuando cuelgue, usa llamadas_recientes para ver el crimen.",

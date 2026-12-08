@@ -25,15 +25,9 @@ export interface Comuna {
   region: string;
 }
 
-/** "Maipú " -> "MAIPU". Igual que `normalizar_nombre` del recolector. */
-export function normalizar(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toUpperCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
+// Vive en backend/shared/texto.ts (lo usa también argos-voz).
+export { normalizar } from "../../shared/texto";
+import { normalizar } from "../../shared/texto";
 
 /** Variación porcentual respecto del año anterior, con un decimal. */
 export function variacion(actual: number | null, anterior: number | null): number | null {

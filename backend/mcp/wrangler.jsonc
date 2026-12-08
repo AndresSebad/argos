@@ -1,6 +1,5 @@
 // Servidor MCP de Argos (datos de Carabineros y hechos recientes). Lo sirve argos-web en /mcp (service binding).
-// Secretos (los sube CI desde GitHub Secrets, infra/secretos.sh): LLM_API_KEY, TWILIO_ACCOUNT_SID,
-// TWILIO_AUTH_TOKEN, TWILIO_NUMERO, VOZ_NUMEROS.
+// Sin secretos: la voz (Twilio y su LLM) vive en argos-voz, que este Worker llama por service binding.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "argos-mcp",
@@ -16,10 +15,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "argos",
-      // Tabla de control propia: la D1 es compartida con argos-agents y argos-ingest.
-      "migrations_dir": "migrations",
-      "migrations_table": "d1_migrations_mcp"
+      // Solo lee: hechos (argos-ingest), crimenes_llamada (argos-voz) y Carabineros. Sin migraciones propias.
+      "database_name": "argos"
     },
     // Reportes ciudadanos de SoSafe (la misma base que lee la web), solo lectura.
     {
@@ -31,8 +28,12 @@
   // restringirlo por URL en la cuenta de Mapbox.
   "vars": { "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw" },
   // argos-agents (orquestador de Argos) por service binding: lo usan estado_ciudad,
-  // ver_incidente, bandeja_central, decidir_propuesta e iniciar_replay. hack-agents debe estar
+  // ver_incidente, bandeja_central, decidir_propuesta e iniciar_replay. argos-agents debe estar
   // desplegado en la misma cuenta antes que este Worker. Sin él, esas tools responden un error claro.
-  "services": [{ "binding": "AGENTS", "service": "argos-agents" }],
+  // argos-voz por service binding (RPC `llamar`): la tool llamar_denunciante.
+  "services": [
+    { "binding": "AGENTS", "service": "argos-agents" },
+    { "binding": "VOZ", "service": "argos-voz" }
+  ],
   "observability": { "enabled": true }
 }

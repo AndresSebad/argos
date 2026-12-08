@@ -377,15 +377,6 @@ export const CONFIG = {
     usar_response_format: false,
   },
 
-  /** ElevenLabs Scribe. */
-  elevenlabs: {
-    modelo_realtime: "scribe_v3_live",
-    modelo_archivo: "scribe_v3",
-    idioma: "es",
-    /** Términos que mejoran la transcripción. */
-    keyterms: ["portonazo", "encerrona", "Kennedy", "Vitacura", "Las Condes", "arma"] as readonly string[],
-  },
-
   /** Vigías: reglas locales. */
   vigia: {
     /** Concentración: N señales del mismo tipo en el mismo sector en la ventana. */

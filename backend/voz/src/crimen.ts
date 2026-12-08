@@ -1,44 +1,17 @@
-// Puerta de voz (D29, #36): webhooks que llama el agente de ElevenLabs.
+// El crimen de una llamada: de lo que dijo la persona a un punto en el mapa con categoría y gravedad.
+// Lo usa twilio.ts en cada paso de la conversación. Es la única forma de meter un crimen al mundo vivo.
 //
-//   POST /voz/inicio   ElevenLabs avisa que entra una llamada (conversation initiation webhook).
-//                      Si el número está en la lista blanca, la llamada recibe un token; si no, el
-//                      agente dice que no está autorizado y corta. Autenticación: ?clave=VOZ_SECRETO.
-//   POST /voz/crimen   Webhook tool `registrar_crimen`: el agente registra (o corrige) el crimen en
-//                      plena llamada. Autenticación: Authorization: Bearer VOZ_SECRETO + token.
-//   GET  /voz/crimenes Últimos crímenes registrados, para probar sin hack-agents. Mismo Bearer.
-//
-// Es la única forma de meter un crimen al mundo vivo. Sin VOZ_SECRETO ni VOZ_NUMEROS configurados,
-// todo responde 503: por defecto no entra nada.
-//
-// Privacidad (Ley 21.719): el número que llama solo se compara con la lista y no se guarda. Tampoco
-// el audio. El vehículo y la descripción se guardan como los dijo la persona, con patente si la dio.
+// Privacidad (Ley 21.719): el número que llama solo se compara con la lista blanca y no se guarda.
+// Tampoco el audio. El vehículo y la descripción se guardan como los dijo la persona, con patente si la dio.
 
-import { normalizar } from "./datos";
-import { LUGARES, type Lugar } from "./escenario";
-import { GRAVEDAD } from "./prevencion";
-import { distanciaM } from "./geo";
-import type { Gravedad, Incidente } from "./incidentes";
-import comunasGeo from "../ui/geo/comunas.json";
+import { normalizar } from "../../shared/texto";
+import { GRAVEDAD } from "../../shared/gravedad";
+import type { CrimenLlamada, EntradaLlamada, Precision } from "../../shared/voz/contrato";
+import escenario from "../../shared/escenarios/las-condes-vitacura.json";
+import comunasGeo from "../../shared/tactico/comunas.json";
 import esquinasOSM from "./esquinas.json";
-import {
-  EntradaLlamada,
-  type CrimenLlamada,
-  type Precision,
-  type RespuestaAlAgente,
-} from "./voz-contrato";
 
-export interface VozEnv {
-  DB: D1Database;
-  MAPBOX_TOKEN?: string;
-  /** Secreto compartido con ElevenLabs (header de la tool y ?clave= del webhook de inicio). */
-  VOZ_SECRETO?: string;
-  /** Lista blanca: números separados por coma, en cualquier formato ("+56 9 1234 5678, ..."). */
-  VOZ_NUMEROS?: string;
-  /** Service binding a hack-agents (D28). Si no está, el crimen solo se guarda aquí. */
-  AGENTS?: Fetcher;
-}
-
-// ---- Lista blanca y token de la llamada ----
+// ---- Lista blanca ----
 
 /** Solo dígitos: "+56 9 1234-5678" → "56912345678". */
 export function soloDigitos(numero: string): string {
@@ -47,30 +20,6 @@ export function soloDigitos(numero: string): string {
 
 export function numerosPermitidos(lista: string | undefined): Set<string> {
   return new Set((lista ?? "").split(",").map(soloDigitos).filter((n) => n.length >= 8));
-}
-
-async function hmac(secreto: string, mensaje: string): Promise<string> {
-  const clave = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secreto),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const firma = await crypto.subtle.sign("HMAC", clave, new TextEncoder().encode(mensaje));
-  return [...new Uint8Array(firma)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** Token de una llamada autorizada: solo nuestro servidor puede generarlo. */
-export function tokenLlamada(secreto: string, conversationId: string): Promise<string> {
-  return hmac(secreto, `llamada:${conversationId}`);
-}
-
-function igualesSeguro(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
 }
 
 // ---- Datos personales ----
@@ -115,6 +64,9 @@ interface ComunaGeo {
 }
 const COMUNAS = (comunasGeo as unknown as { features: ComunaGeo[] }).features;
 
+/** Nombres de las comunas (límites BCN), para reconocerlas en lo que dijo la persona. */
+export const NOMBRES_COMUNAS = COMUNAS.map((f) => f.properties.nombre);
+
 function dentroAnillo(lon: number, lat: number, anillo: Anillo): boolean {
   let c = false;
   for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
@@ -125,7 +77,7 @@ function dentroAnillo(lon: number, lat: number, anillo: Anillo): boolean {
   return c;
 }
 
-/** Comuna (límites BCN de ui/geo/comunas.json) que contiene el punto, o null. */
+/** Comuna (límites BCN de shared/tactico/comunas.json) que contiene el punto, o null. */
 export function comunaDe(lon: number, lat: number): string | null {
   for (const f of COMUNAS) {
     const poligonos = (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates) as Anillo[][];
@@ -203,10 +155,21 @@ export function geocodificadorMapbox(token: string, f: typeof fetch = fetch): Ge
   }
 }
 
+/** Lugar con nombre del escenario de la demo (backend/shared/escenarios). */
+export interface Lugar {
+  id: string;
+  nombre: string;
+  comuna: string;
+  lng: number;
+  lat: number;
+  alias: string[];
+}
+const LUGARES = (escenario as unknown as { lugares: Lugar[] }).lugares;
+
 /**
- * Lugar conocido del escenario solo si coincide completo (nombre o alias de esquina). A diferencia de
- * resolverLugar, no acepta coincidencias parciales: "Apoquindo con Tobalaba" no es "Apoquindo con
- * Manquehue", y en una llamada un punto equivocado manda patrullas a otro lado.
+ * Lugar conocido del escenario solo si coincide completo (nombre o alias de esquina). No acepta
+ * coincidencias parciales: "Apoquindo con Tobalaba" no es "Apoquindo con Manquehue", y en una
+ * llamada un punto equivocado manda patrullas a otro lado.
  */
 export function lugarConocido(texto: string): Lugar | null {
   const t = normalizar(texto).replace(/\b(AV|AVENIDA|CALLE|ESQUINA|ESQ)\.?\s+/g, "").replace(/\s+Y\s+/g, " CON ");
@@ -304,32 +267,20 @@ export async function ubicar(
   return { texto, nombre: null, comuna: comunaDicha ?? null, lat: null, lon: null, precision };
 }
 
-// ---- Almacén ----
+// ---- Almacén (tabla crimenes_llamada, migrations/voz_0001) ----
 
 export interface Almacen {
   obtener(id: string): Promise<CrimenLlamada | null>;
   guardar(c: CrimenLlamada): Promise<void>;
-  recientes(n: number): Promise<CrimenLlamada[]>;
 }
 
-const ESQUEMA = `CREATE TABLE IF NOT EXISTS crimenes_llamada (
-  id TEXT PRIMARY KEY,
-  recibido_en TEXT NOT NULL,
-  actualizado_en TEXT NOT NULL,
-  datos TEXT NOT NULL
-)`;
-
 export function almacenD1(db: D1Database): Almacen {
-  let listo: Promise<unknown> | null = null;
-  const preparar = () => (listo ??= db.prepare(ESQUEMA).run());
   return {
     async obtener(id) {
-      await preparar();
       const f = await db.prepare("SELECT datos FROM crimenes_llamada WHERE id = ?").bind(id).first<{ datos: string }>();
       return f ? (JSON.parse(f.datos) as CrimenLlamada) : null;
     },
     async guardar(c) {
-      await preparar();
       await db
         .prepare(
           `INSERT INTO crimenes_llamada (id, recibido_en, actualizado_en, datos) VALUES (?, ?, ?, ?)
@@ -338,35 +289,18 @@ export function almacenD1(db: D1Database): Almacen {
         .bind(c.id, c.recibido_en, c.actualizado_en, JSON.stringify(c))
         .run();
     },
-    async recientes(n) {
-      await preparar();
-      const { results } = await db
-        .prepare("SELECT datos FROM crimenes_llamada ORDER BY actualizado_en DESC LIMIT ?")
-        .bind(n)
-        .all<{ datos: string }>();
-      return results.map((r) => JSON.parse(r.datos) as CrimenLlamada);
-    },
   };
 }
 
 // ---- Armar el crimen ----
 
-export function faltantes(c: CrimenLlamada): string[] {
-  const f: string[] = [];
-  if (c.lugar.opciones?.length) f.push(`la comuna: hay varias esquinas con ese nombre (${c.lugar.opciones.join("; ")})`);
-  else if (c.lugar.precision === "sin_ubicar" || c.lugar.precision === "comuna") f.push("una esquina o un punto de referencia del lugar");
-  if (!c.huida) f.push("hacia dónde huyeron");
-  if (!c.vehiculo) f.push("en qué vehículo y su patente");
-  if (c.arma === "no_se_sabe") f.push("si vio un arma");
-  return f;
-}
+export const FUENTE = "Llamada a la central (Twilio)" as const;
 
 export async function armarCrimen(
   e: EntradaLlamada,
   previo: CrimenLlamada | null,
   ahora: Date,
   geocodificar?: Geocodificador,
-  fuente: CrimenLlamada["fuente"] = "Llamada a la central (agente de voz ElevenLabs)",
   /** Categoría Ley STOP ya decidida (por ejemplo, por el LLM). Sin esto, por reglas sobre el tipo. */
   categoriaDada?: string | null,
 ): Promise<CrimenLlamada> {
@@ -395,139 +329,7 @@ export async function armarCrimen(
     personas: e.personas ?? null,
     arma: e.arma,
     descripcion: sinDatosPersonales(e.descripcion),
-    fuente,
-    simulado: true, // contrato con hack-agents (voz-contrato.ts)
+    fuente: FUENTE,
+    simulado: true, // contrato con argos-agents (shared/voz/contrato.ts)
   };
-}
-
-function mensajeAlAgente(c: CrimenLlamada): string {
-  const donde = c.lugar.nombre ? `${c.lugar.nombre}${c.lugar.comuna ? ` (${c.lugar.comuna})` : ""}` : c.lugar.texto;
-  const verbo = c.version > 1 ? "Actualizado" : "Registrado";
-  const ubicado = c.lugar.precision === "sin_ubicar" ? " Todavía no lo ubico en el mapa." : c.lugar.precision === "comuna" ? " Quedó en el mapa al centro de la comuna, aproximado." : " Las centrales ya lo ven en el mapa.";
-  return `${verbo}: ${c.tipo} en ${donde}.${ubicado}`;
-}
-
-// ---- Handler ----
-
-export interface DepsVoz {
-  almacen: Almacen;
-  geocodificar?: Geocodificador;
-  reenviar?: (c: CrimenLlamada) => Promise<void>;
-  ahora?: () => Date;
-}
-
-const json = (cuerpo: unknown, status = 200) => Response.json(cuerpo, { status });
-
-export function depsDesdeEnv(env: VozEnv): DepsVoz {
-  return {
-    almacen: almacenD1(env.DB),
-    geocodificar: env.MAPBOX_TOKEN ? geocodificadorMapbox(env.MAPBOX_TOKEN) : undefined,
-    reenviar: env.AGENTS
-      ? async (c) => {
-          const r = await env.AGENTS!.fetch("https://agents/voz/crimen", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(c),
-          });
-          if (!r.ok) throw new Error(`hack-agents respondió ${r.status}`);
-        }
-      : undefined,
-  };
-}
-
-export async function manejarVoz(request: Request, env: VozEnv, deps: DepsVoz = depsDesdeEnv(env)): Promise<Response> {
-  const url = new URL(request.url);
-  const secreto = env.VOZ_SECRETO;
-  const permitidos = numerosPermitidos(env.VOZ_NUMEROS);
-  if (!secreto || permitidos.size === 0) {
-    return json({ error: "La puerta de voz no está configurada (VOZ_SECRETO y VOZ_NUMEROS)." }, 503);
-  }
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-
-  if (url.pathname === "/voz/inicio" && request.method === "POST") {
-    if (!igualesSeguro(url.searchParams.get("clave") ?? "", secreto)) return json({ error: "No autorizado." }, 401);
-    const cuerpo = (await request.json().catch(() => ({}))) as { caller_id?: string; conversation_id?: string };
-    const autorizado = !!cuerpo.caller_id && permitidos.has(soloDigitos(cuerpo.caller_id)) && !!cuerpo.conversation_id;
-    // El número que llama no se guarda ni se registra en logs.
-    return json({
-      type: "conversation_initiation_client_data",
-      dynamic_variables: {
-        autorizado: autorizado ? "si" : "no",
-        token_llamada: autorizado ? await tokenLlamada(secreto, cuerpo.conversation_id!) : "",
-      },
-    });
-  }
-
-  if (!igualesSeguro(bearer, secreto)) return json({ error: "No autorizado." }, 401);
-
-  if (url.pathname === "/voz/crimen" && request.method === "POST") {
-    const parsed = EntradaLlamada.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) {
-      const r: RespuestaAlAgente = {
-        registrado: false,
-        mensaje: "No pude registrar el crimen: faltan datos. Pregunta qué pasó y dónde.",
-        faltan: parsed.error.issues.map((i) => i.path.join(".")),
-      };
-      return json(r, 400);
-    }
-    const e = parsed.data;
-    if (!igualesSeguro(e.token_llamada, await tokenLlamada(secreto, e.conversation_id))) {
-      return json({ registrado: false, mensaje: "Esta llamada no está autorizada para registrar crímenes.", faltan: [] }, 401);
-    }
-    const id = `LLA-${e.conversation_id}`;
-    const crimen = await armarCrimen(e, await deps.almacen.obtener(id), deps.ahora?.() ?? new Date(), deps.geocodificar);
-    await deps.almacen.guardar(crimen);
-    if (deps.reenviar) {
-      try {
-        await deps.reenviar(crimen);
-      } catch (err) {
-        console.error("voz: no se pudo reenviar a hack-agents", crimen.id, String(err));
-      }
-    }
-    const r: RespuestaAlAgente = { registrado: true, crimen_id: crimen.id, mensaje: mensajeAlAgente(crimen), faltan: faltantes(crimen) };
-    return json(r);
-  }
-
-  if (url.pathname === "/voz/crimenes" && request.method === "GET") {
-    return json({ crimenes: await deps.almacen.recientes(20), demo: true });
-  }
-
-  return json({ error: "Ruta de voz desconocida." }, 404);
-}
-
-// ---- Llamadas en el mapa (ver_ciudad, mostrar_incidentes) ----
-
-/** Escala D11 (10/6/3/1) → gravedad del mapa. Sin categoría: media, para que se vea y se revise. */
-export function gravedadMapa(g: number | null): Gravedad {
-  if (g === null) return "media";
-  return g >= 10 ? "critica" : g >= 6 ? "alta" : g >= 3 ? "media" : "baja";
-}
-
-/**
- * Las llamadas con punto, actualizadas desde `desde`, como incidentes del mapa. Estas NO son
- * simuladas por el mapa: vienen de una llamada (que en la demo es de prueba, `simulado: true`).
- */
-export function incidentesDeLlamadas(
-  crimenes: CrimenLlamada[],
-  desde: number,
-  cerca?: { lng: number; lat: number },
-): (Incidente & { fuente: string; precision: Precision })[] {
-  return crimenes
-    .filter((c) => c.lugar.lat !== null && c.lugar.lon !== null && Date.parse(c.actualizado_en) >= desde)
-    .map((c) => {
-      const punto = { lng: c.lugar.lon!, lat: c.lugar.lat! };
-      return {
-        id: c.id,
-        tipo: c.tipo,
-        gravedad: gravedadMapa(c.gravedad),
-        comuna: c.lugar.comuna ?? "",
-        ...punto,
-        reportado_en: c.recibido_en,
-        reportado_por: "Llamada a la central",
-        estado: "nuevo" as const,
-        fuente: c.fuente,
-        precision: c.lugar.precision,
-        ...(cerca ? { distancia_m: Math.round(distanciaM(punto, cerca)) } : {}),
-      };
-    });
 }

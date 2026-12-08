@@ -604,7 +604,6 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
 
   /**
    * El operador atiende una llamada. Crea la llamada en curso. Si ya hay una, la devuelve.
-   * El token de ElevenLabs lo pide el front a POST /api/llamada/token.
    * `simulada` por defecto es true en modo replay.
    */
   @callable({ description: "Empezar una llamada con el copiloto" })

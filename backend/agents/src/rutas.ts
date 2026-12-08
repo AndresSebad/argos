@@ -26,8 +26,7 @@
 //   GET  /api/replay                               EstadoReplay (último evento y el siguiente)
 //   POST /api/replay/iniciar                       { escenario } → EstadoReplay
 //   POST /api/replay/avanzar                       { hasta? "HH:MM:SS" } → AvanceReplay (D22: sin reloj)
-//   POST /api/llamada/token                        { central } → TokenRealtime de ElevenLabs
-//   POST /voz/crimen                               CrimenLlamada de hack-mcp (D29) → ResultadoCrimen
+//   POST /voz/crimen                               CrimenLlamada de argos-voz (D29) → ResultadoCrimen
 //   GET  /api/mundo/estado                         móviles e incidentes abiertos (sin la verdad)
 //   GET  /api/tablero                              Tablero: móviles, incidentes abiertos con ruta principal,
 //                                                  propuestas pendientes y llamadas (sin la verdad)
@@ -35,7 +34,6 @@
 
 import { routeAgentRequest } from "agents";
 import { z } from "zod";
-import { tokenRealtime } from "./clientes/elevenlabs";
 import type { EventoCualquiera, Expediente, FinalCaso, LineaPensamiento, Unidad, VistaIncidente } from "./contrato";
 import { CENTRAL_GENERAL } from "./ids";
 import type { Env } from "./env";
@@ -56,7 +54,6 @@ const avanzarReplaySchema = z.object({
   hasta: z.string().trim().min(1).max(40).optional(),
 });
 
-const tokenLlamadaSchema = z.object({ central: z.string().min(1) });
 
 /** DatosCierre (src/incidente/reglas.ts). Cerrar lo decide una persona: exige la confirmación. */
 const cierreSchema = z.object({
@@ -285,13 +282,6 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
         if (/No hay replay iniciado/.test(mensaje)) throw new ErrorHttp(409, mensaje);
         throw error;
       }
-    }
-
-    // ─── Llamada ────────────────────────────────────────────────────────────
-    if (post && ruta === "/api/llamada/token") {
-      const datos = tokenLlamadaSchema.safeParse(await leerJson(request));
-      if (!datos.success) return json({ error: "Cuerpo no válido", detalle: datos.error.issues }, 400);
-      return json({ central: datos.data.central, ...(await tokenRealtime(env)) });
     }
 
     // ─── Voz y mundo vivo (D29, D28) ────────────────────────────────────────

@@ -1,9 +1,9 @@
-// Puerta de voz (D29, #38): el crimen que registra el agente de voz en hack-mcp entra aquí y se
+// Puerta de voz (D29, #38): el crimen que registra argos-voz (llamada por Twilio) entra aquí y se
 // convierte en una Señal { puerta: "llamada" }. Puro: sin bindings (los IDs usan crypto.subtle).
 //
-// hack-mcp lo manda por service binding a POST /voz/crimen (ver backend/mcp/src/voz.ts). El
-// contrato vive en backend/mcp/src/voz-contrato.ts: aquí solo se importan los tipos y se valida
-// con un esquema propio, para no empaquetar nada del MCP.
+// argos-voz lo manda por service binding a POST /voz/crimen (ver backend/voz/src/crimen.ts). El
+// contrato vive en backend/shared/voz/contrato.ts: aquí solo se importan los tipos y se valida
+// con un esquema propio.
 //
 // Una llamada = un crimen. Cada corrección trae una versión mayor y actualiza el mismo incidente:
 // es una Señal nueva con la misma `fuente_raiz` (el ID del crimen), así el orquestador la une
@@ -12,7 +12,7 @@
 // Todo es simulado (la demo no recibe denuncias reales). Conserva patente, RUT, teléfono y nombres si la persona los dice.
 
 import { z } from "zod";
-import type { CrimenLlamada } from "../../../mcp/src/voz-contrato";
+import type { CrimenLlamada } from "../../../shared/voz/contrato";
 import { COMUNAS_SANTIAGO, CONFIG } from "../config";
 import type { CodigoComuna, DatosExtraidos, Senal } from "../contrato";
 import { plegar, extraerPorReglas } from "../copiloto/reglas";

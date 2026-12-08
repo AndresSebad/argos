@@ -50,8 +50,8 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
 | `estado_caso` | Durante: el caso Las Condes → Vitacura a una hora (`hora`), calculado con el motor táctico compartido: rutas probables con trazado y probabilidad, zona (isócronas), patrullas, propuestas pendientes por central, intercepciones, tramos sin cobertura y bitácora. Abre la tarjeta del caso. Sin estado; no despacha ni avisa. `replay_incidente` es su alias (nombre anterior, con `hasta`) |
 | `proponer_respuesta` | Durante: con el incidente que extrae el modelo (y `senales` opcionales: avistamientos con hora, lugar o coordenadas, tipo, confianza y fuente), rutas probables, zona, cruce de comuna y quién sigue, quién corta la ruta y qué central se suma al incidente. Lugar ambiguo → devuelve `opciones`. Solo propone |
-| `llamadas_recientes` | Durante: los crímenes que entraron por teléfono (Twilio o agente de voz), ubicados y con gravedad. Cada uno trae `propuesta_args` para `proponer_respuesta`: así la llamada se vuelve un accionable |
-| `llamar_denunciante` | Durante: Twilio llama a un número de la lista blanca (`VOZ_NUMEROS`) y al contestar sigue el flujo de la puerta de voz. Solo cuando la persona pide «llámame» |
+| `llamadas_recientes` | Durante: los crímenes que entraron por teléfono (los registra argos-voz, [backend/voz](../voz/README.md)), ubicados y con gravedad. Cada uno trae `propuesta_args` para `proponer_respuesta`: así la llamada se vuelve un accionable |
+| `llamar_denunciante` | Durante: le pide a argos-voz (service binding, RPC) que Twilio llame a un número de la lista blanca y al contestar sigue el flujo de la puerta de voz. Solo cuando la persona pide «llámame» |
 | `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; no se conecta con sistemas externos |
 | `estado_ciudad` | Argos: sala de situación. Incidentes activos, alertas de los vigías, series y unidades por central. Filtra por comunas |
 | `ver_incidente` | Expediente de un incidente compartido para una central: datos con procedencia, señales, centrales sumadas, propuestas, decisiones y bitácora. Con `hasta` rebobina |
@@ -75,7 +75,7 @@ Las comunas y los delitos se pueden pasar por nombre o por parte del nombre
 
 La extracción la hace el modelo del host (Claude o ChatGPT): lee la llamada transcrita y llena
 los campos de `proponer_respuesta`. El escenario (lugares, corredor de huida, unidades,
-centrales, rondas y eventos) vive en `src/escenarios/las-condes-vitacura.json`, validado con zod
+centrales, rondas y eventos) vive en `backend/shared/escenarios/las-condes-vitacura.json`, validado con zod
 al cargar (`src/escenarios/esquema.ts`) y leído por `src/escenario.ts`. Las
 esquinas están geocodificadas y un test verifica que cada punto cae en su comuna según
 `ui/geo/comunas.json`.
@@ -231,7 +231,7 @@ las comunas con 3 o más abiertos se marcan en rojo y debajo van los 3 más grav
 el mapa se inclina para ver los edificios y debajo va lo más grave cerca y las cifras de Carabineros de la comuna.
 
 - **Solo llamadas reales:** los crímenes que entraron por llamada
-  (Twilio o el agente de voz) y quedaron ubicados. Si no entró ninguna, el mapa queda vacío y la
+  (por argos-voz) y quedaron ubicados. Si no entró ninguna, el mapa queda vacío y la
   salida lo dice (`abiertos: 0` o `foco.cercanos: 0`).
 - El panel vuelve a llamar la misma tool cada 10 s y compara por `id` para animar los nuevos.
 - Otra fuente real (otra fuerza, botón de pánico) entra con el mismo formato de `Incidente`

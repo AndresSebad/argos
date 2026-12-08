@@ -7,11 +7,12 @@ import {
   llamarDenunciante,
   manejarTwilio,
   separarComuna,
+  type DepsTwilio,
   type TwilioEnv,
-} from "../src/voz-twilio";
-import { categoriaDe, incidentesDeLlamadas, ubicar, type Almacen, type DepsVoz } from "../src/voz";
-import { extraerLlamada, interpretar, type Extraccion } from "../src/voz-llm";
-import type { CrimenLlamada } from "../src/voz-contrato";
+} from "../src/twilio";
+import { categoriaDe, ubicar, type Almacen } from "../src/crimen";
+import { extraerLlamada, interpretar, type Extraccion } from "../src/llm";
+import type { CrimenLlamada } from "../../shared/voz/contrato";
 
 const TOKEN = "token-de-prueba";
 const NUESTRO = "+56911112222";
@@ -27,20 +28,17 @@ function memoria(): Almacen & { datos: Map<string, CrimenLlamada> } {
     async guardar(c) {
       datos.set(c.id, c);
     },
-    async recientes(n) {
-      return [...datos.values()].slice(0, n);
-    },
   };
 }
 
-const deps = (): DepsVoz & { almacen: ReturnType<typeof memoria> } => ({
+const deps = (): DepsTwilio & { almacen: ReturnType<typeof memoria> } => ({
   almacen: memoria(),
   ahora: () => new Date("2026-12-06T21:04:00Z"),
 });
 
 /** Petición como la manda Twilio: form-urlencoded y firmada. */
 async function twilio(ruta: string, campos: Record<string, string>, opciones: { firma?: string; token?: string } = {}) {
-  const url = `https://hack-mcp.test${ruta}`;
+  const url = `https://argos-voz.test${ruta}`;
   const params = { CallSid: "CA123", From: NUESTRO, To: "+15550001111", ...campos };
   const firma = opciones.firma ?? (await firmaTwilio(opciones.token ?? TOKEN, url, params));
   return new Request(url, {
@@ -131,7 +129,7 @@ describe("puerta de voz con Twilio", () => {
     assert.equal(c1.gravedad, 6);
     assert.notEqual(c1.lugar.precision, "sin_ubicar");
     assert.equal(c1.lugar.comuna, "Las Condes");
-    assert.equal(c1.simulado, true); // contrato con hack-agents
+    assert.equal(c1.simulado, true); // contrato con argos-agents
     assert.match(xml, /Registrado: Me hicieron un portonazo/);
     const detalles = accion(xml);
     assert.match(detalles, /^\/voz\/twilio\/detalles\?que=.+&donde=/);
@@ -213,7 +211,7 @@ describe("llamada saliente (llamar_denunciante)", () => {
 
   test("llama al primero de la lista desde el número de la cuenta y vuelve a /voz/entrante", async () => {
     const { f, pedidos } = falsoTwilio();
-    const r = await llamarDenunciante(envSaliente, "https://hack-mcp.test/", undefined, f);
+    const r = await llamarDenunciante(envSaliente, "https://argos-voz.test/", undefined, f);
     assert.equal(r.llamada_sid, "CAsaliente");
     assert.equal(r.desde, "+15550001111");
     assert.equal(r.a, "+569 …2222");
@@ -222,7 +220,7 @@ describe("llamada saliente (llamar_denunciante)", () => {
     const cuerpo = new URLSearchParams(String(llamada.init!.body));
     assert.equal(cuerpo.get("To"), "+56911112222");
     assert.equal(cuerpo.get("From"), "+15550001111");
-    assert.equal(cuerpo.get("Url"), "https://hack-mcp.test/voz/entrante");
+    assert.equal(cuerpo.get("Url"), "https://argos-voz.test/voz/entrante");
     assert.equal(cuerpo.get("MachineDetection"), "Enable");
     assert.equal(new Headers(llamada.init!.headers).get("authorization"), `Basic ${btoa(`AC123:${TOKEN}`)}`);
   });
@@ -367,30 +365,5 @@ describe("ubicación aproximada y reglas", () => {
 
   test("'me asaltaron' tiene categoría", () => {
     assert.equal(categoriaDe("Me asaltaron en la universidad"), "ROBOS CON VIOLENCIA E INTIMIDACIÓN");
-  });
-});
-
-describe("llamadas en el mapa", () => {
-  test("solo las que tienen punto y están en la ventana, con gravedad del mapa y distancia", async () => {
-    const d = deps();
-    await manejarTwilio(
-      await twilio("/voz/twilio/donde?que=me+hicieron+un+portonazo", { SpeechResult: "Kennedy con Manquehue en Las Condes" }),
-      env,
-      d,
-    );
-    await manejarTwilio(
-      await twilio("/voz/twilio/donde?que=algo+raro", { SpeechResult: "no sé dónde", CallSid: "CA999" }),
-      env,
-      d,
-    );
-    const crimenes = [...d.almacen.datos.values()];
-    const desde = Date.parse("2026-12-06T20:00:00Z");
-    const mapa = incidentesDeLlamadas(crimenes, desde, { lng: -70.578, lat: -33.404 });
-    assert.equal(mapa.length, 1);
-    assert.equal(mapa[0].gravedad, "alta");
-    assert.equal(mapa[0].reportado_por, "Llamada a la central");
-    assert.equal(mapa[0].comuna, "Las Condes");
-    assert.ok(mapa[0].distancia_m! < 1500);
-    assert.equal(incidentesDeLlamadas(crimenes, Date.parse("2026-12-06T22:00:00Z")).length, 0);
   });
 });

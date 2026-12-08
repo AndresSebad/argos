@@ -1,7 +1,16 @@
 # backend/shared
 
-Código puro que usan igual hack-agents y hack-mcp. Sin bindings, sin `fs`, sin nada de un
-Worker. Ambos lo importan por ruta relativa (`../../shared/tactico`); wrangler lo empaqueta.
+Código puro que usan argos-agents, argos-mcp y argos-voz. Sin bindings, sin `fs`, sin nada de un
+Worker, y sin dependencias de npm: cada uno lo importa por ruta relativa (`../../shared/...`) y
+wrangler lo empaqueta dentro de su Worker. No se despliega solo.
+
+| Ruta | Qué es | Lo usan |
+|---|---|---|
+| `tactico/` | Motor táctico (abajo) | agents, mcp |
+| `escenarios/las-condes-vitacura.json` | El escenario de la demo (D22): centrales, unidades, lugares, eventos | mcp, agents, voz |
+| `voz/contrato.ts` | `CrimenLlamada` y `faltantes`: la llamada que registra argos-voz | voz, mcp, agents |
+| `texto.ts` | `normalizar` (sin tildes, mayúsculas) | mcp, voz |
+| `gravedad.ts` | Gravedad D11 de las 21 categorías de Carabineros | mcp, voz |
 
 ## Motor táctico (`tactico/`)
 
