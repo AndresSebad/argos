@@ -41,6 +41,7 @@ import { claveConflicto, detectarConflictos, detectarSeries, incidenteParaBanda 
 import { PARAMETROS_ORQUESTADOR } from "../orquestador/parametros";
 import { narrarUnion } from "../orquestador/narrativa";
 import { decidirSenal, type DepsRecepcion, type PlanRecepcion } from "../orquestador/recepcion";
+import { CLAVE_RECIBIDAS, unidadesVigentes, type Recibidas } from "../mundo/vigencia";
 import { incidente } from "../stubs";
 import { PARAMETROS_VIGIA } from "../vigia/parametros";
 
@@ -211,7 +212,8 @@ export class OrquestadorAgent extends Agent<Env, EstadoCiudad> {
   /** Snapshot para la sala de situación. */
   @callable({ description: "Estado de la ciudad para la sala de situación" })
   async estadoCiudad(): Promise<EstadoCiudad> {
-    return this.state;
+    const recibidas = (await this.ctx.storage.get<Recibidas>(CLAVE_RECIBIDAS)) ?? {};
+    return { ...this.state, unidades: unidadesVigentes(this.state.unidades, recibidas, Date.now()) };
   }
 
   /** Índice de incidentes abiertos (lo que usa la regla de unión). */
@@ -242,6 +244,8 @@ export class OrquestadorAgent extends Agent<Env, EstadoCiudad> {
 
   /** Una CentralAgent avisa que cambió una unidad (GPS o estado), para el mapa de la ciudad. */
   async notificarUnidad(unidad: Unidad): Promise<void> {
+    const recibidas = (await this.ctx.storage.get<Recibidas>(CLAVE_RECIBIDAS)) ?? {};
+    await this.ctx.storage.put(CLAVE_RECIBIDAS, { ...recibidas, [unidad.id]: Date.now() });
     this.guardarEstado({ ...this.state, unidades: upsertUnidad(this.state.unidades, unidad) }, unidad.actualizada_en);
   }
 

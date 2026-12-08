@@ -103,6 +103,16 @@ export function clienteRutas(): ClienteRutas {
   return (clienteCache ??= crearClienteRutas({ proveedor: "estimado" }));
 }
 
+let grabadasCache: ClienteRutas | null = null;
+
+/**
+ * Solo las rutas grabadas, sin inventar: para dibujar el recorrido de una patrulla. Sin grabación,
+ * la misión va por la red de avenidas en vez de un trazado inventado que cruza las manzanas.
+ */
+export function clienteRutasGrabadas(): ClienteRutas {
+  return (grabadasCache ??= crearClienteRutas({ proveedor: "fixtures" }));
+}
+
 let parametrosCache: ReturnType<typeof conParametros> | null = null;
 /** Parámetros del motor con los de CONFIG.tactico (los mismos del plan). */
 export const parametrosMotor = () => (parametrosCache ??= conParametros(parametrosDeConfig()));

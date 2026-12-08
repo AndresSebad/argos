@@ -84,8 +84,9 @@ import {
   type CaminoCalle,
   type Movil,
 } from "../mundo/rondas";
+import { CLAVE_RECIBIDAS, unidadesVigentes, type Recibidas } from "../mundo/vigencia";
 import { incidente, orquestador, mundo } from "../stubs";
-import { cargarGrafo, clienteRutas, parametrosMotor } from "../tactico";
+import { cargarGrafo, clienteRutas, clienteRutasGrabadas, parametrosMotor } from "../tactico";
 import type { CentralId, Coordenada } from "../contrato";
 
 /** Lo que se guarda de cada móvil: la ronda se vuelve a armar desde la flota. */
@@ -285,6 +286,8 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
   async actualizarUnidad(u: Unidad): Promise<void> {
     const r = actualizarUnidades(this.name, this.state.unidades, u);
     if (!r.ok) throw new Error(r.error);
+    const recibidas = (await this.ctx.storage.get<Recibidas>(CLAVE_RECIBIDAS)) ?? {};
+    await this.ctx.storage.put(CLAVE_RECIBIDAS, { ...recibidas, [u.id]: Date.now() });
     if (!r.cambio) return;
     this.guardar({ unidades: r.unidades });
     await this.avisarMundo();
@@ -323,7 +326,9 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     await this.anotarLlegadas(moviles, ahora);
     const ids = new Set(moviles.map((m) => m.unidad_id));
     const enRonda = moviles.map((m) => unidadDeMovil(m, ahora)).filter((u): u is Unidad => u !== null);
-    return [...this.state.unidades.filter((u) => !ids.has(u.id)), ...enRonda];
+    const recibidas = (await this.ctx.storage.get<Recibidas>(CLAVE_RECIBIDAS)) ?? {};
+    const otras = unidadesVigentes(this.state.unidades, recibidas, ahora).filter((u) => !ids.has(u.id));
+    return [...otras, ...enRonda];
   }
 
   /** Incidentes que quedaron resueltos al llegar una unidad de esta central, el más reciente primero. */
@@ -370,23 +375,22 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
   }
 
   /**
-   * Camino por calle de `desde` a `hasta` con Mapbox (o su fixture). Null si falla o tarda: la
-   * misión usa entonces la red de la demo.
+   * Camino por calle de `desde` a `hasta`, si hay uno grabado. Null si no: la misión usa entonces
+   * la red de avenidas.
    */
   private async caminoCalle(desde: Coordenada, hasta: Coordenada): Promise<CaminoCalle | null> {
     if (distanciaCorta(desde, hasta)) return null;
     try {
       const r = await Promise.race([
-        clienteRutas().ruta(desde, hasta),
+        clienteRutasGrabadas().ruta(desde, hasta),
         new Promise<null>((ok) => setTimeout(() => ok(null), ESPERA_RUTA_MS)),
       ]);
       if (!r || !r.ok || r.linea.length < 2) {
-        console.warn(`CentralAgent ${this.name}: sin ruta de Mapbox (${!r ? "tardó" : r.ok ? "línea vacía" : r.codigo}), se usa la red`);
         return null;
       }
       return { geometria: r.linea, tiempo_s: r.segundos };
     } catch (e) {
-      console.warn(`CentralAgent ${this.name}: sin ruta de Mapbox, se usa la red`, e);
+      console.warn(`CentralAgent ${this.name}: no se pudo leer la ruta grabada, se usa la red`, e);
       return null;
     }
   }
