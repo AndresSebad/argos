@@ -1,16 +1,11 @@
 {
-  "name": "hack-api",
+  "name": "argos-api",
   "main": "src/worker.py",
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["python_workers"],
-  // La API solo se alcanza a través del Worker web (service binding)
+  // La API solo se alcanza por service binding (argos-web y argos-agents).
+  // Secretos (CI, infra/secretos.sh): SEARCH_TOKEN, TREG_TOKEN, UPLOAD_TOKEN.
   "workers_dev": false,
   "preview_urls": false,
-  "vars": { "APP_ENV": "production", "APP_HOST": "0.0.0.0", "APP_PORT": "8080", "HTTP_TIMEOUT": "40" },
-  "env": {
-    "preview": {
-      "name": "hack-api-preview",
-      "vars": { "APP_ENV": "preview", "APP_HOST": "0.0.0.0", "APP_PORT": "8080", "HTTP_TIMEOUT": "40" }
-    }
-  }
+  "vars": { "APP_ENV": "production", "APP_HOST": "0.0.0.0", "APP_PORT": "8080", "HTTP_TIMEOUT": "40" }
 }

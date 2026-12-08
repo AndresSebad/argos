@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "hack-web",
+  "name": "argos-web",
   "main": "worker.ts",
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -8,9 +8,9 @@
   // AGENTS: el orquestador de Argos (tablero, caso, bandejas y decisiones) para /api/argos/*.
   // SOSAFE: reportes ciudadanos del recolector de SoSafe (tabla reports), solo lectura.
   "services": [
-    { "binding": "API", "service": "hack-api" },
-    { "binding": "MCP", "service": "hack-mcp" },
-    { "binding": "AGENTS", "service": "hack-agents" }
+    { "binding": "API", "service": "argos-api" },
+    { "binding": "MCP", "service": "argos-mcp" },
+    { "binding": "AGENTS", "service": "argos-agents" }
   ],
   "d1_databases": [
     {
@@ -18,23 +18,5 @@
       "database_name": "sosafe",
       "database_id": "9d936317-1f18-48c8-bba0-8bc5ae26540e"
     }
-  ],
-  "env": {
-    "preview": {
-      "name": "hack-web-preview",
-      "services": [
-        { "binding": "API", "service": "hack-api-preview" },
-        { "binding": "MCP", "service": "hack-mcp-preview" },
-        { "binding": "AGENTS", "service": "hack-agents-preview" }
-      ],
-      // Preview lee la misma base de SoSafe que producción.
-      "d1_databases": [
-        {
-          "binding": "SOSAFE",
-          "database_name": "sosafe",
-          "database_id": "9d936317-1f18-48c8-bba0-8bc5ae26540e"
-        }
-      ]
-    }
-  }
+  ]
 }

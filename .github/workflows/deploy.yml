@@ -1,0 +1,76 @@
+name: Deploy
+
+# Un solo entorno: producción. Cada push a main prueba y despliega todo.
+# Lo que no crea `wrangler deploy` lo crea infra/bootstrap.sh (idempotente).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+
+      - name: Install
+        run: make install
+
+      - name: Test and lint
+        run: |
+          cp backend/orchestrator/.env.example backend/orchestrator/.env
+          cp backend/ingest/.env.example backend/ingest/.env
+          make test lint
+          rm backend/orchestrator/.env backend/ingest/.env
+
+      - name: Infra (R2, retención, colas, config de ingest)
+        run: make infra
+
+      - name: Migraciones D1
+        run: make migrate
+
+      - name: Deploy
+        env:
+          # La web lo incrusta al compilar (NEXT_PUBLIC_*). Sin él, la sala muestra un aviso en vez del mapa
+          NEXT_PUBLIC_MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+        run: make deploy
+
+      # Después del deploy: el Worker tiene que existir. Un secreto vacío no se toca.
+      # SOSAFE_TOKEN no pasa por aquí: se renueva con `make sosafe-token` (llamada + 4 dígitos).
+      - name: Secretos
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          MODO_DIOS_CLAVE: ${{ secrets.MODO_DIOS_CLAVE }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_NUMERO: ${{ secrets.TWILIO_NUMERO }}
+          VOZ_NUMEROS: ${{ secrets.VOZ_NUMEROS }}
+          SEARCH_TOKEN: ${{ secrets.SEARCH_TOKEN }}
+          TREG_TOKEN: ${{ secrets.TREG_TOKEN }}
+          UPLOAD_TOKEN: ${{ secrets.UPLOAD_TOKEN }}
+          SOSAFE_ADMIN_TOKEN: ${{ secrets.SOSAFE_ADMIN_TOKEN }}
+        run: make secretos
+
+      # Carabineros no responde a Cloudflare (HTTP 522): sus datos se cargan desde un computador
+      # con `make leystop-sync`.

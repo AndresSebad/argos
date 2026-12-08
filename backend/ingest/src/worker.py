@@ -1,4 +1,4 @@
-"""Entrada del Python Worker hack-ingest: la API (FastAPI) y el Workflow con cron."""
+"""Entrada del Python Worker argos-ingest: la API (FastAPI) y el Workflow con cron."""
 
 import os
 
@@ -41,6 +41,7 @@ from app.platform.cloudflare import (
     BindingWorkflowLauncher,
     CloudflareStep,
     D1HechosSink,
+    NullIncidentSink,
     R2ObjectStore,
     StreamIncidentSink,
     py,
@@ -53,9 +54,11 @@ def cloudflare_platform(bindings) -> Platform:
     ai = getattr(bindings, "AI", None)
     workflow = getattr(bindings, "INGEST_WORKFLOW", None)
     db = getattr(bindings, "DB", None)
+    # El stream de Pipelines es opcional: argos-ingest no lo usa (los hechos van a D1).
+    stream = getattr(bindings, "INCIDENTS_STREAM", None)
     return Platform(
         store=R2ObjectStore(bindings.INGEST_BUCKET),
-        sink=StreamIncidentSink(bindings.INCIDENTS_STREAM),
+        sink=StreamIncidentSink(stream) if stream is not None else NullIncidentSink(),
         ai=BindingAiRunner(ai) if ai is not None else None,
         launcher=BindingWorkflowLauncher(workflow) if workflow is not None else None,
         hechos=D1HechosSink(db) if db is not None else None,

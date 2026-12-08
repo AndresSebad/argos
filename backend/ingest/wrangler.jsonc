@@ -1,6 +1,7 @@
 {
   // Job de ingesta. Sin URL pública: se lanza con `wrangler workflows trigger` o por service binding.
-  "name": "hack-ingest",
+  // Secretos (CI, infra/secretos.sh): LLM_API_KEY, TREG_TOKEN.
+  "name": "argos-ingest",
   "main": "src/worker.py",
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["python_workers", "python_workflows"],
@@ -10,13 +11,11 @@
     "APP_ENV": "production",
     "HTTP_TIMEOUT": "40",
     "SEVERITY_MODEL": "none",
-    "MATCH_MODEL": "llm",
-    "BASIN_SQL_BUCKET": "hack-ingest",
-    "BASIN_SQL_TABLE": "default.incidents"
+    "MATCH_MODEL": "llm"
   },
   "workflows": [
     {
-      "name": "ingest-workflow",
+      "name": "argos-ingest-fuentes",
       "binding": "INGEST_WORKFLOW",
       "class_name": "IngestWorkflow"
     }
@@ -24,43 +23,11 @@
   // Cada 15 min el Worker crea una instancia del Workflow (scheduled en src/worker.py); cada
   // búsqueda corre según su `every_minutes`. X reciente (`x_recientes`, en `rm-violentos`) va cada 15.
   "triggers": { "crons": ["*/15 * * * *"] },
-  "r2_buckets": [{ "binding": "INGEST_BUCKET", "bucket_name": "hack-ingest" }],
-  // "stream" es el id que devuelve `wrangler basin pipelines setup` (ver infra/setup.sh)
-  "pipelines": [{ "binding": "INCIDENTS_STREAM", "stream": "c40664dbd30741f5b3a2f0bb9b23221e" }],
+  "r2_buckets": [{ "binding": "INGEST_BUCKET", "bucket_name": "argos-ingest" }],
+  // Sin Pipelines: los hechos quedan solo en D1 (la copia Parquet en R2 no la leía nadie).
   "ai": { "binding": "AI" },
-  // Misma D1 que lee hack-mcp (tabla `hechos`)
+  // D1 operativa `argos`: argos-mcp lee la tabla `hechos`
   "d1_databases": [
-    { "binding": "DB", "database_name": "leystop", "database_id": "8a9d0fbf-aa79-4281-8a3d-84f76e8dd86f" }
-  ],
-  "env": {
-    "preview": {
-      "name": "hack-ingest-preview",
-      // Preview sin cron: se corre a mano.
-      "triggers": { "crons": [] },
-      "vars": {
-        "APP_ENV": "preview",
-        "HTTP_TIMEOUT": "40",
-        "SEVERITY_MODEL": "none",
-        "MATCH_MODEL": "llm",
-        "BASIN_SQL_BUCKET": "hack-ingest-preview",
-        "BASIN_SQL_TABLE": "default.incidents"
-      },
-      "workflows": [
-        {
-          "name": "ingest-workflow-preview",
-          "binding": "INGEST_WORKFLOW",
-          "class_name": "IngestWorkflow"
-          // "schedules": ["0 * * * *"]
-        }
-      ],
-      "r2_buckets": [{ "binding": "INGEST_BUCKET", "bucket_name": "hack-ingest-preview" }],
-      "pipelines": [
-        { "binding": "INCIDENTS_STREAM", "stream": "893b815e79614370a76b36e0b32371d2" }
-      ],
-      "ai": { "binding": "AI" },
-      "d1_databases": [
-        { "binding": "DB", "database_name": "leystop-preview", "database_id": "5fb01644-2d04-4e21-8a40-938650e596bd" }
-      ]
-    }
-  }
+    { "binding": "DB", "database_name": "argos", "database_id": "e54b1e6e-e63c-4e5f-a303-9a40be414dca" }
+  ]
 }

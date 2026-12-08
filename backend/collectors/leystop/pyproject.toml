@@ -32,7 +32,6 @@ dev = [
 test = "pytest -q"
 lint = "ruff check ."
 fmt = "ruff format ."
-deploy = { cmd = "pywrangler deploy", env = { npm_config_package = "wrangler@4.171.0" } }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

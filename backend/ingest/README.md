@@ -52,7 +52,7 @@ Se cambia sin deploy con `PUT /api/ingest/config` (sube `version` y guarda histo
 | `raw/{fuente}/{AAAA}/{MM}/{DD}/{item_id}.json` | Ítem completo (90 días) |
 | `runs/{run_id}/` | Config usada, plan, archivos intermedios y `summary.json` (30 días) |
 | `unmatched/` | Ítems sin comuna o delito, para afinar palabras clave (30 días) |
-| `incidents/` (Iceberg) | Parquet escrito por Basin Pipelines (`infra/incidents.schema.json`) |
+| `incidents/` (Iceberg) | Ya no se escribe: los hechos quedan solo en D1 |
 
 `incidents` tiene una fila por ítem × comuna × tipo de delito y no lleva nombres, RUT ni
 patentes (eso queda solo en `raw/`).
