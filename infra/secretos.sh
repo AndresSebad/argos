@@ -12,7 +12,6 @@ WRANGLER="${WRANGLER:-bunx wrangler@4.171.0}"
 # wrangler.jsonc); argos-mcp y argos-ingest usan Mistral (su valor por defecto).
 MAPA=(
   "argos-agents:LLM_API_KEY=INKLING_API_KEY"
-  "argos-agents:ELEVENLABS_API_KEY=ELEVENLABS_API_KEY"
   "argos-agents:HACK_API_TOKEN=SEARCH_TOKEN"
   "argos-agents:MODO_DIOS_CLAVE=MODO_DIOS_CLAVE"
   "argos-mcp:LLM_API_KEY=MISTRAL_API_KEY"
