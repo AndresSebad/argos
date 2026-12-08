@@ -43,7 +43,7 @@ test: ingest-sync-sources ## Tests del orchestrator, recolector, agentes, MCP, v
 	cd $(API) && uv run poe test
 	cd $(LEYSTOP) && uv run poe test
 	cd $(AGENTS) && bun run test
-	cd $(MCP) && bun test
+	cd $(MCP) && bun run build:ui && bun test
 	cd $(VOZ) && bun run test
 	cd $(INGEST) && uv run poe test
 	cd $(SOSAFE) && bun run test
