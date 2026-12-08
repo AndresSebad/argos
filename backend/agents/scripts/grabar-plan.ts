@@ -15,7 +15,7 @@ import { writeFileSync } from "node:fs";
 import { FLOTA } from "../src/mundo/flota";
 import type { PlanDespliegue, SalidaPlan } from "../src/mundo/plan";
 
-const MCP_URL = process.env.MCP_URL ?? "https://argos-mcp.andres-seba-ai.workers.dev/mcp";
+const MCP_URL = process.env.MCP_URL ?? "https://mcp.argossecurity.app/mcp";
 const DESTINO = new URL("../data/planes/las-condes-vitacura.json", import.meta.url);
 
 const COMUNAS = [

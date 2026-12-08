@@ -81,7 +81,7 @@ ESCENARIOS.push({
   respuesta: "Las posiciones son **simuladas** (mundo vivo de la demo). Toca una unidad para preguntar qué está haciendo.",
 });
 
-export const URL_PRODUCCION = "https://argos-mcp.andres-seba-ai.workers.dev/mcp";
+export const URL_PRODUCCION = "https://mcp.argossecurity.app/mcp";
 export const URL_LOCAL = "http://localhost:8788/mcp";
 
 let id = 0;

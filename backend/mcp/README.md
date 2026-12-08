@@ -10,7 +10,7 @@ muestra dentro del chat.
 - **Mapa** en `ui/`, compilado a un solo HTML y servido como `ui://argos/mapa-<huella>.html`
   (`text/html;profile=mcp-app`). Usa el puente estándar de MCP Apps, no `window.openai`, así
   que el mismo mapa sirve en Claude y en ChatGPT. Ver [Mapa semáforo](#mapa-semáforo).
-- **URL para Claude y ChatGPT:** `https://argos-mcp.andres-seba-ai.workers.dev/mcp`. Pide OAuth
+- **URL para Claude y ChatGPT:** `https://mcp.argossecurity.app/mcp`. Pide OAuth
   (login con Google). `argos-web` usa el MCP por dentro (service binding a `McpInterno`).
 
 ## Tools
@@ -160,7 +160,7 @@ Lo hace CI al mergear a `main` ([infra/README.md](../../infra/README.md)). Despu
 que `/mcp` pida token:
 
 ```bash
-bun run smoke https://argos-mcp.andres-seba-ai.workers.dev/mcp
+bun run smoke https://mcp.argossecurity.app/mcp
 ```
 
 ## Mapa semáforo
@@ -265,7 +265,7 @@ Lo usa `mostrar_incidentes` con `lugar`. En este orden:
 No hace falta publicarlo en ningún directorio:
 
 - **Claude** (web y escritorio): Configuración → Conectores → Agregar conector personalizado
-  → `https://argos-mcp.andres-seba-ai.workers.dev/mcp`.
+  → `https://mcp.argossecurity.app/mcp`.
 - **ChatGPT**: Plugins → + → *Add custom MCP server* → la misma URL.
 
 Al conectar se abre la página de Argos: aceptar y entrar con Google. La cuenta tiene que estar

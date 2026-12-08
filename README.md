@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://argossecurity.app"><b>Plataforma</b></a> ·
   <a href="docs/product/README.md"><b>Producto</b></a> ·
   <a href="docs/product/05-flujo-demo.md"><b>Demo</b></a> ·
   <a href="backend/mcp/README.md"><b>Servidor MCP</b></a> ·
@@ -66,10 +67,12 @@ Consulta la [arquitectura](#arquitectura) para ver el sistema y sus flujos.
 
 ## Pruébalo
 
-Agrega el conector en Claude o ChatGPT con esta URL:
+**Plataforma:** [argossecurity.app](https://argossecurity.app), la sala común en la web.
+
+**Desde el chat:** agrega el conector en Claude o ChatGPT con esta URL:
 
 ```
-https://argos-mcp.andres-seba-ai.workers.dev/mcp
+https://mcp.argossecurity.app/mcp
 ```
 
 Y pregúntale, por ejemplo:
@@ -80,7 +83,7 @@ Y pregúntale, por ejemplo:
 - *¿Qué denuncias entraron por teléfono?* → *Proponme una respuesta para la última.*
 - *Llámame* (Twilio llama a un número de la lista blanca y toma la denuncia).
 
-Al conectar pide entrar con Google; un admin tiene que habilitar la cuenta.
+La web y el conector piden entrar con Google; un admin tiene que habilitar la cuenta.
 La puerta de voz está en [backend/voz/README.md](backend/voz/README.md).
 Todas las tools están en [backend/mcp/README.md](backend/mcp/README.md#tools).
 
