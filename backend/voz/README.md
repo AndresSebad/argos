@@ -68,7 +68,7 @@ La gravedad sale de la categoría (D11). Las coordenadas salen del orden de [Có
 - En vivo: llamar desde un número de `VOZ_NUMEROS` y decir «me hicieron un portonazo», luego «Kennedy
   con Manquehue en Las Condes», luego «se fueron en un sedán gris por Kennedy hacia el poniente».
   Después, en Claude: «¿qué denuncias entraron?» → `llamadas_recientes`.
-- Saliente: en Claude, «llámame» → `llamar_denunciante`. En trial, primero suena un aviso: apretar una tecla.
+- Saliente: en Claude, «llámame al +56 9 …» (el número hay que darlo; el MCP no dice cuáles hay) → `llamar_denunciante`. En trial, primero suena un aviso: apretar una tecla.
 
 Límites de la cuenta trial: solo llaman números verificados (hasta 5) y del mismo país, cada llamada
 parte con el aviso de cuenta trial y hay 75 minutos de voz.

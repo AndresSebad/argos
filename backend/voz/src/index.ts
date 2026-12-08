@@ -4,7 +4,7 @@
 //
 //   HTTP (público, firmado por Twilio):  POST /voz/entrante y /voz/twilio/*  (ver twilio.ts)
 //                                        GET  /health
-//   RPC (solo por service binding):      llamar(numero?)  la tool llamar_denunciante de argos-mcp
+//   RPC (solo por service binding):      llamar(numero)   la tool llamar_denunciante de argos-mcp
 //
 // Los métodos RPC no se pueden llamar por HTTP: nadie de afuera puede hacer que Twilio llame.
 
@@ -26,7 +26,7 @@ export default class ArgosVoz extends WorkerEntrypoint<TwilioEnv> {
    * (falta configuración, número fuera de la lista, Twilio rechaza) vuelven como valor: una
    * excepción por RPC pierde su clase y el MCP no sabría que puede mostrarla.
    */
-  async llamar(numero?: string): Promise<ResultadoLlamar> {
+  async llamar(numero: string): Promise<ResultadoLlamar> {
     const url = this.env.VOZ_URL_PUBLICA;
     if (!url) return { ok: false, error: "Falta VOZ_URL_PUBLICA en argos-voz (la URL que alcanza Twilio)." };
     try {

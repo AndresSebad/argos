@@ -400,27 +400,20 @@ export async function manejarTwilio(request: Request, env: TwilioEnv, deps: Deps
 
 // ---- Llamada saliente (tool llamar_denunciante) ----
 
-/** "+56 9 1111 2222" → "+569 …2222": para mostrar a quién se llamó sin repetir el número. */
-export function enmascarar(numero: string): string {
-  const d = soloDigitos(numero);
-  return `+${d.slice(0, Math.max(0, d.length - 8))} …${d.slice(-4)}`;
-}
-
 export interface LlamadaSaliente {
   llamada_sid: string;
   estado: string;
-  a: string;
-  desde: string;
 }
 
 /**
  * Pide a Twilio que llame a un número de la lista blanca (VOZ_NUMEROS). Al contestar, Twilio pide
- * /voz/entrante y sigue el mismo flujo que una llamada entrante. Sin `numero`, llama al primero.
+ * /voz/entrante y sigue el mismo flujo que una llamada entrante. El número lo da quien pide la llamada y
+ * la respuesta no devuelve ninguno: así nadie puede averiguar por el chat qué números hay en la lista.
  */
 export async function llamarDenunciante(
   env: TwilioEnv,
   urlPublica: string,
-  numero?: string,
+  numero: string,
   f: typeof fetch = fetch,
 ): Promise<LlamadaSaliente> {
   const sid = env.TWILIO_ACCOUNT_SID;
@@ -431,7 +424,7 @@ export async function llamarDenunciante(
       "La llamada saliente no está configurada: faltan los secrets TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN o VOZ_NUMEROS.",
     );
   }
-  const destino = numero ? lista.find((n) => soloDigitos(n) === soloDigitos(numero)) : lista[0];
+  const destino = lista.find((n) => soloDigitos(n) === soloDigitos(numero));
   if (!destino) {
     throw new ErrorLlamada("Ese número no está en la lista blanca de la demo (VOZ_NUMEROS): solo se llama a esos.");
   }
@@ -464,5 +457,5 @@ export async function llamarDenunciante(
       `Twilio no pudo llamar (${r.status}${cuerpo.code ? `, código ${cuerpo.code}` : ""}): ${cuerpo.message ?? "sin detalle"}.`,
     );
   }
-  return { llamada_sid: cuerpo.sid, estado: cuerpo.status ?? "queued", a: enmascarar(destino), desde };
+  return { llamada_sid: cuerpo.sid, estado: cuerpo.status ?? "queued" };
 }

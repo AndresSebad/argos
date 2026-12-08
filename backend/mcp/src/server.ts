@@ -258,8 +258,8 @@ Detalle de los datos de Carabineros:
 - "¿Qué denuncias / llamadas entraron?" o "¿hay algo nuevo?" → llamadas_recientes. Trae los
   crímenes que entraron por teléfono (Twilio o el agente de voz), ya ubicados y con gravedad.
   Cada uno trae \`propuesta_args\`: pásalos tal cual a proponer_respuesta para armar el accionable.
-- "Llámame" → llamar_denunciante: Twilio llama a la persona, que dicta la denuncia; después
-  llamadas_recientes.
+- "Llámame" → llamar_denunciante con el número que dé la persona (si no lo dio, pídeselo): Twilio
+  la llama y dicta la denuncia; después llamadas_recientes. No digas qué números hay registrados.
 - Mundo vivo (patrullas, mover_patrulla, asignar_patrulla, reiniciar_mundo): las patrullas de las
   municipalidades de D23 y de Carabineros recorren su sector todo el tiempo.
   "Manda una patrulla a ese incidente" (llamada o reporte de SoSafe, "sosafe-123") → asignar_patrulla
@@ -1387,16 +1387,14 @@ export function crearServidor(env: Env, urlPublica?: string): McpServer {
         "Hace que la central LLAME por teléfono (Twilio) a un número de la lista blanca de la demo. " +
         "Al contestar, una voz pregunta qué pasó, dónde y cómo huyeron, y el crimen queda registrado: " +
         "después usa llamadas_recientes para verlo. Úsala solo si la persona pide que la llamen " +
-        '("llámame"). Sin número llama al primero de la lista; a números fuera de la lista no llama.',
+        '("llámame"). Necesita el número que dé la persona: si no lo dio, pídeselo, no lo inventes. A ' +
+        "números fuera de la lista no llama y no muestra cuáles están registrados.",
       inputSchema: {
-        numero: z
-          .string()
-          .optional()
-          .describe("Número a llamar, solo si la persona lo dio. Debe estar en la lista blanca."),
+        numero: z.string().describe("Número que dio la persona en este chat. Debe estar en la lista blanca."),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
-    seguro(async ({ numero }: { numero?: string }) => {
+    seguro(async ({ numero }: { numero: string }) => {
       // La llamada la hace argos-voz (dueño de Twilio y de sus secretos); aquí solo se pide.
       if (!env.VOZ) throw new DatoNoEncontrado("La puerta de voz (argos-voz) no está conectada a este servidor.");
       const r = await env.VOZ.llamar(numero);
