@@ -209,12 +209,12 @@ describe("llamada saliente (llamar_denunciante)", () => {
     return { f, pedidos };
   }
 
-  test("llama al primero de la lista desde el número de la cuenta y vuelve a /voz/entrante", async () => {
+  test("llama al número que se pide desde el número de la cuenta y vuelve a /voz/entrante", async () => {
     const { f, pedidos } = falsoTwilio();
-    const r = await llamarDenunciante(envSaliente, "https://argos-voz.test/", undefined, f);
+    const r = await llamarDenunciante(envSaliente, "https://argos-voz.test/", "56 9 1111 2222", f);
     assert.equal(r.llamada_sid, "CAsaliente");
-    assert.equal(r.desde, "+15550001111");
-    assert.equal(r.a, "+569 …2222");
+    // La respuesta no trae ningún número: ni el llamado ni el de la central.
+    assert.deepEqual(r, { llamada_sid: "CAsaliente", estado: "queued" });
     const llamada = pedidos.at(-1)!;
     assert.equal(llamada.url, "https://api.twilio.com/2010-04-01/Accounts/AC123/Calls.json");
     const cuerpo = new URLSearchParams(String(llamada.init!.body));
@@ -235,7 +235,7 @@ describe("llamada saliente (llamar_denunciante)", () => {
   test("no llama a números fuera de la lista ni sin configurar", async () => {
     const { f, pedidos } = falsoTwilio();
     await assert.rejects(llamarDenunciante(envSaliente, "https://x.test", "+56900000000", f), /lista blanca/);
-    await assert.rejects(llamarDenunciante({ ...env }, "https://x.test", undefined, f), /no está configurada/);
+    await assert.rejects(llamarDenunciante({ ...env }, "https://x.test", "+56911112222", f), /no está configurada/);
     assert.equal(pedidos.length, 0);
   });
 

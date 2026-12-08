@@ -54,10 +54,10 @@ export function incidentesDeLlamadas(
 
 /** Lo que devuelve argos-voz por RPC (backend/voz/src/index.ts, `llamar`). */
 export type ResultadoLlamar =
-  | { ok: true; llamada: { llamada_sid: string; estado: string; a: string; desde: string } }
+  | { ok: true; llamada: { llamada_sid: string; estado: string } }
   | { ok: false; error: string };
 
 /** argos-voz por service binding: solo el método RPC que usa el MCP. */
 export interface ServicioVoz {
-  llamar(numero?: string): Promise<ResultadoLlamar>;
+  llamar(numero: string): Promise<ResultadoLlamar>;
 }
