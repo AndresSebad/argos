@@ -28,6 +28,13 @@ describe("descifrar", () => {
     expect(claro.user.phone).toContain("+56");
   });
 
+  it("también lee el token cuando viene en la raíz, sin `user`", () => {
+    const plano = { success: true, email: "vecina@example.com", access_token: "b".repeat(32) };
+    const sesion = sesionDesde(cifrar(JSON.stringify(plano), DEVICE), DEVICE);
+    expect(sesion.access_token).toBe("b".repeat(32));
+    expect(sesion.user?.email).toBe("vecina@example.com");
+  });
+
   it("con otro device cambia la clave y falla el JSON", () => {
     expect(() => sesionDesde(login.data, "00000000-0000-0000-0000-000000000000")).toThrow();
   });

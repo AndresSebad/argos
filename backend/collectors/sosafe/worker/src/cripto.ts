@@ -41,16 +41,27 @@ export interface SesionSosafe {
   user?: { id?: number; uuid?: string; email?: string; phone?: string };
 }
 
-/** Descifra la respuesta de `phone-login` y devuelve el token. */
+/**
+ * Descifra la respuesta de `phone-login` y devuelve el token. SoSafe lo ha mandado de dos formas:
+ * en la raíz (`access_token`, `email`, `user_id`, `user_uuid`) o dentro de `user`.
+ */
 export function sesionDesde(data: string, deviceId: string): SesionSosafe {
-  const json = JSON.parse(descifrar(data, deviceId)) as { success?: boolean; user?: SesionSosafe["user"] & { access_token?: string } };
-  const token = json?.user?.access_token;
+  type Usuario = NonNullable<SesionSosafe["user"]> & { access_token?: string };
+  const json = JSON.parse(descifrar(data, deviceId)) as {
+    access_token?: string;
+    email?: string;
+    user_id?: number;
+    user_uuid?: string;
+    user?: Usuario;
+  };
+  const token = json?.access_token ?? json?.user?.access_token;
   if (!token || !/^[0-9a-f]{32}$/i.test(token)) {
-    // Solo los nombres de los campos (nunca los valores): sirve para ver qué respondió SoSafe,
-    // por ejemplo un número sin cuenta registrada.
+    // Solo los nombres de los campos y el largo (nunca los valores): sirve para ver qué respondió
+    // SoSafe, por ejemplo un número sin cuenta registrada.
     const campos = Object.keys(json ?? {}).join(", ") || "ninguno";
     const deUsuario = json?.user ? Object.keys(json.user).join(", ") || "ninguno" : "sin user";
-    throw new Error(`la respuesta del login no trae access_token (campos: ${campos}; user: ${deUsuario})`);
+    const problema = token ? `trae un access_token con otro formato (largo ${String(token).length})` : "no trae access_token";
+    throw new Error(`la respuesta del login ${problema} (campos: ${campos}; user: ${deUsuario})`);
   }
-  return { access_token: token, user: json.user };
+  return { access_token: token, user: json.user ?? { id: json.user_id, uuid: json.user_uuid, email: json.email } };
 }
