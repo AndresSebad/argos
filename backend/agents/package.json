@@ -5,7 +5,6 @@
   "scripts": {
     "dev": "wrangler dev --port 8790 --local",
     "deploy": "wrangler deploy",
-    "deploy:preview": "wrangler deploy --env preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "types": "wrangler types --include-runtime false",
@@ -15,7 +14,8 @@
     "ensayo": "bun scripts/ensayo.ts",
     "ensayo:prod": "bun scripts/ensayo.ts --mcp",
     "dev:remoto": "wrangler dev --port 8790",
-    "db:local": "wrangler d1 migrations apply leystop --local",
+    "db:local": "wrangler d1 migrations apply argos --local",
+    "db:remote": "wrangler d1 migrations apply argos --remote",
     "rutas:grabar": "bun ../shared/scripts/grabar-rutas.ts",
     "casos:borrar-demo": "bun scripts/borrar-casos-demo.ts"
   },

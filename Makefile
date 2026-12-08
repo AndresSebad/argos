@@ -7,15 +7,15 @@ MCP := backend/mcp
 AGENTS := backend/agents
 INGEST := backend/ingest
 SOSAFE := backend/collectors/sosafe/worker
-# Cuenta de la hackathon (hay tres en el login de wrangler).
-SOSAFE_CUENTA ?= 659eb51bdead676dfe2b57714dcec01b
+# La cuenta de Cloudflare sale del entorno (en CI, del secreto CLOUDFLARE_ACCOUNT_ID). En local,
+# si el login de wrangler tiene varias cuentas: export CLOUDFLARE_ACCOUNT_ID=<id> antes de make.
+export CLOUDFLARE_ACCOUNT_ID
 
-.PHONY: help install dev test lint fmt cf-preview cf-login deploy deploy-preview diagrams \
+.PHONY: help install dev test lint fmt cf-preview cf-login infra migrate secretos deploy diagrams \
 	mcp-dev mcp-db-local mcp-db-remote \
-	agents-dev agents-db-local agents-test agents-e2e agents-deploy agents-deploy-preview \
-	ingest-sync-sources ingest-dev ingest-test ingest-cf-dev ingest-deploy ingest-deploy-preview \
-	ingest-infra ingest-seed ingest-stream-reset leystop-sync leystop-infra leystop-deploy leystop-deploy-preview leystop-run \
-	sosafe-dev sosafe-test sosafe-db-local sosafe-token sosafe-infra sosafe-migrate sosafe-deploy sosafe-deploy-preview sosafe-run sosafe-estado sosafe-parar sosafe-reanudar sosafe-reset-grilla
+	agents-dev agents-db-local agents-test agents-e2e agents-deploy \
+	ingest-sync-sources ingest-dev ingest-test ingest-cf-dev ingest-run ingest-deploy leystop-sync \
+	sosafe-dev sosafe-test sosafe-db-local sosafe-token sosafe-deploy sosafe-run sosafe-estado sosafe-parar sosafe-reanudar sosafe-reset-grilla
 
 help: ## Mostrar comandos disponibles
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -67,17 +67,31 @@ cf-preview: ## Probar los dos Workers en local (:3000)
 cf-login: ## Iniciar sesión en Cloudflare
 	cd $(WEB) && bunx wrangler login
 
-deploy: ## Desplegar a producción (agentes, MCP, API y luego web)
-	cd $(AGENTS) && bun run deploy --env=""
-	cd $(MCP) && bun run deploy --env=""
-	cd $(API) && uv run poe deploy --env=""
-	cd $(WEB) && bun run deploy --env=""
+# Un solo entorno: producción, desde main y por CI (.github/workflows/deploy.yml). Estos targets
+# son los mismos pasos que corre CI, por si hay que hacerlo desde un computador.
 
-deploy-preview: ## Desplegar al entorno preview (agentes antes que MCP)
-	cd $(AGENTS) && bun run deploy --env=preview
-	cd $(MCP) && bun run deploy --env=preview
-	cd $(API) && uv run poe deploy --env=preview
-	cd $(WEB) && bun run deploy --env=preview
+infra: ## Crear lo que wrangler deploy no crea (R2, retención, colas, config de ingest). Idempotente
+	infra/bootstrap.sh
+
+# Cada dueño versiona sus tablas en su carpeta migrations/, con su propia tabla de control.
+# Las tablas de Carabineros no: las reemplaza entera la carga (make leystop-sync).
+migrate: ## Migraciones D1: argos (agents, ingest, mcp) y sosafe
+	cd $(AGENTS) && bunx wrangler d1 migrations apply argos --remote
+	cd $(INGEST) && bunx wrangler@4.171.0 d1 migrations apply argos --remote
+	cd $(MCP) && bunx wrangler d1 migrations apply argos --remote
+	cd $(SOSAFE) && bunx wrangler d1 migrations apply sosafe --remote
+
+secretos: ## Subir los secretos que estén en el entorno (ver infra/secretos.sh)
+	infra/secretos.sh
+
+# Orden por los service bindings: cada Worker después de aquellos a los que llama.
+deploy: ingest-sync-sources ## Desplegar todo a producción (API, agentes, MCP, web, ingest y SoSafe)
+	cd $(API) && uv run poe deploy
+	cd $(AGENTS) && bun run deploy
+	cd $(MCP) && bun run deploy
+	cd $(WEB) && bun run deploy
+	cd $(INGEST) && uv run poe deploy
+	cd $(SOSAFE) && bun run deploy
 
 diagrams: ## Regenerar los diagramas de arquitectura (requiere d2)
 	@for f in docs/architecture/[!_]*.d2; do d2 $$f $${f%.d2}.svg; done
@@ -87,68 +101,50 @@ mcp-dev: ## MCP en local (:8788) con la base D1 local
 
 mcp-db-local: ## Carga los datos de Carabineros en la D1 local
 	cd $(LEYSTOP) && uv run leystop build-db && uv run leystop export-d1
-	cd $(MCP) && bunx wrangler d1 execute leystop --local --file ../collectors/leystop/data/leystop_d1.sql
+	cd $(MCP) && bunx wrangler d1 execute argos --local --file ../collectors/leystop/data/leystop_d1.sql
 
-mcp-db-remote: ## Carga los datos de Carabineros en la D1 de Cloudflare (ENV=preview para preview)
+mcp-db-remote: ## Carga los datos de Carabineros en la D1 `argos` de Cloudflare
 	cd $(LEYSTOP) && uv run leystop build-db && uv run leystop export-d1
-	cd $(MCP) && bunx wrangler d1 execute $(if $(filter preview,$(ENV)),leystop-preview --env=preview,leystop) --remote --file ../collectors/leystop/data/leystop_d1.sql
+	cd $(MCP) && bunx wrangler d1 execute argos --remote --yes --file ../collectors/leystop/data/leystop_d1.sql
 
-# --- Agentes (backend/agents, Worker hack-agents) ---
+# --- Agentes (backend/agents, Worker argos-agents) ---
 
-agents-dev: ## hack-agents en local (:8790), modo replay sin red
+agents-dev: ## argos-agents en local (:8790), modo replay sin red
 	cd $(AGENTS) && bun run dev
 
-agents-db-local: ## Migraciones D1 de hack-agents en local
+agents-db-local: ## Migraciones D1 de argos-agents en local
 	cd $(AGENTS) && bun run db:local
 
-agents-test: ## Typecheck y tests de hack-agents
+agents-test: ## Typecheck y tests de argos-agents
 	cd $(AGENTS) && bun run typecheck && bun run test
 
 agents-e2e: ## Prueba de punta a punta (con agents-dev corriendo)
 	cd $(AGENTS) && bun run e2e
 
-agents-deploy: ## Desplegar hack-agents a producción (antes que el MCP)
-	cd $(AGENTS) && bun run deploy --env=""
+agents-deploy: ## Desplegar argos-agents (antes que el MCP)
+	cd $(AGENTS) && bun run deploy
 
-agents-deploy-preview: ## Desplegar hack-agents a preview
-	cd $(AGENTS) && bun run deploy --env=preview
+# --- Reportes ciudadanos de SoSafe (backend/collectors/sosafe/worker, Worker argos-sosafe) ---
+# La D1 `sosafe`, el bucket y su retención los crea `make infra`. El token se renueva a mano: ver README.
 
-# --- Reportes ciudadanos de SoSafe (backend/collectors/sosafe/worker) ---
-# La D1 `sosafe` y sus tablas ya existen. El bucket y su retención se crean una vez con
-# `make sosafe-infra`. El token se renueva a mano: ver README.
-
-sosafe-dev: ## hack-sosafe en local (:8792), con `.dev.vars`
+sosafe-dev: ## argos-sosafe en local (:8792), con `.dev.vars`
 	cd $(SOSAFE) && bun run dev
 
-sosafe-test: ## Typecheck y tests de hack-sosafe
+sosafe-test: ## Typecheck y tests de argos-sosafe
 	cd $(SOSAFE) && bun run typecheck && bun run test
 
-sosafe-db-local: ## Migraciones de la D1 local de hack-sosafe
+sosafe-db-local: ## Migraciones de la D1 local de argos-sosafe
 	cd $(SOSAFE) && bun run db:local
 
-sosafe-token: ## Renovar SOSAFE_TOKEN (llamada + 4 dígitos; ENV=preview|production)
-	cd $(SOSAFE) && bun scripts/login.ts --subir $(or $(ENV),preview)
+sosafe-token: ## Renovar SOSAFE_TOKEN y subirlo a argos-sosafe (llamada + 4 dígitos)
+	cd $(SOSAFE) && bun scripts/login.ts --subir
 
-sosafe-infra: ## Crear los buckets R2 y su retención de 7 días
-	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 r2 bucket create hack-sosafe || true
-	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 r2 bucket create hack-sosafe-preview || true
-	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 r2 bucket lifecycle add hack-sosafe crudos crudos/ --expire-days 7 || true
-	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 r2 bucket lifecycle add hack-sosafe-preview crudos crudos/ --expire-days 7 || true
+sosafe-deploy: ## Desplegar argos-sosafe
+	cd $(SOSAFE) && bun run deploy
 
-sosafe-migrate: ## Aplicar migraciones D1 (ENV=preview|production)
-	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 d1 migrations apply sosafe --remote \
-		$(if $(filter production,$(ENV)),,--env preview)
+# `SOSAFE_URL` es https://argos-sosafe.<subdominio>.workers.dev
 
-sosafe-deploy: ## Desplegar hack-sosafe a producción
-	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bun run deploy
-
-sosafe-deploy-preview: ## Desplegar hack-sosafe a preview
-	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bun run deploy:preview
-
-# `SOSAFE_URL` es el del entorno: https://hack-sosafe-preview.<subdominio>.workers.dev
-# (preview) o https://hack-sosafe.<subdominio>.workers.dev (producción).
-
-sosafe-run: ## Adelantar una pasada (SOSAFE_URL=...)
+sosafe-run: ## Hacer una pasada de recolección (no hay cron: nada corre solo) (SOSAFE_URL=...)
 	curl -sS -X POST -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" "$${SOSAFE_URL:?falta SOSAFE_URL}/api/run" -d '{}'
 
 sosafe-parar: ## Frenar la recolección sin borrar nada (SOSAFE_URL=...)
@@ -162,9 +158,8 @@ sosafe-estado: ## Estado del recolector y salud (SOSAFE_URL=...)
 	@echo
 	@curl -sS -o /dev/null -w "health: %{http_code}\n" -H "authorization: Bearer $$SOSAFE_ADMIN_TOKEN" "$${SOSAFE_URL:?falta SOSAFE_URL}/api/health"
 
-sosafe-reset-grilla: ## Borrar la grilla para que se siembre con el BBOX actual (ENV=preview|production)
-	cd $(SOSAFE) && CLOUDFLARE_ACCOUNT_ID=$(SOSAFE_CUENTA) bunx wrangler@4.171.0 d1 execute sosafe --remote \
-		$(if $(filter production,$(ENV)),,--env preview) --command "DELETE FROM ingest_celdas"
+sosafe-reset-grilla: ## Borrar la grilla para que se siembre con el BBOX actual
+	cd $(SOSAFE) && bunx wrangler d1 execute sosafe --remote --command "DELETE FROM ingest_celdas"
 
 # --- Servicio de ingesta (backend/ingest) ---
 
@@ -178,48 +173,19 @@ ingest-test: ingest-sync-sources ## Tests del servicio de ingesta
 	cd $(INGEST) && uv run poe test
 	cd $(SOSAFE) && bun run test
 
-ingest-cf-dev: ingest-sync-sources ## Worker hack-ingest en local con Wrangler (:8788)
+ingest-cf-dev: ingest-sync-sources ## Worker argos-ingest en local con Wrangler (:8788)
 	cd $(INGEST) && uv run poe cf-dev
 
-ingest-deploy: ingest-sync-sources ## Desplegar hack-ingest a producción
-	cd $(INGEST) && uv run poe deploy --env=""
+ingest-run: ## Correr la ingesta una vez (no hay cron: nada corre solo)
+	cd $(INGEST) && bunx wrangler workflows trigger argos-ingest-fuentes '{"trigger": "manual"}'
 
-ingest-deploy-preview: ingest-sync-sources ## Desplegar hack-ingest a preview
-	cd $(INGEST) && uv run poe deploy --env=preview
+ingest-deploy: ingest-sync-sources ## Desplegar argos-ingest
+	cd $(INGEST) && uv run poe deploy
 
-ingest-infra: ## Crear bucket, catálogo y pipeline (ENV=production|preview)
-	$(INGEST)/infra/setup.sh $(or $(ENV),production)
+# --- Datos de Carabineros desde este computador (Carabineros no responde a Cloudflare: HTTP 522) ---
 
-ingest-seed: ## Subir la config inicial al bucket R2 (BUCKET=hack-ingest|hack-ingest-preview)
-	cd $(INGEST) && bunx wrangler@4.171.0 r2 object put \
-		"$(or $(BUCKET),hack-ingest)/config/search_config.json" \
-		--file seed/search_config.json --content-type application/json --remote
-
-ingest-stream-reset: ## Rehace el stream de incidents con el esquema actual (ENV=preview|production)
-	$(INGEST)/infra/reset-stream.sh $(or $(ENV),preview)
-
-# --- Datos de Carabineros desde este computador (Carabineros no responde a Cloudflare) ---
-
-leystop-sync: ## Baja las últimas semanas de la RM y las carga en la D1 del MCP (ENV=preview|production, ULTIMAS=4)
+leystop-sync: ## Baja las últimas semanas de la RM y las carga en la D1 `argos` (ULTIMAS=4)
 	cd $(LEYSTOP) && uv run leystop --perfil propio update --region 13 --niveles COMUNA \
 		--ultimas $(or $(ULTIMAS),4)
 	cd $(LEYSTOP) && uv run leystop build-db && uv run leystop export-d1
-	cd $(MCP) && bunx wrangler d1 execute \
-		$(if $(filter production,$(ENV)),leystop,leystop-preview --env=preview) \
-		--remote --yes --file ../collectors/leystop/data/leystop_d1.sql
-
-# --- Recolector de Carabineros en Cloudflare (leystop-infra solo crea preview) ---
-
-leystop-infra: ## Crear stream, sink y pipeline de Carabineros (interactivo)
-	@echo "Bucket hack-ingest-preview, tabla default.leystop, esquema infra/leystop.schema.json"
-	cd $(LEYSTOP) && bunx wrangler@4.171.0 basin pipelines setup --name leystop_preview
-
-leystop-deploy: ## Desplegar hack-leystop a producción
-	cd $(LEYSTOP) && uv run poe deploy --env=""
-
-leystop-deploy-preview: ## Desplegar hack-leystop a preview
-	cd $(LEYSTOP) && uv run poe deploy --env=preview
-
-leystop-run: ## Lanzar el Workflow (PARAMS='{}' para toda la RM)
-	cd $(LEYSTOP) && bunx wrangler@4.171.0 workflows trigger leystop-workflow-preview \
-		'$(or $(PARAMS),{"max_unidades": 3})'
+	cd $(MCP) && bunx wrangler d1 execute argos --remote --yes --file ../collectors/leystop/data/leystop_d1.sql

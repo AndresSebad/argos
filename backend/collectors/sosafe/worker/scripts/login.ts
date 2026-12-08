@@ -6,7 +6,7 @@
 // refresh: cuando el token muere, se corre esto.
 //
 //   bun scripts/login.ts                      # imprime el token
-//   bun scripts/login.ts --subir preview      # además lo deja como secret en hack-sosafe-preview
+//   bun scripts/login.ts --subir              # además lo deja como secret en argos-sosafe
 //   bun scripts/login.ts --dev-vars           # además lo escribe en .dev.vars para `wrangler dev`
 //
 // Teléfono por defecto en SOSAFE_PHONE o --telefono. Device por --device, SOSAFE_DEVICE_ID o el
@@ -95,15 +95,14 @@ async function principal() {
   }
 
   if (subir !== undefined) {
-    const entorno = subir || "preview";
-    if (!["preview", "production"].includes(entorno)) throw new Error(`--subir preview|production, llegó "${subir}"`);
-    const args = ["wrangler", "secret", "put", "SOSAFE_TOKEN", ...(entorno === "production" ? [] : ["--env", "preview"])];
-    aviso(`Subiendo el secret a ${entorno}…`);
+    // Un solo entorno (producción): el Worker sale del wrangler.jsonc de esta carpeta.
+    const args = ["wrangler", "secret", "put", "SOSAFE_TOKEN"];
+    aviso("Subiendo el secret a argos-sosafe…");
     const r = spawnSync("bunx", args, { cwd: join(AQUI, ".."), input: token, stdio: ["pipe", "inherit", "inherit"] });
     if (r.status !== 0) throw new Error("wrangler secret put falló");
     aviso("Secret actualizado. El Worker sale de `degradado` en el próximo tick.");
   } else {
-    aviso(`Para cargarlo:\n  bunx wrangler secret put SOSAFE_TOKEN --env preview`);
+    aviso(`Para cargarlo:\n  bunx wrangler secret put SOSAFE_TOKEN`);
   }
 }
 

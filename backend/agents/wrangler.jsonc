@@ -1,21 +1,22 @@
-// hack-agents: el orquestador de Argos. Todos los agentes (Durable Objects),
+// argos-agents: el orquestador de Argos. Todos los agentes (Durable Objects),
 // los workflows de ingesta y de playbook, la Queue de señales y los crons de las rondas.
 // Diseño: docs/architecture/orquestador.md y docs/product/12-orquestador.md.
 //
-// Secretos (wrangler secret put <NOMBRE>, también en --env preview):
+// Secretos: los sube CI desde GitHub Secrets (infra/secretos.sh), nunca a mano:
 //   LLM_API_KEY         clave del endpoint OpenAI-compatible del LLM (Inkling 2 Mini)
-//   ELEVENLABS_API_KEY  transcripción de la llamada (Scribe)
-//   HACK_API_TOKEN      el SEARCH_TOKEN de hack-api para POST /api/social/search
-//                       (hack-api lo exige como Bearer aunque se llame por service binding)
-// El TREG_TOKEN no va aquí: lo tiene hack-api.
+//   (ELEVENLABS_API_KEY ya no: la voz es solo Twilio y la ruta /api/llamada/token no la usa nadie)
+//   HACK_API_TOKEN      el SEARCH_TOKEN de argos-api para POST /api/social/search
+//                       (argos-api lo exige como Bearer aunque se llame por service binding)
+//   MODO_DIOS_CLAVE     clave de /dios (la compara este Worker)
+// El TREG_TOKEN no va aquí: lo tiene argos-api.
 // En MODO "replay" ninguno hace falta: todo sale de la caché por hash.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "hack-agents",
+  "name": "argos-agents",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["nodejs_compat"],
-  // Sin URL pública: lo alcanzan hack-web (/agents/*) y hack-mcp por service binding.
+  // Sin URL pública: lo alcanzan argos-web (/agents/*) y argos-mcp por service binding.
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
@@ -49,42 +50,40 @@
   ],
 
   "workflows": [
-    { "name": "hack-agents-ingesta", "binding": "INGESTA", "class_name": "IngestaWorkflow" },
-    { "name": "hack-agents-playbook", "binding": "PLAYBOOK", "class_name": "PlaybookWorkflow" }
+    { "name": "argos-agents-senales", "binding": "INGESTA", "class_name": "IngestaWorkflow" },
+    { "name": "argos-agents-playbook", "binding": "PLAYBOOK", "class_name": "PlaybookWorkflow" }
   ],
 
   "queues": {
-    "producers": [{ "binding": "SENALES", "queue": "senales" }],
-    // Una señal que falla 3 veces va a la cola "senales-dlq" (se crea sola): no se pierde.
+    "producers": [{ "binding": "SENALES", "queue": "argos-senales" }],
+    // Una señal que falla 3 veces va a la cola "argos-senales-dlq": no se pierde. Las dos colas las crea infra/bootstrap.sh.
     "consumers": [
-      { "queue": "senales", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 3, "dead_letter_queue": "senales-dlq" }
+      { "queue": "argos-senales", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 3, "dead_letter_queue": "argos-senales-dlq" }
     ]
   },
 
-  // Misma D1 que hack-mcp y hack-ingest (casos de Carabineros, hechos). Aquí se suman las Señales.
+  // D1 operativa `argos`, la misma de argos-mcp y argos-ingest (casos de Carabineros, hechos). Aquí se suman las Señales.
   // Migraciones propias en ./migrations (senales, urls_vistas, hechos_cerrados), con su propia
   // tabla de control para no chocar con otros Workers que usan la misma D1.
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "leystop",
-      "database_id": "8a9d0fbf-aa79-4281-8a3d-84f76e8dd86f",
+      "database_name": "argos",
       "migrations_dir": "migrations",
       "migrations_table": "d1_migrations_agents"
     }
   ],
   // Audio, escenarios de replay, perfiles de zona, matriz de tiempos y caché por hash.
-  "r2_buckets": [{ "binding": "ARCHIVO", "bucket_name": "hack-agents" }],
+  "r2_buckets": [{ "binding": "ARCHIVO", "bucket_name": "argos-agents" }],
   // Jev (typesafe/jev) corre en Workers AI.
   "ai": { "binding": "AI", "remote": true },
-  "services": [{ "binding": "HACK_API", "service": "hack-api" }],
+  "services": [{ "binding": "HACK_API", "service": "argos-api" }],
 
-  // Rondas de la ingesta (src/cron.ts → CONFIG.ingesta.rondas_por_cron): ciudad cada 5 min,
-  // local cada 60. A la hora en punto corren las dos.
-  "triggers": { "crons": ["*/5 * * * *", "0 * * * *"] },
+  // Sin crons: nada corre solo. Las rondas de ingesta (src/cron.ts) solo hacen algo en MODO
+  // "vivo"; para activarlas: "crons": ["*/5 * * * *", "0 * * * *"] (ciudad cada 5 min, local cada 60).
+  "triggers": { "crons": [] },
 
-  // Las vars no se heredan entre entornos: repetir en cada env.
-  "vars": {
+    "vars": {
     "MODO": "replay",
     // Endpoint OpenAI-compatible de Inkling 2 Mini (Thinking Machines). Confirmar URL y modelo.
     "LLM_BASE_URL": "https://inkling.velum.sh/v1",
@@ -94,62 +93,7 @@
     // o "mapbox". En replay, "mapbox" se fuerza a fixtures; "mixto" se respeta.
     "RUTAS_PROVEEDOR": "mixto",
     "SERVICIOS_EN_VIVO": "llm,jev",
-    // Token público (pk.) de Mapbox, el mismo de hack-mcp. Para RUTAS_PROVEEDOR=mixto o mapbox.
+    // Token público (pk.) de Mapbox, el mismo de argos-mcp. Para RUTAS_PROVEEDOR=mixto o mapbox.
     "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
-  },
-
-  "env": {
-    "preview": {
-      "name": "hack-agents-preview",
-      "workers_dev": false,
-      "vars": {
-        "MODO": "replay",
-        "LLM_BASE_URL": "https://inkling.velum.sh/v1",
-        "LLM_MODEL": "inkling-2-mini",
-        "RUTAS_PROVEEDOR": "mixto",
-        "SERVICIOS_EN_VIVO": "llm,jev",
-        "MAPBOX_TOKEN": "pk.eyJ1IjoiaWduYWNpb3BhbG1hYSIsImEiOiJjbXE1aHhuMTkwNHllMnNvcmdpOGQxbHdvIn0.L1ulhGxyriZqXQOmouz6Nw"
-      },
-      "durable_objects": {
-        "bindings": [
-          { "name": "OrquestadorAgent", "class_name": "OrquestadorAgent" },
-          { "name": "VigiaAgent", "class_name": "VigiaAgent" },
-          { "name": "IncidenteAgent", "class_name": "IncidenteAgent" },
-          { "name": "EspecialistaAgent", "class_name": "EspecialistaAgent" },
-          { "name": "CentralAgent", "class_name": "CentralAgent" },
-          { "name": "ReplayRunner", "class_name": "ReplayRunner" },
-          { "name": "MundoAgent", "class_name": "MundoAgent" }
-        ]
-      },
-      "workflows": [
-        { "name": "hack-agents-ingesta-preview", "binding": "INGESTA", "class_name": "IngestaWorkflow" },
-        { "name": "hack-agents-playbook-preview", "binding": "PLAYBOOK", "class_name": "PlaybookWorkflow" }
-      ],
-      "queues": {
-        "producers": [{ "binding": "SENALES", "queue": "senales-preview" }],
-        "consumers": [
-          {
-            "queue": "senales-preview",
-            "max_batch_size": 10,
-            "max_batch_timeout": 2,
-            "max_retries": 3,
-            "dead_letter_queue": "senales-preview-dlq"
-          }
-        ]
-      },
-      "d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "leystop-preview",
-          "database_id": "5fb01644-2d04-4e21-8a40-938650e596bd",
-          "migrations_dir": "migrations",
-          "migrations_table": "d1_migrations_agents"
-        }
-      ],
-      "r2_buckets": [{ "binding": "ARCHIVO", "bucket_name": "hack-agents-preview" }],
-      "ai": { "binding": "AI", "remote": true },
-      "services": [{ "binding": "HACK_API", "service": "hack-api-preview" }],
-      "triggers": { "crons": ["*/5 * * * *", "0 * * * *"] }
-    }
   }
 }
