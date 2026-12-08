@@ -305,7 +305,7 @@ check(enviada.structuredContent?.destinatarios?.length === 2, `enviar_alerta: ${
 const error = await llamar("serie_semanal", { comunas: ["San"] });
 check(error.isError && /varias comunas/.test(error.content[0].text), `nombre ambiguo: "${error.content[0].text.slice(0, 70)}…"`);
 
-// Argos (hack-agents por service binding AGENTS).
+// Argos (argos-agents por service binding AGENTS).
 const sinConfirmarDecision = await llamar("decidir_propuesta", {
   confirmado_por_operador: false,
   central: "vitacura",
@@ -325,25 +325,25 @@ check(bandejaGeneral.isError && /no confirma nada/.test(bandejaGeneral.content[0
 
 const sala = await llamar("estado_ciudad");
 if (sala.isError) {
-  // Sin hack-agents (dev local sin el Worker): el error debe decirlo claro.
-  check(/hack-agents/.test(sala.content[0].text), `estado_ciudad sin hack-agents: "${sala.content[0].text.slice(0, 80)}…"`);
+  // Sin argos-agents (dev local sin el Worker): el error debe decirlo claro.
+  check(/argos-agents/.test(sala.content[0].text), `estado_ciudad sin argos-agents: "${sala.content[0].text.slice(0, 80)}…"`);
   const verSin = await llamar("ver_incidente");
-  check(verSin.isError && /hack-agents/.test(verSin.content[0].text), "ver_incidente sin hack-agents responde un error claro");
+  check(verSin.isError && /argos-agents/.test(verSin.content[0].text), "ver_incidente sin argos-agents responde un error claro");
 } else {
   const sc = sala.structuredContent;
-  check(sc.fuente?.nombre?.includes("hack-agents") && sc.demo === undefined && sc.periodo, `estado_ciudad: ${sc.conteo.incidentes_activos} incidentes, ${sc.conteo.alertas_vigia} alertas`);
+  check(sc.fuente?.nombre?.includes("argos-agents") && sc.demo === undefined && sc.periodo, `estado_ciudad: ${sc.conteo.incidentes_activos} incidentes, ${sc.conteo.alertas_vigia} alertas`);
   const rep = await llamar("iniciar_replay");
-  check(rep.isError ? /hack-agents/.test(rep.content[0].text) : rep.structuredContent?.demo === undefined, `iniciar_replay: ${rep.isError ? rep.content[0].text.slice(0, 80) : rep.structuredContent.replay.estado}`);
+  check(rep.isError ? /argos-agents/.test(rep.content[0].text) : rep.structuredContent?.demo === undefined, `iniciar_replay: ${rep.isError ? rep.content[0].text.slice(0, 80) : rep.structuredContent.replay.estado}`);
   // D22: sin reloj. Avanza al siguiente evento y luego hasta una hora.
   const av = await llamar("avanzar_replay");
   check(
-    av.isError ? /hack-agents/.test(av.content[0].text) : av.structuredContent?.inyectados?.length > 0 && av.structuredContent?.demo === undefined,
+    av.isError ? /argos-agents/.test(av.content[0].text) : av.structuredContent?.inyectados?.length > 0 && av.structuredContent?.demo === undefined,
     `avanzar_replay: ${av.isError ? av.content[0].text.slice(0, 80) : `${av.structuredContent.inyectados.length} eventos, siguiente ${av.structuredContent.siguiente?.hora ?? "fin"}`}`,
   );
   const malaHora = await llamar("avanzar_replay", { hasta: "ayer" });
   check(malaHora.isError, "avanzar_replay rechaza una hora que no es HH:MM:SS");
   const bandeja = await llamar("bandeja_central", { central: "sc-vitacura" });
-  check(bandeja.isError ? /hack-agents/.test(bandeja.content[0].text) : bandeja.structuredContent?.central?.id === "municipal-13132", `bandeja_central Vitacura: ${bandeja.isError ? bandeja.content[0].text.slice(0, 80) : `${bandeja.structuredContent.total} pendientes`}`);
+  check(bandeja.isError ? /argos-agents/.test(bandeja.content[0].text) : bandeja.structuredContent?.central?.id === "municipal-13132", `bandeja_central Vitacura: ${bandeja.isError ? bandeja.content[0].text.slice(0, 80) : `${bandeja.structuredContent.total} pendientes`}`);
   if (sc.incidentes_activos.length) {
     const ver = await llamar("ver_incidente", { incidente: sc.incidentes_activos[0].id, central: "las condes" });
     check(!ver.isError && ver.structuredContent?.bitacora && ver.structuredContent?.demo === undefined, `ver_incidente ${sc.incidentes_activos[0].id}: ${ver.structuredContent?.bitacora?.total} eventos`);
@@ -366,7 +366,7 @@ check(sinConfirmarReiniciar.isError && /confirmación explícita/.test(sinConfir
 
 const patrullas = await llamar("patrullas");
 if (patrullas.isError) {
-  check(/hack-agents/.test(patrullas.content[0].text), `patrullas sin hack-agents: "${patrullas.content[0].text.slice(0, 80)}…"`);
+  check(/argos-agents/.test(patrullas.content[0].text), `patrullas sin argos-agents: "${patrullas.content[0].text.slice(0, 80)}…"`);
 } else {
   const pt = patrullas.structuredContent;
   check(

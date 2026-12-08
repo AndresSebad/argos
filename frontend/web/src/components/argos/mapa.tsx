@@ -319,7 +319,7 @@ type SalidaSinUnidad = { id: string; lng: number; lat: number; lineas: string[] 
 type Rotulo = Pick<RutaResumen, "id" | "probabilidad" | "duracion_s"> & { lng: number; lat: number; favorita: boolean };
 type Avistamiento = { id: string; lng: number; lat: number; hora: string; origen: string; ultimo: boolean };
 type Cierre = { id: string; lng: number; lat: number; titulo: string };
-/** Lo que publica D2 en la vista del caso. Puede faltar con un hack-agents anterior. */
+/** Lo que publica D2 en la vista del caso. Puede faltar con un argos-agents anterior. */
 type FinalCaso = { resultado: "atrapado" | "escapado"; hora: string; unidad: string | null; central: CentralId | null; lat: number; lon: number };
 type Mision = { unidad: string; central: CentralId; destino: LngLat; llega_en: string | null };
 

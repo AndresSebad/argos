@@ -160,7 +160,7 @@ describe("patrullas: llamadas resueltas al llegar", () => {
     assert.equal(r.get("llam-a")?.unidad, "lc-r1");
   });
 
-  test("sin hack-agents, nada resuelto (el mapa sigue)", async () => {
+  test("sin argos-agents, nada resuelto (el mapa sigue)", async () => {
     assert.equal((await llamadasResueltas(new ClienteAgentes(undefined))).size, 0);
     const { e } = enlace(() => new Response("caído", { status: 500 }));
     assert.equal((await llamadasResueltas(new ClienteAgentes(e as never))).size, 0);

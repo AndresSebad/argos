@@ -214,7 +214,7 @@ export function enRelojReal(hora: string, ahoraMs: number): boolean {
   return Number.isFinite(desfase) && desfase <= RELOJ_REAL_MS;
 }
 
-/** Prefijo del motivo de un rechazo: así quien solo lee `cambio` (hack-mcp) entiende que fue un rechazo. */
+/** Prefijo del motivo de un rechazo: así quien solo lee `cambio` (argos-mcp) entiende que fue un rechazo. */
 export const PREFIJO_RECHAZO = "Rechazada por el operador: ";
 
 /** Motivo de un rechazo con el prefijo, sin repetirlo si ya viene. */
@@ -226,7 +226,7 @@ export function motivoRechazo(motivo: string): string {
 /** Prefijo del motivo de un freno (ventana de veto, D32). */
 export const PREFIJO_FRENO = "Frenada por el operador";
 
-/** Motivo de un freno con el prefijo. hack-mcp frena sin motivo: queda solo el prefijo. */
+/** Motivo de un freno con el prefijo. argos-mcp frena sin motivo: queda solo el prefijo. */
 export function motivoFreno(motivo: string): string {
   const limpio = motivo
     .trim()

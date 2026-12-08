@@ -1,5 +1,5 @@
 // Pruebas de la vista del caso (GET /api/incidentes/:id/caso, src/incidente/caso.ts). Usa la
-// VistaIncidente real de hack-agents en local (general y Las Condes) tras un portonazo en Kennedy
+// VistaIncidente real de argos-agents en local (general y Las Condes) tras un portonazo en Kennedy
 // con Manquehue (test/fixtures/vivo). 99-dios.json es la verdad del criminal de esa corrida:
 // solo sirve para probar que no sale.
 

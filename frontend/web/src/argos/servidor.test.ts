@@ -7,7 +7,7 @@ import type { BaseD1 } from "./sosafe.ts";
 
 const leer = (nombre: string) => readFileSync(new URL(`../../fixtures/argos/${nombre}`, import.meta.url), "utf8");
 
-/** hack-agents falso: guarda lo que le piden y responde con `responder`. */
+/** argos-agents falso: guarda lo que le piden y responde con `responder`. */
 function agentes(responder: (req: Request) => Response | Promise<Response>) {
   const pedidos: { metodo: string; ruta: string; cuerpo: unknown }[] = [];
   const env: EnvArgos = {
@@ -22,7 +22,7 @@ function agentes(responder: (req: Request) => Response | Promise<Response>) {
   return { env, pedidos };
 }
 
-const pedir = (ruta: string, init?: RequestInit) => new Request(`https://hack-web.test${ruta}`, init);
+const pedir = (ruta: string, init?: RequestInit) => new Request(`https://argos-web.test${ruta}`, init);
 const silencio = async <T>(fn: () => Promise<T>) => {
   const original = console.error;
   console.error = () => {};
@@ -101,7 +101,7 @@ describe("manejarArgos", () => {
     const sinAccess = (await post({ resultado: "confirmada", operador: "Ana" }))!;
     assert.equal(sinAccess.status, 401);
     assert.match((await sinAccess.json()).error, /iniciar sesión/);
-    assert.equal(pedidos.length, 0, "sin identidad no llega a hack-agents");
+    assert.equal(pedidos.length, 0, "sin identidad no llega a argos-agents");
 
     assert.equal((await post({ resultado: "rechazada", operador: "Intruso", motivo: "sin unidad" }, access))!.status, 200);
     assert.deepEqual(pedidos[0], {
@@ -173,7 +173,7 @@ describe("manejarArgos", () => {
     assert.equal(ajena.status, 403);
     assert.match((await ajena.json()).error, /opera municipal-13114/);
     assert.equal((await decidir("municipal-13114", otro))!.status, 403);
-    assert.equal(pedidos.length, 0, "no llega a hack-agents");
+    assert.equal(pedidos.length, 0, "no llega a argos-agents");
     assert.equal((await decidir("municipal-13114", ana))!.status, 200);
     assert.equal(pedidos.length, 1);
 
@@ -193,7 +193,7 @@ describe("manejarArgos", () => {
     assert.equal(roto!.status, 403);
   });
 
-  test("errores de hack-agents: 4xx con su texto; caída o 5xx, 502 legible", async () => {
+  test("errores de argos-agents: 4xx con su texto; caída o 5xx, 502 legible", async () => {
     const no = agentes(() => Response.json({ error: "La propuesta ya venció" }, { status: 409 }));
     const r409 = (await manejarArgos(pedir("/api/argos/tablero"), no.env))!;
     assert.equal(r409.status, 409);
@@ -204,7 +204,7 @@ describe("manejarArgos", () => {
     });
     const r502 = (await silencio(() => manejarArgos(pedir("/api/argos/tablero"), cae.env)))!;
     assert.equal(r502.status, 502);
-    assert.match((await r502.json()).error, /hack-agents/);
+    assert.match((await r502.json()).error, /argos-agents/);
 
     const falla = agentes(() => new Response("boom", { status: 500 }));
     const r500 = (await silencio(() => manejarArgos(pedir("/api/argos/ciudad"), falla.env)))!;
@@ -215,7 +215,7 @@ describe("manejarArgos", () => {
     assert.match((await sinBinding.json()).error, /AGENTS/);
   });
 
-  test("si hack-agents se cuelga: 504 legible al vencer la espera y aborta la petición", async () => {
+  test("si argos-agents se cuelga: 504 legible al vencer la espera y aborta la petición", async () => {
     let abortada = false;
     const colgado = agentes(
       (req) =>
@@ -227,7 +227,7 @@ describe("manejarArgos", () => {
     const t0 = Date.now();
     const r = (await silencio(() => manejarArgos(pedir("/api/argos/tablero"), colgado.env, Date.now(), espera)))!;
     assert.equal(r.status, 504);
-    assert.match((await r.json()).error, /hack-agents.*tardó/);
+    assert.match((await r.json()).error, /argos-agents.*tardó/);
     assert.ok(Date.now() - t0 < 1_000);
     assert.ok(abortada);
 
@@ -270,7 +270,7 @@ describe("manejarArgos", () => {
     assert.match(JSON.stringify(pedidos[0]), /op@x.cl/);
   });
 
-  test("decisión demasiado grande: 413 sin llamar a hack-agents", async () => {
+  test("decisión demasiado grande: 413 sin llamar a argos-agents", async () => {
     const { env, pedidos } = agentes(() => Response.json({}));
     const r = (await manejarArgos(
       pedir("/api/argos/centrales/carabineros/propuestas/pro_1/decision", {

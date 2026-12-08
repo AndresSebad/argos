@@ -10,7 +10,7 @@ Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada a
 
 | Pieza | Qué es | Cuántos | Estado que guarda |
 |---|---|---|---|
-| `hack-agents` | Worker nuevo en TypeScript con todos los agentes | 1 | — |
+| `argos-agents` | Worker nuevo en TypeScript con todos los agentes | 1 | — |
 | `OrquestadorAgent` | El jefe de turno de Santiago | 1 (`santiago`) | Índice de incidentes abiertos, estado de la ciudad |
 | `VigiaAgent` | El monitor de una comuna. Mira las señales de su comuna y aplica reglas locales. No consulta fuentes | 1 por comuna (nombre = código de la comuna) | Perfil de zona, señales recientes de su comuna, alertas emitidas |
 | `IncidenteAgent` | El expediente de un incidente | 1 por incidente | Bitácora de eventos (SQLite), objetos del caso, conexiones por central |
@@ -155,7 +155,7 @@ No hay web aparte. Cada vista es un panel MCP App (`ui://...`) que abre una tool
 | Bandeja de una central | `useAgent(CentralAgent, id)` | Propuestas y unidades |
 | Rebobinar | Bitácora del incidente hasta la hora `t` | Los eventos que había en ese momento |
 
-`backend/mcp` llega a `hack-agents` con un service binding: lee y decide por sus rutas HTTP `/api/*`. Las decisiones entran por tools del MCP, con confirmación explícita del operador.
+`backend/mcp` llega a `argos-agents` con un service binding: lee y decide por sus rutas HTTP `/api/*`. Las decisiones entran por tools del MCP, con confirmación explícita del operador.
 
 ## Replay
 

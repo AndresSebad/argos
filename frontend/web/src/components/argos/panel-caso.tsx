@@ -883,7 +883,7 @@ function Propuesta({
 
 /**
  * Cambiar dentro de la ventana de veto (D32): las mejores alternativas que calculó el motor de
- * hack-agents, como filas. Un clic registra "cambiada" con esa unidad y ese punto: hack-agents
+ * argos-agents, como filas. Un clic registra "cambiada" con esa unidad y ese punto: argos-agents
  * vuelve a calcular la opción y la ejecuta en vez de la propuesta. Aquí no se inventa ningún tiempo.
  */
 function Alternativas({

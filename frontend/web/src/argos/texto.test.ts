@@ -28,7 +28,7 @@ describe("B1: veto que se usa en vivo", () => {
     assert.equal(fraccionVeto(null, t, 25), 0);
   });
 
-  it("frena con motivos de un clic, todos aceptados por hack-web (3 o más letras)", () => {
+  it("frena con motivos de un clic, todos aceptados por argos-web (3 o más letras)", () => {
     assert.deepEqual([...MOTIVOS_FRENO], ["Unidad ocupada", "Riesgo para civiles", "Va otra unidad"]);
     for (const m of MOTIVOS_FRENO) assert.ok(m.length >= 3);
   });
@@ -144,7 +144,7 @@ describe("B3: cierre con momento propio", () => {
 });
 
 describe("D33: el dashboard no dice «simulado»", () => {
-  it("quita la palabra de los textos de hack-agents sin dejarlos cojos", () => {
+  it("quita la palabra de los textos de argos-agents sin dejarlos cojos", () => {
     assert.equal(limpiarTexto("Simulado. Se ejecuta en 15 s, salvo que el operador frene."), "Se ejecuta en 15 s, salvo que el operador frene.");
     assert.equal(limpiarTexto("Simulado: el móvil lc-m12 ve un auto gris."), "El móvil lc-m12 ve un auto gris.");
     assert.equal(limpiarTexto("Orquestador de Argos: expediente del incidente (simulado)"), "Orquestador de Argos: expediente del incidente");

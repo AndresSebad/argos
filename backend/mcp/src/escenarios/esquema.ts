@@ -80,7 +80,7 @@ const llamadaSchema = z.object({
   segmentos: z.array(z.object({ segundo: z.number().int().min(0), texto: z.string().min(1) })).min(1),
 });
 
-// Pasos del ReplayRunner del orquestador (#50): un solo escenario para el MCP y hack-agents.
+// Pasos del ReplayRunner del orquestador (#50): un solo escenario para el MCP y argos-agents.
 // Aquí solo se valida la forma gruesa; el contrato fino (señal, unidad, decisión, verdad) lo
 // valida el orquestador con zod en backend/agents/src/replay/esquema.ts, que es su dueño. La
 // llamada y las unidades iniciales no se repiten: salen de `llamada` y `unidades`.

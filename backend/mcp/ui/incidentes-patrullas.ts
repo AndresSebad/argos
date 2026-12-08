@@ -107,7 +107,7 @@ export class PatrullasEnMapa {
   private unidades: Patrulla[] = [];
   private marcadores = new Map<string, mapboxgl.Marker>();
   private temporizador: ReturnType<typeof setInterval> | undefined;
-  /** El mundo vivo responde (hack-agents conectado). Sin él, no hay patrullas ni botón. */
+  /** El mundo vivo responde (argos-agents conectado). Sin él, no hay patrullas ni botón. */
   private hay = false;
   /** Incidente tocado: su patrulla se resalta y se dibuja su ruta. */
   private seleccion: string | undefined;
@@ -219,7 +219,7 @@ export class PatrullasEnMapa {
     }
   }
 
-  /** Sin mundo vivo (hack-agents caído o sin binding): el mapa sigue con los incidentes solos. */
+  /** Sin mundo vivo (argos-agents caído o sin binding): el mapa sigue con los incidentes solos. */
   private ocultar() {
     this.hay = false;
     this.unidades = [];

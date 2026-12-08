@@ -1,5 +1,5 @@
 // Bitácora «Lo que piensa Argos» del panel del caso: cómo se muestra cada línea de
-// VistaCaso.pensamiento. Los textos y las horas vienen de hack-agents (la bitácora del incidente);
+// VistaCaso.pensamiento. Los textos y las horas vienen de argos-agents (la bitácora del incidente);
 // aquí solo se elige el rótulo del actor, su color y la sigla de las patrullas. Puro: lo prueba
 // node --test.
 

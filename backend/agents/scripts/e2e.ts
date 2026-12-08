@@ -1,4 +1,4 @@
-// Prueba de punta a punta contra hack-agents corriendo en local (MODO=replay, sin red externa).
+// Prueba de punta a punta contra argos-agents corriendo en local (MODO=replay, sin red externa).
 //
 //   bun run dev                 # en otra terminal: wrangler dev --local en :8790
 //   bun run e2e                 # corre el escenario "las-condes-vitacura" y deja un reporte
@@ -162,7 +162,7 @@ async function avanzarEventoAEvento(hastaMs: number): Promise<AvanceReplay[]> {
 
 /** Pasos del workflow del playbook, desde la API local de wrangler. Null si no está disponible. */
 async function pasosWorkflow(instancia: string): Promise<{ status: string; pasos: { tipo: string; nombre: string; salida: unknown }[] } | null> {
-  const r = await fetch(`${EXPLORADOR}/workflows/hack-agents-playbook/instances/${instancia}`);
+  const r = await fetch(`${EXPLORADOR}/workflows/argos-agents-playbook/instances/${instancia}`);
   if (!r.ok) return null;
   const j = (await r.json()) as { result?: { status: string; steps?: { type: string; name: string; output?: unknown }[] } };
   if (!j.result) return null;
@@ -177,7 +177,7 @@ async function pasosWorkflow(instancia: string): Promise<{ status: string; pasos
 async function main(): Promise<void> {
   const inicio = Date.now();
   const salud = await get<{ ok: boolean; modo: string }>("/health");
-  registrar("hack-agents responde en modo replay", salud.ok && salud.modo === "replay", [`GET /health → ${JSON.stringify(salud)}`]);
+  registrar("argos-agents responde en modo replay", salud.ok && salud.modo === "replay", [`GET /health → ${JSON.stringify(salud)}`]);
 
   // Arranque: el replay borra lo simulado de la corrida anterior.
   const malo = await pedir<{ error: string }>("POST", "/api/replay/iniciar", { escenario: "no-existe" });
@@ -434,7 +434,7 @@ async function main(): Promise<void> {
 function escribirReporte(inc: string | null, ms: number): void {
   const ok = resultados.every((r) => r.ok);
   const lineas = [
-    `# Prueba e2e de hack-agents`,
+    `# Prueba e2e de argos-agents`,
     ``,
     `- Fecha: ${new Date().toISOString()}`,
     `- Servidor: ${BASE} (MODO replay, sin red externa)`,

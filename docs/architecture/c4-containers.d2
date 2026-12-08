@@ -7,22 +7,22 @@ ciudadano: "Ciudadano\n[Persona]" { class: person }
 personas: "Director y operadores\n[Personas]" { class: person }
 host: "Claude o ChatGPT\n[Host MCP]" { class: external }
 navegador: "Navegador\n[Sala común]" { class: external; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/chrome/chrome-original.svg }
-twilio: "Twilio\n[Voz y WhatsApp]" { class: external }
+twilio: "Twilio\n[Voz]" { class: external }
 
 argos: "Argos [Cloudflare]" {
   class: boundary
   label.near: top-center
 
-  mcp: "hack-mcp\n[Worker TS · MCP]\nTools, paneles (MCP Apps),\npuerta de voz y WhatsApp" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
-  agents: "hack-agents\n[Worker TS · Durable Objects]\nOrquestador, incidente compartido,\nmundo vivo, workflows y crons" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
-  web: "hack-web\n[Worker · Next.js 16]\nSala común" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
-  ingest: "hack-ingest\n[Python Workflow]\nPrensa y redes → hechos\ncon comuna y gravedad" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
-  leystop: "hack-leystop\n[Python Workflow]\nDatos de Carabineros" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
+  mcp: "argos-mcp\n[Worker TS · MCP]\nTools y paneles (MCP Apps),\nOAuth con Google" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
+  voz: "argos-voz\n[Worker TS]\nPuerta de voz (Twilio)" { class: box }
+  agents: "argos-agents\n[Worker TS · Durable Objects]\nOrquestador, incidente compartido,\nmundo vivo, workflows y crons" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
+  web: "argos-web\n[Worker · Next.js 16]\nSala común" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
+  ingest: "argos-ingest\n[Python Workflow]\nPrensa y redes → hechos\ncon comuna y gravedad" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
 
-  d1: "D1 leystop\nCarabineros, hechos,\ncrímenes de llamadas,\nincidentes" { class: data }
+  d1: "D1 argos\nCarabineros, hechos,\nllamadas, usuarios" { class: data }
   sosafe: "D1 sosafe\nReportes vecinales" { class: data }
-  senales: "Queue senales" { class: queue }
-  r2: "R2\nhack-ingest (Parquet)\nhack-agents (archivo)" { class: data }
+  senales: "Queue argos-senales" { class: queue }
+  r2: "R2\nargos-ingest · argos-agents\n(archivos de trabajo)" { class: data }
 }
 
 ia: "Mistral · Inkling · Workers AI (Jev)\n[Modelos de IA]" { class: external }
@@ -30,27 +30,26 @@ mapbox: "Mapbox\n[Mapas y rutas]" { class: external }
 externos: "Ley STOP · prensa · treg.to (X)\n[Fuentes públicas]" { class: external }
 
 ciudadano -> twilio: "Llama o escribe"
-twilio -> argos.mcp: "/voz/* y /whatsapp/*\n[webhook firmado]"
+twilio -> argos.voz: "/voz/*\n[webhook firmado]"
+argos.voz -> argos.agents: "Crímenes\n[service binding]"
+argos.voz -> argos.d1: Escribe llamadas
+argos.voz -> ia: "Extrae"
 personas -> host: Usa
 personas -> navegador: Usa
 host -> argos.mcp: "/mcp\n[Streamable HTTP]"
-navegador -> argos.web: "[HTTPS + Access]"
+navegador -> argos.web: "[HTTPS + Google]"
 
 argos.web -> argos.mcp: "[service binding]"
 argos.web -> argos.agents: "[service binding]"
-argos.mcp -> argos.agents: "Crímenes y decisiones\n[service binding]"
+argos.mcp -> argos.agents: "Decisiones\n[service binding]"
 argos.mcp -> argos.d1: Lee y escribe
 argos.mcp -> argos.sosafe: Lee
 argos.agents <-> argos.senales: Señales
 argos.agents -> argos.d1: Lee y escribe
 argos.agents -> argos.r2: Archiva
 argos.ingest -> argos.d1: "Hechos"
-argos.ingest -> argos.r2: "Pipelines → Parquet"
-argos.leystop -> argos.r2: "Pipelines"
-argos.leystop -> argos.d1: "make leystop-sync"
+argos.ingest -> argos.r2: "Archivos de trabajo"
 
-argos.mcp -> ia: "Extrae y transcribe"
 argos.agents -> ia: "Decide (Jev) y redacta"
 argos.mcp -> mapbox
 argos.ingest -> externos
-argos.leystop -> externos

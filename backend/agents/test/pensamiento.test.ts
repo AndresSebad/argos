@@ -1,6 +1,6 @@
 // Pruebas de lo que piensa Argos en el caso (VistaCaso.pensamiento, src/incidente/pensamiento.ts).
 // 06-eventos-lascondes.json: la bitácora real vista por Las Condes tras un portonazo con arma en
-// Kennedy con Manquehue (hack-agents en local), sin las geometrías.
+// Kennedy con Manquehue (argos-agents en local), sin las geometrías.
 
 import { describe, expect, it } from "vitest";
 import type { Decision, EventoCualquiera, Propuesta } from "../src/contrato";

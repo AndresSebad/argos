@@ -1,4 +1,4 @@
-// Entrada del Worker hack-agents. Dueño: base e integrador.
+// Entrada del Worker argos-agents. Dueño: base e integrador.
 // Exporta los handlers (fetch, queue) y todas las clases de Durable Objects y
 // Workflows que declara wrangler.jsonc.
 

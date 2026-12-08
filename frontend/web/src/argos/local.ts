@@ -1,4 +1,4 @@
-// Solo para `next dev`: el mismo manejador de worker.ts (src/argos/servidor.ts) con hack-agents por
+// Solo para `next dev`: el mismo manejador de worker.ts (src/argos/servidor.ts) con argos-agents por
 // HTTP en ARGOS_AGENTS_URL en vez del service binding. Lo usan las rutas de Next de /yo y de la
 // decisión, para que en local el operador también lo ponga el servidor (ARGOS_LOCAL=1) y nunca el
 // cuerpo. En Cloudflare worker.ts atiende /api/argos/* antes de llegar a Next.

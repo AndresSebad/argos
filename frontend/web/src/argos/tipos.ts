@@ -1,9 +1,9 @@
-// Contrato que la web lee de hack-agents por /api/argos/* (worker.ts). Copia de los tipos de
+// Contrato que la web lee de argos-agents por /api/argos/* (worker.ts). Copia de los tipos de
 // backend/agents/src/contrato.ts (Tablero, VistaCaso, Propuesta, EstadoCiudad): la web no importa
 // del backend. Coordenadas como [lon, lat], igual que el contrato.
 //
 // Nunca llegan aquí la verdad del criminal (ruta sorteada, posición real, semilla) ni patentes:
-// hack-agents no las publica y worker.ts borra esas claves por si acaso.
+// argos-agents no las publica y worker.ts borra esas claves por si acaso.
 
 export type Coordenada = [lon: number, lat: number];
 export type Polilinea = Coordenada[];
@@ -12,14 +12,14 @@ export type CentralId = string;
 export type CodigoComuna = string;
 export type TipoFuerza = "seguridad_municipal" | "carabineros" | "pdi";
 export type Prioridad = "baja" | "media" | "alta" | "critica" | "maxima" | "serie";
-/** Escala de hack-agents (1 a 5). La web la pasa a 4 niveles con `nivelDe`. */
+/** Escala de argos-agents (1 a 5). La web la pasa a 4 niveles con `nivelDe`. */
 export type GravedadOrquestador = 1 | 2 | 3 | 4 | 5;
 export type RolUnidad = "seguir" | "observar" | "interceptar" | "cubrir";
 export type EstadoUnidad = "disponible" | "asignada" | "en_ruta" | "ocupada" | "fuera_de_servicio";
 export type EstadoPropuesta = "pendiente" | "confirmada" | "cambiada" | "rechazada" | "vencida" | "bloqueada" | "frenada";
 /**
  * Lo que manda el operador. Frenar (ventana de veto, D32) y rechazar (aprobación) son el mismo
- * rechazo explícito: hack-agents lo guarda con `rechazada: true` y la vista del caso lo muestra
+ * rechazo explícito: argos-agents lo guarda con `rechazada: true` y la vista del caso lo muestra
  * como "rechazada".
  */
 export type ResultadoDecision = "confirmada" | "cambiada" | "frenada" | "rechazada";
@@ -85,7 +85,7 @@ export interface IncidenteTablero {
   simulada: boolean;
 }
 
-/** GET /api/tablero de hack-agents. */
+/** GET /api/tablero de argos-agents. */
 export interface Tablero {
   generado_en: string;
   fuente: string;
@@ -107,7 +107,7 @@ export interface PropuestaCaso {
   vence_en: string | null;
   motivo: string;
   puede_confirmar: boolean;
-  /** Qué hace: "aviso.enviar" es un aviso del playbook a otra central, sin unidad. Puede faltar con un hack-agents anterior. */
+  /** Qué hace: "aviso.enviar" es un aviso del playbook a otra central, sin unidad. Puede faltar con un argos-agents anterior. */
   accion?: string;
   /** Nivel de autonomía (D32): "veto" = la ventana de veto; "aprobacion" = espera al operador. */
   autonomia?: string;
@@ -164,7 +164,7 @@ export interface ContextoPlanCaso {
   simulado: boolean;
 }
 
-/** GET /api/incidentes/:id/caso?central=X&t=ISO de hack-agents. */
+/** GET /api/incidentes/:id/caso?central=X&t=ISO de argos-agents. */
 export interface VistaCaso {
   incidente_id: string;
   version: number;
@@ -180,7 +180,7 @@ export interface VistaCaso {
     vehiculo: { color: string | null; marca_modelo: string | null; descripcion: string | null } | null;
     huida: { direccion: string; punto: string | null } | null;
     comuna_actual: CodigoComuna | null;
-    /** Comuna donde empezó el caso. Falta con un hack-agents anterior. */
+    /** Comuna donde empezó el caso. Falta con un argos-agents anterior. */
     comuna_origen?: CodigoComuna | null;
     abierto_en: string;
     origen: Puerta;
@@ -195,14 +195,14 @@ export interface VistaCaso {
     lat: number | null;
     lon: number | null;
     texto: string;
-    /** Por qué se unió al incidente. Puede faltar con un hack-agents anterior o en la señal que lo abrió. */
+    /** Por qué se unió al incidente. Puede faltar con un argos-agents anterior o en la señal que lo abrió. */
     union?: { texto: string; decidio: "regla" | "jev"; justificacion?: NarrativaIA };
   }[];
   /** Puntos de las señales en orden de hora: lo visto, no la verdad. */
   recorrido: Polilinea;
   ultimo_avistamiento: { lat: number; lon: number; hora: string; senal_id: string } | null;
   rutas: RutaResumen[];
-  /** Último cambio de la ruta favorita y la señal que lo causó (A3). Falta con un hack-agents anterior. */
+  /** Último cambio de la ruta favorita y la señal que lo causó (A3). Falta con un argos-agents anterior. */
   giro_ruta?: GiroRuta | null;
   zona: { velocidad_kmh: number; isocronas: { minutos: number; anillo: Polilinea }[] } | null;
   puntos: {
@@ -218,7 +218,7 @@ export interface VistaCaso {
   sin_cobertura: { ruta: string; comuna: CodigoComuna; central: CentralId; tramo: Polilinea }[];
   /** Vigentes (sin las vencidas). */
   propuestas: PropuestaCaso[];
-  /** Vencidas sin decisión: aparte y sin botones. Puede faltar con un hack-agents anterior. */
+  /** Vencidas sin decisión: aparte y sin botones. Puede faltar con un argos-agents anterior. */
   propuestas_vencidas?: PropuestaCaso[];
   decisiones: {
     propuesta_id: string;
@@ -228,7 +228,7 @@ export interface VistaCaso {
     hora: string;
     /** La cuenta del operador: solo la ve su propia central; las otras reciben null. "sistema" si decidió el sistema. */
     operador: string | null;
-    /** D32: "sistema" (ventana de veto vencida sin veto) u "operador". Puede faltar con un hack-agents anterior. */
+    /** D32: "sistema" (ventana de veto vencida sin veto) u "operador". Puede faltar con un argos-agents anterior. */
     decidido_por?: "sistema" | "operador";
     /** La versión cambiada que se ejecutó (otra unidad u otro punto, con el margen recalculado). */
     cambio_a?: CambioEjecutado | null;
@@ -238,12 +238,12 @@ export interface VistaCaso {
   unidades: UnidadCaso[];
   unidades_vivas: boolean;
   resultado: Resultado;
-  /** Opcionales: un hack-agents anterior a #26 no los manda. */
+  /** Opcionales: un argos-agents anterior a #26 no los manda. */
   puntos_calientes?: CapaPuntosCalientes | null;
   contexto_plan?: ContextoPlanCaso | null;
   /**
    * Lo que piensa y decide Argos en el caso, la línea más nueva primero (20 o menos). Opcional: un
-   * hack-agents anterior no lo manda. Sale de la bitácora del incidente, con la hora real.
+   * argos-agents anterior no lo manda. Sale de la bitácora del incidente, con la hora real.
    */
   pensamiento?: LineaPensamiento[];
   fuente_tiempos: string;
@@ -252,7 +252,7 @@ export interface VistaCaso {
   simulado: true;
 }
 
-/** Quién piensa o decide en una línea del caso (hack-agents: ActorPensamiento). */
+/** Quién piensa o decide en una línea del caso (argos-agents: ActorPensamiento). */
 export type ActorPensamiento = "senal" | "argos" | "union" | "especialista" | "rutas" | "plan" | "supervisor" | "central" | "operador" | "sistema";
 
 /** Una línea de VistaCaso.pensamiento: un evento de la bitácora en una frase, sin ids ni cuentas. */
@@ -279,7 +279,7 @@ export interface AvisoArmado {
   simulado: true;
 }
 
-/** GET /api/incidentes/:id/alternativas?central=&propuesta= de hack-agents (solo lectura). */
+/** GET /api/incidentes/:id/alternativas?central=&propuesta= de argos-agents (solo lectura). */
 export interface AlternativasPropuesta {
   incidente_id: string;
   propuesta_id: string;
@@ -326,7 +326,7 @@ export interface EstadoCiudad {
   actualizado_en: string;
 }
 
-/** Cuerpo de POST /api/centrales/:c/propuestas/:p/decision (DatosDecision de hack-agents). */
+/** Cuerpo de POST /api/centrales/:c/propuestas/:p/decision (DatosDecision de argos-agents). */
 export interface DatosDecision {
   resultado: ResultadoDecision;
   operador: string;
@@ -335,7 +335,7 @@ export interface DatosDecision {
   alternativa?: { unidad: string; punto: string };
 }
 
-/** La versión cambiada que se ejecutó (Decision.cambio_a de hack-agents). */
+/** La versión cambiada que se ejecutó (Decision.cambio_a de argos-agents). */
 export interface CambioEjecutado {
   unidad: string;
   punto: string;
@@ -347,7 +347,7 @@ export interface CambioEjecutado {
   calculado_en: string;
 }
 
-/** Lo que manda la web a /api/argos/.../decision: hack-web agrega el operador (la sesión de Argos). */
+/** Lo que manda la web a /api/argos/.../decision: argos-web agrega el operador (la sesión de Argos). */
 export type CuerpoDecision = Omit<DatosDecision, "operador">;
 
 /** Un reporte ciudadano de SoSafe ya limpio (GET /api/argos/sosafe). No está verificado. */

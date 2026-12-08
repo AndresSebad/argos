@@ -1,5 +1,5 @@
 // Catálogo de tipos de reporte. La respuesta del mapa trae los tipos en inglés ("Suspicious
-// activity"), pero `hack-mcp` filtra por los nombres en español ("Actividad sospechosa"), así que
+// activity"), pero `argos-mcp` filtra por los nombres en español ("Actividad sospechosa"), así que
 // se baja el catálogo, que sí viene traducido (`nameLocalized.es`), y se usa ese nombre.
 //
 // Se refresca una vez al día y queda en D1, no en memoria: sobrevive al reinicio.

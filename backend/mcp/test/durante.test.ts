@@ -211,7 +211,7 @@ describe("proponer con el motor compartido (#21)", async () => {
   });
 });
 
-describe("proponer usa el mismo planTactico que hack-agents", async () => {
+describe("proponer usa el mismo planTactico que argos-agents", async () => {
   const p = await proponer(PORTONAZO);
 
   test("lee la dirección de la huida", () => {

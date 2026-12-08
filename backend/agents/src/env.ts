@@ -1,4 +1,4 @@
-// Bindings del Worker hack-agents. Deben calzar con wrangler.jsonc.
+// Bindings del Worker argos-agents. Deben calzar con wrangler.jsonc.
 // Solo tipos: así cualquier módulo puede importarlo sin crear ciclos en tiempo de ejecución.
 
 import type { CentralAgent } from "./agentes/central";

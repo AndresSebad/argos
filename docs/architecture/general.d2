@@ -9,8 +9,7 @@ dev: Equipo { class: person }
 
 entrada: "Entrada del delito" {
   class: entrada
-  twilio: "Twilio\nllamada · WhatsApp\n(texto, audio, 📍)" { class: external }
-  eleven: "ElevenLabs\nagente de voz" { class: external }
+  twilio: "Twilio\nllamada" { class: external }
 }
 
 chat: "Claude · ChatGPT\n(el chat es la interfaz)" { class: external }
@@ -19,19 +18,22 @@ github: GitHub {
   class: boundary
   repo: Repositorio { class: service; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/github/github-original.svg }
   actions: GitHub Actions { class: service; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/githubactions/githubactions-original.svg }
-  repo -> actions: workflow manual
+  repo -> actions: push a main
 }
 
 cloudflare: Cloudflare {
   class: cloud
   icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/cloudflare/cloudflare-original.svg
 
-  mcp: "hack-mcp\nservidor MCP + paneles\npuerta de voz y WhatsApp" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
-  agents: "hack-agents\norquestador\n(Durable Objects)" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
-  web: "hack-web\nNext.js (OpenNext)\ndetrás de Access" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
-  jobs: "hack-ingest · hack-leystop\nWorkflows Python" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
-  d1: "D1\nleystop · sosafe" { class: data }
-  r2: "R2 + Pipelines\nParquet (Iceberg)" { class: data }
+  mcp: "argos-mcp\nservidor MCP + paneles\nlogin OAuth" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
+  voz: "argos-voz\npuerta de voz" { class: box }
+  voz -> agents
+  voz -> d1
+  agents: "argos-agents\norquestador\n(Durable Objects)" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/typescript/typescript-original.svg }
+  web: "argos-web\nNext.js (OpenNext)\nlogin con Google" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/nextjs/nextjs-original.svg }
+  jobs: "argos-ingest · argos-sosafe\nrecolectores a mano" { class: box; icon: https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/python/python-original.svg }
+  d1: "D1\nargos · sosafe" { class: data }
+  r2: "R2\narchivos de trabajo" { class: data }
 
   web -> mcp: "/mcp"
   web -> agents
@@ -47,9 +49,10 @@ fuentes: "Fuentes públicas\nLey STOP · prensa · X · SoSafe" { class: externa
 mapbox: Mapbox { class: external }
 
 ciudadano -> entrada.twilio
-entrada -> cloudflare.mcp: "webhook firmado"
+entrada -> cloudflare.voz: "webhook firmado"
+cloudflare.voz -> ia
 personas -> chat
-personas -> cloudflare.web: "HTTPS + Access"
+personas -> cloudflare.web: "HTTPS + Google"
 chat -> cloudflare.mcp: "MCP /mcp"
 cloudflare.mcp -> ia
 cloudflare.agents -> ia

@@ -1,4 +1,4 @@
-// D33: el dashboard no dice «simulado». hack-agents sí lo escribe en algunos textos (fuentes,
+// D33: el dashboard no dice «simulado». argos-agents sí lo escribe en algunos textos (fuentes,
 // límites, bitácora, avisos); aquí se quita la palabra de lo que se muestra, sin tocar los datos
 // ni las claves (`simulada`, `entrega`). Misma regla que limpiarSalida del MCP
 // (backend/mcp/src/salida.ts). Los avisos igual no se envían a nadie real.
@@ -43,7 +43,7 @@ export function limpiarTexto(t: string): string {
   return s;
 }
 
-/** Copia de lo que llega de hack-agents con los textos limpios. Las claves y lo que no es texto quedan igual. */
+/** Copia de lo que llega de argos-agents con los textos limpios. Las claves y lo que no es texto quedan igual. */
 export function limpiarTextos<T>(v: T): T {
   if (typeof v === "string") return limpiarTexto(v) as T;
   if (Array.isArray(v)) return v.map((x) => limpiarTextos(x)) as T;
@@ -57,7 +57,7 @@ export function limpiarTextos<T>(v: T): T {
 
 // ─── Veto y cierre del caso (B1, B3) ─────────────────────────────────────────
 
-/** Lo que hack-agents publica al terminar el caso (D2). Opcional: un hack-agents anterior no lo manda. */
+/** Lo que argos-agents publica al terminar el caso (D2). Opcional: un argos-agents anterior no lo manda. */
 export interface FinalCaso {
   resultado: "atrapado" | "escapado";
   hora: string;

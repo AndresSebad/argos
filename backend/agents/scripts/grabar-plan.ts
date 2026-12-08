@@ -1,8 +1,8 @@
-// Graba el plan del turno del mundo vivo (#30): corre plan_despliegue en hack-mcp y guarda su
+// Graba el plan del turno del mundo vivo (#30): corre plan_despliegue en argos-mcp y guarda su
 // salida en data/planes/las-condes-vitacura.json, con el período fijo. Así la demo no cambia
 // cuando llega la próxima semana de Ley STOP. Solo lee: no despacha nada.
 //
-//   bun scripts/grabar-plan.ts                 # contra hack-mcp de producción
+//   bun scripts/grabar-plan.ts                 # contra argos-mcp de producción
 //   MCP_URL=http://localhost:8787/mcp bun scripts/grabar-plan.ts
 //
 // Tres llamadas, las mismas que haría el director de seguridad en el chat:
@@ -15,7 +15,7 @@ import { writeFileSync } from "node:fs";
 import { FLOTA } from "../src/mundo/flota";
 import type { PlanDespliegue, SalidaPlan } from "../src/mundo/plan";
 
-const MCP_URL = process.env.MCP_URL ?? "https://hack-mcp.andres-seba-ai.workers.dev/mcp";
+const MCP_URL = process.env.MCP_URL ?? "https://argos-mcp.andres-seba-ai.workers.dev/mcp";
 const DESTINO = new URL("../data/planes/las-condes-vitacura.json", import.meta.url);
 
 const COMUNAS = [
@@ -99,7 +99,7 @@ const texto =
 const plan: PlanDespliegue = {
   id: "plan-las-condes-vitacura",
   nota:
-    "Salida de plan_despliegue (hack-mcp) grabada con scripts/grabar-plan.ts. Período fijo: la demo no cambia " +
+    "Salida de plan_despliegue (argos-mcp) grabada con scripts/grabar-plan.ts. Período fijo: la demo no cambia " +
     "con la próxima semana de Ley STOP. Casos por unidad vecinal ESTIMADOS (ver fuente.reparto). Móviles simulados.",
   grabado_en: new Date().toISOString(),
   periodo: {

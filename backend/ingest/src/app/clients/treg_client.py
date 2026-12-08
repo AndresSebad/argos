@@ -17,7 +17,7 @@ from app.core.logger import logger
 BASE_URL = "https://treg.to"
 # Tope por llamada en USD: si un proveedor falla, treg prueba el siguiente hasta este monto
 MAX_COST_PER_CALL = "0.05"
-# Encabezados de ruteo que el llamador (p. ej. hack-agents) puede pasar a treg
+# Encabezados de ruteo que el llamador (p. ej. argos-agents) puede pasar a treg
 WATERFALL_HEADER = "X-Treg-Route-Waterfall"
 MAX_COST_HEADER = "X-Treg-Route-Max-Cost"
 

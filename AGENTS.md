@@ -53,12 +53,12 @@ Implicaciones al diseñar cualquier funcionalidad:
 |---|---|
 | [backend/mcp/](backend/mcp/README.md) | Servidor MCP + panel (Worker TS, D1). **La puerta de entrada del producto** |
 | [backend/voz/](backend/voz/README.md) | `argos-voz`: la puerta de voz. Twilio llama aquí; registra el crimen de la llamada y lo pasa al mundo vivo. El MCP solo lee las llamadas |
-| [backend/agents/](backend/agents/README.md) | Orquestador `hack-agents`: agentes (DOs), playbooks (Workflows), Queue y replay. El MCP lo llama por service binding |
+| [backend/agents/](backend/agents/README.md) | Orquestador `argos-agents`: agentes (DOs), playbooks (Workflows), Queue y replay. El MCP lo llama por service binding |
 | [backend/shared/](backend/shared/README.md) | Código puro común (no se despliega): motor táctico, escenario de la demo, contrato de la voz, `normalizar`, gravedad D11 y el login (`auth/`). Lo importan mcp, agents, voz y la web |
 | [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP, Python) que exporta a D1 |
-| [backend/collectors/sosafe/worker/](backend/collectors/sosafe/worker/README.md) | Recolector `hack-sosafe` de reportes ciudadanos de SoSafe: cron, quadtree y prueba de hueco que escriben en la D1 `sosafe`, que leen el MCP y la web |
-| [backend/ingest/](backend/ingest/README.md) | Job `hack-ingest` (Workflow Python): prensa y redes → hechos con comuna y gravedad, en D1. Ahí viven las fuentes de datos (`src/app/sources/`) |
-| [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común (mock con datos simulados). Tiene su propio `AGENTS.md` |
+| [backend/collectors/sosafe/worker/](backend/collectors/sosafe/worker/README.md) | Recolector `argos-sosafe` de reportes ciudadanos de SoSafe: quadtree y prueba de hueco, a mano, que escriben en la D1 `sosafe`, que leen el MCP y la web |
+| [backend/ingest/](backend/ingest/README.md) | Job `argos-ingest` (Workflow Python): prensa y redes → hechos con comuna y gravedad, en D1. Ahí viven las fuentes de datos (`src/app/sources/`) |
+| [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común, con login y administración de usuarios. Tiene su propio `AGENTS.md` |
 | [docs/product/](docs/product/README.md) | Definición de producto y decisiones abiertas |
 | [Issues](https://github.com/AndresSebad/hack-infra-future-26/issues/13) | Tareas en GitHub Issues: la épica #13 agrupa las de la fase Durante |
 | `docs/architecture/` | Diagramas D2 (`make diagrams`) |

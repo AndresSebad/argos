@@ -1,6 +1,6 @@
 // Estado del caso para `estado_caso` (#23): con un escenario y una hora, todo lo que el panel del
 // caso necesita para dibujarlo (#24). Sin estado: se calcula cada vez desde el escenario, con el
-// mismo planTactico de hack-agents (rutas probables con geometría, zona por isócronas, D19 e
+// mismo planTactico de argos-agents (rutas probables con geometría, zona por isócronas, D19 e
 // intercepción). Las señales son los eventos del escenario hasta esa hora.
 //
 // Lleva TAMBIÉN todo lo que devolvía `replay_incidente` (escenario, incidentes, ruta del corredor):
@@ -8,7 +8,7 @@
 // propuestas, intercepciones, tramos sin cobertura, centrales a sumar y bitácora.
 //
 // El expediente vivo del orquestador (mundo vivo D22, D27–D30, con decisiones y patrullas en ronda)
-// NO está aquí: es `ver_incidente` y `patrullas`, que hablan con hack-agents. Todo es SIMULADO.
+// NO está aquí: es `ver_incidente` y `patrullas`, que hablan con argos-agents. Todo es SIMULADO.
 
 import { comunaDe, nombreComuna, planTactico, type ClienteRutas, crearClienteRutas } from "../../shared/tactico";
 import { normalizar, DatoNoEncontrado } from "./datos";

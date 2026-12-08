@@ -1,6 +1,6 @@
--- Dueño: hack-sosafe.
+-- Dueño: argos-sosafe.
 --
--- Los lectores (hack-mcp, hack-web) filtran por tipo y ventana de fecha: el índice útil es ese
+-- Los lectores (argos-mcp, argos-web) filtran por tipo y ventana de fecha: el índice útil es ese
 -- par, no `type_id` solo. `idx_rep_scrapeo` no lo usa nadie porque `frescura` compara con
 -- `datetime()`, así que se va.
 

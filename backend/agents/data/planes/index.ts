@@ -1,4 +1,4 @@
-// Plan del turno empaquetado en el Worker (#30): la salida de plan_despliegue (hack-mcp) con
+// Plan del turno empaquetado en el Worker (#30): la salida de plan_despliegue (argos-mcp) con
 // período fijo. Lo genera `bun scripts/grabar-plan.ts`. No editar el JSON a mano.
 // Lo usa el mundo vivo para las posiciones iniciales de la flota (src/mundo/plan.ts).
 

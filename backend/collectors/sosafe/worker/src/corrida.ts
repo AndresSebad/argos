@@ -76,7 +76,7 @@ async function degradar(env: Env, motivo: string): Promise<string> {
     await fetch(env.SOSAFE_ALERTA_URL, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ que: "hack-sosafe", motivo, at: new Date().toISOString() }),
+      body: JSON.stringify({ que: "argos-sosafe", motivo, at: new Date().toISOString() }),
       signal: AbortSignal.timeout(5_000),
     }).catch(() => undefined);
   }
