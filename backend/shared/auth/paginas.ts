@@ -106,7 +106,6 @@ export function paginaEntrar(o: { accion: string; error?: string | null }): stri
       rotulo: "Plataforma de coordinación",
       titulo: "Entrar a Argos",
       cuerpo: `${o.error ? `<div class="aviso error">${esc(o.error)}</div>` : ""}
-<p>Carabineros, PDI y las centrales municipales trabajando como una sola. Entra con tu cuenta de Google.</p>
 <a class="boton" href="${esc(o.accion)}">${G}Entrar con Google</a>`,
       pie: PIE,
     }),
