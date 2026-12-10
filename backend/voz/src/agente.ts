@@ -116,8 +116,12 @@ export async function manejarAgente(request: Request, env: AgenteEnv, deps: Deps
   const secreto = env.VOZ_SECRETO;
   if (!secreto) return new Response("La puerta del agente de voz no está configurada", { status: 503 });
   if (request.method !== "POST") return new Response("Método no permitido", { status: 405 });
-  const auth = request.headers.get("authorization") ?? "";
-  if (!igualesSeguro(auth, `Bearer ${secreto}`)) return new Response("No autorizado", { status: 401 });
+  // Se acepta con o sin el prefijo "Bearer " (en el panel de ElevenLabs es fácil pegar solo el valor).
+  const auth = (request.headers.get("authorization") ?? "").trim().replace(/^Bearer\s+/i, "");
+  if (!igualesSeguro(auth, secreto)) {
+    console.warn(`voz: 401 en el agente (header ${auth ? `de ${auth.length} caracteres` : "ausente"}, se esperan ${secreto.length})`);
+    return new Response("No autorizado", { status: 401 });
+  }
 
   const cuerpo = (await request.json().catch(() => null)) as CuerpoTool | null;
   const conversacion = texto(cuerpo?.conversation_id, 120);

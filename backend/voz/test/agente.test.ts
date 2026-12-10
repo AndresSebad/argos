@@ -43,11 +43,18 @@ describe("agente de voz: autenticación", () => {
 
   test("secreto equivocado o ausente: 401 y no guarda", async () => {
     const d = deps();
-    for (const auth of ["Bearer otro", "", SECRETO]) {
+    for (const auth of ["Bearer otro", "", "otro"]) {
       const r = await manejarAgente(tool({ conversation_id: "conv_1", tipo: "portonazo", lugar: "Kennedy con Manquehue" }, auth), env, d);
       assert.equal(r.status, 401);
     }
     assert.equal(d.datos.size, 0);
+  });
+
+  test("acepta el secreto con o sin el prefijo Bearer", async () => {
+    for (const auth of [`Bearer ${SECRETO}`, SECRETO]) {
+      const r = await manejarAgente(tool({ conversation_id: "conv_b", tipo: "portonazo", lugar: "Kennedy con Manquehue" }, auth), env, deps());
+      assert.equal(r.status, 200);
+    }
   });
 
   test("línea cerrada: el agente se despide y no se guarda nada", async () => {
