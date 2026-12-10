@@ -42,7 +42,7 @@ import {
 import { TIPOS_RECURSO, unidadesPorTurno, type Fuerza, type TipoRecurso } from "./recursos";
 import { armarAlertas, FaltaConfirmacion, LugarAmbiguo, proponer, resolverLugar, TIPOS_SENAL, type SenalEntrada } from "./durante";
 import { estadoCaso, ESCENARIOS, resumenCaso } from "./caso";
-import { clienteRutasMcp } from "./motor_tactico";
+import { clienteRutasMcp, configurarRutasMcp } from "./motor_tactico";
 import { CORREDORES, ESCENARIO } from "./escenario";
 import { HORAS_REPLAY } from "./replay";
 import { alertasPorComuna, contarPorGravedad, type Incidente, masGraves } from "./incidentes";
@@ -112,6 +112,8 @@ export interface Env {
   AGENTS?: Fetcher;
   /** argos-voz por service binding (RPC `llamar`): la tool llamar_denunciante. Opcional en dev. */
   VOZ?: ServicioVoz;
+  /** Solo en local (.dev.vars): Valhalla para rutas por calle (`make rutas-local`), p. ej. http://localhost:8002. */
+  RUTAS_VALHALLA_URL?: string;
 }
 
 // La URI lleva una huella del HTML: los hosts (Claude, ChatGPT) guardan el recurso por URI, así
@@ -567,6 +569,7 @@ async function ubicar(texto: string, env: Env): Promise<Lugar[]> {
 }
 
 export function crearServidor(env: Env, urlPublica?: string): McpServer {
+  configurarRutasMcp(env.RUTAS_VALHALLA_URL);
   const datos = new Datos(env.DB);
   /** Llamadas recibidas (D1 crimenes_llamada) con punto, como incidentes del mapa. Nunca rompe el mapa. */
   const agentesMapa = new ClienteAgentes(env.AGENTS);

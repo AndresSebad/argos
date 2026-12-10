@@ -1,0 +1,28 @@
+# Valhalla en local: rutas, alternativas, isócronas y matrices por calle sobre OpenStreetMap, sin
+# costo ni límites. Solo para desarrollo: en producción Argos no llama a ningún servicio de rutas.
+#
+#   make rutas-local        levanta Valhalla en http://localhost:8002
+#   make rutas-local-stop   lo detiene
+#
+# La primera vez baja el extracto de Santiago de BBBike (~40 MB, © OpenStreetMap) y arma el grafo
+# en ./datos (unos minutos). Las siguientes, parte en segundos. Para usarlo, en el .dev.vars de
+# backend/agents y de backend/mcp: RUTAS_VALHALLA_URL=http://localhost:8002
+services:
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    container_name: argos-valhalla
+    ports:
+      - "8002:8002"
+    volumes:
+      - ./datos:/custom_files
+    environment:
+      - tile_urls=https://download.bbbike.org/osm/bbbike/Santiago/Santiago.osm.pbf
+      - serve_tiles=True
+      - build_admins=True
+      - build_time_zones=True
+      - build_elevation=False
+      - build_transit=False
+      - force_rebuild=False
+      - use_tiles_ignore_pbf=True
+      - server_threads=4
+    restart: unless-stopped

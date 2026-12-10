@@ -103,20 +103,37 @@ export function raicesParaMotor<T extends Pick<Senal, "id" | "fuente_raiz" | "oc
 }
 
 let clienteCache: ClienteRutas | null = null;
-
-/** Cliente de rutas de los agentes: la ruta grabada o, si no hay, una inventada. Sin red. */
-export function clienteRutas(): ClienteRutas {
-  return (clienteCache ??= crearClienteRutas({ proveedor: "estimado" }));
-}
-
 let grabadasCache: ClienteRutas | null = null;
+/** Valhalla en local (RUTAS_VALHALLA_URL del .dev.vars). Null: sin red. */
+let valhallaUrl: string | null = null;
 
 /**
- * Solo las rutas grabadas, sin inventar: para dibujar el recorrido de una patrulla. Sin grabación,
- * la misión va por la red de avenidas en vez de un trazado inventado que cruza las manzanas.
+ * Lee la configuración de rutas del Worker. Se llama al crear cada agente y en cada fetch: con
+ * RUTAS_VALHALLA_URL (solo en local), lo que no está grabado sale de Valhalla por calle.
+ */
+export function configurarRutas(env: Pick<Env, "RUTAS_VALHALLA_URL">): void {
+  const url = env.RUTAS_VALHALLA_URL?.trim() || null;
+  if (url === valhallaUrl) return;
+  valhallaUrl = url;
+  clienteCache = null;
+  grabadasCache = null;
+}
+
+/**
+ * Cliente de rutas de los agentes: la ruta grabada; si no hay, Valhalla (en local, si está
+ * configurado) o una inventada. En producción, sin red.
+ */
+export function clienteRutas(): ClienteRutas {
+  return (clienteCache ??= crearClienteRutas({ proveedor: "estimado", valhalla_url: valhallaUrl }));
+}
+
+/**
+ * Solo rutas por calle, sin inventar: para dibujar el recorrido de una patrulla. La grabada o, en
+ * local con Valhalla, la de Valhalla. Sin ninguna, la misión va por la red de avenidas en vez de
+ * un trazado inventado que cruza las manzanas.
  */
 export function clienteRutasGrabadas(): ClienteRutas {
-  return (grabadasCache ??= crearClienteRutas({ proveedor: "fixtures" }));
+  return (grabadasCache ??= crearClienteRutas({ proveedor: "fixtures", valhalla_url: valhallaUrl }));
 }
 
 let parametrosCache: ReturnType<typeof conParametros> | null = null;

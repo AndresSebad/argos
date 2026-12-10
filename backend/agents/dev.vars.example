@@ -1,2 +1,4 @@
 # Copia a .dev.vars para `bun run dev`. En replay no hace falta ninguna.
 LLM_API_KEY=
+# Rutas por calle en local con Valhalla (make rutas-local). Vacía: la grabada o una inventada.
+RUTAS_VALHALLA_URL=

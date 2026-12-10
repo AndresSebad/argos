@@ -48,6 +48,7 @@ bun run typecheck      # tsc --noEmit
 bun run test           # vitest (lógica pura, en Node, sin red)
 bun run db:local       # migraciones D1 en local (.wrangler/state)
 bun run dev            # wrangler dev --local en :8790: replay sin red, sin login
+                       # rutas por calle: make rutas-local y RUTAS_VALHALLA_URL en .dev.vars
 bun run e2e            # con dev corriendo: prueba de punta a punta (ver abajo)
 bun run e2e:mundo      # con dev corriendo: crimen por llamada y criminal (ver "Crimen por llamada")
 bun run ensayo         # con dev corriendo: ensayo de la demo (ver "Ensayo de la demo")

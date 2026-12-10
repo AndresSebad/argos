@@ -3,3 +3,5 @@
 MAPBOX_TOKEN=
 # /mcp sin OAuth en localhost (bun run smoke y bun run host). Nunca en producción: solo vale en localhost.
 MCP_SIN_LOGIN=1
+# Rutas por calle en local con Valhalla (make rutas-local). Vacía: la grabada o una inventada.
+RUTAS_VALHALLA_URL=

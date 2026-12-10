@@ -1,22 +1,25 @@
 // Cliente de rutas (D20, issue #16): una sola interfaz para rutas, isócronas y matrices de
 // tiempo por calle. Argos no llama a ningún servicio de mapas para esto (cuesta por llamada).
-// Dos proveedores detrás de la misma interfaz:
+// Tres proveedores detrás de la misma interfaz:
 // - "fixtures" (por defecto): solo las respuestas grabadas en fixtures/rutas.
 // - "estimado": la grabada si existe; si no, una inventada (./estimadas). Lo usa el mundo vivo: el
 //   crimen puede ser en cualquier esquina.
+// - "valhalla" (solo en local): la grabada si existe; si no, Valhalla sobre OpenStreetMap
+//   (./valhalla, RUTAS_VALHALLA_URL); si no responde, el respaldo (estimada o nada).
 // Nunca lanza: si algo falta, devuelve { ok: false } con un mensaje que el modelo puede leer.
 
 import type { Coordenada, Poligono, Polilinea } from "../tipos";
 import { FIXTURES_RUTAS } from "../fixtures/rutas/index";
 import { claveDe, describir, type Peticion, type Perfil } from "./clave";
 import { estimar } from "./estimadas";
+import { FUENTE_VALHALLA, pedirValhalla, type FetchLike } from "./valhalla";
 
 export { claveDe, canonica, describir, type Peticion, type Perfil } from "./clave";
 
 /** Fuente que se cita en cada salida que usa rutas. Las grabadas son de Mapbox y piden atribución. */
 export const FUENTE_RUTAS = "Rutas estimadas por Argos (las grabadas: © Mapbox, © OpenStreetMap)";
 
-export type ProveedorRutas = "fixtures" | "estimado";
+export type ProveedorRutas = "fixtures" | "estimado" | "valhalla";
 
 /** Tamaño de cada petición: el de Mapbox, con el que se grabaron las fixtures. */
 export const LIMITES_MAPBOX = {
@@ -48,7 +51,7 @@ export interface MatrizCalle {
   metros: (number | null)[][];
 }
 
-export type CodigoErrorRutas = "sin_fixture" | "formato" | "peticion_invalida";
+export type CodigoErrorRutas = "sin_fixture" | "formato" | "peticion_invalida" | "red";
 
 export interface ErrorRutas {
   ok: false;
@@ -92,6 +95,8 @@ type Crudo = { ok: true; respuesta: unknown } | ErrorRutas;
 
 export interface Transporte {
   proveedor: ProveedorRutas;
+  /** Fuente que se cita. Por defecto, FUENTE_RUTAS. */
+  fuente?: string;
   pedir(p: Peticion): Promise<Crudo>;
 }
 
@@ -130,6 +135,42 @@ export function transporteEstimado(fixtures: Record<string, FixtureRuta> = FIXTU
     async pedir(p) {
       const f = leerFixture(p, fixtures);
       return f.ok ? f : { ok: true, respuesta: estimar(p, claveDe(p)) };
+    },
+  };
+}
+
+/** Respuestas de Valhalla que se guardan en memoria (las más nuevas). */
+const MAX_CACHE_VALHALLA = 5000;
+
+/**
+ * La grabada si existe; si no, Valhalla en `url` (con caché en memoria); si Valhalla no responde o
+ * no encuentra ruta, el respaldo (o el error). Solo para correr en local.
+ */
+export function transporteValhalla(
+  url: string,
+  o: { respaldo?: Transporte | null; fixtures?: Record<string, FixtureRuta>; fetch?: FetchLike } = {},
+): Transporte {
+  const cache = new Map<string, unknown>();
+  let avisado = false;
+  return {
+    proveedor: "valhalla",
+    fuente: `${FUENTE_VALHALLA} (las grabadas: © Mapbox, © OpenStreetMap)`,
+    async pedir(p) {
+      const f = leerFixture(p, o.fixtures);
+      if (f.ok) return f;
+      const clave = claveDe(p);
+      if (cache.has(clave)) return { ok: true, respuesta: cache.get(clave) };
+      const v = await pedirValhalla(url, p, o.fetch);
+      if (v.ok) {
+        if (cache.size >= MAX_CACHE_VALHALLA) cache.delete(cache.keys().next().value as string);
+        cache.set(clave, v.respuesta);
+        return v;
+      }
+      if (!avisado) {
+        avisado = true;
+        console.warn(`[rutas] ${v.mensaje} Se usa el respaldo.`);
+      }
+      return o.respaldo ? o.respaldo.pedir(p) : error("valhalla", "red", v.mensaje, clave);
     },
   };
 }
@@ -226,6 +267,7 @@ const valida = (c: Coordenada) =>
 /** Cliente de rutas sobre un transporte. */
 export function clienteSobre(t: Transporte): ClienteRutas {
   const p = t.proveedor;
+  const fuente = t.fuente ?? FUENTE_RUTAS;
   const malaRespuesta = (q: Peticion) =>
     error(p, "formato", `La respuesta para la ${describir(q)} no tiene el formato esperado.`, claveDe(q));
   return {
@@ -237,7 +279,7 @@ export function clienteSobre(t: Transporte): ClienteRutas {
       const r = await t.pedir(q);
       if (!r.ok) return r;
       const ruta = leerRuta(r.respuesta);
-      return ruta ? { ok: true, proveedor: p, fuente: FUENTE_RUTAS, claves: [claveDe(q)], ...ruta } : malaRespuesta(q);
+      return ruta ? { ok: true, proveedor: p, fuente, claves: [claveDe(q)], ...ruta } : malaRespuesta(q);
     },
 
     async alternativas(origen, destino) {
@@ -246,7 +288,7 @@ export function clienteSobre(t: Transporte): ClienteRutas {
       const r = await t.pedir(q);
       if (!r.ok) return r;
       const rutas = leerRutas(r.respuesta);
-      return rutas.length ? { ok: true, proveedor: p, fuente: FUENTE_RUTAS, claves: [claveDe(q)], rutas } : malaRespuesta(q);
+      return rutas.length ? { ok: true, proveedor: p, fuente, claves: [claveDe(q)], rutas } : malaRespuesta(q);
     },
 
     async isocronas(origen, minutos) {
@@ -266,7 +308,7 @@ export function clienteSobre(t: Transporte): ClienteRutas {
         claves.push(claveDe(q));
       }
       const isocronas = minutos.map((m) => todas.find((x) => x.minutos === m)!);
-      return { ok: true, proveedor: p, fuente: FUENTE_RUTAS, claves, isocronas };
+      return { ok: true, proveedor: p, fuente, claves, isocronas };
     },
 
     async matriz(origenes, destinos) {
@@ -285,7 +327,7 @@ export function clienteSobre(t: Transporte): ClienteRutas {
         m.metros.forEach((fila, i) => fila.forEach((v, j) => (metros[b.fila + i][b.columna + j] = v)));
         claves.push(claveDe(b.peticion));
       }
-      return { ok: true, proveedor: p, fuente: FUENTE_RUTAS, claves, segundos, metros };
+      return { ok: true, proveedor: p, fuente, claves, segundos, metros };
     },
   };
 }
@@ -295,10 +337,20 @@ export interface OpcionesCliente {
   proveedor?: string | null;
   /** Fixtures a leer en vez de las empaquetadas (pruebas). */
   fixtures?: Record<string, FixtureRuta>;
+  /**
+   * URL de Valhalla en local (RUTAS_VALHALLA_URL). Con ella, lo que no está grabado sale de
+   * Valhalla y el `proveedor` pedido queda de respaldo si Valhalla no responde.
+   */
+  valhalla_url?: string | null;
+  /** fetch a usar con Valhalla (pruebas). */
+  fetch?: FetchLike;
 }
 
 /** Cliente de rutas según el proveedor. */
 export function crearClienteRutas(o: OpcionesCliente = {}): ClienteRutas {
   const estimado = (o.proveedor ?? "").trim().toLowerCase() === "estimado";
-  return clienteSobre(estimado ? transporteEstimado(o.fixtures) : transporteFixtures(o.fixtures));
+  const base = estimado ? transporteEstimado(o.fixtures) : transporteFixtures(o.fixtures);
+  const url = o.valhalla_url?.trim();
+  if (!url) return clienteSobre(base);
+  return clienteSobre(transporteValhalla(url, { respaldo: estimado ? base : null, fixtures: o.fixtures, fetch: o.fetch }));
 }
