@@ -358,8 +358,11 @@ const GRAVEDAD_NOTA =
   "fuerza, drogas, etc.), bajo 1 (daños, incivilidades, desórdenes).";
 const MODELO_NOTA =
   "Cobertura = daño × (1 − e^(−personas/escala)): rendimientos decrecientes. El reparto actual " +
-  "es proporcional a los casos; nuestro plan maximiza el daño cubierto. Qué optimizar sigue " +
-  "abierto (D6, D12); el modelo es un supuesto, no una medición.";
+  "es proporcional a los casos; nuestro plan maximiza el daño cubierto. Con unidades vecinales " +
+  "(zonas con centro), nuestro plan parte de un piso: cada zona queda a 10 minutos o menos de una " +
+  "unidad (D6, D12) si la dotación alcanza; `a_tiempo` dice qué fracción del daño queda a tiempo " +
+  "y qué zonas no. Los minutos son estimados (distancia recta × 1,35 ÷ 30 km/h + 1 min de " +
+  "despacho), no miden tráfico. El modelo es un supuesto, no una medición.";
 
 function redondear(x: number, decimales: number): number {
   const f = 10 ** decimales;
@@ -463,6 +466,19 @@ function resumenPlan(plan: Plan) {
       cobertura_actual: redondear(z.cobertura_actual, 3),
       cobertura_nuestro: redondear(z.cobertura_nuestro, 3),
     })),
+    ...(plan.a_tiempo
+      ? {
+          // D6, D12: daño a ≤ umbral_min de una unidad. Los minutos son estimados (ver modelo).
+          a_tiempo: {
+            umbral_min: plan.a_tiempo.parametros.umbral_min,
+            cobertura_actual: redondear(plan.a_tiempo.cobertura_actual, 3),
+            cobertura_nuestro: redondear(plan.a_tiempo.cobertura_nuestro, 3),
+            zonas_sin_cobertura_actual: plan.a_tiempo.sin_cobertura_actual,
+            zonas_sin_cobertura_nuestro: plan.a_tiempo.sin_cobertura_nuestro,
+            supuesto: plan.a_tiempo.parametros,
+          },
+        }
+      : {}),
   };
 }
 

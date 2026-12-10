@@ -2,8 +2,10 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   GRAVEDAD,
+  PARAMETROS_TIEMPO,
   calcularDaño,
   cobertura,
+  minutosEntre,
   optimizar,
   planDe,
   recencia,
@@ -161,5 +163,47 @@ describe("zonasDeSectores", () => {
     assert.equal(s.casos, 12);
     assert.equal(s.daño, 10 * 3 + 2 * 6);
     assert.equal(s.por_delito[0].delito, "HURTOS");
+  });
+});
+
+describe("cobertura a tiempo (D6, D12)", () => {
+  // Tres zonas en línea, a ~6 km una de otra: cada una queda a más de 10 min de las demás.
+  const lejos = [
+    { id: "a", nombre: "A", casos: 100, daño: 300, centro: [-70.6, -33.4] },
+    { id: "b", nombre: "B", casos: 1, daño: 1, centro: [-70.535, -33.4] },
+    { id: "c", nombre: "C", casos: 0, daño: 0, centro: [-70.47, -33.4] },
+  ];
+
+  test("minutosEntre: despacho más el camino estimado", () => {
+    assert.equal(minutosEntre([-70.6, -33.4], [-70.6, -33.4]), PARAMETROS_TIEMPO.despacho_min);
+    const m = minutosEntre([-70.6, -33.4], [-70.535, -33.4]);
+    assert.ok(m > 13 && m < 18, String(m));
+  });
+
+  test("el piso no deja zonas peladas: una unidad en cada zona lejana, aunque tenga poco daño", () => {
+    const plan = planDe(lejos, 10);
+    assert.deepEqual(plan.zonas.map((z) => z.nuestro_plan >= 1), [true, true, true]);
+    assert.equal(plan.zonas.reduce((s, z) => s + z.nuestro_plan, 0), 10);
+    assert.equal(plan.a_tiempo?.sin_cobertura_nuestro.length, 0);
+    assert.equal(plan.a_tiempo?.cobertura_nuestro, 1);
+  });
+
+  test("si las unidades no alcanzan, dice qué zonas quedan sin cobertura y a cuántos minutos", () => {
+    const plan = planDe(lejos, 1);
+    assert.equal(plan.zonas[0].nuestro_plan, 1);
+    assert.deepEqual(plan.a_tiempo?.sin_cobertura_nuestro.map((z) => z.id), ["b", "c"]);
+    assert.ok((plan.a_tiempo?.sin_cobertura_nuestro[0].minutos ?? 0) > 10);
+  });
+
+  test("zonas cercanas: una unidad cubre a las vecinas y el resto va por daño", () => {
+    const cerca = lejos.map((z, i) => ({ ...z, centro: [-70.6 + i * 0.01, -33.4] }));
+    const plan = planDe(cerca, 10);
+    assert.equal(plan.zonas[2].nuestro_plan, 0);
+    assert.equal(plan.a_tiempo?.cobertura_nuestro, 1);
+  });
+
+  test("sin centros (comunas o sectores entregados), no hay a_tiempo y el plan es el de antes", () => {
+    const sinCentro = lejos.map(({ centro: _c, ...z }) => z);
+    assert.equal(planDe(sinCentro, 10).a_tiempo, undefined);
   });
 });

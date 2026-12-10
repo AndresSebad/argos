@@ -118,6 +118,98 @@ export interface Plan<Z extends Zona = Zona> {
   /** Fracción del daño esperado total cubierta por cada reparto (0 a 1). */
   cobertura_actual: number;
   cobertura_nuestro: number;
+  /** Cobertura a tiempo (D6, D12). Solo si todas las zonas traen su centro (unidades vecinales). */
+  a_tiempo?: CoberturaATiempo;
+}
+
+// ---- Cobertura a tiempo (D6, D12) ----
+// La métrica de D6: daño esperado a `umbral_min` o menos de una unidad. Una zona queda cubierta si
+// ella o una zona con al menos una unidad está a ese tiempo o menos. El tiempo entre zonas es una
+// estimación (supuesto declarado): distancia en línea recta entre centros × tortuosidad de las
+// calles ÷ velocidad de respuesta, más el tiempo de despacho. No mide tráfico.
+//
+// El plan reparte en dos pasos:
+// 1. Piso: con una unidad a la vez, cubre las zonas que quedarían a más del umbral, eligiendo la
+//    zona que deja a tiempo más daño todavía sin cubrir (también las de daño casi nulo: así ningún
+//    sector queda pelado). Si las unidades no alcanzan, las que faltan quedan como sin cobertura.
+// 2. El resto, como antes: cada unidad va donde más daño cubre (rendimientos decrecientes).
+
+export const PARAMETROS_TIEMPO = {
+  /** Minutos desde el aviso hasta que llega una unidad (D6). */
+  umbral_min: 10,
+  /** Minutos para despachar antes de salir. */
+  despacho_min: 1,
+  /** Velocidad media de una unidad que acude, km/h (calles y avenidas, en emergencia). */
+  velocidad_kmh: 30,
+  /** Las calles no van en línea recta: el camino real es esto × la distancia recta. */
+  tortuosidad: 1.35,
+} as const;
+
+export type ParametrosTiempo = { [K in keyof typeof PARAMETROS_TIEMPO]: number };
+
+export interface ZonaSinCobertura {
+  id: string;
+  nombre: string;
+  /** Minutos estimados a la zona con unidad más cercana. Null si no hay ninguna. */
+  minutos: number | null;
+}
+
+export interface CoberturaATiempo {
+  parametros: ParametrosTiempo;
+  /** Fracción del daño esperado a umbral_min o menos de una unidad, con cada reparto. */
+  cobertura_actual: number;
+  cobertura_nuestro: number;
+  /** Zonas de nuestro plan a más de umbral_min de toda unidad (las unidades no alcanzaron). */
+  sin_cobertura_nuestro: ZonaSinCobertura[];
+  /** Cuántas zonas quedan fuera del umbral con el reparto actual. */
+  sin_cobertura_actual: number;
+}
+
+function metrosEntre(a: readonly number[], b: readonly number[]): number {
+  const coslat = Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180);
+  return Math.hypot((a[0] - b[0]) * 111_320 * coslat, (a[1] - b[1]) * 111_320);
+}
+
+/** Minutos estimados para que una unidad en el centro de `a` llegue al centro de `b`. */
+export function minutosEntre(a: readonly number[], b: readonly number[], t: ParametrosTiempo = PARAMETROS_TIEMPO): number {
+  if (a[0] === b[0] && a[1] === b[1]) return t.despacho_min;
+  return t.despacho_min + ((metrosEntre(a, b) * t.tortuosidad) / 1000 / t.velocidad_kmh) * 60;
+}
+
+/** Matriz de minutos entre los centros de las zonas. */
+export function matrizMinutos(centros: readonly (readonly number[])[], t: ParametrosTiempo = PARAMETROS_TIEMPO): number[][] {
+  return centros.map((a) => centros.map((b) => minutosEntre(a, b, t)));
+}
+
+/** Para cada zona, los minutos a la zona con unidad más cercana (Infinity si no hay ninguna). */
+export function minutosALaMasCercana(reparto: readonly number[], m: readonly (readonly number[])[]): number[] {
+  return m.map((_, j) => Math.min(...reparto.map((p, i) => (p > 0 ? m[i][j] : Infinity))));
+}
+
+/** Paso 1 del plan: el piso. Devuelve el reparto con a lo más una unidad por zona elegida. */
+export function pisoDeCobertura(daños: readonly number[], total: number, m: readonly (readonly number[])[], umbral: number): number[] {
+  const p = daños.map(() => 0);
+  const cubierta = daños.map(() => false);
+  // Una zona sin daño igual cuenta un poco: el piso no deja sectores pelados.
+  const maximo = Math.max(0, ...daños);
+  const peso = daños.map((d) => Math.max(0, d) + Math.max(maximo, 1) * 1e-3);
+  for (let k = 0; k < total && cubierta.some((c) => !c); k++) {
+    let mejor = -1;
+    let ganancia = 0;
+    for (let i = 0; i < daños.length; i++) {
+      if (p[i] > 0) continue;
+      let g = 0;
+      for (let j = 0; j < daños.length; j++) if (!cubierta[j] && m[i][j] <= umbral) g += peso[j];
+      if (g > ganancia + 1e-12) {
+        ganancia = g;
+        mejor = i;
+      }
+    }
+    if (mejor < 0) break;
+    p[mejor] = 1;
+    for (let j = 0; j < daños.length; j++) if (m[mejor][j] <= umbral) cubierta[j] = true;
+  }
+  return p;
 }
 
 /** Fracción cubierta de una zona con p personas. */
@@ -140,12 +232,15 @@ export function repartoProporcional(pesos: number[], total: number): number[] {
   return enteros;
 }
 
-/** Asignación que maximiza el daño cubierto: cada persona va donde más cobertura agrega. */
-export function optimizar(daños: number[], total: number, escala: number): number[] {
-  const p = daños.map(() => 0);
+/**
+ * Asignación que maximiza el daño cubierto: cada persona va donde más cobertura agrega. `desde`:
+ * un reparto de partida (el piso de cobertura a tiempo); se reparten las que faltan.
+ */
+export function optimizar(daños: number[], total: number, escala: number, desde?: readonly number[]): number[] {
+  const p = desde ? [...desde] : daños.map(() => 0);
   if (escala <= 0 || daños.every((d) => d <= 0)) return p;
   // Con cobertura cóncava y separable, el reparto voraz de a uno es óptimo.
-  for (let k = 0; k < total; k++) {
+  for (let k = p.reduce((s, x) => s + x, 0); k < total; k++) {
     let mejor = 0;
     let ganancia = -1;
     for (let i = 0; i < daños.length; i++) {
@@ -160,11 +255,24 @@ export function optimizar(daños: number[], total: number, escala: number): numb
   return p;
 }
 
-/** Reparto actual (proporcional a los casos) vs. nuestro plan (maximiza el daño cubierto). */
-export function planDe<Z extends Zona>(zonas: Z[], personas: number, escala?: number): Plan<Z> {
+/** El centro [lon, lat] de una zona, si lo trae (unidades vecinales). */
+function centroDe(z: Zona): readonly number[] | null {
+  const c = (z as { centro?: unknown }).centro;
+  return Array.isArray(c) && c.length === 2 && c.every((x) => typeof x === "number") ? (c as number[]) : null;
+}
+
+/**
+ * Reparto actual (proporcional a los casos) vs. nuestro plan. Si todas las zonas traen su centro,
+ * nuestro plan parte del piso de cobertura a tiempo (D6, D12) y reporta `a_tiempo`; si no (comunas
+ * o sectores entregados sin ubicación), solo maximiza el daño cubierto.
+ */
+export function planDe<Z extends Zona>(zonas: Z[], personas: number, escala?: number, tiempo: ParametrosTiempo = PARAMETROS_TIEMPO): Plan<Z> {
   const e = escala ?? (zonas.length > 0 ? personas / zonas.length : 0);
   const actual = repartoProporcional(zonas.map((z) => z.casos), personas);
-  const nuestro = optimizar(zonas.map((z) => z.daño), personas, e);
+  const centros = zonas.map(centroDe);
+  const m = zonas.length > 1 && centros.every((c) => c != null) ? matrizMinutos(centros as number[][], tiempo) : null;
+  const piso = m ? pisoDeCobertura(zonas.map((z) => z.daño), personas, m, tiempo.umbral_min) : undefined;
+  const nuestro = optimizar(zonas.map((z) => z.daño), personas, e, piso);
   const dañoTotal = zonas.reduce((s, z) => s + z.daño, 0);
   const cubierto = (reparto: number[]) =>
     dañoTotal > 0 ? zonas.reduce((s, z, i) => s + z.daño * cobertura(reparto[i], e), 0) / dañoTotal : 0;
@@ -180,6 +288,24 @@ export function planDe<Z extends Zona>(zonas: Z[], personas: number, escala?: nu
     })),
     cobertura_actual: cubierto(actual),
     cobertura_nuestro: cubierto(nuestro),
+    ...(m ? { a_tiempo: coberturaATiempo(zonas, actual, nuestro, m, tiempo) } : {}),
+  };
+}
+
+function coberturaATiempo(zonas: Zona[], actual: number[], nuestro: number[], m: number[][], t: ParametrosTiempo): CoberturaATiempo {
+  const dañoTotal = zonas.reduce((s, z) => s + z.daño, 0);
+  const minA = minutosALaMasCercana(actual, m);
+  const minN = minutosALaMasCercana(nuestro, m);
+  const aTiempo = (min: number[]) =>
+    dañoTotal > 0 ? zonas.reduce((s, z, j) => s + (min[j] <= t.umbral_min ? z.daño : 0), 0) / dañoTotal : 0;
+  return {
+    parametros: t,
+    cobertura_actual: aTiempo(minA),
+    cobertura_nuestro: aTiempo(minN),
+    sin_cobertura_nuestro: zonas
+      .map((z, j) => ({ id: z.id, nombre: z.nombre, minutos: Number.isFinite(minN[j]) ? Math.round(minN[j] * 10) / 10 : null }))
+      .filter((_, j) => !(minN[j] <= t.umbral_min)),
+    sin_cobertura_actual: minA.filter((x) => !(x <= t.umbral_min)).length,
   };
 }
 
