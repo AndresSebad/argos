@@ -7,6 +7,7 @@
 // La verdad del criminal (ruta sorteada, posición real, semilla) no entra aquí: MundoAgent solo
 // pasa el par crimen.id → incidente_id y el final público.
 
+import { CAMARAS } from "./camaras";
 import type { IncidenteTablero, Polilinea, Propuesta, ResumenIncidente, RutaDibujo, RutaEnResumen, Tablero, Unidad } from "../contrato";
 import { estadoPublico, type FinalPublico } from "../criminal/vistas";
 import { redondearLinea } from "../incidente/caso";
@@ -88,5 +89,6 @@ export function armarTablero(
       };
     });
 
-  return { generado_en: ahora, fuente: FUENTE_TABLERO, limites: LIMITES_TABLERO, simulado: true, moviles, incidentes };
+  const camaras = CAMARAS.map((c) => ({ id: c.id, nombre: c.nombre, comuna: c.comuna, lat: c.coord[1], lon: c.coord[0] }));
+  return { generado_en: ahora, fuente: FUENTE_TABLERO, limites: LIMITES_TABLERO, simulado: true, moviles, incidentes, camaras };
 }

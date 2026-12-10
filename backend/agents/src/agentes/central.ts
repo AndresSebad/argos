@@ -80,8 +80,10 @@ import {
   proximoCambio,
   puntoDeRetoma,
   quedarseEnEscena,
+  seguirAuto,
   type CaminoCalle,
   type Movil,
+  type Trayecto,
 } from "../mundo/rondas";
 import { incidente, orquestador } from "../stubs";
 import { cargarGrafo, clienteRutas, parametrosMotor } from "../tactico";
@@ -461,6 +463,24 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     const u = unidadDeMovil(nuevo, ahora);
     if (u) await this.avisarUnidad(u);
     return u;
+  }
+
+  /**
+   * La unidad de contacto pasa a ir detrás del auto (src/mundo/contacto.ts): su ida es el trayecto
+   * que arma MundoAgent. La llama MundoAgent tras ejecutarse la propuesta de seguir. Devuelve false
+   * si el móvil no es de esta central.
+   */
+  async seguirAuto(unidadId: string, incidenteId: string, propuestaId: string | null, ida: Trayecto): Promise<boolean> {
+    const moviles = await this.cargarMoviles();
+    const m = moviles.find((x) => x.unidad_id === unidadId);
+    if (!m) return false;
+    const ahora = Date.now();
+    await this.anotarLlegadas(moviles, ahora);
+    const nuevo = seguirAuto(m, ahora, { ...ida, desde_ms: ahora, hasta_ms: ahora + (ida.hasta_ms - ida.desde_ms) }, { incidente_id: incidenteId, propuesta_id: propuestaId });
+    await this.guardarMoviles(moviles.map((x) => (x === m ? nuevo : x)));
+    const u = unidadDeMovil(nuevo, ahora);
+    if (u) await this.avisarUnidad(u);
+    return true;
   }
 
   /**

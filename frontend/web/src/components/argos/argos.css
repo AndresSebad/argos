@@ -289,7 +289,24 @@ body { margin: 0; color: var(--tx); }
 .punto-intercepcion.sin-unidad { color: var(--tx2); background: #000; border: 0.5px dashed rgb(255 255 255 / 0.6); }
 .punto-intercepcion.sin-unidad::before { background: var(--tx3); }
 .rotulo-ruta { padding: 2px 5px; font: 500 10px/1 var(--sans); color: var(--red); background: #000; border: 0.5px solid rgb(231 106 110 / 0.7); white-space: nowrap; }
-.auto { width: 14px; height: 14px; border-radius: 50%; background: var(--b0); border: 3px solid var(--red); box-shadow: 0 0 0 5px rgb(231 106 110 / 0.25); }
+/* Auto sospechoso: punto rojo con onda y rótulo «SOSPECHOSO visto 13:32:05 (cámara) · ~77 km/h». */
+.auto { position: relative; width: 18px; height: 18px; }
+.auto-punto {
+  position: absolute; inset: 0; border-radius: 50%; background: var(--red);
+  border: 3px solid #fff; box-shadow: 0 0 0 2px var(--b0);
+}
+.auto-punto::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--red);
+  animation: onda-auto 1.6s ease-out infinite;
+}
+@keyframes onda-auto { from { transform: scale(0.8); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+.auto-rotulo {
+  position: absolute; left: 24px; top: 50%; transform: translateY(-50%); white-space: nowrap;
+  padding: 3px 7px; background: var(--red); color: #000; font: 500 10.5px/1 var(--sans);
+  font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1.5px var(--b0);
+}
+.auto-rotulo b { font-weight: 700; letter-spacing: 0.04em; }
+@media (prefers-reduced-motion: reduce) { .auto-punto::after { animation: none; } }
 
 /* Popups: caja negra cuadrada con borde fino, como el pie de la tarjeta del lugar. */
 .argos .mapboxgl-popup .mapboxgl-popup-content {
@@ -317,3 +334,10 @@ body { margin: 0; color: var(--tx); }
   .llamada-entrante .boton { order: 2; }
   .controles { grid-template-columns: 1fr; }
 }
+
+/* Leyenda: ícono de cámara (cuadro con lente). */
+.leyenda .icono-camara {
+  display: inline-block; width: 11px; height: 8px; vertical-align: -1px; background: #fff;
+  box-shadow: 0 0 0 1px #000; clip-path: polygon(0 0, 70% 0, 70% 30%, 100% 10%, 100% 90%, 70% 70%, 70% 100%, 0 100%);
+}
+.leyenda .icono-camara.vio { background: var(--red); }

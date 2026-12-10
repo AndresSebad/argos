@@ -14,6 +14,7 @@
 import { CONFIG } from "../config";
 import type { Coordenada, Polilinea, Unidad } from "../contrato";
 import { distanciaM, largoM, proyectar, puntoALo } from "../../../shared/tactico/geo";
+import { entornoDe, probabilidadDetencion, resultadoIntento, textoIntento, type IntentoDetencion } from "./detencion";
 
 export type ParametrosCriminal = typeof CONFIG.criminal;
 
@@ -239,7 +240,7 @@ export function autoEnMundo(
 // ─── Revisión ───────────────────────────────────────────────────────────────
 
 export type FinalCriminal =
-  | { resultado: "atrapado"; unidad: string; central: string; texto: string }
+  | { resultado: "atrapado"; unidad: string; central: string; texto: string; probabilidad?: number }
   | { resultado: "escapado"; texto: string };
 
 export interface RevisionCriminal {
@@ -249,6 +250,8 @@ export interface RevisionCriminal {
   /** Todos los que lo ven ahora (para la próxima revisión). */
   cerca: string[];
   final: FinalCriminal | null;
+  /** Intentos de detención fallidos en esta revisión (el auto siguió). */
+  intentos: IntentoDetencion[];
 }
 
 export interface EntradaRevision {
@@ -260,6 +263,12 @@ export interface EntradaRevision {
   cerca_antes: readonly string[];
   /** Móviles con un despacho confirmado en este incidente (misión). */
   con_mision: ReadonlySet<string>;
+  /** Para el azar de cada intento de detención (semilla por crimen y unidad). */
+  crimen_id?: string;
+  /** Unidades que ya intentaron detenerlo (cada una intenta una vez). */
+  intentados?: ReadonlySet<string>;
+  /** La unidad de contacto que va detrás, si hay. */
+  contacto?: string | null;
 }
 
 /**
@@ -289,7 +298,8 @@ export function revisarCriminal(e: EntradaRevision, p: ParametrosCriminal = CONF
       if (!antes.has(u.id)) nuevos.push({ unidad: u, distancia_m: Math.round(d) });
     }
   }
-  let final: FinalCriminal | null = captura(e, posicion, p);
+  const intentos: IntentoDetencion[] = [];
+  let final: FinalCriminal | null = captura(e, posicion, p, intentos);
   if (!final) {
     const lejos = distanciaM(e.huida.linea[0], posicion.punto) > p.radio_escape_m;
     // El tope de tiempo no corta una captura que ya viene: una patrulla va o espera en un punto
@@ -306,14 +316,15 @@ export function revisarCriminal(e: EntradaRevision, p: ParametrosCriminal = CONF
       };
     }
   }
-  return { posicion, nuevos_avistamientos: nuevos, cerca, final };
+  return { posicion, nuevos_avistamientos: nuevos, cerca, final, intentos };
 }
 
 /**
  * El móvil que atrapa al auto a la hora de la revisión, o null. De los que esperan en su punto,
  * gana el primero que el auto alcanza en su ruta (empate: el ID menor).
  */
-function captura(e: EntradaRevision, posicion: PosicionCriminal, p: ParametrosCriminal): FinalCriminal | null {
+function captura(e: EntradaRevision, posicion: PosicionCriminal, p: ParametrosCriminal, intentos: IntentoDetencion[] = []): FinalCriminal | null {
+  if (p.detencion?.activo) return intentoDeDetencion(e, posicion, p, intentos);
   let mejor: { u: Unidad; metros: number } | null = null;
   for (const u of e.unidades) {
     if (!e.con_mision.has(u.id) || u.mision?.fase !== "atencion") continue;
@@ -335,6 +346,57 @@ function captura(e: EntradaRevision, posicion: PosicionCriminal, p: ParametrosCr
     central: u.central,
     texto: `El auto llegó al punto donde esperaba el móvil ${u.id} y quedó atrapado.`,
   };
+}
+
+/**
+ * Las patrullas que esperan en su punto de la ruta, llegaron antes que el auto y el auto ya
+ * alcanzó: las que pueden intentar detenerlo ahora. En orden de recorrido (empate: ID menor).
+ */
+function enSuPunto(e: EntradaRevision, posicion: PosicionCriminal, p: ParametrosCriminal): { u: Unidad; metros: number }[] {
+  const lista: { u: Unidad; metros: number }[] = [];
+  for (const u of e.unidades) {
+    if (!e.con_mision.has(u.id) || u.mision?.fase !== "atencion") continue;
+    const enRuta = proyectar(e.huida.linea, [u.lon, u.lat]);
+    if (enRuta.distancia > p.radio_atrapado_m) continue;
+    const llega_ms = Date.parse(u.mision.llega_en);
+    const autoAlLlegar = Number.isFinite(llega_ms) ? posicionCriminal(e.huida.linea, e.inicio_ms, velocidadDe(e.huida, p), llega_ms).recorrido_m : Infinity;
+    if (autoAlLlegar > enRuta.metros) continue;
+    if (posicion.recorrido_m < enRuta.metros - p.radio_atrapado_m) continue;
+    lista.push({ u, metros: enRuta.metros });
+  }
+  return lista.sort((a, b) => a.metros - b.metros || (a.u.id < b.u.id ? -1 : 1));
+}
+
+/**
+ * Intento de detención (src/criminal/detencion.ts): el auto llega a un punto donde esperan
+ * patrullas. Intentan una vez por punto; lo detienen con la probabilidad que dan el encajonamiento,
+ * el entorno y la velocidad. Los intentos fallidos van a `intentos` y el auto sigue.
+ */
+function intentoDeDetencion(e: EntradaRevision, posicion: PosicionCriminal, p: ParametrosCriminal, intentos: IntentoDetencion[]): FinalCriminal | null {
+  const d = p.detencion;
+  const hechos = new Set(e.intentados ?? []);
+  const hora = new Date(e.t_ms).toISOString();
+  const kmh = e.huida.velocidad_kmh ?? p.velocidad_auto_kmh;
+  const contacto = e.contacto ? e.unidades.find((u) => u.id === e.contacto) : undefined;
+  const encajonado =
+    !!contacto &&
+    distanciaM([contacto.lon, contacto.lat], posicion.punto) <= d.encajonado_m &&
+    proyectar(e.huida.linea, [contacto.lon, contacto.lat]).metros <= posicion.recorrido_m + 1;
+  const candidatas = enSuPunto(e, posicion, p).filter((x) => !hechos.has(x.u.id));
+  for (const c of candidatas) {
+    if (hechos.has(c.u.id)) continue;
+    const punto: Coordenada = [c.u.lon, c.u.lat];
+    const grupo = candidatas.filter((x) => distanciaM([x.u.lon, x.u.lat], punto) <= d.mismo_punto_m);
+    for (const g of grupo) hechos.add(g.u.id);
+    const entorno = entornoDe(punto, hora, d);
+    const prob = probabilidadDetencion({ encajonado, en_el_punto: grupo.length, entorno, velocidad_kmh: kmh }, d);
+    const azar = mulberry32(hashTexto(`${e.crimen_id ?? ""}:detencion:${c.u.id}`))();
+    const resultado = resultadoIntento(prob, azar, entorno, d);
+    const texto = textoIntento({ unidad: c.u.id, resultado, entorno, encajonado, en_el_punto: grupo.length, velocidad_alta: kmh >= d.velocidad_alta_kmh });
+    if (resultado === "atrapado") return { resultado: "atrapado", unidad: c.u.id, central: c.u.central, texto, probabilidad: prob };
+    intentos.push({ unidad: c.u.id, central: c.u.central, resultado, probabilidad: prob, punto, entorno, encajonado, en_el_punto: grupo.length, hora, texto });
+  }
+  return null;
 }
 
 /**

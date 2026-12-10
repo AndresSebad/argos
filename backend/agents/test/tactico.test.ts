@@ -4,10 +4,16 @@
 // rutas de Mapbox grabadas como fixtures (D20).
 
 import { describe, expect, it } from "vitest";
+import { largoM } from "../../shared/tactico/geo";
 import { ESCENARIO_PRINCIPAL, ESCENARIOS_EMPAQUETADOS } from "../data/escenarios/index";
 import { CONFIG } from "../src/config";
 import type { Coordenada, DireccionHuida, Escenario, Expediente, Incidente, PlanTurno, Senal, Unidad } from "../src/contrato";
 import { armarPlan } from "../src/playbooks/plan";
+
+// Estas pruebas están calibradas sobre el escenario del replay, escrito con el auto a la
+// velocidad de Mapbox y con la regla del arma (solo Carabineros intercepta). Se fijan esos
+// supuestos; los defaults del mundo vivo se prueban en test/velocidades.test.ts.
+Object.assign(CONFIG.tactico, { factor_velocidad_huida: 1, arma_restringe_municipal: true });
 import {
   cargarGrafo,
   clienteRutas,
@@ -26,6 +32,10 @@ import {
   rumbo,
   tramosPorComuna,
 } from "../src/tactico";
+
+// Estas pruebas miden la ventana de veto (D32): la fijan en 15 s (por defecto es 0, sin ventana).
+Object.assign(CONFIG.autonomia, { veto_s: 15 });
+
 
 // ─── Caso ────────────────────────────────────────────────────────────────────
 
@@ -399,7 +409,13 @@ it("propone un corte para la llamada de demo dentro del plazo del auto y con mar
   const punto = r?.plan.puntos.find((p) => p.unidad === corte?.unidad);
   const r3 = r?.plan.prediccion.rutas.find((ruta) => ruta.id === "R3");
   const proyeccion = proyectar(r3!.polilinea, [punto!.lon, punto!.lat]);
-  const llegada = proyeccion.metros / (CONFIG.criminal.velocidad_auto_kmh / 3.6);
+  // El punto está en el tramo que R3 comparte con la ruta del punto: el plan espera al auto al
+  // ritmo de esa ruta (su duración del motor) o, sin ella, a velocidad_auto_kmh.
+  const rutaPunto = r?.plan.prediccion.rutas.find((ruta) => ruta.id === punto!.ruta)!;
+  const enRuta = proyectar(rutaPunto.polilinea, [punto!.lon, punto!.lat]).metros;
+  const llegada = rutaPunto.duracion_s
+    ? (enRuta / largoM(rutaPunto.polilinea)) * rutaPunto.duracion_s
+    : enRuta / (CONFIG.criminal.velocidad_auto_kmh / 3.6);
   expect(proyeccion.distancia).toBeLessThan(CONFIG.criminal.radio_atrapado_m);
   expect(llegada).toBeGreaterThanOrEqual(119); // ETA redondeada a segundos.
   expect(llegada).toBeLessThan(CONFIG.criminal.max_persecucion_s);

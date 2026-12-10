@@ -351,7 +351,7 @@ export async function planTactico(
     grafo: opciones.grafo,
     parametros: opciones.parametros,
     hechos: opciones.hechos,
-    ajustes: { max_rutas: p.max_rutas, min_rutas: Math.min(3, p.max_rutas) },
+    ajustes: { max_rutas: p.max_rutas, min_rutas: Math.min(3, p.max_rutas), factor_velocidad: p.factor_velocidad_huida },
   };
   let base = await rutasProbables(entrada, opcionesRutas);
   const origen = vistos[0];

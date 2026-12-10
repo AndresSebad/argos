@@ -6,18 +6,22 @@
 // el plan que ve el director y el que mueve las patrullas son el mismo, con el mismo período.
 //
 // Regla (determinista):
-// 1. Carabineros reparte sus móviles entre comunas con el plan de nivel comuna.
+// 1. Cada radiopatrulla de Carabineros queda en la comuna de su cuadrante (comuna_base, Plan
+//    Cuadrante). Solo una sin cuadrante se reparte con el plan de nivel comuna.
 // 2. En cada comuna, los cupos son las unidades vecinales con personas en el plan, una por
-//    persona, de mayor a menor daño esperado. Las unidades municipales de la comuna y los
-//    móviles de Carabineros que quedaron en ella toman los cupos en el orden de la flota.
-// 3. El sector de un móvil es una ronda por los nodos de la red más cercanos al centro de su
-//    unidad vecinal, dentro de la comuna.
-// Sin plan para su comuna o sin cupo, el móvil conserva su sector fijo de flota.ts (fallback).
+//    persona, de mayor a menor daño esperado. Las unidades municipales de la comuna y las
+//    radiopatrullas de ella toman los cupos en el orden de la flota. Las comunas sin plan por
+//    unidad vecinal (Lo Barnechea, Providencia) reparten parejo en sus sectores fijos
+//    (dotacion.ts, SECTORES_SIN_PLAN).
+// 3. El móvil recorre la ronda por calles de su sector (data/rondas.json); `puntos` son los
+//    nodos de la red más cercanos al centro, el respaldo sin ronda grabada.
+// Sin plan, el móvil conserva su sector fijo de flota.ts (fallback).
 // Todo simulado: las posiciones son de la flota simulada, no de un GPS real.
 
 import type { CodigoComuna, ContextoPlanCaso, Coordenada } from "../contrato";
 import { distanciaM } from "../../../shared/tactico/geo";
 import type { Grafo } from "../../../shared/tactico/red";
+import { SECTORES_SIN_PLAN } from "./dotacion";
 import type { SectorMovil } from "./flota";
 
 /** Una zona de la salida de plan_despliegue (los campos que se usan). */
@@ -102,36 +106,42 @@ export function rondaDeSector(grafo: Grafo, centro: Coordenada, comuna: CodigoCo
 export function posicionesIniciales(flota: readonly SectorMovil[], plan: PlanDespliegue | null, grafo: Grafo): SectorMovil[] {
   if (!plan) return [...flota];
 
-  // 1. Carabineros entre comunas.
+  // 1. Carabineros entre comunas: la de su cuadrante (Plan Cuadrante) o, sin ella, el plan.
   const comunaCarabineros = new Map<string, CodigoComuna>();
   const cuposCb = cupos(plan.carabineros);
   flota
     .filter((s) => s.fuerza === "carabineros")
     .forEach((s, i) => {
-      if (cuposCb.length) comunaCarabineros.set(s.unidad_id, cuposCb[i % cuposCb.length].id);
+      if (s.comuna_base) comunaCarabineros.set(s.unidad_id, s.comuna_base);
+      else if (cuposCb.length) comunaCarabineros.set(s.unidad_id, cuposCb[i % cuposCb.length].id);
     });
 
-  // 2. Cupos de unidad vecinal en cada comuna.
-  const asignado = new Map<string, ZonaSalida & { comuna: CodigoComuna }>();
-  for (const { comuna, plan: p } of plan.comunas) {
-    const lista = cupos(p).filter((z) => z.centro);
+  // 2. Cupos de unidad vecinal en cada comuna; sin plan, los sectores fijos de la comuna.
+  const asignado = new Map<string, { id: string; zona: string; centro: Coordenada; comuna: CodigoComuna; z: ZonaSalida | null }>();
+  const comunas = new Set<CodigoComuna>([...plan.comunas.map((c) => c.comuna), ...(Object.keys(SECTORES_SIN_PLAN) as CodigoComuna[])]);
+  for (const comuna of comunas) {
+    const p = plan.comunas.find((c) => c.comuna === comuna)?.plan;
+    const lista = p
+      ? cupos(p).filter((z) => z.centro).map((z) => ({ id: z.id, zona: z.zona, centro: z.centro!, comuna, z }))
+      : (SECTORES_SIN_PLAN[comuna] ?? []).map((x) => ({ id: x.id, zona: x.nombre, centro: x.centro, comuna, z: null }));
     if (!lista.length) continue;
     const municipales = flota.filter((s) => s.fuerza === "seguridad_municipal" && s.comuna === comuna);
     const carabineros = flota.filter((s) => comunaCarabineros.get(s.unidad_id) === comuna);
     for (const grupo of [municipales, carabineros]) {
-      grupo.forEach((s, i) => asignado.set(s.unidad_id, { ...lista[i % lista.length], comuna }));
+      grupo.forEach((s, i) => asignado.set(s.unidad_id, lista[i % lista.length]));
     }
   }
 
   // 3. Ronda por el sector.
   return flota.map((s) => {
-    const z = asignado.get(s.unidad_id);
-    const puntos = z?.centro ? rondaDeSector(grafo, z.centro, z.comuna) : null;
-    if (!z?.centro || !puntos) return { ...s };
+    const a = asignado.get(s.unidad_id);
+    const puntos = a ? rondaDeSector(grafo, a.centro, a.comuna) : null;
+    if (!a || !puntos) return { ...s };
     return {
       ...s,
       puntos,
-      sector_plan: { id: z.id, nombre: z.zona, comuna: z.comuna, centro: z.centro, dano_esperado: z.daño, fuente: plan.fuente },
+      sector: { id: a.id, nombre: a.zona, comuna: a.comuna, centro: a.centro },
+      ...(a.z ? { sector_plan: { id: a.id, nombre: a.zona, comuna: a.comuna, centro: a.centro, dano_esperado: a.z.daño, fuente: plan.fuente } } : {}),
     };
   });
 }

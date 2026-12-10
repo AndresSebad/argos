@@ -12,8 +12,8 @@ afterEach(() => {
 describe("ritmo de la persecución", () => {
   it("la demo corre a ritmo 3: el auto va 3 veces más rápido", () => {
     c.ritmo = 3;
-    expect(velocidadDe({}, { velocidad_auto_kmh: 36 })).toBe(108);
+    expect(velocidadDe({}, { velocidad_auto_kmh: 36 } as never)).toBe(108);
     c.ritmo = 1;
-    expect(velocidadDe({}, { velocidad_auto_kmh: 36 })).toBe(36);
+    expect(velocidadDe({}, { velocidad_auto_kmh: 36 } as never)).toBe(36);
   });
 });

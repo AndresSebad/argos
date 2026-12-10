@@ -13,7 +13,7 @@
 import { CONFIG } from "../config";
 import type { Propuesta, Punto, RolUnidad, TipoAccion, Unidad } from "../contrato";
 import { idDeterminista } from "../ids";
-import { conParametros, distanciaM, FUENTE_RUTAS, REGLAS_INTERCEPCION, rolesPermitidos, type ClienteRutas, type Parametros } from "../tactico";
+import { cercanasADestinos, conParametros, distanciaM, FUENTE_RUTAS, REGLAS_INTERCEPCION, rolesPermitidos, type ClienteRutas, type Parametros } from "../tactico";
 import { parametrosDeConfig, parametrosMotor } from "../tactico";
 
 /** Marca de las propuestas de este módulo (va al inicio del motivo). */
@@ -40,15 +40,19 @@ export async function etasAlPunto(
 ): Promise<EtaUnidad[]> {
   if (!unidades.length) return [];
   const d: number[] = [destino.lon, destino.lat];
-  let segundos: (number | null)[] | null = null;
+  // Con una flota grande, solo las más cercanas en línea recta piden tiempo por calle (las
+  // mismas reglas que etasADestinos); las demás quedan estimadas, siempre más lentas.
+  const conCalle = cercanasADestinos(unidades, [d], REGLAS_INTERCEPCION.max_unidades_matriz!, REGLAS_INTERCEPCION.max_unidades_matriz!);
+  const pedidas = unidades.filter((u) => conCalle.has(u.id));
+  const segundos = new Map<string, number | null>();
   try {
-    const r = await cliente.matriz(unidades.map((u) => [u.lon, u.lat]), [d]);
-    if (r.ok) segundos = r.segundos.map((fila) => fila[0] ?? null);
+    const r = await cliente.matriz(pedidas.map((u) => [u.lon, u.lat]), [d]);
+    if (r.ok) pedidas.forEach((u, i) => segundos.set(u.id, r.segundos[i]?.[0] ?? null));
   } catch {
-    segundos = null;
+    segundos.clear();
   }
-  return unidades.map((u, i) => {
-    const s = segundos?.[i];
+  return unidades.map((u) => {
+    const s = segundos.get(u.id);
     if (s !== null && s !== undefined && s >= 0) return { unidad: u, eta_s: Math.round(s * p.factor_unidad_emergencia), fuente: "matriz" as const };
     const m = distanciaM([u.lon, u.lat], d) * p.tortuosidad;
     return { unidad: u, eta_s: Math.round(m / (REGLAS_INTERCEPCION.velocidad_unidad_respaldo_kmh / 3.6)), fuente: "estimada" as const };
@@ -131,7 +135,7 @@ export async function proponerMasCercana(e: EntradaCercana): Promise<ResultadoCe
       margen: null,
       motivo:
         `${MARCA_CERCANA}: ${mejor.unidad.id} llega en ~${minutos} min al lugar del crimen (ETA: ${fuente}). ` +
-        `Simulado. Se ejecuta en ${plazo_s} s, salvo que el operador frene o cambie.`,
+        `Simulado.${plazo_s > 0 ? ` Se ejecuta en ${plazo_s} s, salvo que el operador frene o cambie.` : ""}`,
       evidencia: e.evidencia,
       accion,
       autonomia: "veto",

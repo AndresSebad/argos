@@ -49,7 +49,8 @@ export function textoAvisoDecision(d: Decision, p: Propuesta): string {
   const eta = p.eta !== null ? `, llega en ${formatoTiempo(p.eta)}` : "";
   const margen = p.margen !== null ? ` (margen ${formatoTiempo(p.margen)})` : "";
   if (d.decidido_por === "sistema") {
-    return `Sin veto de ${quien} en ${CONFIG.autonomia.veto_s} s, Argos ejecutó: ${unidad} va a ${ROL_AVISO[p.rol]} en ${lugar}${eta}${margen}.`;
+    const sinVeto = CONFIG.autonomia.veto_s > 0 ? `Sin veto de ${quien} en ${CONFIG.autonomia.veto_s} s, ` : "";
+    return `${sinVeto}Argos ejecutó: ${unidad} va a ${ROL_AVISO[p.rol]} en ${lugar}${eta}${margen}.`;
   }
   return `${quien} confirmó: ${unidad} va a ${ROL_AVISO[p.rol]} en ${lugar}${eta}${margen}.`;
 }

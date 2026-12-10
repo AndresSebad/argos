@@ -20,6 +20,7 @@ import type { Coordenada, Decision, PlanTactico, PuntoIntercepcion, Propuesta, R
 import { idDeterminista } from "../ids";
 import { distanciaM } from "../tactico";
 import { MARCA_CERCANA } from "./cercana";
+import { MARCA_CONTACTO } from "./contacto";
 import { ACCIONES_DESPACHO } from "./despacho";
 
 /** Marca de las propuestas de este módulo (va al inicio del motivo). */
@@ -37,7 +38,7 @@ export type ReglasReobjetivo = { [K in keyof typeof REGLAS_REOBJETIVO]: number }
 
 /** Propuestas que vienen del mundo vivo, no del plan: un plan nuevo no las vence. */
 export function esPropuestaDelMundo(p: Pick<Propuesta, "motivo">): boolean {
-  return p.motivo.startsWith(MARCA_CERCANA) || p.motivo.startsWith(MARCA_REOBJETIVO);
+  return p.motivo.startsWith(MARCA_CERCANA) || p.motivo.startsWith(MARCA_REOBJETIVO) || p.motivo.startsWith(MARCA_CONTACTO);
 }
 
 /** La ruta más probable del plan, o null. */
@@ -136,6 +137,8 @@ export async function proponerReobjetivo(e: EntradaReobjetivo): Promise<Resultad
   const reemplazadas: Propuesta[] = [];
   const pct = Math.round(primera.probabilidad * 100);
   for (const m of misionesVigentes(e.propuestas, e.decisiones, e.unidades ?? null)) {
+    // La unidad de contacto va detrás del auto (src/mundo/contacto.ts): no se la manda a un punto.
+    if (m.motivo.startsWith(MARCA_CONTACTO)) continue;
     const unidad = m.unidad!;
     const punto = puntoDe(plan, unidad, primera.id);
     if (!punto) {

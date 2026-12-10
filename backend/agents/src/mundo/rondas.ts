@@ -53,6 +53,8 @@ export interface Trayecto {
   largo_m: number;
   desde_ms: number;
   hasta_ms: number;
+  /** km/h en la calle (sin el ritmo de la persecución): lo que se le muestra al operador. */
+  velocidad_kmh?: number;
 }
 
 /** Despacho confirmado por el operador: ida, atención y vuelta al inicio de la ronda. */
@@ -74,6 +76,11 @@ export interface Mision {
   liberada_antes?: boolean;
   /** Metros de la ronda donde la retoma al volver (el punto de su ronda más cercano). Sin él, 0. */
   retoma_m?: number;
+  /**
+   * true: la unidad de contacto va detrás del auto, por su misma calle (src/mundo/contacto.ts).
+   * Su ida es la huida real: no se publica (D30), ni su destino ni lo que le falta.
+   */
+  seguimiento?: boolean;
 }
 
 export interface Movil {
@@ -175,6 +182,21 @@ export function posicionMovil(m: Movil, t: number): PosicionMovil {
   return { fase, lon: p[0], lat: p[1], incidente_id: fase === "ronda" ? null : mi?.incidente_id ?? null };
 }
 
+/**
+ * km/h del móvil a la hora `t`, en la calle (sin el ritmo de la persecución): en ronda, su ritmo
+ * de patrullaje; yendo o volviendo, el de su trayecto (en emergencia, con baliza); atendiendo, 0.
+ */
+export function velocidadMovil(m: Movil, t: number): number {
+  const fase = posicionMovil(m, t).fase;
+  const mi = m.mision;
+  if (fase === "atencion") return 0;
+  if (!mi || fase === "ronda") return m.velocidad_kmh;
+  const tr = fase === "ida" ? mi.ida : mi.vuelta;
+  if (tr.velocidad_kmh != null) return tr.velocidad_kmh;
+  const dur_s = (tr.hasta_ms - tr.desde_ms) / 1000;
+  return dur_s > 0 ? Math.round((tr.largo_m / dur_s) * 3.6) : 0;
+}
+
 /** Lo que le falta de la ida a la hora `t`: por calles, desde la posición actual. Null si no va ni atiende. */
 export function idaRestante(m: Movil, t: number): { fase: "ida" | "atencion"; ruta: Polilinea; llega_ms: number } | null {
   const mi = m.mision;
@@ -201,12 +223,15 @@ export interface CaminoCalle {
 
 function trayecto(grafo: Grafo, desde: Coordenada, hasta: Coordenada, desde_ms: number, calle?: CaminoCalle | null): Trayecto {
   const c = cortarAlLlegar(calle && calle.geometria.length > 1 ? calle : caminoEntre(grafo, desde, hasta), hasta);
-  return { geometria: c.geometria, largo_m: largoM(c.geometria), desde_ms, hasta_ms: desde_ms + Math.round(c.tiempo_s * 1000) };
+  const largo_m = largoM(c.geometria);
+  const velocidad_kmh = c.tiempo_s > 0 ? Math.round((largo_m / c.tiempo_s) * 3.6) : 0;
+  return { geometria: c.geometria, largo_m, desde_ms, hasta_ms: desde_ms + Math.round(c.tiempo_s * 1000), velocidad_kmh };
 }
 
 /** La misma ida, en el tiempo de una unidad en emergencia (PARAMETROS_MUNDO.factor_ida_emergencia). */
 function enEmergencia(t: Trayecto, factor = PARAMETROS_MUNDO.factor_ida_emergencia / (CONFIG.criminal.ritmo ?? 1)): Trayecto {
-  return { ...t, hasta_ms: t.desde_ms + Math.round((t.hasta_ms - t.desde_ms) * factor) };
+  const velocidad_kmh = t.velocidad_kmh != null ? Math.round(t.velocidad_kmh / PARAMETROS_MUNDO.factor_ida_emergencia) : undefined;
+  return { ...t, hasta_ms: t.desde_ms + Math.round((t.hasta_ms - t.desde_ms) * factor), ...(velocidad_kmh != null ? { velocidad_kmh } : {}) };
 }
 
 /**
@@ -232,6 +257,29 @@ export function cortarAlLlegar(c: CaminoCalle, hasta: Coordenada, radio_m = PARA
 export function puntoDeRetoma(m: Movil, p: Coordenada): { punto: Coordenada; metros: number } {
   const r = proyectar(m.ronda.geometria, p);
   return { punto: r.punto, metros: r.metros };
+}
+
+/**
+ * La unidad de contacto pasa a ir detrás del auto (src/mundo/contacto.ts): su ida es el trayecto
+ * que le arma el mundo (la línea del auto, unos metros atrás, a su velocidad). Al final de la
+ * línea espera sin fin; el final de la persecución la devuelve a su ronda (volverARonda).
+ */
+export function seguirAuto(m: Movil, t: number, ida: Trayecto, datos: { incidente_id: string; propuesta_id: string | null }): Movil {
+  const base = asentar(m, t);
+  const fin = ida.geometria[ida.geometria.length - 1];
+  return {
+    ...base,
+    mision: {
+      propuesta_id: datos.propuesta_id,
+      incidente_id: datos.incidente_id,
+      destino: { lat: fin[1], lon: fin[0] },
+      ida,
+      atiende_hasta_ms: SIN_FIN_MS,
+      vuelta: sinVuelta(fin),
+      retoma_m: puntoDeRetoma(base, fin).metros,
+      seguimiento: true,
+    },
+  };
 }
 
 /** Deja la misión terminada fuera: la ronda sigue desde donde la retomó. */

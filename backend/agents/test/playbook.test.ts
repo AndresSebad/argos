@@ -243,12 +243,18 @@ describe("avisos automáticos", () => {
 });
 
 describe("reglas por fuerza", () => {
-  it("con un arma, la seguridad municipal no intercepta: sigue a distancia", () => {
+  it("con la regla del arma, la seguridad municipal no intercepta: sigue a distancia", () => {
+    const t = CONFIG.tactico as { arma_restringe_municipal: boolean };
+    const antes = t.arma_restringe_municipal;
+    t.arma_restringe_municipal = false;
+    expect(ajustarPropuesta(propuesta(), PLAYBOOKS.robo_vehiculo, true)!.rol).toBe("interceptar");
+    t.arma_restringe_municipal = true;
     const p = ajustarPropuesta(propuesta(), PLAYBOOKS.robo_vehiculo, true)!;
     expect(p.rol).toBe("seguir");
     expect(p.motivo).toContain("arma");
     expect(ajustarPropuesta(propuesta({ central: "carabineros" }), PLAYBOOKS.robo_vehiculo, true)!.rol).toBe("interceptar");
     expect(ajustarPropuesta(propuesta(), PLAYBOOKS.robo_vehiculo, false)!.rol).toBe("interceptar");
+    t.arma_restringe_municipal = antes;
   });
 
   it("en disparos la seguridad municipal se aleja y cubre", () => {

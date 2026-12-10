@@ -8,7 +8,7 @@
 import { z } from "zod";
 import type { EnvLLM } from "../clientes/llm";
 import { pedirJson, Presupuesto } from "../clientes/llm";
-import { COMUNAS_SANTIAGO } from "../config";
+import { COMUNAS_SANTIAGO, CONFIG } from "../config";
 import type { Audiencia, Expediente, Mensaje, OrigenRespuesta, PlanTactico, Propuesta } from "../contrato";
 import { auditarAfirmaciones } from "../especialistas/auditor";
 import { limpiarTexto } from "../especialistas/privacidad";
@@ -60,7 +60,9 @@ export function porQue(def: DefinicionPlaybook, expediente: Expediente, plan: Pl
   const partes = [
     `${expediente.senales.length} señal(es) de ${fuentes.join(", ") || "sin fuente"}, ${inc?.fuentes_independientes ?? 0} independiente(s) (${ids.join(", ")})`,
   ];
-  if (hayArma(expediente)) partes.push("hay un arma: solo Carabineros intercepta y la seguridad municipal no interviene");
+  if (hayArma(expediente)) {
+    partes.push(CONFIG.tactico.arma_restringe_municipal ? "hay un arma: solo Carabineros intercepta y la seguridad municipal no interviene" : "hay un arma");
+  }
   if (def.municipal_se_aleja) partes.push("disparos: la seguridad municipal se aleja");
   if (plan) {
     const mejor = [...plan.prediccion.rutas].sort((a, b) => b.probabilidad - a.probabilidad)[0];

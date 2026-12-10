@@ -4,6 +4,7 @@
 // arma solo cuando la acción se ejecuta (sistema u operador). Dueño: incidente. Sin red.
 
 import { describe, expect, it } from "vitest";
+import { CONFIG } from "../src/config";
 import type { AlternativasPropuesta, CambioEjecutado, Decision, EventoCualquiera, Propuesta, VistaIncidente } from "../src/contrato";
 import { aplicarDecision, motivoFreno, prepararDecision } from "../src/copiloto/central";
 import { elegirAlternativa, textoCambioEjecutado } from "../src/incidente/alternativas";
@@ -15,6 +16,10 @@ import { decisionEjecuta, ejecucionAlDecidir, misionAlDecidir } from "../src/mun
 import { eventoPara, vistaPara } from "../src/incidente/vistas";
 import generalJson from "./fixtures/vivo/04-incidente-general.json";
 import lasCondesJson from "./fixtures/vivo/05-incidente-lascondes.json";
+
+// Estas pruebas miden la ventana de veto (D32): la fijan en 15 s (por defecto es 0, sin ventana).
+Object.assign(CONFIG.autonomia, { veto_s: 15 });
+
 
 const general = generalJson as unknown as VistaIncidente;
 const lasCondes = lasCondesJson as unknown as VistaIncidente;

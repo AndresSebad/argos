@@ -93,6 +93,16 @@ export interface Tablero {
   simulado: true;
   moviles: MovilPublico[];
   incidentes: IncidenteTablero[];
+  /** Cámaras fijas de televigilancia del sector. Puede faltar con un hack-agents anterior. */
+  camaras?: CamaraTablero[];
+}
+
+export interface CamaraTablero {
+  id: string;
+  nombre: string;
+  comuna: CodigoComuna | null;
+  lat: number;
+  lon: number;
 }
 
 export interface PropuestaCaso {
@@ -124,6 +134,14 @@ export interface UnidadCaso {
   lon: number;
   estado: EstadoUnidad;
   en_plan: boolean;
+  /** Despachada a este caso (va, atiende o espera en la escena). Puede faltar con un hack-agents anterior. */
+  asignada?: boolean;
+  /** km/h en la calle ahora. Solo con unidades vivas del mundo. */
+  velocidad_kmh?: number;
+  /** Lo que le falta de la ida a este caso, por calles. Solo yendo. */
+  ruta_mision?: Polilinea;
+  /** true: es la unidad de contacto, va detrás del auto. */
+  siguiendo?: boolean;
   actualizada_en: string;
   simulada: boolean;
 }
@@ -358,4 +376,18 @@ export interface ReporteSosafe {
   reportado_en: string;
   texto: string;
   fuente: string;
+}
+
+/** Un intento de detención que falló: el auto siguió (hack-agents, src/criminal/detencion.ts). */
+export interface IntentoCaso {
+  unidad: string;
+  central: CentralId;
+  resultado: "no_intervino" | "esquivo" | "atrapado";
+  probabilidad: number;
+  punto: [number, number];
+  entorno: "avenida_dia" | "avenida_noche" | "autopista" | "calle";
+  encajonado: boolean;
+  en_el_punto: number;
+  hora: string;
+  texto: string;
 }

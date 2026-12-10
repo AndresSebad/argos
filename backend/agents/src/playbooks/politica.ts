@@ -195,7 +195,7 @@ export function ajustarPropuesta(p: Propuesta, def: DefinicionPlaybook, arma: bo
   if (def.municipal_se_aleja && p.rol !== "cubrir") {
     return { ...p, rol: "cubrir", accion: "unidad.despachar", motivo: `${p.motivo}. Disparos: la seguridad municipal se aleja y cubre` };
   }
-  if (arma && def.solo_carabineros_intercepta_si_arma && (p.rol === "interceptar" || p.accion === "ruta.cortar")) {
+  if (arma && def.solo_carabineros_intercepta_si_arma && CONFIG.tactico.arma_restringe_municipal && (p.rol === "interceptar" || p.accion === "ruta.cortar")) {
     return {
       ...p,
       rol: "seguir",

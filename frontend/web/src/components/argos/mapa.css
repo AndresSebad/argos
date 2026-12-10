@@ -8,6 +8,16 @@
   box-shadow: 0 0 0 1.5px #000, 0 0 0 4px color-mix(in srgb, var(--central) 55%, transparent), 0 0 14px 2px color-mix(in srgb, var(--central) 45%, transparent);
   animation: none;
 }
+/* Asignada a este caso: más grande, borde blanco y su velocidad. Siempre con texto, aun de lejos. */
+.mapa .patrulla.en-caso {
+  z-index: 2; font-size: 10.5px; padding: 4px 6px; opacity: 1; animation: none;
+  border: 1.5px solid #fff; box-shadow: 0 0 0 1.5px #000, 0 0 12px 2px color-mix(in srgb, var(--central) 60%, transparent);
+}
+.mapa.lejos .patrulla.en-caso { font-size: 10.5px; padding: 4px 6px; }
+/* La unidad de contacto (lo sigue): borde rojo, como el auto. */
+.mapa .patrulla.en-caso.siguiendo { border-color: var(--red); box-shadow: 0 0 0 1.5px #000, 0 0 12px 3px rgb(231 106 110 / 0.6); }
+/* En el caso, las que no tienen nada que ver quedan de fondo. */
+.mapa .patrulla.fuera-plan { opacity: 0.18; font-size: 0; padding: 3px; }
 /* De lejos, solo el cuadro de color. */
 .mapa.lejos .patrulla { font-size: 0; padding: 4px; }
 
@@ -25,16 +35,55 @@
   border: 1.5px solid var(--gold); background: rgb(0 0 0 / 0.6);
 }
 
-/* Cierre del caso (atrapado): rombo blanco con anillo verde y una onda. */
-.mapa .marca-cierre {
-  position: relative; width: 12px; height: 12px; transform: rotate(45deg);
-  background: #fff; box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--green);
+/* Cierre del caso (atrapado): tarjeta de resumen sobre el punto, con punta, y punto verde con onda. */
+.mapa .captura { display: flex; flex-direction: column; align-items: center; }
+.mapa .captura-tarjeta {
+  display: grid; gap: 3px; width: max-content; max-width: 300px; padding: 8px 11px 9px;
+  background: #000; border: 1px solid var(--green); border-left-width: 4px;
+  font: 12px/1.3 var(--sans); color: var(--tx2); box-shadow: 0 6px 20px rgb(0 0 0 / 0.6);
+  animation: tarjeta-entra 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-.mapa .marca-cierre::after {
-  content: ""; position: absolute; inset: -4px; border: 2px solid var(--green);
+.mapa .captura-tarjeta p { margin: 0; }
+.mapa .captura-titulo { display: flex; align-items: baseline; gap: 12px; }
+.mapa .captura-titulo b { font: 600 15px/1.1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--green); }
+.mapa .captura-titulo span { margin-left: auto; color: var(--tx3); font-variant-numeric: tabular-nums; }
+.mapa .captura-quien { color: var(--tx); font-size: 12.5px; }
+.mapa .captura-como { color: var(--tx2); font-size: 12px; max-width: 300px; }
+.mapa .captura-cifras { font-variant-numeric: tabular-nums; font-size: 11.5px; }
+.mapa .captura-punta { width: 2px; height: 14px; background: var(--green); }
+.mapa .captura-punto {
+  position: relative; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff;
+}
+.mapa .captura-punto::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--green);
   animation: onda-cierre 2.2s ease-out infinite;
 }
 @keyframes onda-cierre { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3.2); opacity: 0; } }
+@keyframes tarjeta-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Cámaras fijas: ícono blanco en cuadro negro. La que vio el auto, roja, con su tarjeta encima. */
+.mapa .camara { display: flex; flex-direction: column; align-items: center; cursor: help; }
+.mapa .camara-icono {
+  display: flex; padding: 2px 3px; color: #fff; background: #000;
+  border: 1px solid rgb(255 255 255 / 0.75); box-shadow: 0 0 0 1px #000;
+}
+.mapa .camara-icono svg { display: block; }
+.mapa .camara.vio .camara-icono { color: #000; background: var(--red); border-color: #fff; box-shadow: 0 0 0 1.5px #000, 0 0 10px 2px rgb(231 106 110 / 0.6); }
+.mapa .camara-tarjeta {
+  display: grid; gap: 2px; width: max-content; max-width: 240px; padding: 4px 7px 5px;
+  background: #000; border: 1px solid var(--red); border-left-width: 3px;
+  font: 11px/1.3 var(--sans); color: var(--tx2); box-shadow: 0 4px 14px rgb(0 0 0 / 0.55);
+  animation: tarjeta-entra 380ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.mapa .camara-tarjeta p { margin: 0; }
+.mapa .camara-titulo { display: flex; align-items: baseline; gap: 8px; }
+.mapa .camara-titulo b { font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--red); font-size: 10px; }
+.mapa .camara-titulo span { color: var(--tx); font-variant-numeric: tabular-nums; }
+.mapa .camara.ultima .camara-tarjeta { padding: 6px 9px 7px; font-size: 11.5px; }
+.mapa .camara-lugar { color: var(--tx); }
+.mapa .camara-punta { width: 2px; height: 10px; background: var(--red); }
+.mapa.lejos .camara:not(.vio) .camara-icono { padding: 1px 2px; opacity: 0.8; }
 .mapa.caso-cerrado .rotulo-ruta { opacity: 0.25; }
 
 /* Llegada de una patrulla a su destino: un pulso de su color, una sola vez. */
@@ -63,6 +112,25 @@
 @keyframes entra-chip { from { transform: translate(-50%, 10px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mapa .marca-cierre::after, .mapa .pulso-llegada { animation: none; }
+  .mapa .captura-punto::after, .mapa .pulso-llegada { animation: none; }
+  .mapa .captura-tarjeta, .mapa .camara-tarjeta { animation: none; }
   .chip-giro { animation: none; }
 }
+
+/* Intento de detención fallido: tarjeta naranja sobre el punto (no intervino o lo esquivó). */
+.mapa .intento { display: flex; flex-direction: column; align-items: center; }
+.mapa .intento-tarjeta {
+  display: grid; gap: 2px; width: max-content; max-width: 260px; padding: 5px 8px 6px;
+  background: #000; border: 1px solid var(--orange); border-left-width: 3px;
+  font: 11px/1.3 var(--sans); color: var(--tx2); box-shadow: 0 4px 14px rgb(0 0 0 / 0.55);
+  animation: tarjeta-entra 380ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.mapa .intento-tarjeta p { margin: 0; }
+.mapa .intento-titulo { display: flex; align-items: baseline; gap: 8px; }
+.mapa .intento-titulo b { font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange); font-size: 10px; }
+.mapa .intento-titulo span { margin-left: auto; color: var(--tx3); font-variant-numeric: tabular-nums; }
+.mapa .intento-texto { color: var(--tx); }
+.mapa .intento-prob { font-variant-numeric: tabular-nums; color: var(--tx3); }
+.mapa .intento-punta { width: 2px; height: 10px; background: var(--orange); }
+.mapa .intento-punto { width: 10px; height: 10px; transform: rotate(45deg); background: var(--orange); box-shadow: 0 0 0 1.5px #000; }
+@media (prefers-reduced-motion: reduce) { .mapa .intento-tarjeta { animation: none; } }

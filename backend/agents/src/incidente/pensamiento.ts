@@ -207,7 +207,8 @@ export function pensamientoDelCaso(eventos: readonly EventoCualquiera[], hasta: 
       }
       case "hallazgo.agregado": {
         const h = e.payload;
-        if (ultimoHallazgo.get(h.especialista) !== h.id) break;
+        // Del mundo van todos: cada uno es un hecho (intento, captura, regreso), no una versión.
+        if (h.especialista !== "mundo" && ultimoHallazgo.get(h.especialista) !== h.id) break;
         poner(e, { actor: "especialista", rol: h.especialista, central: null, texto: h.texto, fuente: h.especialista === "mundo" ? "Mundo vivo de Argos: patrullas y auto en la calle" : `Especialista de ${rolEspecialista(h.especialista)}` });
         break;
       }
@@ -243,7 +244,9 @@ export function pensamientoDelCaso(eventos: readonly EventoCualquiera[], hasta: 
         const motivo = motivoCorto(p.motivo);
         const plazo = p.vence_en ? Math.round((Date.parse(p.vence_en) - Date.parse(p.creada_en)) / 1000) : null;
         const como =
-          p.autonomia === "veto"
+          p.autonomia === "veto" && plazo === 0
+            ? "Argos la ejecuta de inmediato"
+            : p.autonomia === "veto"
             ? `sale sola en ${plazo ?? "?"} s si ${nombre(p.central)} no la frena`
             : p.autonomia === "aprobacion"
               ? `espera que ${nombre(p.central)} la apruebe`

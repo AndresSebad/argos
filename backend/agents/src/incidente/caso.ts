@@ -219,6 +219,10 @@ export function vistaCaso(
       lon: r5(u.lon),
       estado: u.estado,
       en_plan: enPlan.has(u.id),
+      ...(u.mision?.incidente_id === inc.id ? { asignada: true } : {}),
+      ...(u.velocidad_kmh != null ? { velocidad_kmh: u.velocidad_kmh } : {}),
+      ...(u.mision?.incidente_id === inc.id && u.mision.fase === "ida" && u.mision.ruta.length > 1 ? { ruta_mision: u.mision.ruta } : {}),
+      ...(u.mision?.incidente_id === inc.id && u.mision.seguimiento ? { siguiendo: true } : {}),
       actualizada_en: u.actualizada_en,
       simulada: u.simulada,
     }));

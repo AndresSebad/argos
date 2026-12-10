@@ -51,6 +51,8 @@ export interface SalidaPlan {
 /** Arma el plan táctico. Null si no hay datos para un plan (sin incidente ni último punto). */
 export async function armarPlan(entrada: EntradaPlan): Promise<SalidaPlan | null> {
   if (!entrada.expediente.incidente) return null;
+  // La unidad de contacto va detrás del auto (src/mundo/contacto.ts): el plan no la manda a un punto.
+  entrada = { ...entrada, unidades: entrada.unidades.filter((u) => !u.mision?.seguimiento) };
   const r = await planTactico(entrada.expediente, entrada.unidades, entrada.plan_turno ?? null, entrada.ahora, {
     cliente: entrada.cliente,
     ajustarRutas: entrada.ajustarRutas,

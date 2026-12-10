@@ -18,6 +18,7 @@ Esta carpeta reúne las definiciones de producto de **Argos** (repo hack-infra-f
 | 10 | [10-entrevista-lavin.md](10-entrevista-lavin.md) | Lo que nos contó Joaquín Lavín y lo que concluimos |
 | 11 | [11-motor.md](11-motor.md) | Cómo se organiza el motor: núcleo común, prevención y durante |
 | 12 | [12-orquestador.md](12-orquestador.md) | Roles, camino de una señal, autonomía y interfaz en el MCP y contrato de eventos con sus paneles |
+| 13 | [13-persecucion-y-captura.md](13-persecucion-y-captura.md) | Cómo se decide en el mundo vivo si detienen al auto que huye, y de dónde salen las probabilidades |
 
 ## Cómo mantener estos documentos
 

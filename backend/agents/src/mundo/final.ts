@@ -9,7 +9,11 @@
 // cruce) es una propuesta que espera al operador (#43, src/mundo/reobjetivo.ts), nunca un
 // movimiento automático.
 
-import type { CentralId, Expediente, Propuesta } from "../contrato";
+import type { CentralId, Coordenada, Expediente, Propuesta } from "../contrato";
+import { distanciaM } from "../tactico";
+
+/** Una interceptora a más de esto del lugar de la captura no es parte de la escena: vuelve, metros. */
+export const RADIO_ESCENA_M = 300;
 import type { FinalCriminal } from "../criminal/criminal";
 
 export interface UnidadDeCentral {
@@ -26,8 +30,16 @@ export interface PlanFinal {
   incluye_escena: boolean;
 }
 
-/** Reparte las unidades con despacho confirmado en el incidente según el final. */
-export function planFinal(final: FinalCriminal, propuestas: readonly Propuesta[]): PlanFinal {
+/**
+ * Reparte las unidades con despacho confirmado en el incidente según el final. Con `escena`
+ * (dónde lo atraparon y dónde está cada unidad), solo las interceptoras a ≤ RADIO_ESCENA_M quedan
+ * en la escena; las que esperaban en otros puntos vuelven.
+ */
+export function planFinal(
+  final: FinalCriminal,
+  propuestas: readonly Propuesta[],
+  escena?: { punto: Coordenada; posiciones: ReadonlyMap<string, Coordenada> },
+): PlanFinal {
   const conMision = new Map<string, UnidadDeCentral & { rol: Propuesta["rol"] }>();
   for (const p of propuestas) {
     if (p.estado !== "confirmada" || !p.unidad) continue;
@@ -44,7 +56,9 @@ export function planFinal(final: FinalCriminal, propuestas: readonly Propuesta[]
   const vuelven: UnidadDeCentral[] = [];
   for (const u of conMision.values()) {
     if (u.unidad === final.unidad) continue;
-    (u.rol === "interceptar" ? en_escena : vuelven).push({ unidad: u.unidad, central: u.central });
+    const donde = escena?.posiciones.get(u.unidad);
+    const cerca = !escena || !donde || distanciaM(donde, escena.punto) <= RADIO_ESCENA_M;
+    (u.rol === "interceptar" && cerca ? en_escena : vuelven).push({ unidad: u.unidad, central: u.central });
   }
   return { en_escena, vuelven, incluye_escena: false };
 }

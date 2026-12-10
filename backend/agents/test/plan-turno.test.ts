@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { ESCENARIO_PRINCIPAL, ESCENARIOS_EMPAQUETADOS } from "../data/escenarios/index";
 import type { CodigoComuna, Expediente, Incidente, Senal, Unidad } from "../src/contrato";
+import { COMUNAS_FLOTA, MOVILES_MUNICIPALES, RADIOPATRULLAS, SECTORES_SIN_PLAN } from "../src/mundo/dotacion";
 import { armarMoviles, flotaDelPlan, FLOTA, PLAN_TURNO, unidadDeMovil } from "../src/mundo/flota";
 import { posicionesIniciales, rondaDeSector, type PlanDespliegue } from "../src/mundo/plan";
 import { posicionMovil } from "../src/mundo/rondas";
@@ -166,13 +167,13 @@ describe("posicionesIniciales", () => {
     }
   });
 
-  it("Carabineros va a la comuna que le dio el plan entre comunas", () => {
-    const comunaCb = PLAN_TURNO.carabineros.zonas.find((z) => z.nuestro_plan > 0)!.id;
-    for (const s of flotaDelPlan(grafo).filter((x) => x.fuerza === "carabineros")) {
-      expect(s.sector_plan?.comuna, s.unidad_id).toBe(comunaCb);
-    }
-    for (const s of flotaDelPlan(grafo, carabinerosEnVitacura()).filter((x) => x.fuerza === "carabineros")) {
-      expect(s.sector_plan?.comuna, s.unidad_id).toBe("13132");
+  it("Carabineros patrulla la comuna de su cuadrante: una radiopatrulla por cuadrante, sin moverla el plan", () => {
+    for (const plan of [PLAN_TURNO, carabinerosEnVitacura()]) {
+      const cb = flotaDelPlan(grafo, plan).filter((x) => x.fuerza === "carabineros");
+      for (const comuna of COMUNAS_FLOTA) {
+        expect(cb.filter((s) => s.sector?.comuna === comuna).length, comuna).toBe(RADIOPATRULLAS[comuna]);
+      }
+      for (const s of cb) expect(s.sector?.comuna, s.unidad_id).toBe(s.comuna_base);
     }
   });
 
@@ -186,13 +187,29 @@ describe("posicionesIniciales", () => {
     }
   });
 
-  it("sin plan, o sin plan para su comuna, el móvil conserva su sector fijo (fallback)", () => {
+  it("sin plan, el móvil conserva su sector fijo; Lo Barnechea y Providencia reparten parejo en sus sectores", () => {
     expect(posicionesIniciales(FLOTA, null, grafo)).toEqual([...FLOTA]);
     const flota = flotaDelPlan(grafo);
-    for (const id of ["lb-r1", "lb-r2", "pr-r1", "pr-r2"]) {
-      const s = flota.find((x) => x.unidad_id === id)!;
-      expect(s.sector_plan).toBeUndefined();
-      expect(s.puntos).toEqual(FLOTA.find((x) => x.unidad_id === id)!.puntos);
+    for (const comuna of ["13115", "13123"] as const) {
+      const ids = SECTORES_SIN_PLAN[comuna].map((x) => x.id);
+      const municipales = flota.filter((s) => s.fuerza === "seguridad_municipal" && s.comuna === comuna);
+      expect(municipales.length).toBe(MOVILES_MUNICIPALES[comuna]);
+      for (const s of municipales) {
+        expect(s.sector_plan, s.unidad_id).toBeUndefined();
+        expect(ids).toContain(s.sector?.id);
+      }
+      const porSector = ids.map((id) => municipales.filter((s) => s.sector?.id === id).length);
+      expect(Math.max(...porSector) - Math.min(...porSector)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("cada sector tiene su ronda grabada por calles y el móvil la recorre", () => {
+    for (const c of CENTRALES) {
+      for (const m of armarMoviles(grafo, c)) {
+        const s = flotaDelPlan(grafo).find((x) => x.unidad_id === m.unidad_id)!;
+        expect(s.sector, m.unidad_id).toBeDefined();
+        expect(m.ronda.largo_m, m.unidad_id).toBeGreaterThan(500);
+      }
     }
   });
 
@@ -208,34 +225,33 @@ describe("la unidad que intercepta sale del plan", () => {
     const id = await interceptora(PLAN_TURNO, true);
     expect(await interceptora(PLAN_TURNO)).toBe(id);
     const s = flotaDelPlan(grafo).find((x) => x.unidad_id === id)!;
-    expect(s.fuerza).toBe("carabineros");
+    // Sin la regla del arma, puede ser de Carabineros o de Seguridad Ciudadana.
+    expect(["carabineros", "seguridad_municipal"]).toContain(s.fuerza);
     expect(s.sector_plan, "la interceptora tiene sector del plan").toBeDefined();
-    // Su sector es el cupo que el plan le dio en su comuna, en el orden de la flota.
+    // Su sector es el cupo que el plan le dio en su comuna, en el orden de la flota (de su fuerza).
     const comuna = s.sector_plan!.comuna;
-    const orden = flotaDelPlan(grafo).filter((x) => x.fuerza === "carabineros" && x.sector_plan?.comuna === comuna);
+    const orden = flotaDelPlan(grafo).filter((x) => x.fuerza === s.fuerza && x.sector_plan?.comuna === comuna);
     const cupos = cuposDe(PLAN_TURNO, comuna);
     expect(s.sector_plan!.id).toBe(cupos[orden.findIndex((x) => x.unidad_id === id) % cupos.length]);
     // Y a las 21:04 está sobre la ronda de ese sector.
     const m = armarMoviles(grafo, s.central).find((x) => x.unidad_id === id)!;
-    expect(m.ronda.puntos).toEqual(s.puntos);
+    expect(s.sector?.id).toBe(s.sector_plan!.id);
     const p = posicionMovil(m, T);
     expect(distanciaALinea(m.ronda.geometria, [p.lon, p.lat])).toBeLessThan(30);
   });
 
-  it("cambiar el plan cambia las posiciones y la unidad que intercepta", async () => {
-    const planB = carabinerosEnVitacura();
+  it("cambiar el plan de la comuna cambia dónde parten sus móviles", () => {
+    // Plan B: Las Condes reparte sus móviles al revés entre sus unidades vecinales.
+    const planB = structuredClone(PLAN_TURNO);
+    const zonas = planB.comunas.find((c) => c.comuna === "13114")!.plan.zonas;
+    const personas = zonas.map((z) => z.nuestro_plan).reverse();
+    zonas.forEach((z, i) => (z.nuestro_plan = personas[i]));
     const a = unidadesCon(PLAN_TURNO);
     const b = unidadesCon(planB);
-    for (const id of ["cb-r1", "cb-r2"]) {
-      const ua = a.find((u) => u.id === id)!;
-      const ub = b.find((u) => u.id === id)!;
-      expect([ua.lat, ua.lon], id).not.toEqual([ub.lat, ub.lon]);
-    }
-    const interceptoraA = await interceptora(PLAN_TURNO);
-    const interceptoraB = await interceptora(planB);
-    expect(interceptoraB).not.toBe(interceptoraA);
-    // La nueva interceptora también parte en el sector que le asignó el plan B.
-    const s = flotaDelPlan(grafo, planB).find((x) => x.unidad_id === interceptoraB)!;
-    expect(s.sector_plan?.comuna).toBe("13132");
+    const cambian = a.filter((u) => u.comuna === "13114" && u.fuerza === "seguridad_municipal").filter((u) => {
+      const v = b.find((x) => x.id === u.id)!;
+      return u.lat !== v.lat || u.lon !== v.lon;
+    });
+    expect(cambian.length).toBeGreaterThan(0);
   });
 });

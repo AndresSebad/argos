@@ -42,11 +42,12 @@ afterEach(() => {
 });
 
 describe("D32: modo por acción y ventana de veto", () => {
-  it("por defecto, despacho y corte se ejecutan con veto; cerrar espera al operador", () => {
+  it("por defecto, despacho y corte se ejecutan solos y sin ventana; cerrar espera al operador", () => {
     expect(CONFIG.autonomia.modo_por_accion["unidad.despachar"]).toBe("automatico_con_veto");
     expect(CONFIG.autonomia.modo_por_accion["ruta.cortar"]).toBe("automatico_con_veto");
     expect(CONFIG.autonomia.modo_por_accion["incidente.cerrar"]).toBe("aprobacion");
-    expect(CONFIG.autonomia.veto_s).toBe(15);
+    expect(CONFIG.autonomia.veto_s).toBe(0);
+    expect(evaluarAccion(despachar, contexto()).motivo).toContain("de inmediato");
 
     expect(evaluarAccion(despachar, contexto()).resultado).toBe("ejecutar_con_veto");
     expect(evaluarAccion(cortar, contexto()).resultado).toBe("ejecutar_con_veto");

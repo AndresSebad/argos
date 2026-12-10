@@ -82,6 +82,14 @@ export interface ReglasIntercepcion {
   margen_holgura_s: number;
   /** Respaldo sin matriz: velocidad de una unidad en línea recta × tortuosidad, km/h. */
   velocidad_unidad_respaldo_kmh: number;
+  /**
+   * Con una flota grande, solo estas unidades piden ETA por calle (una matriz de Mapbox cada
+   * una): las más cercanas en línea recta a los destinos. Las demás quedan con la línea recta,
+   * que para una unidad lejana siempre es más lenta. Así un replan no pide cientos de matrices.
+   */
+  max_unidades_matriz?: number;
+  /** De esas, al menos tantas por destino (las más cercanas a cada punto de la ruta). */
+  unidades_por_destino?: number;
 }
 
 export const REGLAS_INTERCEPCION: ReglasIntercepcion = {
@@ -92,6 +100,8 @@ export const REGLAS_INTERCEPCION: ReglasIntercepcion = {
   margen_min_s: 0,
   margen_holgura_s: 30,
   velocidad_unidad_respaldo_kmh: 40,
+  max_unidades_matriz: 12,
+  unidades_por_destino: 2,
 };
 
 // ─── Salida ──────────────────────────────────────────────────────────────────
@@ -325,8 +335,15 @@ export async function etasADestinos(
 ): Promise<EtasPuntos> {
   const porUnidad = new Map<string, { segundos: number; fuente: FuenteEta }[]>();
   const avisos = new Set<string>();
-  const lista = [...unidades].sort((a, b) => (a.id < b.id ? -1 : 1));
-  if (!destinos.length) return { porUnidad, con_matriz: 0, total: lista.length, avisos: [] };
+  const todas = [...unidades].sort((a, b) => (a.id < b.id ? -1 : 1));
+  if (!destinos.length) return { porUnidad, con_matriz: 0, total: todas.length, avisos: [] };
+  const v = reglas.velocidad_unidad_respaldo_kmh / 3.6;
+  const rectas = (u: UnidadMotor) =>
+    destinos.map((d) => ({ segundos: (distanciaM([u.lon, u.lat], d) * p.tortuosidad) / v, fuente: "linea_recta" as const }));
+  // Las lejanas no piden matriz: línea recta, sin aviso (no es una falla del cliente de rutas).
+  const conCalle = cercanasADestinos(todas, destinos, reglas.max_unidades_matriz ?? REGLAS_INTERCEPCION.max_unidades_matriz!, reglas.unidades_por_destino ?? REGLAS_INTERCEPCION.unidades_por_destino!);
+  for (const u of todas) if (!conCalle.has(u.id)) porUnidad.set(u.id, rectas(u));
+  const lista = todas.filter((u) => conCalle.has(u.id));
   // Mapbox pide al menos 2 elementos por matriz: con un destino se usa la ruta, y si el último
   // bloque quedaría de 1 × 1 se repite el primer destino (la columna extra se ignora).
   const porBloque = LIMITES_MAPBOX.matriz_coordenadas - 1;
@@ -338,7 +355,6 @@ export async function etasADestinos(
       return r.ok ? { ok: true, proveedor: r.proveedor, fuente: r.fuente, claves: r.claves, segundos: [[r.segundos]], metros: [[r.metros]] } : r;
     }),
   );
-  const v = reglas.velocidad_unidad_respaldo_kmh / 3.6;
   let conMatriz = 0;
   respuestas.forEach((r, k) => {
     const u = lista[k];
@@ -358,7 +374,32 @@ export async function etasADestinos(
       r.segundos[0].slice(0, destinos.length).map((s, j) => (s !== null && s >= 0 ? { segundos: s * p.factor_unidad_emergencia, fuente: "matriz" as const } : recta(j))),
     );
   });
-  return { porUnidad, con_matriz: conMatriz, total: lista.length, avisos: [...avisos] };
+  return { porUnidad, con_matriz: conMatriz, total: todas.length, avisos: [...avisos] };
+}
+
+/**
+ * Las unidades que piden ETA por calle: las `por_destino` más cercanas en línea recta a cada
+ * destino y, hasta `max`, las más cercanas a cualquiera de ellos. Con `max` o menos unidades,
+ * todas. Determinista: empata por id.
+ */
+export function cercanasADestinos(unidades: readonly UnidadMotor[], destinos: readonly Coordenada[], max: number, por_destino: number): Set<string> {
+  if (unidades.length <= max || !destinos.length) return new Set(unidades.map((u) => u.id));
+  const minima = new Map(unidades.map((u) => [u.id, Math.min(...destinos.map((d) => distanciaM([u.lon, u.lat], d)))]));
+  const porCercania = [...unidades].sort((a, b) => minima.get(a.id)! - minima.get(b.id)! || (a.id < b.id ? -1 : 1));
+  const elegidas = new Set<string>();
+  for (const d of destinos) {
+    [...unidades]
+      .sort((a, b) => distanciaM([a.lon, a.lat], d) - distanciaM([b.lon, b.lat], d) || (a.id < b.id ? -1 : 1))
+      .slice(0, por_destino)
+      .forEach((u) => elegidas.add(u.id));
+  }
+  // Tope: si las de cada destino superan `max`, quedan las más cercanas; si faltan, se completa.
+  const salida = new Set(porCercania.filter((u) => elegidas.has(u.id)).slice(0, max).map((u) => u.id));
+  for (const u of porCercania) {
+    if (salida.size >= max) break;
+    salida.add(u.id);
+  }
+  return salida;
 }
 
 // ─── Intercepción ────────────────────────────────────────────────────────────

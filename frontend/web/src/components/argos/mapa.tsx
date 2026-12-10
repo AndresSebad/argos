@@ -12,6 +12,7 @@ import type { ExpressionSpecification, GeoJSONSource, Map as MapaMapbox, Marker,
 import { useEffect, useRef, useState } from "react";
 
 import {
+  asignadasDelCaso,
   type Coleccion,
   cajaCaso,
   calorGeo,
@@ -31,14 +32,18 @@ import {
   rutasCasoGeo,
   rutasCiudadGeo,
   sosafeGeo,
+  sospechosoDe,
+  textoFuenteSenal,
   textoGiro,
+  textoVelocidad,
   tramosGeo,
   VACIA,
   zonaGeo,
 } from "@/argos/adaptadores";
+import { type CamaraMapa, camarasDelCaso, intentosDelCaso, type TarjetaCaptura, tarjetaCaptura, tituloIntento } from "@/argos/captura";
 import { COLOR, COMUNAS_D23, configBase, ESTILO_MAPBOX, FUENTE_MAPA, registrarFuentesMapa, VISTA_INICIAL } from "@/argos/estilo";
 import comunas from "@/argos/geo/comunas.json";
-import type { CentralId, GiroRuta, MovilPublico, ReporteSosafe, VistaCaso } from "@/argos/tipos";
+import type { CamaraTablero, CentralId, GiroRuta, IntentoCaso, MovilPublico, ReporteSosafe, VistaCaso } from "@/argos/tipos";
 import { nombreUnidad, siglaUnidad } from "@/argos/unidades";
 
 import "./mapa.css";
@@ -66,6 +71,8 @@ interface Props {
   vista: "ciudad" | "caso";
   incidentes: IncidenteVista[];
   moviles: MovilPublico[];
+  /** Cámaras fijas: siempre a la vista; en el caso, las que vieron el auto se destacan con la hora. */
+  camaras: CamaraTablero[];
   sosafe: ReporteSosafe[];
   verSosafe: boolean;
   /** Códigos de comuna con alertas de vigías activas. */
@@ -246,14 +253,30 @@ function despejarTextos(c: { unidades: { fichas(): Ficha[] }; puntos: { fichas()
   if (c) despejar([c.unidades, c.puntos, c.rotulos]);
 }
 
-type Unidad = { id: string; central: string; lng: number; lat: number; estado: string; en_plan: boolean; en_escena: boolean; mision: boolean };
+type Unidad = {
+  id: string;
+  central: string;
+  lng: number;
+  lat: number;
+  estado: string;
+  en_plan: boolean;
+  en_escena: boolean;
+  mision: boolean;
+  /** Despachada a este caso (vista del caso): ficha destacada con su velocidad. */
+  en_caso: boolean;
+  /** La unidad de contacto: va detrás del auto. */
+  siguiendo: boolean;
+  velocidad_kmh: number | null;
+};
+type FichaSospechoso = { id: string; lng: number; lat: number; hora: string; fuente: string | null; kmh: number | null };
 type Punto = VistaCaso["puntos"][number] & { lng: number; central: CentralId | null };
 type SalidaSinUnidad = { id: string; lng: number; lat: number; detalle: string };
 type Rotulo = { id: string; lng: number; lat: number; texto: string; favorita: boolean };
-type Cierre = { id: string; lng: number; lat: number; titulo: string };
+type Cierre = { id: string; lng: number; lat: number; titulo: string; unidad: string | null; tarjeta: TarjetaCaptura | null };
 /** Lo que publica D2 en la vista del caso. Puede faltar con un hack-agents anterior. */
 type FinalCaso = { resultado: "atrapado" | "escapado"; hora: string; unidad: string | null; central: CentralId | null; lat: number; lon: number };
-type Mision = { unidad: string; central: CentralId; destino: LngLat };
+/** `ruta`: lo que le falta por calles (del servidor); sin ella, el trazo va recto al destino. */
+type Mision = { unidad: string; central: CentralId; destino: LngLat; ruta: LngLat[] | null };
 
 const MEDIO = "middle";
 
@@ -533,18 +556,21 @@ function misionesDe(c: VistaCaso): Mision[] {
   for (const p of c.propuestas) {
     if (!p.unidad || p.accion === "aviso.enviar") continue;
     if (p.estado !== "confirmada" && p.estado !== "cambiada") continue;
-    porUnidad.set(p.unidad, { unidad: p.unidad, central: p.central, destino: [p.destino.lon, p.destino.lat] });
+    porUnidad.set(p.unidad, { unidad: p.unidad, central: p.central, destino: [p.destino.lon, p.destino.lat], ruta: null });
   }
   for (const d of c.decisiones) {
     if (!d.cambio_a || d.resultado === "frenada" || d.resultado === "rechazada") continue;
     const original = c.propuestas.find((p) => p.id === d.propuesta_id);
     if (original?.unidad) porUnidad.delete(original.unidad);
-    porUnidad.set(d.cambio_a.unidad, { unidad: d.cambio_a.unidad, central: d.central, destino: [d.cambio_a.destino.lon, d.cambio_a.destino.lat] });
+    porUnidad.set(d.cambio_a.unidad, { unidad: d.cambio_a.unidad, central: d.central, destino: [d.cambio_a.destino.lon, d.cambio_a.destino.lat], ruta: null });
   }
-  const estado = new Map(c.unidades.map((u) => [u.id, u.estado] as const));
-  return [...porUnidad.values()].filter((m) => {
-    const e = estado.get(m.unidad);
-    return e === "en_ruta" || e === "asignada";
+  const porId = new Map(c.unidades.map((u) => [u.id, u] as const));
+  return [...porUnidad.values()].flatMap((m) => {
+    const u = porId.get(m.unidad);
+    // La que lo sigue va detrás del auto: no tiene un destino fijo que dibujar.
+    if ((u?.estado !== "en_ruta" && u?.estado !== "asignada") || u.siguiendo) return [];
+    const ruta = u.ruta_mision && u.ruta_mision.length > 1 ? (u.ruta_mision as LngLat[]) : null;
+    return [{ ...m, ruta }];
   });
 }
 
@@ -555,13 +581,14 @@ function cierreDe(c: VistaCaso): Cierre | null {
   if (resultado !== "atrapado") return null;
   const unidadId = final?.unidad ?? null;
   const quien = unidadId ? `${nombreUnidad(unidadId)} · ` : "";
+  const tarjeta = tarjetaCaptura(c as VistaCaso & { final?: FinalCaso | null });
   if (final && Number.isFinite(final.lat) && Number.isFinite(final.lon)) {
-    return { id: "cierre", lng: final.lon, lat: final.lat, titulo: `${quien}Atrapado a las ${final.hora.slice(11, 16)}` };
+    return { id: "cierre", lng: final.lon, lat: final.lat, titulo: `${quien}Atrapado a las ${final.hora.slice(11, 16)}`, unidad: unidadId, tarjeta };
   }
   const enEscena = c.unidades.find((u) => (unidadId ? u.id === unidadId : u.en_plan && u.estado === "ocupada"));
-  if (enEscena) return { id: "cierre", lng: enEscena.lon, lat: enEscena.lat, titulo: `${nombreUnidad(enEscena.id)} · Atrapado` };
+  if (enEscena) return { id: "cierre", lng: enEscena.lon, lat: enEscena.lat, titulo: `${nombreUnidad(enEscena.id)} · Atrapado`, unidad: enEscena.id, tarjeta };
   const ultimo = c.recorrido[c.recorrido.length - 1];
-  return ultimo ? { id: "cierre", lng: ultimo[0], lat: ultimo[1], titulo: `${quien}Atrapado (cerca del último punto visto)` } : null;
+  return ultimo ? { id: "cierre", lng: ultimo[0], lat: ultimo[1], titulo: `${quien}Atrapado (cerca del último punto visto)`, unidad: unidadId, tarjeta } : null;
 }
 
 /** Caja del encuadre: rutas, zona, recorrido (cajaCaso) más puntos de intercepción y patrullas con misión. */
@@ -609,8 +636,10 @@ export function MapaArgos(props: Props) {
     puntos: Marcadores<Punto>;
     salidas: Marcadores<SalidaSinUnidad>;
     rotulos: Marcadores<Rotulo>;
-    auto: Marcadores<{ id: string; lng: number; lat: number; hora: string }>;
+    auto: Marcadores<FichaSospechoso>;
     cierre: Marcadores<Cierre>;
+    camaras: Marcadores<CamaraMapa & { lng: number }>;
+    intentos: Marcadores<IntentoCaso & { id: string; lng: number; lat: number }>;
   } | null>(null);
   const popup = useRef<Popup | null>(null);
   /** Encuadre del caso: con qué clave y qué caja se encuadró por última vez. */
@@ -669,10 +698,11 @@ export function MapaArgos(props: Props) {
       const marcador = (opciones: ConstructorParameters<typeof mapboxgl.Marker>[0]) => (lngLat: LngLat, el: HTMLElement) =>
         new mapboxgl.Marker({ element: el, ...opciones }).setLngLat(lngLat);
       const unidades = new Marcadores<Unidad>(marcador({}), (hijo, u) => {
-        hijo.className = `patrulla ${claseMovil(u.estado)}${u.en_plan ? "" : " fuera-plan"}${u.en_escena ? " en-escena" : ""}${u.mision ? " con-destino" : ""}`;
+        hijo.className = `patrulla ${claseMovil(u.estado)}${u.en_plan || u.en_caso ? "" : " fuera-plan"}${u.en_escena ? " en-escena" : ""}${u.mision ? " con-destino" : ""}${u.en_caso ? " en-caso" : ""}${u.siguiendo ? " siguiendo" : ""}`;
         hijo.style.setProperty("--central", colorCentral(u.central));
-        hijo.textContent = siglaUnidad(u.id);
-        hijo.title = `${nombreUnidad(u.id)} (${u.id}) · ${nombreCentral(u.central)} · ${ESTADO_UNIDAD_TEXTO[u.estado] ?? u.estado}`;
+        const kmh = textoVelocidad(u.velocidad_kmh);
+        hijo.textContent = u.en_caso && kmh ? `${siglaUnidad(u.id)} · ${kmh}` : siglaUnidad(u.id);
+        hijo.title = `${nombreUnidad(u.id)} (${u.id}) · ${nombreCentral(u.central)} · ${ESTADO_UNIDAD_TEXTO[u.estado] ?? u.estado}${kmh ? ` · ${kmh}` : ""}${u.siguiendo ? " · lo sigue" : u.en_caso ? " · asignada a este caso" : ""}`;
       });
       capas.current = {
         incidentes: new Marcadores(
@@ -714,12 +744,25 @@ export function MapaArgos(props: Props) {
         ),
         auto: new Marcadores(marcador({}), (hijo, a) => {
           hijo.className = "auto";
-          hijo.title = `Último avistamiento (${a.hora}): lo visto, no la posición real`;
+          const visto = `visto ${a.hora.slice(11, 19)}${a.fuente ? ` (${textoFuenteSenal(a.fuente)})` : ""}`;
+          const kmh = a.kmh != null ? ` · ~${a.kmh} km/h` : "";
+          hijo.innerHTML = "";
+          const punto = document.createElement("span");
+          punto.className = "auto-punto";
+          const rotulo = document.createElement("span");
+          rotulo.className = "auto-rotulo";
+          const b = document.createElement("b");
+          b.textContent = "SOSPECHOSO";
+          rotulo.append(b, ` ${visto}${kmh}`);
+          hijo.append(punto, rotulo);
+          hijo.title = `Auto sospechoso: último avistamiento a las ${a.hora.slice(11, 19)}${a.fuente ? ` por ${textoFuenteSenal(a.fuente)}` : ""}. Es lo visto, no su posición de ahora.${a.kmh != null ? ` Velocidad estimada por el motor: ${a.kmh} km/h.` : ""}`;
         }),
-        cierre: new Marcadores(marcador({}), (hijo, c) => {
-          hijo.className = "marca-cierre";
-          hijo.title = c.titulo;
-        }),
+        // Tarjeta de captura sobre su punto: anclada abajo, el centro del punto cae en el lugar.
+        cierre: new Marcadores(marcador({ anchor: "bottom", offset: [0, 7] }), (hijo, c) => pintarCaptura(hijo, c), undefined, [0, 7]),
+        // Cámara anclada abajo (el ícono en el cruce); si vio el auto, su tarjeta sale por encima.
+        camaras: new Marcadores(marcador({ anchor: "bottom", offset: [0, 9] }), (hijo, c) => pintarCamara(hijo, c), undefined, [0, 9]),
+        // Intento fallido: tarjeta naranja sobre el punto donde la patrulla lo tuvo de frente.
+        intentos: new Marcadores(marcador({ anchor: "bottom", offset: [0, 5] }), (hijo, i) => pintarIntento(hijo, i), undefined, [0, 5]),
       };
 
       // El trazo de misión sale de donde se dibuja la patrulla (interpolada), no de la última lectura.
@@ -803,7 +846,7 @@ export function MapaArgos(props: Props) {
     };
   }, [sinToken]);
 
-  const { vista, incidentes, moviles, sosafe, verSosafe, alertas, caso, verCalor, foco } = props;
+  const { vista, incidentes, moviles, camaras, sosafe, verSosafe, alertas, caso, verCalor, foco } = props;
 
   // Capas de la ciudad.
   useEffect(() => {
@@ -829,8 +872,11 @@ export function MapaArgos(props: Props) {
     if (!listo || !m || !capasMapa) return;
     const enCaso = vista === "caso" && caso;
     const conMision = new Set(enCaso ? misionesDe(caso).map((x) => x.unidad) : []);
+    const delCaso = new Set(enCaso ? asignadasDelCaso(caso).map((u) => u.id) : []);
+    // La que lo atrapó la nombra la tarjeta de captura, en su mismo punto: no se dibuja encima.
+    const capturo = enCaso ? cierreDe(caso)?.unidad ?? null : null;
     const lista: Unidad[] = enCaso
-      ? caso.unidades.map((u) => ({
+      ? caso.unidades.filter((u) => u.id !== capturo).map((u) => ({
           id: u.id,
           central: u.central,
           lng: u.lon,
@@ -839,8 +885,23 @@ export function MapaArgos(props: Props) {
           en_plan: u.en_plan,
           en_escena: false,
           mision: conMision.has(u.id),
+          en_caso: delCaso.has(u.id),
+          siguiendo: u.siguiendo === true,
+          velocidad_kmh: u.velocidad_kmh ?? null,
         }))
-      : moviles.map((u) => ({ id: u.id, central: u.central, lng: u.lon, lat: u.lat, estado: u.estado, en_plan: true, en_escena: u.en_escena, mision: false }));
+      : moviles.map((u) => ({
+          id: u.id,
+          central: u.central,
+          lng: u.lon,
+          lat: u.lat,
+          estado: u.estado,
+          en_plan: true,
+          en_escena: u.en_escena,
+          mision: false,
+          en_caso: false,
+          siguiendo: false,
+          velocidad_kmh: null,
+        }));
     // Duración del deslizamiento: lo que tardó la última lectura nueva (tablero o caso).
     const dato = enCaso ? caso : moviles;
     const l = lectura.current;
@@ -852,6 +913,17 @@ export function MapaArgos(props: Props) {
     capasMapa.unidades.sincronizar(lista, m, lectura.current.dur * 1.05);
     despejarTextos(capas.current);
   }, [listo, vista, moviles, caso]);
+
+  // Cámaras: siempre; en el caso, con la hora en que vieron el auto.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!listo || !m) return;
+    const c = vista === "caso" ? caso : null;
+    capas.current?.camaras.sincronizar(
+      camarasDelCaso(camaras, c).map((x) => ({ ...x, lng: x.lon })),
+      m,
+    );
+  }, [listo, vista, caso, camaras]);
 
   // Capas del caso.
   useEffect(() => {
@@ -880,6 +952,7 @@ export function MapaArgos(props: Props) {
     }
     destinoPrevio.current = new Map(vigentes.map((v) => [v.unidad, v]));
 
+    const cierre = c ? cierreDe(c) : null;
     // Puntos de intercepción con unidad: rótulo "CAR 2 llega 3:10 antes" con el color de su central.
     const centralDe = new Map<string, CentralId>();
     if (c) {
@@ -887,12 +960,12 @@ export function MapaArgos(props: Props) {
       for (const p of c.propuestas) if (p.unidad && !centralDe.has(p.unidad)) centralDe.set(p.unidad, p.central);
     }
     capasCaso?.puntos.sincronizar(
-      c ? c.puntos.filter((p) => p.unidad).map((p) => ({ ...p, lng: p.lon, central: centralDe.get(p.unidad!) ?? null })) : [],
+      c && !cierre ? c.puntos.filter((p) => p.unidad).map((p) => ({ ...p, lng: p.lon, central: centralDe.get(p.unidad!) ?? null })) : [],
       m,
     );
     // Salidas sin unidad: una por coordenada, como rombo hueco; el detalle va en el title.
     const salidas = new Map<string, SalidaSinUnidad>();
-    for (const p of c?.puntos ?? []) {
+    for (const p of cierre ? [] : (c?.puntos ?? [])) {
       if (p.unidad) continue;
       const id = `${p.lon.toFixed(4)},${p.lat.toFixed(4)}`;
       const linea = `${p.ruta}: el auto llegaría en ${duracion(p.eta_auto_s)}`;
@@ -902,7 +975,6 @@ export function MapaArgos(props: Props) {
     }
     capasCaso?.salidas.sincronizar([...salidas.values()], m);
 
-    const cierre = c ? cierreDe(c) : null;
     // Rótulos "R1 · 36 %" en un tramo propio de cada ruta (no donde se superponen); la favorita, destacada.
     const fav = c ? favoritaDe(c) : null;
     const dibujables = c ? c.rutas.filter((r) => r.polilinea.length > 1) : [];
@@ -928,8 +1000,13 @@ export function MapaArgos(props: Props) {
         }
       }
     }
-    const ultimo = c?.ultimo_avistamiento;
-    capasCaso?.auto.sincronizar(ultimo && !cierre ? [{ id: "auto", lng: ultimo.lon, lat: ultimo.lat, hora: ultimo.hora }] : [], m);
+    const sospechoso = c && !cierre ? sospechosoDe(c) : null;
+    capasCaso?.auto.sincronizar(sospechoso ? [{ id: "auto", ...sospechoso }] : [], m);
+
+    capasCaso?.intentos.sincronizar(
+      intentosDelCaso(c).map((i) => ({ ...i, id: `intento-${i.unidad}`, lng: i.punto[0], lat: i.punto[1] })),
+      m,
+    );
 
     // Cierre (atrapado): rombo en el punto de captura, recorrido visto en verde y rutas predichas apagadas.
     capasCaso?.cierre.sincronizar(cierre ? [cierre] : [], m);
@@ -1033,7 +1110,7 @@ function trazosMision(lista: readonly Mision[], unidades: Marcadores<Unidad>): C
         {
           type: "Feature" as const,
           properties: { unidad: x.unidad, color: colorCentral(x.central) },
-          geometry: { type: "LineString" as const, coordinates: [desde, x.destino] },
+          geometry: { type: "LineString" as const, coordinates: x.ruta ? desdeAqui(x.ruta, desde) : [desde, x.destino] },
         },
       ];
     }),
@@ -1109,4 +1186,101 @@ function contenidoPopup(titulo: string, detalle: string): HTMLElement {
   d.textContent = detalle;
   div.append(t, d);
   return div;
+}
+
+/** Elemento con clase y texto. */
+function el(etiqueta: string, clase: string, texto?: string): HTMLElement {
+  const e = document.createElement(etiqueta);
+  e.className = clase;
+  if (texto != null) e.textContent = texto;
+  return e;
+}
+
+/** Sube el marcador sobre patrullas y rótulos (las tarjetas no deben quedar tapadas). */
+function alFrente(hijo: HTMLElement, z: number) {
+  if (hijo.parentElement) hijo.parentElement.style.zIndex = String(z);
+}
+
+/** Tarjeta de captura sobre su punto: título y hora, quién y dónde, cifras; abajo, la punta y el punto. */
+function pintarCaptura(hijo: HTMLElement, c: Cierre) {
+  const t = c.tarjeta;
+  const clave = JSON.stringify(t);
+  hijo.title = c.titulo;
+  alFrente(hijo, 6);
+  if (hijo.dataset.clave === clave) return;
+  hijo.dataset.clave = clave;
+  hijo.className = "captura";
+  const tarjeta = el("div", "captura-tarjeta");
+  const cabeza = el("p", "captura-titulo");
+  cabeza.append(el("b", "", t?.titulo ?? "Atrapado"));
+  if (t?.hora) cabeza.append(el("span", "", t.hora));
+  tarjeta.append(cabeza);
+  if (t?.quien) tarjeta.append(el("p", "captura-quien", t.quien));
+  if (t?.como) tarjeta.append(el("p", "captura-como", t.como));
+  if (t?.cifras.length) tarjeta.append(el("p", "captura-cifras", t.cifras.join(" · ")));
+  hijo.replaceChildren(tarjeta, el("div", "captura-punta"), el("div", "captura-punto"));
+}
+
+const SVG_CAMARA =
+  '<svg viewBox="0 0 16 12" width="14" height="11" aria-hidden="true"><rect x="0.5" y="2" width="10.5" height="8" rx="1.5" fill="currentColor"/><path d="M11.5 5 15.5 2.5v7L11.5 7z" fill="currentColor"/></svg>';
+
+/**
+ * Cámara: ícono en un cuadro. Si vio el auto del caso, roja y con una tarjeta encima: la última que
+ * lo vio, con el cruce, la hora y lo que reportó; las anteriores, solo con la hora.
+ */
+function pintarCamara(hijo: HTMLElement, c: CamaraMapa) {
+  const clave = `${c.vio ?? ""}|${c.ultima}|${c.detalle ?? ""}`;
+  hijo.title = c.vio ? `Cámara ${c.nombre}: vio el auto a las ${c.vio.slice(11, 19)}` : `Cámara ${c.nombre}`;
+  alFrente(hijo, c.ultima ? 5 : c.vio ? 4 : 0);
+  if (hijo.dataset.clave === clave) return;
+  hijo.dataset.clave = clave;
+  hijo.className = `camara${c.vio ? " vio" : ""}${c.ultima ? " ultima" : ""}`;
+  const icono = el("div", "camara-icono");
+  icono.innerHTML = SVG_CAMARA;
+  if (!c.vio) {
+    hijo.replaceChildren(icono);
+    return;
+  }
+  const tarjeta = el("div", "camara-tarjeta");
+  const cabeza = el("p", "camara-titulo");
+  cabeza.append(el("b", "", "Cámara"), el("span", "", c.vio.slice(11, 19)));
+  tarjeta.append(cabeza);
+  if (c.ultima) {
+    tarjeta.append(el("p", "camara-lugar", c.nombre));
+    if (c.detalle) tarjeta.append(el("p", "camara-detalle", c.detalle));
+  }
+  hijo.replaceChildren(tarjeta, el("div", "camara-punta"), icono);
+}
+
+/**
+ * La ruta por calles desde donde se dibuja la patrulla: sigue la ruta desde su vértice más cercano.
+ * Así el trazo no corta cuadras mientras la ficha se desliza entre lecturas.
+ */
+function desdeAqui(ruta: readonly LngLat[], desde: LngLat): LngLat[] {
+  let mejor = 0;
+  let dmin = Infinity;
+  for (let i = 0; i < ruta.length; i++) {
+    const d = metros(ruta[i], desde);
+    if (d < dmin) {
+      dmin = d;
+      mejor = i;
+    }
+  }
+  const resto = ruta.slice(mejor + 1);
+  return resto.length ? [ruta[mejor], ...resto] : [desde, ruta[ruta.length - 1]];
+}
+
+/** Intento fallido: tarjeta naranja con el resultado, la hora, qué pasó y la probabilidad que tenía. */
+function pintarIntento(hijo: HTMLElement, i: IntentoCaso) {
+  const clave = `${i.unidad}|${i.hora}`;
+  hijo.title = `${i.texto} Probabilidad de detenerlo: ${Math.round(i.probabilidad * 100)} %.`;
+  alFrente(hijo, 4);
+  if (hijo.dataset.clave === clave) return;
+  hijo.dataset.clave = clave;
+  hijo.className = `intento ${i.resultado}`;
+  const tarjeta = el("div", "intento-tarjeta");
+  const cabeza = el("p", "intento-titulo");
+  cabeza.append(el("b", "", tituloIntento(i)), el("span", "", i.hora.slice(11, 19)));
+  tarjeta.append(cabeza, el("p", "intento-texto", i.texto), el("p", "intento-prob", `Probabilidad de detenerlo: ${Math.round(i.probabilidad * 100)} %`));
+  hijo.replaceChildren(tarjeta, el("div", "intento-punta"), el("div", "intento-punto"));
 }

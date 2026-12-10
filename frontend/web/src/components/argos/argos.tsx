@@ -71,6 +71,7 @@ export function Argos() {
   const casoEntrante = useCaso(entrante?.id ?? null, "general").data ?? null;
 
   const moviles = useMemo(() => tablero.data?.moviles ?? [], [tablero.data]);
+  const camaras = useMemo(() => tablero.data?.camaras ?? [], [tablero.data]);
   const incidentes = useMemo(
     () => ordenarIncidentes((tablero.data?.incidentes ?? []).map((i) => incidenteVista(i, moviles))),
     [tablero.data, moviles],
@@ -125,6 +126,7 @@ export function Argos() {
             vista={enCaso ? "caso" : "ciudad"}
             incidentes={incidentes}
             moviles={moviles}
+            camaras={camaras}
             sosafe={reportes}
             verSosafe={verSosafe}
             alertas={comunasConAlerta}
@@ -242,6 +244,7 @@ function Leyenda(p: {
         <li><span className="rombo" /> Intercepción</li>
         <li><span className="trazo tramo" /> Sin unidad</li>
         <li><span className="rombo hueco" /> Salida sin cubrir</li>
+        <li><span className="icono-camara" /> Cámara · <span className="icono-camara vio" /> lo vio</li>
         {p.calor ? (
           <li className="calor" title={`${p.calor.fuente}. ${p.calor.limites}`}>
             <span className="mancha-calor" /> {leyendaCalor(p.calor)}
@@ -257,6 +260,7 @@ function Leyenda(p: {
       <li><span className="punto media" /> Media</li>
       <li><span className="punto baja" /> Baja</li>
       <li><span className="cuadro patrulla-ley" /> Patrullas <b>{p.patrullas}</b></li>
+      <li><span className="icono-camara" /> Cámaras</li>
       {p.vivos > 0 ? <li><span className="trazo prevista" /> Ruta probable</li> : null}
       {p.verSosafe ? <li><span className="anillo" /> SoSafe <b>{p.sosafe}</b></li> : null}
     </ul>

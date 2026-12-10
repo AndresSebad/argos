@@ -13,6 +13,10 @@ import { ajustarPropuesta, conVencimiento } from "../src/playbooks/politica";
 import { playbookDe } from "../src/playbooks/definiciones";
 import { misionAlDecidir } from "../src/mundo/despacho";
 
+// Estas pruebas miden la ventana de veto (D32): la fijan en 15 s (por defecto es 0, sin ventana).
+Object.assign(CONFIG.autonomia, { veto_s: 15 });
+
+
 const T0 = "2026-12-06T21:04:00.000Z";
 
 /** Expediente de un portonazo en Las Condes (llamada), como lo arma el orquestador. */

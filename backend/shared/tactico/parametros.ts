@@ -43,6 +43,11 @@ export interface Parametros {
    * tráfico en vivo). Con 0,6 una patrulla va a ~40 km/h por avenida y ~60 km/h por autopista.
    */
   factor_unidad_emergencia: number;
+  /**
+   * El auto que huye va a la velocidad de Mapbox (driving, sin tráfico) × este factor en las
+   * rutas probables. 1 = como un auto normal sin tráfico.
+   */
+  factor_velocidad_huida: number;
   /** Velocidad para llegar desde un punto a la red troncal (calles locales), km/h. */
   velocidad_acceso_kmh: number;
   /** Si el punto está más lejos que esto de la red, se usa el punto clave más cercano. */
@@ -106,6 +111,7 @@ export const PARAMETROS: Parametros = {
   tortuosidad: 1.35,
   max_tortuosidad: 2,
   factor_unidad_emergencia: 0.6,
+  factor_velocidad_huida: 1,
   velocidad_acceso_kmh: 30,
   max_acceso_m: 2500,
 

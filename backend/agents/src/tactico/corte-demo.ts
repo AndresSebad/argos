@@ -24,7 +24,7 @@ export async function corteDemo(
 ): Promise<{ propuesta: Propuesta; punto: PuntoIntercepcion } | null> {
   const inc = expediente.incidente;
   const llamada = llamadaDeDemo(expediente);
-  if (!inc || !llamada || CONFIG.criminal.velocidad_desde_ruta) return null;
+  if (!inc || !llamada) return null;
 
   const reloj = Date.parse(ahora);
   // El replan conserva el punto y el vencimiento cuando ya se abrió su ventana.
@@ -61,15 +61,17 @@ export async function corteDemo(
     factor_unidad_emergencia: 1,
   });
   const libres = unidades.filter((u) =>
-    u.simulada && u.mundo_vivo && u.estado === "disponible" && u.fuerza !== "seguridad_municipal" &&
+    u.simulada && u.mundo_vivo && u.estado === "disponible" &&
     rolesPermitidos(u.fuerza, inc.arma, parametros).includes("interceptar") && !reservadas.has(u.id),
   );
   if (!libres.length) return null;
 
   const cruces = crucesPrincipales();
-  const puntos = plan.prediccion.rutas.flatMap(({ id, polilinea, probabilidad, senales }) =>
+  // Con la duración de cada ruta (Mapbox × factor de huida), el auto llega a cada punto cuando
+  // el plan dice; sin ella, a velocidad_auto_kmh.
+  const puntos = plan.prediccion.rutas.flatMap(({ id, polilinea, probabilidad, senales, duracion_s }) =>
     probabilidad > CONFIG.tactico.prob_min_tramo
-      ? puntosDeRuta({ id, polilinea, probabilidad, senales }, desdeRuta, cruces, REGLAS_INTERCEPCION, parametros)
+      ? puntosDeRuta({ id, polilinea, probabilidad, senales, ...(duracion_s ? { segundos: duracion_s } : {}) }, desdeRuta, cruces, REGLAS_INTERCEPCION, parametros)
       : [],
   ).filter((p) => p.eta_auto_s + desdeLlamada >= CIERRE_DESDE_S);
   if (!puntos.length) return null;

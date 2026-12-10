@@ -11,6 +11,7 @@ import type { DatosExtraidos, Hallazgo, ResumenIncidente, Senal, Unidad } from "
 import { idDeterminista } from "../ids";
 import { comunaDe } from "../tactico";
 import type { FinalCriminal } from "./criminal";
+import type { IntentoDetencion } from "./detencion";
 import type { Camara } from "../mundo/camaras";
 
 export const FUENTE_MUNDO = "Mundo vivo de la demo (simulado)";
@@ -249,6 +250,23 @@ export async function hallazgoVuelta(op: {
     evidencia: op.evidencia,
     confianza: 1,
     creado_en: op.t,
+    simulada: true,
+  };
+}
+
+/** Un intento de detención que falló (src/criminal/detencion.ts): el auto siguió. */
+export async function hallazgoIntento(op: { crimen_id: string; incidente_id: string; intento: IntentoDetencion; evidencia: string[] }): Promise<Hallazgo> {
+  const i = op.intento;
+  return {
+    id: await idDeterminista("hal", `mundo:${op.crimen_id}:intento:${i.unidad}`),
+    incidente_id: op.incidente_id,
+    especialista: "mundo",
+    tipo: "dato",
+    texto: i.texto,
+    datos: { aviso: "intento_detencion", unidad: i.unidad, central: i.central, resultado: i.resultado, probabilidad: i.probabilidad, entorno: i.entorno, encajonado: i.encajonado, fuente: FUENTE_MUNDO },
+    evidencia: op.evidencia,
+    confianza: 1,
+    creado_en: i.hora,
     simulada: true,
   };
 }

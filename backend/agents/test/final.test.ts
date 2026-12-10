@@ -15,6 +15,7 @@ import {
   proximoCambio,
   quedarseEnEscena,
   SIN_FIN_MS,
+  puntoDeRetoma,
   type Movil,
 } from "../src/mundo/rondas";
 import { CONFIG } from "../src/config";
@@ -118,7 +119,8 @@ describe("regreso automático (#42)", () => {
     const p = posicionMovil(r.movil, t + 1000);
     expect(p.fase).toBe("vuelta");
     expect(distanciaM(coord(p), coord(aqui))).toBeLessThan(50);
-    expect(distanciaM(r.movil.mision!.vuelta.geometria.at(-1)!, seguidora.ronda.geometria[0])).toBeLessThan(5);
+    // Vuelve al punto de su ronda más cercano a donde estaba (ahí la retoma).
+    expect(distanciaM(r.movil.mision!.vuelta.geometria.at(-1)!, puntoDeRetoma(seguidora, coord(aqui)).punto)).toBeLessThan(5);
     expect(r.movil.mision!.destino).toEqual(seguidora.mision!.destino);
   });
 
@@ -237,5 +239,21 @@ describe("bitácora y estado público (#42)", () => {
     expect(texto).not.toContain("linea");
     // Sin final, sigue la persecución.
     expect(estadoPublico(unidades, indice, INICIO).incidentes[0].resultado).toBeNull();
+  });
+});
+
+describe("planFinal con la escena", () => {
+  it("solo las interceptoras cerca del lugar de la captura quedan; las lejanas vuelven", () => {
+    const p = (unidad: string): Propuesta => propuesta(unidad, "interceptar");
+    const plan = planFinal(ATRAPADO, [p("lc-r1"), p("lc-r9"), p("lc-r8")], {
+      punto: [-70.58, -33.4],
+      posiciones: new Map([
+        ["lc-r1", [-70.58, -33.4]],
+        ["lc-r9", [-70.5805, -33.4005]],
+        ["lc-r8", [-70.6, -33.41]],
+      ]),
+    });
+    expect(plan.en_escena.map((u) => u.unidad).sort()).toEqual(["lc-r1", "lc-r9"]);
+    expect(plan.vuelven.map((u) => u.unidad)).toContain("lc-r8");
   });
 });

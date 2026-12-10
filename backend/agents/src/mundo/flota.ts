@@ -1,5 +1,7 @@
-// Flota simulada del mundo vivo (D27): dos móviles por central municipal de la primera etapa
-// (D23) y dos de Carabineros, cada uno en ronda por su sector. Todo simulado (simulada: true).
+// Flota simulada del mundo vivo (D27): la dotación real por turno de cada comuna de la primera
+// etapa (D23; src/mundo/dotacion.ts, con sus fuentes): los móviles de seguridad municipal y una
+// radiopatrulla de Carabineros por cuadrante, cada uno en ronda por su sector. Las posiciones y
+// las rondas son simuladas (simulada: true).
 //
 // Los sectores salen del plan de despliegue del turno (#30, src/mundo/plan.ts): la ronda de cada
 // móvil pasa por la unidad vecinal que le asignó el plan. Los sectores de FLOTA son el fallback
@@ -10,12 +12,20 @@ import type { CentralId, TipoFuerza, Unidad } from "../contrato";
 import { comunaDe } from "../../../shared/tactico/comunas";
 import type { Grafo } from "../../../shared/tactico/red";
 import { PLAN_TURNO_EMPAQUETADO } from "../../data/planes/index";
+import { COMUNAS_FLOTA, MOVILES_MUNICIPALES, RADIOPATRULLAS } from "./dotacion";
 import { posicionesIniciales, type PlanDespliegue, type SectorDelPlan } from "./plan";
-import { armarRonda, idaRestante, PARAMETROS_MUNDO, posicionMovil, type FaseMovil, type Movil } from "./rondas";
+import rondasEmpaquetadas from "../../data/rondas.json";
+import { armarRonda, idaRestante, PARAMETROS_MUNDO, posicionMovil, velocidadMovil, type FaseMovil, type Movil, type Ronda } from "./rondas";
 import { simplificarLinea } from "./tablero";
 
 /** El plan del turno que usa el mundo vivo (salida grabada de plan_despliegue). */
 export const PLAN_TURNO: PlanDespliegue = PLAN_TURNO_EMPAQUETADO;
+
+/**
+ * Rondas por calles de cada sector (scripts/grabar-rondas.ts, Mapbox Directions). Sin la de su
+ * sector, el móvil recorre los nodos de la red troncal de `puntos`.
+ */
+const RONDAS_GRABADAS = rondasEmpaquetadas as unknown as { rondas: Record<string, { geometria: number[][]; largo_m: number }> };
 
 /** Hora cero común de todas las rondas. */
 export const EPOCA_MUNDO = Date.parse("2026-12-01T00:00:00-03:00");
@@ -33,9 +43,14 @@ export interface SectorMovil {
   puntos: string[];
   /** Sector que le asignó el plan del turno. Sin él, el sector es el fijo de FLOTA. */
   sector_plan?: SectorDelPlan;
+  /** Carabineros: la comuna de su cuadrante (patrulla ahí; igual puede cruzar a otra). */
+  comuna_base?: string;
+  /** Sector donde patrulla (unidad vecinal del plan o sector fijo): su ronda por calles. */
+  sector?: { id: string; nombre: string; comuna: string; centro: number[] };
 }
 
-export const FLOTA: readonly SectorMovil[] = [
+/** Las unidades con nombre fijo de la demo y las pruebas (sus ids no cambian). */
+const FIJAS: readonly SectorMovil[] = [
   // Las Condes
   { unidad_id: "lc-r1", fuerza: "seguridad_municipal", central: "municipal-13114", comuna: "13114", puntos: ["apoquindo-vespucio", "apoquindo-manquehue", "kennedy-manquehue", "kennedy-alonso-cordova"] },
   { unidad_id: "lc-r2", fuerza: "seguridad_municipal", central: "municipal-13114", comuna: "13114", puntos: ["apoquindo-manquehue", "apoquindo-magallanes", "apoquindo-oriente", "kennedy-manquehue"] },
@@ -49,9 +64,36 @@ export const FLOTA: readonly SectorMovil[] = [
   { unidad_id: "pr-r1", fuerza: "seguridad_municipal", central: "municipal-13123", comuna: "13123", puntos: ["apoquindo-tobalaba", "providencia-pedro-valdivia", "providencia-salvador", "los-leones-eliodoro"] },
   { unidad_id: "pr-r2", fuerza: "seguridad_municipal", central: "municipal-13123", comuna: "13123", puntos: ["providencia-salvador", "plaza-italia", "suecia-diego-almagro", "los-leones-eliodoro"] },
   // Carabineros: cruza las comunas de la etapa
-  { unidad_id: "cb-r1", fuerza: "carabineros", central: "carabineros", comuna: null, puntos: ["kennedy-vespucio", "apoquindo-vespucio", "apoquindo-tobalaba", "vitacura-tajamar", "vitacura-los-conquistadores"] },
-  { unidad_id: "cb-r2", fuerza: "carabineros", central: "carabineros", comuna: null, puntos: ["kennedy-manquehue", "manquehue-juan-xxiii", "vitacura-oriente", "kennedy-las-condes"] },
+  { unidad_id: "cb-r1", fuerza: "carabineros", central: "carabineros", comuna: null, comuna_base: "13114", puntos: ["kennedy-vespucio", "apoquindo-vespucio", "apoquindo-tobalaba", "vitacura-tajamar", "vitacura-los-conquistadores"] },
+  { unidad_id: "cb-r2", fuerza: "carabineros", central: "carabineros", comuna: null, comuna_base: "13114", puntos: ["kennedy-manquehue", "manquehue-juan-xxiii", "vitacura-oriente", "kennedy-las-condes"] },
 ];
+
+const PREFIJO: Record<string, string> = { "13114": "lc", "13132": "vi", "13115": "lb", "13123": "pr" };
+
+/**
+ * La flota del turno: las fijas y, hasta completar la dotación de cada comuna, móviles
+ * municipales (lc-r3, lc-r4…) y radiopatrullas (cb-r3, cb-r4…). Sin plan ni ronda grabada, una
+ * unidad nueva usa el sector fijo de la primera de su comuna.
+ */
+function armarFlota(): SectorMovil[] {
+  const flota = [...FIJAS];
+  let cb = FIJAS.filter((s) => s.fuerza === "carabineros").length;
+  for (const comuna of COMUNAS_FLOTA) {
+    const propias = FIJAS.filter((s) => s.fuerza === "seguridad_municipal" && s.comuna === comuna);
+    const base = propias[0];
+    for (let i = propias.length + 1; i <= MOVILES_MUNICIPALES[comuna]; i++) {
+      flota.push({ unidad_id: `${PREFIJO[comuna]}-r${i}`, fuerza: "seguridad_municipal", central: base.central, comuna, puntos: base.puntos });
+    }
+    const cbPropias = FIJAS.filter((s) => s.fuerza === "carabineros" && s.comuna_base === comuna).length;
+    for (let i = cbPropias; i < RADIOPATRULLAS[comuna]; i++) {
+      cb += 1;
+      flota.push({ unidad_id: `cb-r${cb}`, fuerza: "carabineros", central: "carabineros", comuna: null, comuna_base: comuna, puntos: base.puntos });
+    }
+  }
+  return flota;
+}
+
+export const FLOTA: readonly SectorMovil[] = armarFlota();
 
 /** Hash entero estable de un texto (FNV-1a). */
 function hash(texto: string): number {
@@ -86,7 +128,13 @@ export function sectoresDe(central: CentralId): SectorMovil[] {
  */
 export function armarMoviles(grafo: Grafo, central: CentralId, plan: PlanDespliegue | null = PLAN_TURNO, ensayo = false): Movil[] {
   return flotaDelPlan(grafo, plan).filter((s) => s.central === central).map((s) => {
-    const ronda = armarRonda(grafo, ensayo && s.unidad_id === "cb-r2" ? RONDA_ENSAYO : s.puntos);
+    const grabada = s.sector ? RONDAS_GRABADAS.rondas[s.sector.id] : undefined;
+    const ronda: Ronda =
+      ensayo && s.unidad_id === "cb-r2"
+        ? armarRonda(grafo, RONDA_ENSAYO)
+        : grabada
+          ? { puntos: [], geometria: grabada.geometria, largo_m: grabada.largo_m }
+          : armarRonda(grafo, s.puntos);
     return {
       unidad_id: s.unidad_id,
       ronda,
@@ -123,16 +171,28 @@ export function unidadDeMovil(m: Movil, t: number): Unidad | null {
     actualizada_en: new Date(t).toISOString(),
     simulada: true,
     mundo_vivo: true,
+    velocidad_kmh: velocidadMovil(m, t),
     // Solo con misión: así las unidades en ronda quedan iguales que antes.
     ...(resto && m.mision
       ? {
-          mision: {
-            incidente_id: m.mision.incidente_id,
-            fase: resto.fase,
-            destino: { lat: m.mision.destino.lat, lon: m.mision.destino.lon },
-            ruta: resto.ruta.length > 1 ? simplificarLinea(resto.ruta) : [],
-            llega_en: new Date(resto.llega_ms).toISOString(),
-          },
+          // Siguiendo al auto, su ida es la huida real (D30): no se publica la ruta ni el final;
+          // el destino es donde va ahora.
+          mision: m.mision.seguimiento
+            ? {
+                incidente_id: m.mision.incidente_id,
+                fase: resto.fase,
+                destino: { lat: p.lat, lon: p.lon },
+                ruta: [],
+                llega_en: new Date(t).toISOString(),
+                seguimiento: true,
+              }
+            : {
+                incidente_id: m.mision.incidente_id,
+                fase: resto.fase,
+                destino: { lat: m.mision.destino.lat, lon: m.mision.destino.lon },
+                ruta: resto.ruta.length > 1 ? simplificarLinea(resto.ruta) : [],
+                llega_en: new Date(resto.llega_ms).toISOString(),
+              },
         }
       : {}),
   };

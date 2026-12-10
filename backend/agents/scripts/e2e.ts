@@ -23,6 +23,7 @@
 // sigue avanzando.
 // El avance del workflow se lee de la API local de wrangler (/cdn-cgi/local/explorer).
 
+import { CONFIG } from "../src/config";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -295,15 +296,27 @@ async function main(): Promise<void> {
     if (enBandeja?.estado === "pendiente") pendientes.push(enBandeja);
     evidenciaPend.push(`${p.id} ${p.accion} ${p.unidad} (${p.rol}) → bandeja ${p.central}: ${enBandeja?.estado ?? "no está"}; unidad ${u?.estado ?? "?"}`);
   }
-  const decididas = (await bitacora(inc)).filter((e) => e.tipo === "decision.tomada").length;
-  registrar(
-    "6. Las propuestas de despacho quedan esperando aprobación",
-    pendientes.length > 0 && decididas === 0 && pendientes.every((p) => p.estado === "pendiente"),
-    [...evidenciaPend, `decision.tomada en la bitácora: ${decididas} (3 s después de proponer)`],
-  );
+  const tomadas = (await bitacora(inc)).filter((e) => e.tipo === "decision.tomada");
+  const decididas = tomadas.length;
+  // Sin ventana de veto (veto_s 0, D32 desde el 07-12-2026), Argos las ejecuta al proponerlas.
+  const sinVentana = CONFIG.autonomia.veto_s === 0;
+  if (sinVentana) {
+    const porSistema = tomadas.filter((e) => e.payload?.decidido_por === "sistema" || e.payload?.decision?.decidido_por === "sistema").length;
+    registrar("6. Argos despacha solo las propuestas (sin ventana de veto)", propuestas.length > 0 && decididas > 0 && pendientes.length === 0, [
+      ...evidenciaPend,
+      `decision.tomada en la bitácora: ${decididas}, del sistema: ${porSistema} (3 s después de proponer)`,
+    ]);
+  } else {
+    registrar(
+      "6. Las propuestas de despacho quedan esperando aprobación",
+      pendientes.length > 0 && decididas === 0 && pendientes.every((p) => p.estado === "pendiente"),
+      [...evidenciaPend, `decision.tomada en la bitácora: ${decididas} (3 s después de proponer)`],
+    );
+  }
 
-  // 7. Decidir: primero quien no es dueño, después la central dueña.
-  const objetivo = pendientes.find((p) => p.central === "carabineros") ?? pendientes[0];
+  // 7. Decidir: primero quien no es dueño, después la central dueña. Sin ventana, solo se prueba
+  // que nadie más que la dueña puede decidir (ya están ejecutadas).
+  const objetivo = pendientes.find((p) => p.central === "carabineros") ?? pendientes[0] ?? propuestas[0];
   const ajena = objetivo.central === "municipal-13114" ? "municipal-13132" : "municipal-13114";
   const tSim = pausado.t ?? INICIO;
   const rAjena = await pedir<{ error: string }>("POST", `/api/centrales/${ajena}/propuestas/${objetivo.id}/decision`, {
@@ -324,8 +337,11 @@ async function main(): Promise<void> {
     `general decide ${objetivo.id} → ${rGeneral.estado}: ${rGeneral.datos.error}`,
     `"cambiada" sin cambio → ${rSinCambio.estado}`,
   ];
+  if (sinVentana) {
+    registrar("7. Solo la central dueña decide", rAjena.estado === 404 && rGeneral.estado === 409, evidenciaDecision);
+  }
   let todasOk = true;
-  for (const [i, p] of pendientes.entries()) {
+  for (const [i, p] of (sinVentana ? [] : pendientes).entries()) {
     const r = await pedir<{ hora: string; error?: string }>("POST", `/api/centrales/${p.central}/propuestas/${p.id}/decision`, {
       resultado: "confirmada",
       operador: `op-e2e-${p.central}`,
@@ -345,7 +361,7 @@ async function main(): Promise<void> {
   // espera-0 queda en "decididas".
   let avance = "sin datos del explorador local";
   let avanzo = false;
-  try {
+  if (!sinVentana) try {
     const wf = await esperar(
       "el paso espera-0 del playbook",
       async () => {
@@ -363,7 +379,7 @@ async function main(): Promise<void> {
     avance = String(e);
   }
   evidenciaDecision.push(avance);
-  registrar(
+  if (!sinVentana) registrar(
     "7. Solo la central dueña decide; al aprobar, el workflow avanza",
     rAjena.estado === 404 && rGeneral.estado === 409 && rSinCambio.estado === 400 && todasOk && (unidadAsignada === "asignada" || unidadAsignada === "en_ruta") && avanzo,
     evidenciaDecision,

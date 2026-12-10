@@ -20,6 +20,7 @@ import type {
   PropuestaCaso,
   ReporteSosafe,
   RolUnidad,
+  UnidadCaso,
   VistaCaso,
 } from "./tipos.ts";
 
@@ -812,4 +813,62 @@ export function hora(iso: string | null | undefined): string {
 
 export function porcentaje(p: number): string {
   return `${Math.round(p * 100)} %`;
+}
+
+// ─── Quién está en el caso ───────────────────────────────────────────────────
+
+type ConFinal = VistaCaso & { final?: { resultado: "atrapado" | "escapado"; unidad: string | null } | null };
+
+/**
+ * Las unidades despachadas a este caso: las que el servidor marca `asignada` y, con un hack-agents
+ * anterior, las de una propuesta ejecutada que siguen con misión. La que lo atrapó va primero;
+ * después las que van en camino y las que esperan en la escena.
+ */
+export function asignadasDelCaso(c: VistaCaso): UnidadCaso[] {
+  const captura = (c as ConFinal).final?.unidad ?? null;
+  const ejecutadas = new Set(
+    c.propuestas.flatMap((p) => (p.unidad && (p.estado === "confirmada" || p.estado === "cambiada") ? [p.unidad] : [])),
+  );
+  for (const d of c.decisiones) if (d.cambio_a && d.resultado !== "frenada" && d.resultado !== "rechazada") ejecutadas.add(d.cambio_a.unidad);
+  const orden = (u: UnidadCaso) => (u.id === captura ? 0 : u.estado === "en_ruta" || u.estado === "asignada" ? 1 : 2);
+  return c.unidades
+    .filter((u) => u.id === captura || u.asignada === true || (u.asignada === undefined && ejecutadas.has(u.id) && CON_MISION.has(u.estado)))
+    .sort((a, b) => orden(a) - orden(b) || a.id.localeCompare(b.id));
+}
+
+/** «92 km/h», «detenida» o null si no se sabe. */
+export function textoVelocidad(kmh: number | null | undefined): string | null {
+  if (kmh == null || !Number.isFinite(kmh)) return null;
+  return kmh < 1 ? "detenida" : `${Math.round(kmh)} km/h`;
+}
+
+export interface Sospechoso {
+  lng: number;
+  lat: number;
+  /** Hora del último avistamiento (ISO). */
+  hora: string;
+  /** Quién lo vio: «Cámara municipal», «Llamada»… */
+  fuente: string | null;
+  /** Lo que estima el motor (D30: no es la velocidad real, que nadie ve). */
+  kmh: number | null;
+}
+
+/** El auto que huye, tal como lo vio el sistema la última vez. Null sin avistamiento o con el caso resuelto. */
+export function sospechosoDe(c: VistaCaso): Sospechoso | null {
+  const u = c.ultimo_avistamiento;
+  if (!u || c.resultado != null || (c as ConFinal).final != null) return null;
+  const s = c.senales.find((x) => x.id === u.senal_id);
+  return { lng: u.lon, lat: u.lat, hora: u.hora, fuente: s ? s.fuente : null, kmh: c.zona?.velocidad_kmh ?? null };
+}
+
+const FUENTE_SENAL: Readonly<Record<string, string>> = {
+  camara: "cámara",
+  terreno: "patrulla en terreno",
+  llamada: "llamada",
+  vecino: "vecino",
+};
+
+/** «camara» → «cámara». Lo que no se conoce, tal cual. */
+export function textoFuenteSenal(fuente: string): string {
+  return FUENTE_SENAL[fuente] ?? fuente;
 }

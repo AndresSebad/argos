@@ -60,6 +60,9 @@ export function limpiarTextos<T>(v: T): T {
 export interface FinalCaso {
   resultado: "atrapado" | "escapado";
   hora: string;
+  /** Cómo terminó (el intento de detención que lo logró). Puede faltar con un hack-agents anterior. */
+  texto?: string;
+  probabilidad?: number;
   unidad: string | null;
   central: CentralId | null;
   lat: number;

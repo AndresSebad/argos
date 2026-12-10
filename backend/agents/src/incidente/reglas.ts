@@ -196,7 +196,7 @@ export function evaluarPropuesta(
   if (p.accion === "unidad.despachar" && !p.unidad && p.central !== CENTRAL_CARABINEROS) {
     return bloquear("Despachar exige una unidad");
   }
-  if (inc?.arma === true && p.rol === "interceptar" && comunaDeCentral(p.central) !== null) {
+  if (CONFIG.tactico.arma_restringe_municipal && inc?.arma === true && p.rol === "interceptar" && comunaDeCentral(p.central) !== null) {
     return bloquear("Hay un arma: la seguridad municipal sigue y observa, no intercepta");
   }
   return veredicto;

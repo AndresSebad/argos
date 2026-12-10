@@ -36,6 +36,7 @@
 import { routeAgentRequest } from "agents";
 import { z } from "zod";
 import { tokenRealtime } from "./clientes/elevenlabs";
+import type { IntentoDetencion } from "./criminal/detencion";
 import type { EventoCualquiera, Expediente, FinalCaso, LineaPensamiento, Unidad, VistaIncidente } from "./contrato";
 import { CENTRAL_GENERAL } from "./ids";
 import type { Env } from "./env";
@@ -163,14 +164,15 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       const stub = await incidente(env, caso[1]);
       const v = t ? vistaPara((await stub.estadoEn(t)) as Expediente, audiencia) : ((await stub.vistaPara(audiencia)) as VistaIncidente);
       if (!v.incidente) throw new ErrorHttp(404, `No hay un incidente ${caso[1]}${t ? ` a las ${t}` : ""}`);
-      const [vivas, final, contexto, pensamiento] = await Promise.all([
+      const [vivas, final, intentos, contexto, pensamiento] = await Promise.all([
         t ? null : unidadesVivas(env, v),
         finalDe(env, caso[1]),
+        intentosDe(env, caso[1]),
         contextoDelCaso(env.DB, v),
         // Sin la bitácora (un error del DO) el caso se dibuja igual, sin esas líneas.
         (stub.pensamientoPara(audiencia, t) as Promise<LineaPensamiento[]>).catch((): LineaPensamiento[] => []),
       ]);
-      return json({ ...vistaCaso(v, vivas, final?.resultado ?? null, new Date().toISOString(), { ...contexto, pensamiento }), final });
+      return json({ ...vistaCaso(v, vivas, final?.resultado ?? null, new Date().toISOString(), { ...contexto, pensamiento }), final, intentos });
     }
 
     const alternativas = ruta.match(/^\/api\/incidentes\/([\w-]+)\/alternativas$/);
@@ -369,6 +371,16 @@ async function finalDe(env: Env, incidenteId: string): Promise<FinalCaso | null>
   } catch (e) {
     console.error(`caso: no se pudo leer el final de ${incidenteId}`, e);
     return null;
+  }
+}
+
+/** Intentos de detención fallidos según MundoAgent (para el mapa). Vacío si no hay o no responde. */
+async function intentosDe(env: Env, incidenteId: string): Promise<IntentoDetencion[]> {
+  try {
+    return ((await (await mundo(env)).intentosDe(incidenteId)) as IntentoDetencion[]) ?? [];
+  } catch (e) {
+    console.error(`caso: no se pudo leer los intentos de ${incidenteId}`, e);
+    return [];
   }
 }
 

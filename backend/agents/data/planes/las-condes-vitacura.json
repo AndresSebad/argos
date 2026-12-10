@@ -1,7 +1,7 @@
 {
   "id": "plan-las-condes-vitacura",
   "nota": "Salida de plan_despliegue (hack-mcp) grabada con scripts/grabar-plan.ts. Período fijo: la demo no cambia con la próxima semana de Ley STOP. Casos por unidad vecinal ESTIMADOS (ver fuente.reparto). Móviles simulados.",
-  "grabado_en": "2026-12-06T09:27:07.618Z",
+  "grabado_en": "2026-12-07T15:39:52.618Z",
   "periodo": {
     "semana_id_desde": 206,
     "semana_id_hasta": 207,
@@ -14,26 +14,26 @@
         "las condes",
         "vitacura"
       ],
-      "personas": 2
+      "personas": 31
     },
     "nivel": "comuna",
-    "personas": 2,
+    "personas": 31,
     "zonas": [
       {
         "id": "13114",
         "zona": "LAS CONDES",
         "casos": 307,
         "daño": 814,
-        "reparto_actual": 1,
-        "nuestro_plan": 2
+        "reparto_actual": 23,
+        "nuestro_plan": 25
       },
       {
         "id": "13132",
         "zona": "VITACURA",
         "casos": 115,
         "daño": 242.2,
-        "reparto_actual": 1,
-        "nuestro_plan": 0
+        "reparto_actual": 8,
+        "nuestro_plan": 6
       }
     ],
     "fuente": {
@@ -48,10 +48,10 @@
       "plan": {
         "argumentos": {
           "unidades_vecinales": "las condes",
-          "personas": 2
+          "personas": 60
         },
         "nivel": "unidad_vecinal",
-        "personas": 2,
+        "personas": 60,
         "zonas": [
           {
             "id": "13114-001",
@@ -62,8 +62,8 @@
               -70.59589,
               -33.41172
             ],
-            "reparto_actual": 1,
-            "nuestro_plan": 1
+            "reparto_actual": 7,
+            "nuestro_plan": 6
           },
           {
             "id": "13114-002",
@@ -74,8 +74,8 @@
               -70.58957,
               -33.42024
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 6,
+            "nuestro_plan": 5
           },
           {
             "id": "13114-003",
@@ -86,8 +86,8 @@
               -70.58188,
               -33.42787
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 2
           },
           {
             "id": "13114-004",
@@ -98,7 +98,7 @@
               -70.5698,
               -33.42826
             ],
-            "reparto_actual": 0,
+            "reparto_actual": 1,
             "nuestro_plan": 0
           },
           {
@@ -110,8 +110,8 @@
               -70.57038,
               -33.42216
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 3
           },
           {
             "id": "13114-006",
@@ -122,8 +122,8 @@
               -70.57853,
               -33.41704
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 3
           },
           {
             "id": "13114-007",
@@ -134,8 +134,8 @@
               -70.57007,
               -33.41371
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 4,
+            "nuestro_plan": 4
           },
           {
             "id": "13114-008",
@@ -146,8 +146,8 @@
               -70.57156,
               -33.40831
             ],
-            "reparto_actual": 1,
-            "nuestro_plan": 1
+            "reparto_actual": 6,
+            "nuestro_plan": 5
           },
           {
             "id": "13114-009",
@@ -158,8 +158,8 @@
               -70.57601,
               -33.40449
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 4,
+            "nuestro_plan": 4
           },
           {
             "id": "13114-010",
@@ -170,8 +170,8 @@
               -70.56028,
               -33.39632
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 1,
+            "nuestro_plan": 1
           },
           {
             "id": "13114-011",
@@ -182,8 +182,8 @@
               -70.55944,
               -33.40229
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 1,
+            "nuestro_plan": 1
           },
           {
             "id": "13114-012",
@@ -194,8 +194,8 @@
               -70.55213,
               -33.40167
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 2
           },
           {
             "id": "13114-013",
@@ -206,8 +206,8 @@
               -70.55908,
               -33.41239
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 5,
+            "nuestro_plan": 5
           },
           {
             "id": "13114-014",
@@ -218,8 +218,8 @@
               -70.55914,
               -33.42387
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 3
           },
           {
             "id": "13114-015",
@@ -230,8 +230,8 @@
               -70.54596,
               -33.42361
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 3
           },
           {
             "id": "13114-016",
@@ -242,8 +242,8 @@
               -70.5469,
               -33.41325
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 1,
+            "nuestro_plan": 1
           },
           {
             "id": "13114-017",
@@ -254,8 +254,8 @@
               -70.54369,
               -33.4022
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 2
           },
           {
             "id": "13114-018",
@@ -266,8 +266,8 @@
               -70.54706,
               -33.3918
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 1,
+            "nuestro_plan": 1
           },
           {
             "id": "13114-019",
@@ -278,8 +278,8 @@
               -70.53496,
               -33.38906
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 1,
+            "nuestro_plan": 1
           },
           {
             "id": "13114-020",
@@ -290,8 +290,8 @@
               -70.50236,
               -33.37607
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 2
           },
           {
             "id": "13114-021",
@@ -302,7 +302,7 @@
               -70.52586,
               -33.39536
             ],
-            "reparto_actual": 0,
+            "reparto_actual": 1,
             "nuestro_plan": 0
           },
           {
@@ -314,7 +314,7 @@
               -70.53807,
               -33.41224
             ],
-            "reparto_actual": 0,
+            "reparto_actual": 1,
             "nuestro_plan": 0
           },
           {
@@ -326,8 +326,8 @@
               -70.53364,
               -33.42515
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 1,
+            "nuestro_plan": 2
           },
           {
             "id": "13114-024",
@@ -338,8 +338,8 @@
               -70.47415,
               -33.43642
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 2
           },
           {
             "id": "13114-025",
@@ -350,8 +350,8 @@
               -70.49214,
               -33.39368
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 1,
+            "nuestro_plan": 2
           }
         ],
         "fuente": {
@@ -377,10 +377,10 @@
       "plan": {
         "argumentos": {
           "unidades_vecinales": "vitacura",
-          "personas": 2
+          "personas": 45
         },
         "nivel": "unidad_vecinal",
-        "personas": 2,
+        "personas": 45,
         "zonas": [
           {
             "id": "13132-001",
@@ -391,8 +391,8 @@
               -70.59668,
               -33.39966
             ],
-            "reparto_actual": 1,
-            "nuestro_plan": 1
+            "reparto_actual": 13,
+            "nuestro_plan": 9
           },
           {
             "id": "13132-002",
@@ -403,8 +403,8 @@
               -70.57895,
               -33.39777
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 5,
+            "nuestro_plan": 5
           },
           {
             "id": "13132-003",
@@ -415,8 +415,8 @@
               -70.58004,
               -33.39209
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 3,
+            "nuestro_plan": 3
           },
           {
             "id": "13132-004",
@@ -427,8 +427,8 @@
               -70.58761,
               -33.38812
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 3
           },
           {
             "id": "13132-005",
@@ -439,8 +439,8 @@
               -70.57399,
               -33.38338
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 3
           },
           {
             "id": "13132-006",
@@ -451,8 +451,8 @@
               -70.56743,
               -33.39265
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 2
           },
           {
             "id": "13132-007",
@@ -463,8 +463,8 @@
               -70.55546,
               -33.39045
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 1,
+            "nuestro_plan": 1
           },
           {
             "id": "13132-008",
@@ -475,8 +475,8 @@
               -70.55807,
               -33.38746
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 2
           },
           {
             "id": "13132-009",
@@ -487,8 +487,8 @@
               -70.5624,
               -33.3823
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 4,
+            "nuestro_plan": 5
           },
           {
             "id": "13132-010",
@@ -499,8 +499,8 @@
               -70.54309,
               -33.38418
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 3,
+            "nuestro_plan": 4
           },
           {
             "id": "13132-011",
@@ -511,8 +511,8 @@
               -70.53907,
               -33.37757
             ],
-            "reparto_actual": 1,
-            "nuestro_plan": 1
+            "reparto_actual": 5,
+            "nuestro_plan": 6
           },
           {
             "id": "13132-012",
@@ -523,7 +523,7 @@
               -70.54949,
               -33.36898
             ],
-            "reparto_actual": 0,
+            "reparto_actual": 1,
             "nuestro_plan": 0
           },
           {
@@ -535,8 +535,8 @@
               -70.58466,
               -33.37148
             ],
-            "reparto_actual": 0,
-            "nuestro_plan": 0
+            "reparto_actual": 2,
+            "nuestro_plan": 2
           }
         ],
         "fuente": {

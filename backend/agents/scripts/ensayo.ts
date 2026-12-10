@@ -260,13 +260,17 @@ async function ensayoLocal(): Promise<void> {
   const pendientes = bandeja.filter((p) => p.estado === "pendiente");
   const mundo0 = (await agentes<{ moviles: Movil[] }>("GET", "/api/mundo/estado")).datos;
   const movil0 = mundo0.moviles?.find((m) => m.id === cercana?.unidad);
+  // Sin ventana (veto_s 0, D32 desde el 07-12-2026), Argos la ejecuta al proponerla: basta con que exista.
+  const sinVentana = CONFIG.autonomia.veto_s === 0;
   reg.registrar(
-    "3. El sistema propone la patrulla más cercana con ventana de veto",
-    !!cercana && pendientes.length > 0 && cercana.autonomia === "veto" && movil0?.fase === "ronda",
+    sinVentana ? "3. El sistema propone la patrulla más cercana y la despacha solo" : "3. El sistema propone la patrulla más cercana con ventana de veto",
+    !!cercana && cercana.autonomia === "veto" && (sinVentana || (pendientes.length > 0 && movil0?.fase === "ronda")),
     [
       ...pendientes.map((p) => `${p.id}: ${textoPropuesta(p)} (${p.estado}, ${p.autonomia}${p.simulada ? ", simulada" : ""})`),
       cercana ? `motivo: ${cercana.motivo}` : "sin propuesta de la patrulla más cercana",
-      `${movil0?.id ?? "?"} sigue en fase ${movil0?.fase ?? "?"} hasta que termine la ventana (${cercana?.vence_en ?? "?"})`,
+      sinVentana
+        ? `${movil0?.id ?? "?"} en fase ${movil0?.fase ?? "?"} (sin ventana de veto)`
+        : `${movil0?.id ?? "?"} sigue en fase ${movil0?.fase ?? "?"} hasta que termine la ventana (${cercana?.vence_en ?? "?"})`,
     ],
   );
   if (!cercana) return;

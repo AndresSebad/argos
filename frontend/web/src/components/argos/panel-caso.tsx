@@ -4,6 +4,11 @@ import { type CSSProperties, useState } from "react";
 
 import {
   type Accion,
+  asignadasDelCaso,
+  ESTADO_UNIDAD_TEXTO,
+  sospechosoDe,
+  textoFuenteSenal,
+  textoVelocidad,
   avisosDelCaso,
   centralesVerComo,
   colorCentral,
@@ -48,7 +53,7 @@ import {
   textoReloj,
 } from "@/argos/texto";
 import { colorLinea, FILAS_VISIBLES, rotuloActor, textoLinea } from "@/argos/pensamiento";
-import { siglaUnidad } from "@/argos/unidades";
+import { nombreUnidad, siglaUnidad } from "@/argos/unidades";
 import type { CapaPuntosCalientes, CentralId, ContextoPlanCaso, CuerpoDecision, LineaPensamiento, PropuestaCaso, VistaCaso } from "@/argos/tipos";
 
 import "./panel-caso.css";
@@ -106,7 +111,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         <span className="cuenta">{pendientes} por decidir</span>
       </h2>
       {como === "general" && !cierre ? (
-        <p className="nota">La vista general ve todo pero no decide. Elige una central arriba para frenar o cambiar un despacho en su ventana de veto.</p>
+        <p className="nota">La vista general ve todo pero no decide. Argos despacha solo; elige una central arriba para ver lo suyo.</p>
       ) : null}
       {propuestas.length === 0 ? <p className="vacio">Esta central no tiene propuestas vigentes en el caso.</p> : null}
       <ol className="propuestas">
@@ -169,7 +174,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
         ))}
       </ol>
       <p className="nota">
-        Se arman cuando la acción se ejecuta: el sistema al terminar la ventana de veto, o el operador al cambiarla o confirmarla. Frenar o rechazar no arma aviso.
+        Se arman cuando Argos ejecuta la acción. Frenar o rechazar no arma aviso.
         No se envían a ninguna central ni a nadie real.
       </p>
     </section>
@@ -199,6 +204,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
       ) : null}
 
       <ChipsCentrales caso={caso} como={como} id={id} yo={yo} ahora={ahora} />
+      <EnElCaso caso={caso} />
       {yo?.modo === "demo" ? (
         <p className="nota nota-cuenta">Modo demo: tu cuenta no tiene central asignada y puede ver y decidir como cualquier central.</p>
       ) : yo?.modo === "sin_asignar" ? (
@@ -751,5 +757,49 @@ function Alternativas({
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Quién está en el caso: el auto sospechoso (lo último visto) y las unidades despachadas, con su
+ * estado y velocidad. Arriba de las propuestas para que se lea primero.
+ */
+function EnElCaso({ caso }: { caso: VistaCaso }) {
+  const unidades = asignadasDelCaso(caso);
+  const sospechoso = sospechosoDe(caso);
+  const captura = (caso as VistaCaso & { final?: { unidad: string | null } | null }).final?.unidad ?? null;
+  if (!unidades.length && !sospechoso) return null;
+  return (
+    <section className="bloque">
+      <h2>
+        En el caso <span className="cuenta">{unidades.length}</span>
+      </h2>
+      <ul className="en-caso">
+        {sospechoso ? (
+          <li className="sospechoso">
+            <span className="cuadro" />
+            <span className="nombre">Auto sospechoso</span>
+            <span className="cifra">
+              visto {hora(sospechoso.hora)}
+              {sospechoso.fuente ? ` · ${textoFuenteSenal(sospechoso.fuente)}` : ""}
+              {sospechoso.kmh != null ? ` · ~${sospechoso.kmh} km/h estimada` : ""}
+            </span>
+          </li>
+        ) : null}
+        {unidades.map((u) => (
+          <li key={u.id}>
+            <span className="cuadro" style={{ "--central": colorCentral(u.central) } as CSSProperties} />
+            <span className="nombre">
+              <b className="sigla">{siglaUnidad(u.id)}</b> {nombreUnidad(u.id)}
+            </span>
+            <span className="cifra">
+              {u.id === captura ? "Lo atrapó" : u.siguiendo ? "Siguiéndolo" : (ESTADO_UNIDAD_TEXTO[u.estado] ?? u.estado)}
+              {textoVelocidad(u.velocidad_kmh) ? ` · ${textoVelocidad(u.velocidad_kmh)}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!unidades.length ? <p className="nota">Todavía no sale ninguna unidad.</p> : null}
+    </section>
   );
 }

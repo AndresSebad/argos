@@ -560,10 +560,17 @@ describe("reglas: propuestas", () => {
     expect(propuestaSegunVeredicto(propuesta("p"), v)).toMatchObject({ estado: "pendiente", autonomia: "veto" });
   });
 
-  it("si hay un arma, la seguridad municipal no intercepta; Carabineros sí", () => {
+  it("con la regla del arma, la seguridad municipal no intercepta; Carabineros sí", () => {
+    const t = CONFIG.tactico as { arma_restringe_municipal: boolean };
+    const antes = t.arma_restringe_municipal;
+    // Sin la regla (el default por ahora), la municipal también intercepta con arma.
+    t.arma_restringe_municipal = false;
+    expect(evaluarPropuesta(propuesta("p", { rol: "interceptar" }), inc(true), INC, ACTORES.playbook).resultado).toBe("ejecutar_con_veto");
+    t.arma_restringe_municipal = true;
     expect(evaluarPropuesta(propuesta("p", { rol: "interceptar" }), inc(true), INC, ACTORES.playbook).resultado).toBe("bloquear");
     expect(evaluarPropuesta(propuesta("p", { rol: "seguir" }), inc(true), INC, ACTORES.playbook).resultado).toBe("ejecutar_con_veto");
     expect(evaluarPropuesta(propuesta("p", { rol: "interceptar", central: "carabineros" }), inc(true), INC, ACTORES.playbook).resultado).toBe("ejecutar_con_veto");
+    t.arma_restringe_municipal = antes;
   });
 
   it("bloquea propuestas a la vista general, sin unidad o de otro incidente", () => {

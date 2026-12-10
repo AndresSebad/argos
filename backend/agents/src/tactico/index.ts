@@ -37,6 +37,7 @@ export function parametrosDeConfig(): CambiosParametros {
   const t = CONFIG.tactico;
   return {
     velocidad_auto_kmh: t.velocidad_auto_kmh,
+    factor_velocidad_huida: t.factor_velocidad_huida,
     isocronas_min: t.isocronas_min,
     max_rutas: t.max_rutas,
     factor_via_auto: t.factor_via_auto,
@@ -47,7 +48,12 @@ export function parametrosDeConfig(): CambiosParametros {
     margen_min_s: t.margen_min_s,
     horizonte_intercepcion_s: t.horizonte_intercepcion_s,
     prob_min_tramo: t.prob_min_tramo,
-    roles_por_fuerza: t.roles_por_fuerza,
+    // Sin la regla del arma, la seguridad municipal también intercepta (CONFIG.tactico.arma_restringe_municipal).
+    roles_por_fuerza: t.arma_restringe_municipal
+      ? t.roles_por_fuerza
+      : (Object.fromEntries(
+          Object.entries(t.roles_por_fuerza).map(([f, r]) => [f, f === "seguridad_municipal" && !r.includes("interceptar") ? ["interceptar", ...r] : r]),
+        ) as typeof t.roles_por_fuerza),
     cobertura_sin_plan: t.cobertura_sin_plan,
     plazo_aprobacion_s: segundos(CONFIG.aprobacion.plazo, 180),
   };

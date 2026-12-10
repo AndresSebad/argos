@@ -397,12 +397,18 @@ export interface Unidad {
   mundo_vivo?: boolean;
   /** Misión en curso (yendo o atendiendo). Solo los móviles del mundo vivo; sin misión, ausente o null. */
   mision?: MisionUnidad | null;
+  /** km/h en la calle ahora (ronda, ida con baliza o 0 atendiendo). Solo los móviles del mundo vivo. */
+  velocidad_kmh?: number;
 }
 
 /** Final del caso para el panel (#13). */
 export interface FinalCaso {
   resultado: "atrapado" | "escapado";
   hora: string;
+  /** Cómo terminó: «cb-r2 le cerró el paso y lo detuvo (calle residencial).» */
+  texto?: string;
+  /** Probabilidad de detenerlo que tenía el intento que lo logró (0 a 1). */
+  probabilidad?: number;
   unidad: string | null;
   central: CentralId | null;
   lat: number;
@@ -419,6 +425,8 @@ export interface MisionUnidad {
   ruta: Polilinea;
   /** Hora en que llega (o llegó) al destino. */
   llega_en: string;
+  /** true: es la unidad de contacto, va detrás del auto (sin ruta ni destino fijo). */
+  seguimiento?: boolean;
 }
 
 /** Rol de una unidad en el plan. La seguridad municipal no intercepta si hay un arma. */
@@ -1320,6 +1328,17 @@ export interface Tablero {
   /** Igual que /api/mundo/estado. */
   moviles: MovilPublico[];
   incidentes: IncidenteTablero[];
+  /** Cámaras fijas de televigilancia del sector (src/mundo/camaras.ts): dónde puede verse un auto. */
+  camaras?: CamaraTablero[];
+}
+
+/** Una cámara fija en el tablero. */
+export interface CamaraTablero {
+  id: string;
+  nombre: string;
+  comuna: CodigoComuna | null;
+  lat: number;
+  lon: number;
 }
 
 /** Una propuesta en la vista del caso. Estado "rechazada" si la decisión fue un rechazo. */
@@ -1512,6 +1531,14 @@ export interface VistaCaso {
     estado: EstadoUnidad;
     /** Aparece en un punto, una propuesta o las unidades de una central sumada. */
     en_plan: boolean;
+    /** Despachada a este caso: va, atiende o espera en la escena (su misión es de este incidente). */
+    asignada?: boolean;
+    /** km/h en la calle ahora. Solo con unidades vivas del mundo. */
+    velocidad_kmh?: number;
+    /** Lo que le falta de la ida a este caso, por calles (desde su posición). Solo yendo. */
+    ruta_mision?: Polilinea;
+    /** true: es la unidad de contacto, va detrás del auto. */
+    siguiendo?: boolean;
     actualizada_en: string;
     simulada: boolean;
   }[];

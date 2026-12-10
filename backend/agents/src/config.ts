@@ -118,8 +118,12 @@ export const CONFIG = {
       "ruta.cortar": "automatico_con_veto",
       "incidente.cerrar": "aprobacion",
     } as Record<string, "automatico_con_veto" | "aprobacion">,
-    /** D32: segundos de la ventana de veto. Sin veto, el sistema ejecuta la acción. */
-    veto_s: 15,
+    /**
+     * D32: segundos de la ventana de veto. 0 (desde el 07-12-2026): Argos despacha y corta solo,
+     * sin esperar a nadie; la persona supervisa y cierra el caso. Con más de 0 vuelve la ventana
+     * en que el operador puede frenar o cambiar.
+     */
+    veto_s: 0 as number,
   },
 
   /** Cuándo se suma una central vecina al incidente. */
@@ -138,8 +142,20 @@ export const CONFIG = {
     fuente_tiempos: "matriz_r2" as "matriz_r2" | "osrm",
     /** Clave de la matriz en R2 (bucket ARCHIVO). */
     clave_matriz: "matriz/tiempos.json",
-    /** Velocidad media supuesta del auto que huye, km/h (provisional, ligado a D20). */
-    velocidad_auto_kmh: 45,
+    /**
+     * Velocidad media supuesta del auto que huye, km/h, si una ruta no trae tiempos de Mapbox
+     * (provisional, ligado a D20). Con tiempos, manda factor_velocidad_huida.
+     */
+    velocidad_auto_kmh: 70,
+    /**
+     * Velocidades de una persecución (POR DEFINIR D20, configurable). Quien huye de un portonazo
+     * no maneja como el tráfico normal: va a la velocidad de Mapbox sin tráfico × este factor.
+     * En la ruta de la demo, Mapbox da ~50 km/h de promedio (con el retorno); × 1,6 son ~80 km/h,
+     * más rápido en Kennedy y Costanera y más lento en las calles. Las patrullas en emergencia
+     * (Carabineros y Seguridad Ciudadana por igual) van a Mapbox / factor_unidad_emergencia del
+     * motor (0,6, unas 1,67 veces): parejo con el auto, como en una persecución real.
+     */
+    factor_velocidad_huida: 1.6,
     /** Minutos de las isócronas de la zona de búsqueda. */
     isocronas_min: [2, 5, 10] as readonly number[],
     /** Rutas probables que se muestran (2 o 3). */
@@ -165,6 +181,14 @@ export const CONFIG = {
     /** Unidades municipales que se quedan en cada comuna si no hay PlanTurno. */
     cobertura_sin_plan: 1,
     /** Roles que puede tomar cada fuerza (doc 12, "Roles según la fuerza"). */
+    /**
+     * Con un arma, ¿la seguridad municipal solo sigue u observa? Por ahora no (decisión del
+     * equipo): Seguridad Ciudadana también corta el paso y detiene, haya arma o no. Con true
+     * vuelve la regla anterior (solo Carabineros intercepta) en el motor, el playbook, el
+     * supervisor y los mensajes.
+     */
+    arma_restringe_municipal: false as boolean,
+    /** Roles con arma posible. Sin arma (o sin arma_restringe_municipal), todas pueden además interceptar. */
     roles_por_fuerza: {
       carabineros: ["interceptar"],
       seguridad_municipal: ["seguir", "observar"],
@@ -462,26 +486,25 @@ export const CONFIG = {
      * Segundos desde la llamada (en tiempo de la persecución, ver `ritmo`) sin que un móvil lo
      * alcance: se pierde el rastro y escapó. En vivo, la ruta de Mapbox al poniente desde Kennedy
      * con Manquehue primero va ~950 m al oriente a retornar: el auto pasa por Kennedy con Vespucio
-     * a los ~3,7 km (~370 s a 36 km/h). Con 240 s nunca llegaba al punto de corte y siempre
-     * escapaba. A ritmo 3, 420 s son ~2 min 20 s reales. La captura no tiene mínimo: llega cuando
-     * el auto alcanza a la patrulla que ya espera en su punto.
+     * a los ~3,7 km (~170 s a ~80 km/h). Es un tope: casi siempre termina antes la ruta. A ritmo
+     * 3, 420 s son ~2 min 20 s reales. La captura no tiene mínimo: llega cuando el auto alcanza
+     * a la patrulla que ya espera en su punto.
      */
     max_persecucion_s: 420,
     /**
-     * Velocidad del auto que huye, km/h. En el ensayo de Kennedy con Manquehue, la patrulla llega
-     * a su punto de corte unos 4 min después de la llamada: el plan suma la ventana de veto
-     * (15 s), lo que tarda en armarse y una ida por calles más larga que su ETA. A 36 km/h el
-     * auto llega a ese punto después que ella y la captura se ve en el mapa.
+     * Velocidad del auto que huye si su ruta no trae duración, km/h. Con duración, manda
+     * velocidad_desde_ruta.
      */
-    velocidad_auto_kmh: 36,
+    velocidad_auto_kmh: 70,
     /**
-     * true: el auto va al ritmo que el motor le estima a su ruta (largo / duración, Mapbox), dentro
-     * de [velocidad_min_kmh, velocidad_max_kmh]. Apagado: a ese ritmo (40 a 48 km/h) el auto pasa
-     * por el punto de corte antes que la patrulla y la persecución siempre termina en escape.
+     * true: el auto va al ritmo que el motor le estima a su ruta (largo / duración: Mapbox ×
+     * CONFIG.tactico.factor_velocidad_huida), dentro de [velocidad_min_kmh, velocidad_max_kmh].
+     * Es la misma velocidad con que el plan lo espera en cada punto: el plan no ve la ruta, pero
+     * sí sabe a qué ritmo huye un auto.
      */
-    velocidad_desde_ruta: false,
-    velocidad_min_kmh: 25,
-    velocidad_max_kmh: 60,
+    velocidad_desde_ruta: true,
+    velocidad_min_kmh: 30,
+    velocidad_max_kmh: 110,
     /**
      * Ritmo de la persecución: el auto y las patrullas despachadas se mueven `ritmo` veces más
      * rápido que el reloj real, para que la demo dure ~1 min y no ~4. El plan se calcula en
@@ -504,6 +527,47 @@ export const CONFIG = {
      * re-ancla las rutas) y, si cambia la ruta principal, propone el re-objetivo (#43). Entre
      * cámaras no hay rastro: el sistema sigue sin ver la ruta sorteada (D30).
      */
+    /**
+     * Unidad de contacto: la que se topa con el auto (a ≤ radio_avistamiento_m) y no está cortando
+     * más adelante pasa a seguirlo por su misma calle, `atras_m` detrás. Una a la vez. Mientras lo
+     * sigue avisa dónde va cada `senal_cada_s` segundos (reloj real). No lo detiene: eso lo decide
+     * la captura.
+     */
+    contacto: { activo: true as boolean, atras_m: 60, senal_cada_s: 6 },
+    /**
+     * Intento de detención (src/criminal/detencion.ts): toparse con el auto no es atraparlo.
+     * Calibrado con tasas públicas de detención en persecuciones (justificación y fuentes en
+     * docs/product/13-persecucion-y-captura.md). Con `activo` false, vuelve la captura segura: el
+     * auto que llega al punto donde espera una patrulla queda atrapado.
+     */
+    detencion: {
+      activo: true as boolean,
+      /**
+       * Patrulla apostada en el punto, sin nadie detrás. No bloquea con el móvil (prohibido, OG 3376
+       * de Carabineros): lo detiene solo si el auto se frena ahí (taco, semáforo, maniobra).
+       */
+      base_corte: 0.3,
+      /**
+       * Con la unidad de contacto detrás, a ≤ encajonado_m: el auto va presionado y sin perderse
+       * de vista (el efecto del apoyo aéreo en los datos de California).
+       */
+      base_encajonado: 0.6,
+      encajonado_m: 250,
+      /** Cada patrulla más en el mismo punto (a ≤ mismo_punto_m). */
+      bono_por_unidad: 0.1,
+      mismo_punto_m: 120,
+      prob_max: 0.95,
+      /** A esta velocidad o más no se embiste: la probabilidad se multiplica por factor_velocidad_alta. */
+      velocidad_alta_kmh: 90,
+      factor_velocidad_alta: 0.6,
+      /** Riesgo para terceros según el entorno (multiplica la probabilidad). */
+      factor_entorno: { avenida_dia: 0.4, avenida_noche: 0.8, autopista: 0.7, calle: 1 },
+      /** Una vía de la red troncal a ≤ esto define el entorno; si no, calle residencial. */
+      radio_via_m: 120,
+      /** Horas «de día» en Santiago (más gente en la calle). */
+      dia_desde_h: 7,
+      dia_hasta_h: 21,
+    },
     camaras: {
       activo: true,
       radio_m: 40,

@@ -136,6 +136,7 @@ export {
   REGLAS_INTERCEPCION,
   comunaDeUnidadMotor,
   crucesPrincipales,
+  cercanasADestinos,
   etasADestinos,
   intercepcion,
   puntosDeRuta,

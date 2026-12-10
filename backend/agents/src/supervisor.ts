@@ -101,7 +101,10 @@ export function evaluarAccion(accion: Accion, contexto: ContextoSupervisor): Ver
       if (modo === "automatico_con_veto") {
         return {
           resultado: "ejecutar_con_veto",
-          motivo: `Mover una unidad o cortar una ruta se ejecuta solo en ${CONFIG.autonomia.veto_s} s, salvo que el operador frene o cambie (D32)`,
+          motivo:
+            CONFIG.autonomia.veto_s > 0
+              ? `Mover una unidad o cortar una ruta se ejecuta solo en ${CONFIG.autonomia.veto_s} s, salvo que el operador frene o cambie (D32)`
+              : "Mover una unidad o cortar una ruta lo ejecuta Argos de inmediato (D32)",
           central_aprueba: accion.central,
         };
       }
