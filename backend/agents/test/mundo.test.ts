@@ -248,14 +248,18 @@ describe("la patrulla se detiene al llegar a su destino", () => {
 });
 
 describe("flota del resto de Santiago", () => {
-  it("dos Carabineros por comuna, con ronda por calles, todos distintos de la flota de D23", async () => {
+  it("una radiopatrulla por cuadrante, con ronda por calles, todas distintas de la flota de D23", async () => {
     const { FLOTA_CIUDAD } = await import("../src/mundo/flota");
     const ids = new Set([...FLOTA, ...FLOTA_CIUDAD].map((s) => s.unidad_id));
     expect(ids.size).toBe(FLOTA.length + FLOTA_CIUDAD.length);
-    expect(FLOTA_CIUDAD.length).toBeGreaterThanOrEqual(60);
+    expect(FLOTA_CIUDAD.length).toBeGreaterThanOrEqual(200);
     for (const s of FLOTA_CIUDAD) {
       expect(s.central).toBe("carabineros");
-      expect(s.geometria?.length ?? 0, s.unidad_id).toBeGreaterThan(10);
+      expect(s.geometria?.length ?? 0, s.unidad_id).toBeGreaterThanOrEqual(3);
     }
+    // Más ciudad, más cuadrantes: Maipú (23 en el Plan Cuadrante) tiene más que San Miguel (3).
+    const de = (prefijo: string) => FLOTA_CIUDAD.filter((s) => s.unidad_id.startsWith(prefijo)).length;
+    expect(de("cb-maipu-")).toBeGreaterThan(15);
+    expect(de("cb-san-miguel-")).toBe(3);
   });
 });

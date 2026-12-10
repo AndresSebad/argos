@@ -100,9 +100,11 @@ function armarFlota(): SectorMovil[] {
 
 export const FLOTA: readonly SectorMovil[] = armarFlota();
 /**
- * Carabineros en el resto de Santiago: dos móviles por comuna urbana fuera de D23 (provincia de
- * Santiago, Puente Alto y San Bernardo), cada uno con su circuito por calles reales grabado en
- * data/rondas-ciudad.json (`bun scripts/grabar-rondas-ciudad.ts`). No están en el plan del turno
+ * Carabineros en el resto de la Región Metropolitana (fuera de D23): una radiopatrulla por
+ * cuadrante del Plan Cuadrante (capa de IDE Chile, Carabineros, 2018), con su ronda por calles
+ * dentro de su cuadrante, grabada en data/rondas-ciudad.json (`bun scripts/grabar-rondas-ciudad.ts`).
+ * Así la cobertura sigue la división real de Carabineros: más cuadrantes donde hay más ciudad.
+ * Quedan fuera los cuadrantes rurales que el mapa local no alcanza. No están en el plan del turno
  * (que es de D23): se suman tal cual. Se mandan como cualquier móvil del mundo vivo.
  */
 export const FLOTA_CIUDAD: readonly SectorMovil[] = (RONDAS_CIUDAD.rondas as { unidad_id: string; geometria: number[][] }[]).map((r) => ({
