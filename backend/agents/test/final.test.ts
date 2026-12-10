@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { Propuesta, ResumenIncidente, Unidad } from "../src/contrato";
 import { autoEnMundo, posicionCriminal, type FinalCriminal } from "../src/criminal/criminal";
-import { estadoPublico, hallazgoFinal, hallazgoVuelta } from "../src/criminal/vistas";
+import { esFinalDelMundo, estadoPublico, hallazgoFinal, hallazgoVuelta } from "../src/criminal/vistas";
 import { planFinal } from "../src/mundo/final";
 import { armarMoviles, FLOTA, unidadDeMovil } from "../src/mundo/flota";
 import {
@@ -203,7 +203,7 @@ describe("bitácora y estado público (#42)", () => {
     expect(otra.id).not.toBe(h.id);
   });
 
-  it("tras el final, el auto desaparece (ni en el modo dios)", () => {
+  it("tras el final, el auto desaparece", () => {
     const criminal = { huida: { linea: [coord(KENNEDY_MANQUEHUE), coord(APOQUINDO_MANQUEHUE)] }, inicio_ms: T };
     expect(autoEnMundo(criminal, null, T + MIN)).toEqual(posicionCriminal(criminal.huida.linea, T, CONFIG.criminal.velocidad_auto_kmh, T + MIN));
     expect(autoEnMundo(criminal, ATRAPADO, T + MIN)).toBeNull();
@@ -245,7 +245,7 @@ describe("bitácora y estado público (#42)", () => {
 describe("planFinal con la escena", () => {
   it("solo las interceptoras cerca del lugar de la captura quedan; las lejanas vuelven", () => {
     const p = (unidad: string): Propuesta => propuesta(unidad, "interceptar");
-    const plan = planFinal(ATRAPADO, [p("lc-r1"), p("lc-r9"), p("lc-r8")], {
+    const plan = planFinal(ATRAPADO, [p("lc-r1"), p("lc-r9"), p("lc-r8")], [], {
       punto: [-70.58, -33.4],
       posiciones: new Map([
         ["lc-r1", [-70.58, -33.4]],
@@ -255,5 +255,15 @@ describe("planFinal con la escena", () => {
     });
     expect(plan.en_escena.map((u) => u.unidad).sort()).toEqual(["lc-r1", "lc-r9"]);
     expect(plan.vuelven.map((u) => u.unidad)).toContain("lc-r8");
+  });
+});
+
+describe("esFinalDelMundo (sin plan nuevo tras el final)", () => {
+  it("reconoce la captura y el escape, no el aviso de vuelta a ronda", async () => {
+    expect(esFinalDelMundo(await hallazgoFinal({ crimen_id: "LLA-x", incidente_id: "INC-1", final: ATRAPADO, evidencia: [], t: INICIO }))).toBe(true);
+    expect(esFinalDelMundo(await hallazgoFinal({ crimen_id: "LLA-x", incidente_id: "INC-1", final: ESCAPADO, evidencia: [], t: INICIO }))).toBe(true);
+    const vuelta = await hallazgoVuelta({ crimen_id: "LLA-x", incidente_id: "INC-1", unidad: "lc-r2", central: "municipal-13114", resultado: "atrapado", evidencia: [], t: INICIO });
+    expect(esFinalDelMundo(vuelta)).toBe(false);
+    expect(esFinalDelMundo({ especialista: "huida", datos: { resultado: "atrapado" } })).toBe(false);
   });
 });

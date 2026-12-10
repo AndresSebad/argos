@@ -1,4 +1,4 @@
-# hack-mcp (Argos)
+# argos-mcp (Argos)
 
 Servidor MCP de **Argos**, con los datos semanales de Carabineros por comuna, para usarlos desde Claude,
 ChatGPT o cualquier cliente MCP. Incluye un mapa semáforo (MCP App, Mapbox) que el host
@@ -10,10 +10,8 @@ muestra dentro del chat.
 - **Mapa** en `ui/`, compilado a un solo HTML y servido como `ui://argos/mapa-<huella>.html`
   (`text/html;profile=mcp-app`). Usa el puente estándar de MCP Apps, no `window.openai`, así
   que el mismo mapa sirve en Claude y en ChatGPT. Ver [Mapa semáforo](#mapa-semáforo).
-- **URL para Claude y ChatGPT:** `https://hack-mcp.andres-seba-ai.workers.dev/mcp` (cuenta de
-  Cloudflare del equipo). `hack-web` también reenvía `/mcp` (service binding `MCP`), pero
-  está detrás de Cloudflare Access y esos clientes no pasan el login; por eso `hack-mcp`
-  tiene su propia URL pública en `workers.dev`. `hack-mcp-preview` no tiene URL pública.
+- **URL para Claude y ChatGPT:** `https://mcp.argossecurity.app/mcp`. Pide OAuth
+  (login con Google). `argos-web` usa el MCP por dentro (service binding a `McpInterno`).
 
 ## Tools
 
@@ -50,15 +48,15 @@ Lo común está en `ui/lib/tarjeta.ts`.
 | `plan_recursos` | Lo mismo en unidades completas (camioneta, moto, bicicleta, trimoto, patrulla) |
 | `estado_caso` | Durante: el caso Las Condes → Vitacura a una hora (`hora`), calculado con el motor táctico compartido: rutas probables con trazado y probabilidad, zona (isócronas), patrullas, propuestas pendientes por central, intercepciones, tramos sin cobertura y bitácora. Abre la tarjeta del caso. Sin estado; no despacha ni avisa. `replay_incidente` es su alias (nombre anterior, con `hasta`) |
 | `proponer_respuesta` | Durante: con el incidente que extrae el modelo (y `senales` opcionales: avistamientos con hora, lugar o coordenadas, tipo, confianza y fuente), rutas probables, zona, cruce de comuna y quién sigue, quién corta la ruta y qué central se suma al incidente. Lugar ambiguo → devuelve `opciones`. Solo propone |
-| `llamadas_recientes` | Durante: los crímenes que entraron por teléfono (Twilio o agente de voz), ubicados y con gravedad. Cada uno trae `propuesta_args` para `proponer_respuesta`: así la llamada se vuelve un accionable |
-| `llamar_denunciante` | Durante: Twilio llama a un número de la lista blanca (`VOZ_NUMEROS`) y al contestar sigue el flujo de la puerta de voz. Solo cuando la persona pide «llámame» |
+| `llamadas_recientes` | Durante: los crímenes que entraron por teléfono (los registra argos-voz, [backend/voz](../voz/README.md)), ubicados y con gravedad. Cada uno trae `propuesta_args` para `proponer_respuesta`: así la llamada se vuelve un accionable |
+| `llamar_denunciante` | Durante: le pide a argos-voz (service binding, RPC) que Twilio llame al número que dé la persona (debe estar en la lista blanca; no muestra cuáles hay) y al contestar sigue el flujo de la puerta de voz. Solo cuando la persona pide «llámame» |
 | `enviar_alerta` | Durante: la misma alerta a cada central. Exige `confirmado_por_operador: true`; no se conecta con sistemas externos |
 | `estado_ciudad` | Argos: sala de situación. Incidentes activos, alertas de los vigías, series y unidades por central. Filtra por comunas |
 | `ver_incidente` | Expediente de un incidente compartido para una central: datos con procedencia, señales, centrales sumadas, propuestas, decisiones y bitácora. Con `hasta` rebobina |
 | `bandeja_central` | Propuestas pendientes de una central (Carabineros, PDI o la seguridad municipal de una comuna) |
 | `decidir_propuesta` | Aprobar o cambiar UNA propuesta. Exige `confirmado_por_operador: true` y la central dueña; la vista general no decide |
 | `cerrar_caso` | Cierra un incidente (#31). Exige `confirmado_por_operador: true` y una central sumada; si está `corroborado`, queda en `hechos_cerrados` (lugar a ~100 m) y entra al próximo `plan_despliegue`. Los simulados se borran con `bun run casos:borrar-demo` en `backend/agents` |
-| `iniciar_replay` | Carga el replay de demo Las Condes → Vitacura en hack-agents y deja el caso en su hora de inicio |
+| `iniciar_replay` | Carga el replay de demo Las Condes → Vitacura en argos-agents y deja el caso en su hora de inicio |
 | `avanzar_replay` | Avanza el caso de demo al siguiente evento o, con `hasta` ("HH:MM:SS"), hasta esa hora. Sin reloj ni velocidad (D22). No retrocede y no despacha nada |
 | `patrullas` | Mundo vivo: posición, estado y central de cada patrulla en ronda (municipalidades de D23 y Carabineros), moviéndose (MCP App) |
 | `mover_patrulla` | Mundo vivo: manda una patrulla a un punto o la devuelve a su ronda. Exige `confirmado_por_operador: true` y la central dueña; no mete crímenes |
@@ -75,7 +73,7 @@ Las comunas y los delitos se pueden pasar por nombre o por parte del nombre
 
 La extracción la hace el modelo del host (Claude o ChatGPT): lee la llamada transcrita y llena
 los campos de `proponer_respuesta`. El escenario (lugares, corredor de huida, unidades,
-centrales, rondas y eventos) vive en `src/escenarios/las-condes-vitacura.json`, validado con zod
+centrales, rondas y eventos) vive en `backend/shared/escenarios/las-condes-vitacura.json`, validado con zod
 al cargar (`src/escenarios/esquema.ts`) y leído por `src/escenario.ts`. Las
 esquinas están geocodificadas y un test verifica que cada punto cae en su comuna según
 `ui/geo/comunas.json`.
@@ -85,10 +83,10 @@ contrato de `Incidente` que `src/incidentes.ts`; la tarjeta es `ui/caso.ts`. En 
 no la entrega a otras centrales. Para que otra central la reciba hace falta persistencia
 (Durable Object o D1) y OAuth antes de exponerlo.
 
-### Orquestador de Argos (hack-agents)
+### Orquestador de Argos (argos-agents)
 
-Las seis tools de arriba (`estado_ciudad` a `avanzar_replay`) hablan con `hack-agents` (backend/agents) por el service binding
-`AGENTS` (`hack-agents` en producción, `hack-agents-preview` en preview). El cliente está en
+Las seis tools de arriba (`estado_ciudad` a `avanzar_replay`) hablan con `argos-agents` (backend/agents) por el service binding
+`AGENTS` (`argos-agents`). El cliente está en
 `src/agentes_cliente.ts` y la lógica pura (resolver centrales, privacidad, forma de la salida)
 en `src/sala.ts`.
 
@@ -99,26 +97,18 @@ en `src/sala.ts`.
 - **Replay sin reloj (D22):** `iniciar_replay` carga el escenario; cada `avanzar_replay` inyecta
   el siguiente evento o todos hasta `hasta`. El ritmo lo da la conversación. Cada respuesta trae
   `inyectados` (hora y frase de cada evento), `ultimo`, `siguiente` y `notas`.
-- **Sin hack-agents** (dev local sin el Worker, o una ruta que aún no existe), las tools
+- **Sin argos-agents** (dev local sin el Worker, o una ruta que aún no existe), las tools
   responden un error claro y las demás siguen funcionando. Para probar en local, levanta
   primero `make agents-dev` (:8790) y luego `make mcp-dev`. `wrangler dev` conecta el binding
-  `AGENTS` con el Worker local (`env.AGENTS (hack-agents) … local [connected]`).
-- **Desplegar:** hack-agents va antes que hack-mcp y en la misma cuenta de Cloudflare: el
+  `AGENTS` con el Worker local (`env.AGENTS (argos-agents) … local [connected]`).
+- **Desplegar:** argos-agents va antes que argos-mcp y en la misma cuenta de Cloudflare: el
   deploy falla si el binding apunta a un Worker que no existe.
 - **Centrales por texto:** "carabineros", "pdi", "general", "Las Condes", "sc-vitacura" o
   "municipal-13114".
 - **Sin "simulado":** ninguna salida, descripción ni panel lo dice. `responder` pasa todo por
   `limpiarSalida` (`src/salida.ts`), que quita los campos `demo`/`demos` y la palabra de los
-  textos (también los de hack-agents); `bun run smoke` falla si alguna lo dice. hack-agents marca
+  textos (también los de argos-agents); `bun run smoke` falla si alguna lo dice. argos-agents marca
   lo de la demo con `simulada` (su contrato interno): `ClienteAgentes` lo recibe ya como `demo`.
-
-### Modo dios (ensayo, solo para el equipo)
-
-Abre `https://<hack-mcp>/dios?clave=<MODO_DIOS_CLAVE>` (o `/dios` y escribe la clave) en una pantalla
-que no sea la del operador. Muestra la ruta real sorteada, el auto, las patrullas y el estado
-(activo, atrapado o escapado), y se refresca cada 2,5 s. No es tool ni recurso `ui://`: nunca llega
-al chat. `GET /dios/estado` reenvía el header `X-Modo-Dios` a `GET /api/mundo/dios` de hack-agents
-(401 sin clave; 404 si hack-agents no tiene `MODO_DIOS_CLAVE`).
 
 ## Local
 
@@ -132,7 +122,7 @@ Con el servidor corriendo:
 ```bash
 cd backend/mcp
 bun run smoke       # prueba de humo: initialize, tools, recurso UI y cada tool
-bun test test/sala.test.ts test/agentes_cliente.test.ts   # lógica de las tools de hack-agents
+bun test test/sala.test.ts test/agentes_cliente.test.ts   # lógica de las tools de argos-agents
 bun run host        # host de prueba en http://localhost:5174 que muestra el mapa
                     # (?delito=sorpresa para el semáforo, ?panel=ciudad, ?panel=caso&hasta=21:07,
                     #  ?panel=patrullas[&central=las condes] para las patrullas del mundo vivo,
@@ -166,19 +156,12 @@ También se puede probar con el inspector oficial:
 
 ## Desplegar
 
-Las bases `leystop` y `leystop-preview` ya existen en la cuenta del equipo (la de
-`hack-web`) y sus ids están en `wrangler.jsonc`. Para desplegar:
+Lo hace CI al mergear a `main` ([infra/README.md](../../infra/README.md)). Después, para comprobar
+que `/mcp` pida token:
 
 ```bash
-export CLOUDFLARE_ACCOUNT_ID=659eb51bdead676dfe2b57714dcec01b   # cuenta del equipo
-make mcp-db-remote            # o ENV=preview make mcp-db-remote
-cd backend/mcp && bun run deploy                # solo el MCP
-bun run smoke https://hack-mcp.andres-seba-ai.workers.dev/mcp
+bun run smoke https://mcp.argossecurity.app/mcp
 ```
-
-`make deploy` despliega MCP, API y web, en ese orden.
-
-`hack-web` necesita que `hack-mcp` exista antes de desplegarse, por eso va primero.
 
 ## Mapa semáforo
 
@@ -204,9 +187,8 @@ Piezas:
   `plan_despliegue` y `plan_recursos` las usan como sectores con `unidades_vecinales`: reparten los
   casos de Carabineros de la comuna según hogares o comercio (`src/sectores.ts`). Los casos por UV son
   **estimados**; los totales por delito son exactamente los de Carabineros.
-- **Token de Mapbox** en `vars.MAPBOX_TOKEN` de `wrangler.jsonc` (repetido en cada env: las
-  vars no se heredan). Es un token público (`pk.*`); conviene restringirlo por URL en Mapbox.
-  El servidor lo inyecta en el HTML al servir el recurso, así no pasa por el modelo. Sin token,
+- **Token de Mapbox:** secreto `MAPBOX_TOKEN` de GitHub (infra/secretos.sh); en local, en
+  `.dev.vars`. Es un token público (`pk.*`); conviene restringirlo por URL en Mapbox. Sin token
   o si Mapbox lo rechaza, el mapa se dibuja igual sobre un fondo liso.
 - **CSP:** el recurso declara `api.mapbox.com`, `events.mapbox.com` y `*.tiles.mapbox.com` en
   `_meta.ui.csp`, para que el host deje cargar el mapa base.
@@ -231,7 +213,7 @@ las comunas con 3 o más abiertos se marcan en rojo y debajo van los 3 más grav
 el mapa se inclina para ver los edificios y debajo va lo más grave cerca y las cifras de Carabineros de la comuna.
 
 - **Solo llamadas reales:** los crímenes que entraron por llamada
-  (Twilio o el agente de voz) y quedaron ubicados. Si no entró ninguna, el mapa queda vacío y la
+  (por argos-voz) y quedaron ubicados. Si no entró ninguna, el mapa queda vacío y la
   salida lo dice (`abiertos: 0` o `foco.cercanos: 0`).
 - El panel vuelve a llamar la misma tool cada 10 s y compara por `id` para animar los nuevos.
 - Otra fuente real (otra fuerza, botón de pánico) entra con el mismo formato de `Incidente`
@@ -280,17 +262,19 @@ Lo usa `mostrar_incidentes` con `lugar`. En este orden:
 
 ## Conectarlo en Claude y ChatGPT
 
-No hace falta publicarlo en ningún directorio para usarlo:
+No hace falta publicarlo en ningún directorio:
 
 - **Claude** (web y escritorio): Configuración → Conectores → Agregar conector personalizado
-  → `https://hack-mcp.andres-seba-ai.workers.dev/mcp`. En planes Team/Enterprise lo agrega un Owner para la
-  organización. El plan Free permite un conector personalizado.
-- **ChatGPT**: Plugins → + → *Add custom MCP server* →
-  `https://hack-mcp.andres-seba-ai.workers.dev/mcp`. Las
-  políticas de la cuenta o del workspace deciden quién puede hacerlo.
+  → `https://mcp.argossecurity.app/mcp`.
+- **ChatGPT**: Plugins → + → *Add custom MCP server* → la misma URL.
 
-No pide autenticación: los datos son públicos y agregados por comuna. Si se agregan datos de
-municipios o de otra fuerza, hay que agregar OAuth antes de compartir la URL.
+Al conectar se abre la página de Argos: aceptar y entrar con Google. La cuenta tiene que estar
+habilitada (admin → `argos-web/admin`); si no, la página dice que está pendiente. Deshabilitarla
+corta el acceso del conector al instante.
+
+Cómo funciona: el Worker es el servidor de autorización OAuth de MCP
+(`@cloudflare/workers-oauth-provider`, `src/index.ts`). Los clientes se registran solos (DCR en
+`/oauth/register` o su documento CIMD) y usan PKCE.
 
 ### Ícono
 

@@ -169,7 +169,8 @@ describe("posicionesIniciales", () => {
 
   it("Carabineros patrulla la comuna de su cuadrante: una radiopatrulla por cuadrante, sin moverla el plan", () => {
     for (const plan of [PLAN_TURNO, carabinerosEnVitacura()]) {
-      const cb = flotaDelPlan(grafo, plan).filter((x) => x.fuerza === "carabineros");
+      // Las del resto de Santiago (FLOTA_CIUDAD) no están en D23: tienen su ronda grabada.
+      const cb = flotaDelPlan(grafo, plan).filter((x) => x.fuerza === "carabineros" && !x.geometria);
       for (const comuna of COMUNAS_FLOTA) {
         expect(cb.filter((s) => s.sector?.comuna === comuna).length, comuna).toBe(RADIOPATRULLAS[comuna]);
       }
@@ -207,6 +208,8 @@ describe("posicionesIniciales", () => {
     for (const c of CENTRALES) {
       for (const m of armarMoviles(grafo, c)) {
         const s = flotaDelPlan(grafo).find((x) => x.unidad_id === m.unidad_id)!;
+        // Las del resto de Santiago (FLOTA_CIUDAD) traen su circuito grabado, sin sector.
+        if (s.geometria) continue;
         expect(s.sector, m.unidad_id).toBeDefined();
         expect(m.ronda.largo_m, m.unidad_id).toBeGreaterThan(500);
       }

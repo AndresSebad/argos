@@ -71,7 +71,7 @@ describe("frenar = rechazar: un solo rechazo explícito", () => {
     expect(d).toMatchObject({ resultado: "frenada", rechazada: true, cambio: "Frenada por el operador: ocupada" });
   });
 
-  it("hack-mcp frena sin motivo: queda el freno igual, con el prefijo", () => {
+  it("argos-mcp frena sin motivo: queda el freno igual, con el prefijo", () => {
     const d = decidir(enVeto, { resultado: "frenada", cambio: null });
     expect(d).toMatchObject({ resultado: "frenada", rechazada: true, cambio: "Frenada por el operador." });
     expect(motivoFreno("Rechazada por el operador: x")).toBe("Frenada por el operador: x");

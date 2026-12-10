@@ -69,7 +69,7 @@ function dbFalsa(enBase: number[] = []) {
 const base = (db: ReturnType<typeof dbFalsa>) => db as unknown as D1Database;
 
 describe("fechaUtc", () => {
-  it("normaliza a la forma con espacio que compara hack-mcp", () => {
+  it("normaliza a la forma con espacio que compara argos-mcp", () => {
     expect(fechaUtc("2026-12-06T08:15:34.000Z")).toBe("2026-12-06 08:15:34");
     expect(fechaUtc("2026-12-06 08:15:34")).toBe("2026-12-06 08:15:34");
     expect(fechaUtc("2026-12-06T05:15:34-03:00")).toBe("2026-12-06 08:15:34");

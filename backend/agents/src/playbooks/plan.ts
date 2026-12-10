@@ -21,7 +21,7 @@ export interface EntradaPlan {
   tipo_plan: Exclude<TipoPlan, "ninguno">;
   /** Plan de patrullaje del turno, si hay (cobertura mínima). */
   plan_turno?: PlanTurno[] | null;
-  /** Cliente de rutas (clienteRutas(env)). Por defecto, fixtures: sin red. */
+  /** Cliente de rutas (clienteRutas()). Por defecto, fixtures: sin red. */
   cliente?: ClienteRutas;
   /** Agente de rutas (T28): ajusta la distribución sin elegir una ruta. Por defecto, ninguno. */
   ajustarRutas?: OpcionesPlan["ajustarRutas"];

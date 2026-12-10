@@ -113,7 +113,7 @@ Un aviso automático solo ocurre si el incidente viene de una llamada o tiene al
 
 ### Mundo vivo: qué hace solo y qué espera al operador
 
-> **D32 (pendiente de implementar, [#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)):** despachar y re-objetivo pasan a ser del sistema con ventana de veto. La tabla de abajo es el estado actual del código.
+> **D32 (pendiente de implementar, [#71](https://github.com/AndresSebad/argos/issues/71)):** despachar y re-objetivo pasan a ser del sistema con ventana de veto. La tabla de abajo es el estado actual del código.
 
 Los móviles del mundo vivo (#37) siguen la misma regla. Esta tabla también está como dato en `AUTONOMIA_MUNDO` (`backend/agents/src/autonomia.ts`), y una prueba revisa cada fila contra el código.
 

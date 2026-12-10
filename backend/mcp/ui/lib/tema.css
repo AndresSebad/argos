@@ -22,9 +22,10 @@ body { margin: 0; color: var(--tx); font: 13px/1.45 var(--sans); }
 /* Columna: el lienzo (mapa) toma el alto que sobre. En línea mide lo que su contenido; con la clase
    `llena` (pantalla completa o panel de alto fijo, ver ajustarAlto en tarjeta.ts) la tarjeta ocupa
    al menos todo el alto del host y el mapa se estira. Sin bucle con autoResize: el alto es
-   max(viewport, contenido). */
+   max(alto del host, contenido). `--alto-host` lo pone ajustarAlto con las medidas del host; sin
+   ellas queda el viewport. */
 .tarjeta { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
-.llena .tarjeta { min-height: 100vh; min-height: 100dvh; }
+.llena .tarjeta { min-height: 100vh; min-height: var(--alto-host, 100dvh); }
 .titulo { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .titulo h1 {
   margin: 0; font-size: 14px; font-weight: 600; flex: 1; min-width: 0;

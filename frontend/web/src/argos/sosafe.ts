@@ -4,7 +4,7 @@
 
 import type { Nivel, ReporteSosafe } from "./tipos.ts";
 
-export const FUENTE_SOSAFE = "SoSafe (reportes ciudadanos, no verificados)";
+export const FUENTE_SOSAFE = "SoSafe";
 
 /** Tipos de seguridad que entran a la capa, con su nivel en la escala de Argos. */
 export const TIPOS_SOSAFE: Readonly<Record<string, Nivel>> = {
@@ -134,6 +134,15 @@ export interface BaseD1 {
   prepare(sql: string): { bind(...valores: unknown[]): { all<T>(): Promise<{ results?: T[] }> } };
 }
 
+/** Reportes desde `desde` (ms). Lanza si la D1 falla (sin tabla, caída). */
+export async function consultarSosafe(db: BaseD1, desde: number): Promise<ReporteSosafe[]> {
+  const { results = [] } = await db
+    .prepare(consultaSosafe())
+    .bind(...Object.keys(TIPOS_SOSAFE), textoFechaSosafe(desde))
+    .all<FilaSosafe>();
+  return results.slice(0, MAXIMO_REPORTES).map(filaAReporte).filter((r): r is ReporteSosafe => r !== null);
+}
+
 /**
  * Reportes desde `desde` (ms). Sin binding, sin tabla o con un error de la D1: lista vacía (la capa
  * es un complemento; nunca rompe el tablero).
@@ -141,13 +150,9 @@ export interface BaseD1 {
 export async function leerSosafe(db: BaseD1 | undefined, desde: number): Promise<ReporteSosafe[]> {
   if (!db) return [];
   try {
-    const { results = [] } = await db
-      .prepare(consultaSosafe())
-      .bind(...Object.keys(TIPOS_SOSAFE), textoFechaSosafe(desde))
-      .all<FilaSosafe>();
-    return results.map(filaAReporte).filter((r): r is ReporteSosafe => r !== null);
+    return await consultarSosafe(db, desde);
   } catch (error) {
-    console.warn("sosafe: no se pudo leer la D1", error);
+    console.warn("sosafe: no se pudo leer la D1:", error instanceof Error ? error.message : String(error));
     return [];
   }
 }

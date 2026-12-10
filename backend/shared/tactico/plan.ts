@@ -1,5 +1,5 @@
 // planTactico: el plan táctico completo de un incidente. Determinista (código, no LLM): con la
-// misma entrada, la misma salida y los mismos IDs. Un solo motor para hack-agents y hack-mcp:
+// misma entrada, la misma salida y los mismos IDs. Un solo motor para argos-agents y argos-mcp:
 // 1. rutasProbables (#18) desde el origen (la llamada) y actualizar (#19) con cada señal unida,
 //    en orden de hora.
 // 2. zonaBusquedaIsocronas (#20) desde la última señal confiable.
@@ -63,7 +63,7 @@ export interface OpcionesPlan {
   /** Hechos del historial (D1) para el término historial de D26. */
   hechos?: HechoHistorial[];
   /**
-   * Ajuste externo de la distribución de rutas (agente de IA de hack-agents, T28). No elige una
+   * Ajuste externo de la distribución de rutas (agente de IA de argos-agents, T28). No elige una
    * ruta: devuelve la probabilidad por ID de ruta (las que falten conservan la del motor) y una
    * nota para citar, o null para dejar la del motor. Si falla, queda la del motor. El motor
    * sigue puro: sin esta opción, la salida es la misma de siempre.
@@ -241,7 +241,7 @@ function vacio(
   };
 }
 
-/** Lo que actualizar y la zona leen de una señal (la Senal de hack-agents trae todo). */
+/** Lo que actualizar y la zona leen de una señal (la Senal de argos-agents trae todo). */
 type SenalPlan = SenalMotor & Partial<Pick<SenalRutas, "confianza" | "fuente" | "puerta" | "fuente_raiz" | "eco_de" | "extracto">>;
 
 /** Señales unidas que mueven las probabilidades: todas menos la del origen. */

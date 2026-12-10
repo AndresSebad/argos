@@ -1,0 +1,31 @@
+name: CI
+
+# Pruebas en cada PR. El deploy corre solo en main (deploy.yml).
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+      - name: Install
+        run: make install
+      - name: Test and lint
+        run: |
+          cp backend/ingest/.env.example backend/ingest/.env
+          make test lint

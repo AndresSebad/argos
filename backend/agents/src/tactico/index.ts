@@ -1,13 +1,11 @@
 // Adaptador fino al motor táctico compartido (backend/shared/tactico). El motor es el mismo que
-// usa hack-mcp: aquí solo se pasan los tipos del contrato, los parámetros de CONFIG y el cliente
-// de rutas según el entorno (D20: RUTAS_PROVEEDOR = fixtures | mixto | mapbox, por defecto
-// fixtures; en replay, siempre fixtures).
+// usa argos-mcp: aquí solo se pasan los tipos del contrato, los parámetros de CONFIG y el cliente
+// de rutas.
 
 import {
   cargarGrafo as cargarGrafoMotor,
   conParametros,
   crearClienteRutas,
-  elegirProveedor,
   planTactico as planTacticoMotor,
   type CambiosParametros,
   type ClienteRutas,
@@ -59,7 +57,7 @@ export function parametrosDeConfig(): CambiosParametros {
   };
 }
 
-/** Lo que devuelve el motor, con los tipos del contrato de hack-agents. */
+/** Lo que devuelve el motor, con los tipos del contrato de argos-agents. */
 export type ResultadoPlan = Omit<ResultadoPlanTactico, "plan" | "propuestas_base"> & {
   plan: PlanTactico;
   propuestas_base: Propuesta[];
@@ -104,21 +102,21 @@ export function raicesParaMotor<T extends Pick<Senal, "id" | "fuente_raiz" | "oc
   });
 }
 
-type EnvRutas = Pick<Env, "MODO"> & Partial<Pick<Env, "RUTAS_PROVEEDOR" | "MAPBOX_TOKEN">>;
+let clienteCache: ClienteRutas | null = null;
 
-let clienteCache: { clave: string; cliente: ClienteRutas } | null = null;
+/** Cliente de rutas de los agentes: la ruta grabada o, si no hay, una inventada. Sin red. */
+export function clienteRutas(): ClienteRutas {
+  return (clienteCache ??= crearClienteRutas({ proveedor: "estimado" }));
+}
+
+let grabadasCache: ClienteRutas | null = null;
 
 /**
- * Cliente de rutas del entorno. En replay, "mapbox" pasa a fixtures (la demo no depende de la
- * red); "mixto" se respeta: lo grabado sale de la fixture y solo una esquina sin fixture (crimen
- * del mundo vivo) va a Mapbox.
+ * Solo las rutas grabadas, sin inventar: para dibujar el recorrido de una patrulla. Sin grabación,
+ * la misión va por la red de avenidas en vez de un trazado inventado que cruza las manzanas.
  */
-export function clienteRutas(env: EnvRutas): ClienteRutas {
-  const pedido = elegirProveedor(env.RUTAS_PROVEEDOR);
-  const proveedor = env.MODO === "replay" && pedido !== "mixto" ? "fixtures" : pedido;
-  const clave = `${proveedor}|${env.MAPBOX_TOKEN ?? ""}`;
-  if (clienteCache?.clave !== clave) clienteCache = { clave, cliente: crearClienteRutas({ proveedor, token: env.MAPBOX_TOKEN }) };
-  return clienteCache.cliente;
+export function clienteRutasGrabadas(): ClienteRutas {
+  return (grabadasCache ??= crearClienteRutas({ proveedor: "fixtures" }));
 }
 
 let parametrosCache: ReturnType<typeof conParametros> | null = null;
@@ -126,9 +124,9 @@ let parametrosCache: ReturnType<typeof conParametros> | null = null;
 export const parametrosMotor = () => (parametrosCache ??= conParametros(parametrosDeConfig()));
 const parametros = parametrosMotor;
 
-/** Grafo de tiempos para el entorno (rutas de Mapbox o fixtures). */
-export async function cargarGrafo(env: EnvRutas): Promise<Grafo> {
-  return cargarGrafoMotor(clienteRutas(env), { parametros: parametros() });
+/** Grafo de tiempos de la red troncal. */
+export async function cargarGrafo(): Promise<Grafo> {
+  return cargarGrafoMotor(clienteRutas(), { parametros: parametros() });
 }
 
 /** Compatibilidad: el nombre anterior de los parámetros del motor. */

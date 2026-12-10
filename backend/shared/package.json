@@ -1,10 +1,9 @@
 {
-  "name": "hack-shared",
+  "name": "argos-shared",
   "private": true,
   "type": "module",
-  "description": "Código puro compartido por hack-agents y hack-mcp (motor táctico). Sin dependencias: typecheck y pruebas corren desde backend/agents.",
+  "description": "Código puro compartido por argos-agents y argos-mcp (motor táctico). Sin dependencias: typecheck y pruebas corren desde backend/agents.",
   "scripts": {
-    "rutas:grabar": "bun scripts/grabar-rutas.ts",
     "typecheck": "cd ../agents && bun run typecheck",
     "test": "cd ../agents && bun run test"
   }

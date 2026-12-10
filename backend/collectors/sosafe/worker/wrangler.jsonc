@@ -1,40 +1,39 @@
-// hack-sosafe: recolector del feed público de SoSafe (reportes ciudadanos) hacia la D1 `sosafe`,
-// la misma que leen `hack-mcp` y `hack-web` de solo lectura.
+// argos-sosafe: recolector del feed público de SoSafe (reportes ciudadanos) hacia la D1 `sosafe`,
+// la misma que leen `argos-mcp` y `argos-web` de solo lectura.
 //
-// Secretos (wrangler secret put <NOMBRE>, también con --env preview):
+// Secretos:
 //   SOSAFE_TOKEN       token de la sesión, 32 hex. Se renueva con `bun scripts/login.ts`, que
 //                      también lo sube: la llamada al teléfono y los 4 dígitos son manuales.
-//   SOSAFE_ADMIN_TOKEN Bearer del tablero (/api/health, /api/estado, /api/run, /api/frescura)
-// La D1 y el bucket ya existen (los creó el recolector local, ver README). Nada de Workflows,
+//                      Es el ÚNICO secreto que CI no toca (lo pisaría con una copia vieja).
+//   SOSAFE_ADMIN_TOKEN Bearer del tablero (/api/health, /api/estado, /api/run, /api/frescura). Lo sube CI.
+// La D1 la crea infra/bootstrap.sh y el bucket también (con su retención de 7 días). Nada de Workflows,
 // Queues, Basin ni AI: todo tiene que caber en el plan de USD 5.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "hack-sosafe",
+  "name": "argos-sosafe",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["nodejs_compat"],
-  // URL propia (hack-sosafe.<subdominio>.workers.dev) para el tablero: va con Bearer.
+  // URL propia (argos-sosafe.<subdominio>.workers.dev) para el tablero: va con Bearer.
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true },
 
-  // Sin cron en el nivel superior: producción arranca apagada a propósito (preview ya escribe en
-  // la misma D1 y comparten grilla y lease). Al desplegar a producción: pasar el cron acá y
-  // apagarlo en preview.
+  // Sin cron: nada corre solo. Cada `make sosafe-run` hace una pasada (CELDAS_POR_CORRIDA celdas).
+  // Para volver a automático: "crons": ["* * * * *"]; el lease en D1 evita corridas solapadas.
   "triggers": { "crons": [] },
 
   "d1_databases": [
     {
       "binding": "DB_SOSAFE",
       "database_name": "sosafe",
-      "database_id": "9d936317-1f18-48c8-bba0-8bc5ae26540e",
-      // Tabla de control propia: la base es compartida con hack-mcp, hack-web y hack-agents.
+      // Tabla de control propia: la base es compartida con argos-mcp y argos-web.
       "migrations_dir": "migrations",
       "migrations_table": "d1_migrations_sosafe"
     }
   ],
   // Crudos de las celdas saturadas y una muestra del resto: sin esto no se puede reprocesar.
-  "r2_buckets": [{ "binding": "CRUDOS", "bucket_name": "hack-sosafe" }],
+  "r2_buckets": [{ "binding": "CRUDOS", "bucket_name": "argos-sosafe" }],
 
   "vars": {
     "BBOX": "-33.62,-70.82,-33.28,-70.48",
@@ -53,43 +52,5 @@
     "MUESTREO_CRUDOS": "10",
     "CORTE_CRUDOS": "7",
     "SOSAFE_DEVICE_ID": "853fa103-b443-498c-a75a-354618632438"
-  },
-
-  "env": {
-    "preview": {
-      "name": "hack-sosafe-preview",
-      "workers_dev": true,
-      // Escribe en la misma D1 que producción (las filas son idempotentes), pero más lento para
-      // no duplicar llamadas mientras las dos versiones corren.
-      "vars": {
-        "BBOX": "-33.62,-70.82,-33.28,-70.48",
-        "RADIO_INICIAL": "2000",
-        "RADIO_PISO": "400",
-        "PROFUNDIDAD_MAX": "2",
-        "INTERVALO_MIN": "10",
-        "INTERVALO_PISO": "5",
-        "CELDAS_POR_CORRIDA": "20",
-        "CONCURRENCIA": "2",
-        "JITTER_MIN": "150",
-        "JITTER_MAX": "450",
-        "TOPE_DIARIO": "40000",
-        "FRESCURA_MAX_MIN": "360",
-        "CRON_MAX_MIN": "5",
-        "MUESTREO_CRUDOS": "10",
-        "CORTE_CRUDOS": "7",
-        "SOSAFE_DEVICE_ID": "853fa103-b443-498c-a75a-354618632438"
-      },
-      "triggers": { "crons": ["* * * * *"] },
-      "d1_databases": [
-        {
-          "binding": "DB_SOSAFE",
-          "database_name": "sosafe",
-          "database_id": "9d936317-1f18-48c8-bba0-8bc5ae26540e",
-          "migrations_dir": "migrations",
-          "migrations_table": "d1_migrations_sosafe"
-        }
-      ],
-      "r2_buckets": [{ "binding": "CRUDOS", "bucket_name": "hack-sosafe-preview" }]
-    }
   }
 }

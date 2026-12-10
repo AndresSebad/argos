@@ -10,7 +10,9 @@ const PREFIJO_CORTE_DEMO = "pro_cortedemo";
 
 /** Llamada con arma que abrió un caso de la demo. */
 export function llamadaDeDemo(expediente: Expediente) {
-  if (!expediente.incidente?.simulada || expediente.incidente.arma !== true) return undefined;
+  const inc = expediente.incidente;
+  // Portonazo con arma o robo de auto en huida, con o sin arma.
+  if (!inc?.simulada || (inc.arma !== true && inc.tipo !== "robo_vehiculo")) return undefined;
   return expediente.senales.find((s) => s.simulada && s.puerta === "llamada" && s.fuente_raiz.startsWith("LLA-"));
 }
 

@@ -11,7 +11,7 @@
 // exactamente la misma que se pedirá en el replay. La respuesta sale del guion, no de la red.
 //
 // Qué cubre: la extracción del copiloto (LLM) y la clasificación de apertura (Jev). Lo demás
-// (desempate "mismo hecho", especialistas, hack-api) usa el fallback determinista de cada
+// (desempate "mismo hecho", especialistas) usa el fallback determinista de cada
 // cliente: el replay da siempre el mismo resultado igual.
 //
 // Cuándo regenerar: si cambia el texto de un escenario, el prompt del copiloto

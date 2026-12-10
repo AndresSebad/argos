@@ -106,6 +106,21 @@ export function actualizarUnidades(central: CentralId, unidades: readonly Unidad
   return { ok: true, unidades: nuevas, cambio: true };
 }
 
+/**
+ * Libera una unidad que no es del mundo vivo (la deja el replay o un GPS en `state.unidades`):
+ * queda disponible, sin misión, con la hora `ahora`. Null si esa central no la tiene.
+ * Así reiniciar el mundo no se corta en una unidad del replay que quedó en ruta.
+ */
+export function liberarUnidad(unidades: readonly Unidad[], id: string, ahora: string): { unidades: Unidad[]; unidad: Unidad } | null {
+  const i = unidades.findIndex((u) => u.id === id);
+  if (i < 0) return null;
+  const { mision: _mision, ...resto } = unidades[i];
+  const unidad: Unidad = { ...resto, estado: "disponible", actualizada_en: ahora };
+  const nuevas = [...unidades];
+  nuevas[i] = unidad;
+  return { unidades: nuevas, unidad };
+}
+
 // ─── Bandeja de propuestas ───────────────────────────────────────────────────
 
 export type ResultadoBandeja = { aceptada: true; bandeja: Propuesta[] } | { aceptada: false; motivo: string };
@@ -199,7 +214,7 @@ export function enRelojReal(hora: string, ahoraMs: number): boolean {
   return Number.isFinite(desfase) && desfase <= RELOJ_REAL_MS;
 }
 
-/** Prefijo del motivo de un rechazo: así quien solo lee `cambio` (hack-mcp) entiende que fue un rechazo. */
+/** Prefijo del motivo de un rechazo: así quien solo lee `cambio` (argos-mcp) entiende que fue un rechazo. */
 export const PREFIJO_RECHAZO = "Rechazada por el operador: ";
 
 /** Motivo de un rechazo con el prefijo, sin repetirlo si ya viene. */
@@ -211,7 +226,7 @@ export function motivoRechazo(motivo: string): string {
 /** Prefijo del motivo de un freno (ventana de veto, D32). */
 export const PREFIJO_FRENO = "Frenada por el operador";
 
-/** Motivo de un freno con el prefijo. hack-mcp frena sin motivo: queda solo el prefijo. */
+/** Motivo de un freno con el prefijo. argos-mcp frena sin motivo: queda solo el prefijo. */
 export function motivoFreno(motivo: string): string {
   const limpio = motivo
     .trim()

@@ -65,7 +65,7 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 - **Un crimen solo entra por una llamada (o un WhatsApp).** Llamamos a un número de Twilio desde un teléfono de la lista blanca, o le escribimos por WhatsApp (texto, nota de voz o ubicación). Un agente de voz extrae qué pasó, dónde, el vehículo, el arma y hacia dónde huyeron, y registra el crimen en el mapa (D29). No hay crímenes por defecto ni otra puerta.
 - **El criminal decide solo.** El auto del criminal sortea su ruta entre las rutas probables del motor, con un desvío mínimo: a veces no toma la más probable (D30). El sistema no lo sabe; solo ve las señales que llegan.
 - **El sistema coordina solo; la persona supervisa.** Elige la patrulla más cercana y el punto de intercepción y la despacha tras una ventana de veto corta; el operador puede frenarla o cambiarla (D32). La central vecina se suma antes del cruce (D19).
-- **El estado vive en `hack-agents`** (D28), con Durable Objects que se despiertan cuando llega algo, sin una máquina prendida. El MCP lo lee y le manda las decisiones del operador.
+- **El estado vive en `argos-agents`** (D28), con Durable Objects que se despiertan cuando llega algo, sin una máquina prendida. El MCP lo lee y le manda las decisiones del operador.
 
 ## 1. El turno empieza (antes)
 
@@ -75,7 +75,7 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 
 1. Le pide el plan a Claude. Claude llama a `plan_despliegue` con los casos por delito de los sectores de la comuna.
 2. El panel del mapa muestra el reparto por cantidad de denuncias al lado del reparto por daño esperado.
-3. Una unidad queda en un sector con pocos casos, pero graves. Es la que va a cortar la ruta en el momento 3. Las posiciones iniciales del caso salen de este plan, no se ajustan a mano ([#30](https://github.com/AndresSebad/hack-infra-future-26/issues/30)).
+3. Una unidad queda en un sector con pocos casos, pero graves. Es la que va a cortar la ruta en el momento 3. Las posiciones iniciales del caso salen de este plan, no se ajustan a mano ([#30](https://github.com/AndresSebad/argos/issues/30)).
 
 **No usar cifras inventadas:** entre comunas, con datos de Carabineros, la diferencia es casi nula (ver [11-motor.md](11-motor.md)); el efecto se ve a nivel de sector.
 
@@ -83,7 +83,7 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 
 - ✅ Optimizador (`plan_despliegue`, `plan_recursos`, `dano_esperado`) y panel del mapa con el reparto por cantidad al lado del reparto por daño.
 - ✅ Sectores de la comuna: las unidades vecinales del INE, con los casos de Carabineros repartidos entre ellas (estimados; ver `backend/mcp/src/sectores.ts`). Se reemplazan cuando tengamos los sectores del municipio.
-- ❌ Que el plan entregue la posición de cada unidad para usarla en el momento 2 ([#30](https://github.com/AndresSebad/hack-infra-future-26/issues/30)). Mientras, los sectores de la flota están fijos en `backend/agents/src/mundo/flota.ts`.
+- ❌ Que el plan entregue la posición de cada unidad para usarla en el momento 2 ([#30](https://github.com/AndresSebad/argos/issues/30)). Mientras, los sectores de la flota están fijos en `backend/agents/src/mundo/flota.ts`.
 
 ---
 
@@ -103,28 +103,28 @@ La demo no es un guion que se reproduce: es un sistema que está corriendo.
 
 **Estado:** el detalle del orquestador está en [12-orquestador.md](12-orquestador.md).
 
-- ✅ Número con el agente de ElevenLabs: lista blanca y registro del crimen en plena llamada (`backend/mcp/src/voz.ts`, [#36](https://github.com/AndresSebad/hack-infra-future-26/issues/36)).
+- ✅ Número con el agente de ElevenLabs: lista blanca y registro del crimen en plena llamada (`backend/mcp/src/voz.ts`, [#36](https://github.com/AndresSebad/argos/issues/36)).
 - ✅ Puerta de Twilio sin agente externo: llamada entrante o saliente (`llamar_denunciante`) con extracción por Mistral, y WhatsApp con texto, notas de voz (Voxtral) y ubicación (`backend/mcp/src/voz-twilio.ts`, `backend/mcp/src/whatsapp-twilio.ts`). Las denuncias aparecen en `ver_ciudad` y `mostrar_incidentes` como reales. ❌ El WhatsApp necesita registrar el número como sender de WhatsApp en Twilio (el sandbox ya no está en la consola nueva).
-- ✅ Mundo vivo: patrullas de las tres fuerzas en ronda por calles reales ([#37](https://github.com/AndresSebad/hack-infra-future-26/issues/37)), el crimen de la llamada entra al mundo ([#38](https://github.com/AndresSebad/hack-infra-future-26/issues/38)), el criminal sortea su ruta ([#39](https://github.com/AndresSebad/hack-infra-future-26/issues/39)) y la captura ([#42](https://github.com/AndresSebad/hack-infra-future-26/issues/42)).
-- ✅ Motor táctico: rutas probables que se actualizan con cada señal, zona de búsqueda con isócronas e intercepción con margen por unidad ([#17](https://github.com/AndresSebad/hack-infra-future-26/issues/17) a [#21](https://github.com/AndresSebad/hack-infra-future-26/issues/21)), más el agente de IA que ajusta las probabilidades de las rutas ([#45](https://github.com/AndresSebad/hack-infra-future-26/issues/45)).
-- ✅ Orquestador e incidente compartido entre centrales en `hack-agents`. La central vecina se suma según D19, con umbrales configurables (**[POR DEFINIR]**, `backend/agents/src/config.ts`).
-- ✅ El sistema coordina y la persona supervisa: `proponer_respuesta`, `estado_caso`, `bandeja_central` y `decidir_propuesta`. Despacho automático con ventana de veto (D32, [#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)): la patrulla sale sola a los 15 s salvo que el operador la frene o la cambie ([#43](https://github.com/AndresSebad/hack-infra-future-26/issues/43)).
-- ✅ Panel de patrullas (`patrullas`) que se actualiza solo cada 2,5 s, y `mover_patrulla` con confirmación ([#40](https://github.com/AndresSebad/hack-infra-future-26/issues/40)).
-- ❌ Panel del caso que se actualiza solo, con rutas, zona, unidades e intercepciones ([#24](https://github.com/AndresSebad/hack-infra-future-26/issues/24)). Hoy `replay_incidente` es estático. `ver_ciudad` muestra solo las llamadas recibidas (nada inventado), y `mostrar_incidentes` muestra solo llamadas reales, prensa y redes. Ninguno de los dos muestra las patrullas ni los casos del mundo vivo.
-- ✅ En el dashboard, dentro de la ventana de veto: **Frenar** con motivo (rechazo explícito) y **Cambiar** con otra unidad u otro punto y el margen recalculado (se ejecuta esa versión). Cuando la acción se ejecuta se arma el aviso a las otras centrales, marcado «aviso preparado, no se envía» ([#25](https://github.com/AndresSebad/hack-infra-future-26/issues/25)). ❌ Que ese aviso llame a `enviar_alerta`: la tool sigue aparte y exige la confirmación del operador.
-- ❌ Agentes de IA del vigía, la unión y la asignación conectados a los flujos ([#51](https://github.com/AndresSebad/hack-infra-future-26/issues/51)). Existen y están probados, pero nada los llama.
+- ✅ Mundo vivo: patrullas de las tres fuerzas en ronda por calles reales ([#37](https://github.com/AndresSebad/argos/issues/37)), el crimen de la llamada entra al mundo ([#38](https://github.com/AndresSebad/argos/issues/38)), el criminal sortea su ruta ([#39](https://github.com/AndresSebad/argos/issues/39)) y la captura ([#42](https://github.com/AndresSebad/argos/issues/42)).
+- ✅ Motor táctico: rutas probables que se actualizan con cada señal, zona de búsqueda con isócronas e intercepción con margen por unidad ([#17](https://github.com/AndresSebad/argos/issues/17) a [#21](https://github.com/AndresSebad/argos/issues/21)), más el agente de IA que ajusta las probabilidades de las rutas ([#45](https://github.com/AndresSebad/argos/issues/45)).
+- ✅ Orquestador e incidente compartido entre centrales en `argos-agents`. La central vecina se suma según D19, con umbrales configurables (**[POR DEFINIR]**, `backend/agents/src/config.ts`).
+- ✅ El sistema coordina y la persona supervisa: `proponer_respuesta`, `estado_caso`, `bandeja_central` y `decidir_propuesta`. Despacho automático con ventana de veto (D32, [#71](https://github.com/AndresSebad/argos/issues/71)): la patrulla sale sola a los 15 s salvo que el operador la frene o la cambie ([#43](https://github.com/AndresSebad/argos/issues/43)).
+- ✅ Panel de patrullas (`patrullas`) que se actualiza solo cada 2,5 s, y `mover_patrulla` con confirmación ([#40](https://github.com/AndresSebad/argos/issues/40)).
+- ❌ Panel del caso que se actualiza solo, con rutas, zona, unidades e intercepciones ([#24](https://github.com/AndresSebad/argos/issues/24)). Hoy `replay_incidente` es estático. `ver_ciudad` muestra solo las llamadas recibidas (nada inventado), y `mostrar_incidentes` muestra solo llamadas reales, prensa y redes. Ninguno de los dos muestra las patrullas ni los casos del mundo vivo.
+- ✅ En el dashboard, dentro de la ventana de veto: **Frenar** con motivo (rechazo explícito) y **Cambiar** con otra unidad u otro punto y el margen recalculado (se ejecuta esa versión). Cuando la acción se ejecuta se arma el aviso a las otras centrales, marcado «aviso preparado, no se envía» ([#25](https://github.com/AndresSebad/argos/issues/25)). ❌ Que ese aviso llame a `enviar_alerta`: la tool sigue aparte y exige la confirmación del operador.
+- ❌ Agentes de IA del vigía, la unión y la asignación conectados a los flujos ([#51](https://github.com/AndresSebad/argos/issues/51)). Existen y están probados, pero nada los llama.
 - ❌ *Opcional:* la voz por radio a la patrulla.
 
 ---
 
 ## 3. El círculo se cierra
 
-En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. Al cerrarlo (lo cierra una persona), el caso se guarda como hecho y el plan del próximo turno se recalcula y muestra qué cambió ([#31](https://github.com/AndresSebad/hack-infra-future-26/issues/31)).
+En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. Al cerrarlo (lo cierra una persona), el caso se guarda como hecho y el plan del próximo turno se recalcula y muestra qué cambió ([#31](https://github.com/AndresSebad/argos/issues/31)).
 
 **Estado:**
 
-- ✅ `cerrar_caso` guarda el caso como hecho y `plan_despliegue` lo suma como un término aparte ([#31](https://github.com/AndresSebad/hack-infra-future-26/issues/31)).
-- ❌ Marcar que la unidad que corta la ruta es la del plan depende de [#30](https://github.com/AndresSebad/hack-infra-future-26/issues/30).
+- ✅ `cerrar_caso` guarda el caso como hecho y `plan_despliegue` lo suma como un término aparte ([#31](https://github.com/AndresSebad/argos/issues/31)).
+- ❌ Marcar que la unidad que corta la ruta es la del plan depende de [#30](https://github.com/AndresSebad/argos/issues/30).
 
 > *"Los delincuentes cruzan comunas en segundos. Ahora la seguridad también, con un solo caso para todos."*
 
@@ -134,21 +134,21 @@ En el mapa se marca la unidad que corta la ruta: es la del plan del momento 1. A
 - Las respuestas de las fuentes y el audio se guardan de antemano (como los fixtures de `tests/fixtures/treg/`), así el replay funciona sin conexión.
 - Grabación de pantalla de la demo completa.
 
-**Estado:** ✅ replay del escenario Las Condes → Vitacura con `iniciar_replay` y `avanzar_replay`; el ReplayRunner de `hack-agents` lee el mismo escenario del MCP ([#50](https://github.com/AndresSebad/hack-infra-future-26/issues/50)). ❌ Ensayo de punta a punta ([#27](https://github.com/AndresSebad/hack-infra-future-26/issues/27)) y grabación de respaldo.
+**Estado:** ✅ replay del escenario Las Condes → Vitacura con `iniciar_replay` y `avanzar_replay`; el ReplayRunner de `argos-agents` lee el mismo escenario del MCP ([#50](https://github.com/AndresSebad/argos/issues/50)). ❌ Ensayo de punta a punta ([#27](https://github.com/AndresSebad/argos/issues/27)) y grabación de respaldo.
 
 ---
 
-## Ensayo ([#27](https://github.com/AndresSebad/hack-infra-future-26/issues/27))
+## Ensayo ([#27](https://github.com/AndresSebad/argos/issues/27))
 
 Guía para ensayar la demo igual cada vez, en menos de 3 minutos. Los tres ensayos seguidos y el video de respaldo los hace el equipo: se anotan en el registro del final.
 
 ### Antes de empezar
 
 1. **Revisión automática (5 s, solo lectura).** En `backend/agents`: `bun run ensayo:prod`. Llama las tools de lectura del MCP de producción en el orden de la demo y revisa que cada salida traiga fuente, período y la marca de simulado, sin patentes, RUT, teléfonos ni correos. No escribe nada. Si dice «Sin restos de un replay en la sala: AVISO», hay un incidente de un replay abierto: ciérralo antes (paso 8, con `cerrar_caso`), porque una llamada en el mismo lugar puede proponer una unidad del replay, que no se mueve.
-2. **Conector.** En Claude y en ChatGPT, el conector personalizado apunta a `https://hack-mcp.andres-seba-ai.workers.dev/mcp`. Abre un chat nuevo en cada host para que tome la lista de tools actual.
-3. **Dashboard Argos.** Abre `https://hack-web.andres-seba-ai.workers.dev` en una segunda pantalla. Está detrás de Cloudflare Access: entra con el correo del equipo. La barra debe decir «Operando como …». Ese correo queda como el operador de cada decisión y solo lo ve su propia central.
+2. **Conector.** En Claude y en ChatGPT, el conector personalizado apunta a `https://argos-mcp.andres-seba-ai.workers.dev/mcp`. Abre un chat nuevo en cada host para que tome la lista de tools actual.
+3. **Dashboard Argos.** Abre `https://argos-web.andres-seba-ai.workers.dev` en una segunda pantalla. Está detrás de Cloudflare Access: entra con el correo del equipo. La barra debe decir «Operando como …». Ese correo queda como el operador de cada decisión y solo lo ve su propia central.
 4. **Teléfono.** El teléfono que llama está en la lista blanca del número de Twilio. Prueba el altavoz.
-5. **Plan B listo.** En el computador de la demo, `hack-agents` y la web en local (ver «Plan B sin red»), ya iniciados.
+5. **Plan B listo.** En el computador de la demo, `argos-agents` y la web en local (ver «Plan B sin red»), ya iniciados.
 
 ### Prompts y qué debe verse
 
@@ -167,7 +167,7 @@ Escribe los prompts tal cual. Si el modelo elige otra tool, repite el prompt con
 
 Si la patrulla no atrapa al auto, el paso 8 se hace igual: el cierre lo decide el operador. El auto simulado sortea su ruta (D30): a veces escapa.
 
-Con D32 ([#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)) la patrulla sale sola después de la ventana del paso 6 y el operador puede frenarla o cambiarla en ese plazo. Los pasos 3 y 4 de `bun run ensayo` lo prueban: frenar se responde en la terminal; con `--confirmar` no se frena y el ensayo espera el despacho del sistema.
+Con D32 ([#71](https://github.com/AndresSebad/argos/issues/71)) la patrulla sale sola después de la ventana del paso 6 y el operador puede frenarla o cambiarla en ese plazo. Los pasos 3 y 4 de `bun run ensayo` lo prueban: frenar se responde en la terminal; con `--confirmar` no se frena y el ensayo espera el despacho del sistema.
 
 ### Plan B sin red
 
@@ -183,14 +183,14 @@ Si falla la llamada pero hay red, usa el replay desde el chat:
 Si no hay red, en el computador de la demo:
 
 ```sh
-cd backend/agents && bun run db:local && bun run dev -- --var MODO_DIOS_CLAVE:x         # :8790, modo replay
+cd backend/agents && bun run db:local && bun run dev         # :8790, modo replay
 cd frontend/web && ARGOS_LOCAL=1 ARGOS_AGENTS_URL=http://localhost:8790 bun run dev    # :3000
 cd backend/agents && bun run ensayo -- --web http://localhost:3000                      # pregunta antes de confirmar y de cerrar
 ```
 
 El ensayo local inyecta la misma llamada (portonazo con arma en Kennedy con Manquehue), espera el incidente, pregunta al operador antes de confirmar y de cerrar, y al final corre el replay de demo (`scripts/e2e.ts`). Muestra el dashboard local mientras corre. Sin red, el mapa base de Mapbox no carga: mira antes cómo se ve el dashboard así. Si eso también falla, pasa el video de respaldo.
 
-Para repetir un ensayo local desde cero, reinicia `hack-agents` con un `--persist-to` nuevo: el replay deja su incidente abierto y sus unidades en el mapa, y el ensayo lo avisa en el paso 0.
+Para repetir un ensayo local desde cero, reinicia `argos-agents` con un `--persist-to` nuevo: el replay deja su incidente abierto y sus unidades en el mapa, y el ensayo lo avisa en el paso 0.
 
 ### Lista: cifras con fuente y simulado dicho
 

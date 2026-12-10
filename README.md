@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://argossecurity.app"><b>Plataforma</b></a> ·
   <a href="docs/product/README.md"><b>Producto</b></a> ·
   <a href="docs/product/05-flujo-demo.md"><b>Demo</b></a> ·
   <a href="backend/mcp/README.md"><b>Servidor MCP</b></a> ·
@@ -41,46 +42,7 @@ Detalle en [01-problema.md](docs/product/01-problema.md) y
 
 ## Cómo funciona
 
-```mermaid
-flowchart LR
-    subgraph Entrada["📞 Entrada del delito"]
-        L["Llamada<br/>(Twilio Voice)"]
-        W["WhatsApp<br/>texto · audio · 📍"]
-        E["Agente de voz<br/>(ElevenLabs)"]
-    end
-
-    subgraph Fuentes["🗂️ Fuentes públicas"]
-        C["Carabineros<br/>(Ley STOP, semanal)"]
-        P["Prensa y redes"]
-        S["Reportes vecinales<br/>(SoSafe)"]
-    end
-
-    subgraph Argos["🛡️ Argos (Cloudflare Workers)"]
-        M["hack-mcp<br/>servidor MCP + paneles"]
-        X["Mistral<br/>extrae qué, dónde, arma, huida<br/>Voxtral transcribe audios"]
-        D[("D1<br/>crímenes y datos")]
-        A["hack-agents<br/>orquestador + motor táctico<br/>(Durable Objects)"]
-    end
-
-    subgraph Personas["👥 Quién lo usa (en Claude o ChatGPT)"]
-        DIR["Director de seguridad<br/>plan del turno"]
-        OP["Operadores de las centrales<br/>caso en vivo"]
-    end
-
-    L --> M
-    W --> M
-    E --> M
-    M <--> X
-    M --> D
-    C --> D
-    P --> D
-    S --> M
-    M <--> A
-    D --> M
-    M --> DIR
-    M --> OP
-    OP -- "aprueba, cambia o veta" --> A
-```
+Consulta la [arquitectura](#arquitectura) para ver el sistema y sus flujos.
 
 ### Antes: el plan del turno
 
@@ -99,16 +61,18 @@ flowchart LR
 4. **Se vuelve un accionable:** `llamadas_recientes` trae cada crimen listo para
    `proponer_respuesta`, que calcula rutas probables, zona de búsqueda, quién sigue, quién corta la
    ruta y qué central se suma.
-5. **El sistema propone y la persona decide:** cada central aprueba o cambia sus propuestas
-   (`bandeja_central`, `decidir_propuesta`). El despacho automático con ventana de veto (D32) está
-   en camino. Cerrar el caso es siempre del operador.
+5. **El sistema propone y el operador supervisa.** Cada central ve sus propuestas en
+   `bandeja_central`. El sistema despacha al vencer el veto (D32). El operador puede frenar o
+   cambiar la propuesta con `decidir_propuesta` y es quien cierra el caso.
 
 ## Pruébalo
 
-Agrega el conector en Claude o ChatGPT con esta URL:
+**Plataforma:** [argossecurity.app](https://argossecurity.app), la sala común en la web.
+
+**Desde el chat:** agrega el conector en Claude o ChatGPT con esta URL:
 
 ```
-https://hack-mcp.andres-seba-ai.workers.dev/mcp
+https://mcp.argossecurity.app/mcp
 ```
 
 Y pregúntale, por ejemplo:
@@ -119,15 +83,46 @@ Y pregúntale, por ejemplo:
 - *¿Qué denuncias entraron por teléfono?* → *Proponme una respuesta para la última.*
 - *Llámame* (Twilio llama a un número de la lista blanca y toma la denuncia).
 
-La puerta de voz y WhatsApp están en [backend/mcp/voz/README.md](backend/mcp/voz/README.md).
+La web y el conector piden entrar con Google; un admin tiene que habilitar la cuenta.
+La puerta de voz está en [backend/voz/README.md](backend/voz/README.md).
 Todas las tools están en [backend/mcp/README.md](backend/mcp/README.md#tools).
 
 ## Arquitectura
 
-![Arquitectura general](docs/architecture/general.svg)
+### Sistema
+
+![Arquitectura del sistema Argos](docs/architecture/svg/sistema.svg)
+
+Claude y ChatGPT abren las herramientas y los paneles de `argos-mcp`. El Worker pasa los casos a
+`argos-agents` por un enlace interno de Cloudflare. La sala web y el MCP piden login con Google; las cuentas las habilita un admin.
+
+### De la llamada al cierre
+
+![Flujo de una llamada hasta el cierre](docs/architecture/svg/llamada.svg)
+
+Twilio transcribe la llamada. Argos extrae los datos y abre o actualiza el caso.
+El operador puede frenar o cambiar el despacho durante 15 segundos. El operador cierra el caso.
+
+### Coordinación entre agentes
+
+![Agentes, centrales y ventana de veto](docs/architecture/svg/agentes.svg)
+
+Un incidente reúne los hallazgos de los especialistas y las propuestas de respuesta.
+Cada central recibe las propuestas para sus unidades. El sistema ejecuta las que siguen pendientes al vencer el veto.
+
+### Prevención por turno
+
+![Fuentes, daño esperado y plan de despliegue](docs/architecture/svg/prevencion.svg)
+
+El plan reparte la dotación según el daño esperado. Los casos cerrados y corroborados pueden cambiar
+el plan siguiente. Prensa, redes y SoSafe aportan contexto al mapa.
 
 <details>
-<summary><b>C4: contexto y contenedores</b></summary>
+<summary><b>Diagramas D2</b></summary>
+
+### Arquitectura general
+
+![Arquitectura general en D2](docs/architecture/general.svg)
 
 ### Nivel 1: contexto
 
@@ -144,13 +139,13 @@ Las fuentes están en `docs/architecture/*.d2`. Para regenerarlos: `make diagram
 
 | Pieza | Qué es | Tecnología |
 |---|---|---|
-| [backend/mcp](backend/mcp/README.md) | **La puerta de entrada del producto:** servidor MCP, paneles (MCP Apps) y puerta de voz y WhatsApp | Worker TS, D1, Mapbox GL, Twilio, Mistral |
-| [backend/agents](backend/agents/README.md) | Orquestador `hack-agents`: incidente compartido entre centrales, mundo vivo y replay | Durable Objects, Workflows, Queues |
-| [backend/shared](backend/shared/README.md) | Motor táctico único: rutas probables, zona e intercepción | TypeScript, Mapbox Directions (con fixtures) |
+| [backend/mcp](backend/mcp/README.md) | **La puerta de entrada del producto:** servidor MCP con OAuth y paneles (MCP Apps) | Worker TS, D1, KV, Mapbox GL |
+| [backend/voz](backend/voz/README.md) | La puerta de voz: llamadas de Twilio | Worker TS, Twilio, Mistral |
+| [backend/agents](backend/agents/README.md) | Orquestador `argos-agents`: incidente compartido entre centrales, mundo vivo y replay | Durable Objects, Workflows, Queues |
+| [backend/shared](backend/shared/README.md) | Motor táctico único: rutas probables, zona e intercepción | TypeScript, rutas grabadas o estimadas |
 | [backend/collectors/leystop](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP) | Python, exporta a D1 |
-| [backend/collectors/sosafe/worker](backend/collectors/sosafe/worker/README.md) | Recolector de reportes ciudadanos de SoSafe | Worker `hack-sosafe`, escribe en D1 |
-| [backend/ingest](backend/ingest/README.md) | Ingesta y gravedad de prensa y redes | Workflow, R2, Parquet |
-| `backend/orchestrator` | API y fuentes de datos (`app/sources/`) | FastAPI, Python Workers |
+| [backend/collectors/sosafe/worker](backend/collectors/sosafe/worker/README.md) | Recolector de reportes ciudadanos de SoSafe | Worker `argos-sosafe`, escribe en D1 |
+| [backend/ingest](backend/ingest/README.md) | Fuentes de datos, ingesta y gravedad de prensa y redes | Workflow, R2, Parquet |
 | [frontend/web](frontend/web/README.md) | La sala común (secundaria: el producto vive en el chat) | Next.js 16, React 19, Tailwind 4 |
 | [docs/product](docs/product/README.md) | Definición de producto y decisiones | Markdown |
 
@@ -173,15 +168,15 @@ léelas antes de tocar código.
 
 ```
 .
-├── backend/mcp/                # servidor MCP, paneles y puerta de voz/WhatsApp
-├── backend/agents/             # orquestador hack-agents
+├── backend/mcp/                # servidor MCP y paneles
+├── backend/voz/                # puerta de voz (Twilio)
+├── backend/agents/             # orquestador argos-agents
 ├── backend/shared/             # motor táctico compartido
 ├── backend/collectors/leystop/ # datos de Carabineros
-├── backend/ingest/             # ingesta y gravedad (Workflow + R2/Parquet)
-├── backend/orchestrator/       # API FastAPI y fuentes de datos
+├── backend/ingest/             # fuentes, ingesta y gravedad (Workflow + R2)
 ├── frontend/web/               # Next.js
 ├── docs/product/               # producto
-├── docs/architecture/          # diagramas D2
+├── docs/architecture/          # diagramas SVG y fuentes D2
 └── Makefile
 ```
 
@@ -196,9 +191,6 @@ léelas antes de tocar código.
 
 ```bash
 make install
-
-# El backend exige todas las variables de entorno
-cp backend/orchestrator/.env.example backend/orchestrator/.env
 ```
 
 ### Desarrollo
@@ -208,71 +200,25 @@ make dev
 ```
 
 - Web: http://localhost:3000
-- API: http://localhost:8080/api/health
-
-Para apuntar el rewrite a otra API: `API_URL=http://host:puerto bun run dev`.
-
-Local usa Granian y producción no, así que antes de desplegar conviene probar los
-Workers con `make cf-preview` (http://localhost:3000).
 
 ### Comandos (`make help`)
 
 | Comando | Descripción |
 |---|---|
 | `make install` | Instala dependencias |
-| `make dev` | Next + Granian |
+| `make dev` | Web en local |
 | `make test` | Tests del backend |
 | `make lint` | ESLint y Ruff |
-| `make fmt` | Ruff format |
-| `make cf-preview` | Los dos Workers en local |
-| `make cf-login` | `wrangler login` |
 | `make deploy` | Deploy a producción |
-| `make deploy-preview` | Deploy a preview |
 | `make diagrams` | Regenera los diagramas |
 | `make mcp-dev` | MCP en local (:8788) con la D1 local |
-| `make agents-dev` | hack-agents en local (:8790), modo replay sin red |
+| `make agents-dev` | argos-agents en local (:8790), modo replay sin red |
 | `make leystop-sync` | Baja las últimas semanas de Carabineros y las carga en la D1 del MCP |
-
-#### Llamar al backend desde el frontend
-
-1. Define el tipo y la función en `src/api/<recurso>.ts` usando `apiFetch`.
-2. Crea el hook en `src/hooks/use-<recurso>.ts`.
-3. Úsalo en un componente con `"use client"`; las páginas siguen siendo Server Components.
-
-No crees `src/app/api/`: en Cloudflare `/api/*` va al backend FastAPI.
-
-### Variables de entorno
-
-El backend no tiene defaults: `APP_ENV`, `APP_HOST`, `APP_PORT` y `HTTP_TIMEOUT`.
-
-- Local: `backend/orchestrator/.env`.
-- Cloudflare: `vars` en `backend/orchestrator/wrangler.jsonc`; las sensibles con
-  `bunx wrangler secret put NOMBRE --name hack-api`.
-- Cada variable nueva se agrega también a la lista de `src/worker.py`.
 
 ### Deploy en Cloudflare
 
-| Entorno | Rama | URL |
-|---|---|---|
-| production | `main` | https://hack-web.andres-seba-ai.workers.dev |
-| preview | `dev` | https://hack-web-preview.andres-seba-ai.workers.dev |
-
-La API no tiene URL pública; se accede por `/api/*` en la URL de la web.
-Los Workers se crean solos en el primer deploy.
-
-Desde tu máquina:
-
-```bash
-make cf-login
-make deploy-preview   # o make deploy
-```
-
-Desde GitHub Actions (secrets `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`):
-
-```bash
-gh workflow run deploy-cloudflare.yml --ref dev -f environment=preview
-gh workflow run deploy-cloudflare.yml --ref main -f environment=production
-```
+Un solo entorno: producción. Cada push a `main` lo prueba y despliega. Los secretos y los pasos
+están en [infra/README.md](infra/README.md).
 
 ### Tests y calidad
 
@@ -283,7 +229,7 @@ make lint   # eslint + ruff
 
 ### VS Code
 
-Abrir el workspace con `web` y `orchestrator` como raíces:
+Abrir el workspace con las carpetas principales como raíces:
 
 ```bash
 code hack-infra-future.code-workspace
@@ -291,9 +237,9 @@ code hack-infra-future.code-workspace
 ### Capa de datos (fuentes)
 
 Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contrato de
-[`app/sources/base.py`](backend/orchestrator/src/app/sources/base.py):
+[`app/sources/base.py`](backend/ingest/src/app/sources/base.py):
 
-- Crea un archivo por fuente en `backend/orchestrator/src/app/sources/` (ej. `pdi.py`).
+- Crea un archivo por fuente en `backend/ingest/src/app/sources/` (ej. `pdi.py`).
 - Hereda de `DataSource` e implementa `async search(data: SourceInput) -> list[SourceOutput]`.
 - Solo lectura de datos: sin lógica de API, worker ni MCP.
 - Para sitios web, hereda de `WebSource` (`sources/common.py`) e implementa `_fetch()`.
@@ -305,7 +251,7 @@ Cada fuente (PDI, Carabineros, prensa, redes sociales, etc.) implementa el contr
 
 `tiktok.py`, `instagram.py` y `facebook.py` buscan contenido público a través de
 [treg.to](https://treg.to) (`clients/treg_client.py`). Requieren `TREG_TOKEN`
-(en `.env` y con `bunx wrangler secret put TREG_TOKEN --name hack-api`).
+(en local, en `backend/ingest/.env`; en producción, el secreto `TREG_TOKEN` de GitHub, que va a argos-ingest).
 
 | `SourceInput` | Qué hace |
 |---|---|

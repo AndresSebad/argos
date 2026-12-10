@@ -4,12 +4,12 @@
 //
 // Dos objetivos:
 //
-//   1. hack-agents local (por defecto). Con `bun run dev -- --var MODO_DIOS_CLAVE:x` corriendo:
+//   1. argos-agents local (por defecto). Con `bun run dev` corriendo:
 //        bun run ensayo                                    # pregunta antes de cada confirmación
 //        bun run ensayo -- --web http://localhost:3000     # además, por la web Argos (next dev con ARGOS_LOCAL=1)
 //        bun run ensayo -- --confirmar                     # ensayo desatendido: confirma sin preguntar
 //        bun run ensayo -- --sin-plan-b                    # sin la prueba del replay (plan B)
-//      El crimen entra por POST /voz/crimen, como lo reenvía hack-mcp. Al final corre el plan B
+//      El crimen entra por POST /voz/crimen, como lo reenvía argos-mcp. Al final corre el plan B
 //      sin red: el replay de demo con scripts/e2e.ts (reinicia lo simulado del replay).
 //
 //   2. El MCP (por defecto, el de producción), con sus tools, como lo usaría Claude o ChatGPT:
@@ -38,7 +38,7 @@ import { createInterface } from "node:readline/promises";
 import { CONFIG } from "../src/config";
 import { clienteHttp, crimenDeEnsayo, esperar, registro, revisarPrivacidad } from "./comun";
 
-const MCP_PRODUCCION = "https://hack-mcp.andres-seba-ai.workers.dev/mcp";
+const MCP_PRODUCCION = "https://mcp.argossecurity.app/mcp";
 const META_S = 180;
 /** La persecución dura hasta CONFIG.criminal.max_persecucion_s (2 a 4 min); el cierre suma unos segundos. */
 const META_PERSECUCION_S = CONFIG.criminal.max_persecucion_s + 30;
@@ -166,7 +166,7 @@ function textoPropuesta(p: Propuesta): string {
   return `${p.unidad ?? "sin unidad"} (${p.central}) ${p.rol} → ${p.destino?.nombre ?? "punto"} · ${eta}${margen}`;
 }
 
-// ─── Ensayo contra hack-agents local ────────────────────────────────────────
+// ─── Ensayo contra argos-agents local ────────────────────────────────────────
 
 async function ensayoLocal(): Promise<void> {
   const agentes = clienteHttp(opciones.agentes);
@@ -176,7 +176,7 @@ async function ensayoLocal(): Promise<void> {
     console.error(`No responde ${opciones.agentes}/health. Corre "bun run dev" primero.`);
     process.exit(2);
   }
-  reg.registrar("hack-agents responde", true, [`${opciones.agentes} → ${JSON.stringify(salud.datos)}`]);
+  reg.registrar("argos-agents responde", true, [`${opciones.agentes} → ${JSON.stringify(salud.datos)}`]);
 
   let operador = "operador-ensayo";
   if (web) {
@@ -207,7 +207,7 @@ async function ensayoLocal(): Promise<void> {
       abiertos.length ? `incidentes abiertos: ${abiertos.map((i) => `${i.id} (${i.tipo}, ${i.comuna_actual})`).join(", ")}` : "",
       fantasmas.length ? `unidades que no son del mundo vivo (quedaron del replay): ${fantasmas.join(", ")}` : "",
       abiertos.length || fantasmas.length
-        ? "Local: reinicia hack-agents con un --persist-to nuevo. La llamada puede unirse a un incidente viejo o proponer una unidad que no se mueve."
+        ? "Local: reinicia argos-agents con un --persist-to nuevo. La llamada puede unirse a un incidente viejo o proponer una unidad que no se mueve."
         : "",
     ],
     { aviso: true },
@@ -655,7 +655,7 @@ async function escribirMcp(mcp: ReturnType<typeof clienteMcp>, publicadas: Set<s
 // ─── Reporte ────────────────────────────────────────────────────────────────
 
 function escribirReporte(): void {
-  const objetivo = opciones.mcp ? `MCP ${opciones.mcp}${opciones.escribir ? " (con escrituras)" : " (solo lectura)"}` : `hack-agents ${opciones.agentes}${opciones.web ? ` y web ${opciones.web}` : ""}`;
+  const objetivo = opciones.mcp ? `MCP ${opciones.mcp}${opciones.escribir ? " (con escrituras)" : " (solo lectura)"}` : `argos-agents ${opciones.agentes}${opciones.web ? ` y web ${opciones.web}` : ""}`;
   const lineas = [
     `# Ensayo de la demo (#27)`,
     "",
@@ -682,10 +682,10 @@ function escribirReporte(): void {
 
 async function main(): Promise<void> {
   if (opciones.escribir && !opciones.mcp) {
-    console.error("--escribir es solo para --mcp: contra hack-agents local el ensayo ya escribe (es local).");
+    console.error("--escribir es solo para --mcp: contra argos-agents local el ensayo ya escribe (es local).");
     process.exit(2);
   }
-  console.log(`Ensayo de la demo contra ${opciones.mcp ? `el MCP ${opciones.mcp}` : `hack-agents ${opciones.agentes}`}\n`);
+  console.log(`Ensayo de la demo contra ${opciones.mcp ? `el MCP ${opciones.mcp}` : `argos-agents ${opciones.agentes}`}\n`);
   if (opciones.mcp) await ensayoMcp(opciones.mcp);
   else await ensayoLocal();
   escribirReporte();

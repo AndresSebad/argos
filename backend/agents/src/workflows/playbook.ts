@@ -179,7 +179,8 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
 
   // ─── Un ciclo de plan ──────────────────────────────────────────────────────
 
-  /** Plan táctico, propuestas, mensajes y aprobaciones. Devuelve true si el incidente está cerrado. */
+  /** Plan táctico, propuestas, mensajes y aprobaciones. Devuelve true si el playbook debe terminar
+   *  (incidente cerrado o sin señales nuevas en la espera). */
   private async ciclo(step: AgentWorkflowStep, ciclo: number, def: DefinicionPlaybook, cuenta: ResultadoPlaybook): Promise<boolean> {
     const plazo_s = duracionASegundos(CONFIG.aprobacion.plazo, 180);
 
@@ -210,7 +211,7 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
             : undefined,
           tipo_plan: def.plan,
           // D20: fixtures, o Mapbox si falta la fixture (mixto). En replay, siempre fixtures.
-          cliente: clienteRutas(this.env),
+          cliente: clienteRutas(),
           // T28 (CONFIG.agentes_ia.rutas): el agente ajusta la distribución, no elige una ruta.
           ajustarRutas: CONFIG.agentes_ia.rutas ? ajusteRutasDelAgente(this.env, e) : undefined,
           hechos: historial.hechos,
@@ -342,6 +343,8 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
     const decisiones = this.esperarDecisiones(step, pendientes, veto);
     const primero = await Promise.race([decisiones.then(() => "decididas" as const), replan]);
     const ganador = await step.do(`espera-${ciclo}`, async () => primero);
+    // Sin señal nueva en toda la espera: el playbook termina (ver fin de ciclo()).
+    if (ganador === "sin_senal") return true;
     // El plan siguiente reemplaza a este: sus propuestas pendientes vencen en plan-(n+1).
     if (ganador !== "decididas") return false;
     const resultadosEspera = await decisiones;
@@ -390,10 +393,14 @@ export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybo
       const ids = new Set(r.filter((x) => x.veredicto.resultado === "aprobacion").map((x) => x.propuesta_id));
       const escalamiento = this.esperarDecisiones(step, escalar.filter((p) => ids.has(p.id)), new Set());
       const otra = await Promise.race([escalamiento.then(() => "decididas" as const), replan]);
-      if ((await step.do(`espera-escalar-${ciclo}`, async () => otra)) !== "decididas") return false;
+      const tras = await step.do(`espera-escalar-${ciclo}`, async () => otra);
+      if (tras === "sin_senal") return true;
+      if (tras !== "decididas") return false;
     }
-    await replan;
-    return false;
+    // Sin señal nueva en PARAMS_PLAYBOOK.espera_replanificar, el playbook termina en vez de
+    // replanificar en vacío hasta max_ciclos (eran 12 h por incidente olvidado). El incidente
+    // sigue abierto: cerrarlo es del operador (D32). Una señal posterior no reabre el playbook.
+    return (await replan) === "sin_senal";
   }
 
   /**

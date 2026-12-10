@@ -1,6 +1,6 @@
-# ingest (hack-ingest)
+# ingest (argos-ingest)
 
-Job en Cloudflare (por ahora se lanza a mano; el cron está comentado en `wrangler.jsonc`) que lee las fuentes, etiqueta cada ítem con comuna y
+Job en Cloudflare (Cron Trigger cada 15 min en producción; en preview se lanza a mano) que lee las fuentes, etiqueta cada ítem con comuna y
 tipo de delito, le asigna gravedad (1 a 5) y guarda todo en R2. Los incidentes quedan en
 Parquet (tabla Iceberg `ingest.incidents`) para que la pieza de priorización los consulte con
 Basin SQL o DuckDB. No usa D1.
@@ -40,7 +40,8 @@ Comunas: las 52 de la Región Metropolitana.
   todas las fuentes `feed`; las de pago por consulta (redes sociales) se nombran explícitamente.
 - `sources`: `feed` o `query`, y presupuesto (`max_queries_per_run`, `combos_per_query`).
 
-Se cambia sin deploy con `PUT /api/ingest/config` (sube `version` y guarda historial).
+En producción manda el repo: cada deploy sube `seed/search_config.json` y pisa la del bucket.
+`PUT /api/ingest/config` (sube `version` y guarda historial) sirve para probar en local.
 `POST /api/ingest/config/preview` muestra en qué pasos se expande sin correr nada.
 
 ## R2
@@ -52,7 +53,7 @@ Se cambia sin deploy con `PUT /api/ingest/config` (sube `version` y guarda histo
 | `raw/{fuente}/{AAAA}/{MM}/{DD}/{item_id}.json` | Ítem completo (90 días) |
 | `runs/{run_id}/` | Config usada, plan, archivos intermedios y `summary.json` (30 días) |
 | `unmatched/` | Ítems sin comuna o delito, para afinar palabras clave (30 días) |
-| `incidents/` (Iceberg) | Parquet escrito por Basin Pipelines (`infra/incidents.schema.json`) |
+| `incidents/` (Iceberg) | Ya no se escribe: los hechos quedan solo en D1 |
 
 `incidents` tiene una fila por ítem × comuna × tipo de delito y no lleva nombres, RUT ni
 patentes (eso queda solo en `raw/`).
@@ -86,19 +87,15 @@ El LLM nunca da coordenadas (las inventaría). Sin `MATCH_MODEL=llm` casi todo q
 y, si falla, la primera calle (`calle`). Se quitan los números de casa y el punto se redondea a
 3 decimales (~100 m). Respuestas en caché en `state/geocode.json`, 1 consulta/s (política de
 Nominatim) y atribución a © OpenStreetMap en la fuente del MCP. Los polígonos se copian de
-`backend/mcp/ui/geo/comunas.json` a `src/app/geo_data.py` con `make ingest-sync-sources`.
+`backend/mcp/ui/geo/comunas.json` a `src/app/geo_data.py` con `make ingest-geo`.
 `GEOCODER_URL` acepta cualquier servicio compatible (LocationIQ con `GEOCODER_KEY`, una
 instancia propia); vacío, todo queda en el centro de la comuna.
 
 ## Gravedad y MCP
 
 Con `SEVERITY_MODEL=none` (hoy) `severity`, `confidence` y `requires_patrol` van vacíos: se
-llenarán cuando se integre Jev. Cada fila también se guarda en la D1 que lee `hack-mcp`
-(tabla `hechos`, sin títulos ni enlaces) y la tool `hechos_recientes` la consulta. Si el stream
-de Basin rechaza filas, la D1 igual queda escrita y el resumen lo dice en `sink_error`.
-
-Para cambiar el esquema del stream: `make ingest-stream-reset ENV=preview|production` y
-copiar el id nuevo en `wrangler.jsonc`.
+llenarán cuando se integre Jev. Cada hecho se guarda en la D1 `argos` (tabla `hechos`, sin títulos
+ni enlaces), que consultan `argos-mcp` (tool `hechos_recientes`) y `argos-agents`.
 
 ## API
 
@@ -115,23 +112,26 @@ Sin URL pública; se alcanza por service binding. Escritura con `Authorization: 
 
 ## Fuentes
 
-El servicio reusa `backend/orchestrator/src/app/{sources,clients,utils}` sin moverlos:
-`make ingest-sync-sources` los copia a `src/app/` (ignorados por git). Todos los targets
-`ingest-*` lo hacen solos.
+Viven en `src/app/sources/`, una por archivo, con el contrato de `base.py`. Para agregar una:
+hereda de `DataSource` (o de `WebSource` si es un sitio web), regístrala en `registry.py` y agrega
+su caso en `tests/sources/` con una respuesta guardada.
 
 - Feed: todo lo de `sources/registry.py` salvo `autoseguro` y `csirt`: Fiscalía, CMF,
   Transporte Informa y prensa (RSS de La Tercera, ADN Radio, Cooperativa, La Cuarta, Publimetro
   y La Nación). Se miran los últimos 30 días (7 en prensa); lo ya visto no se repite.
-- `google_news` (query, gratis): **la fuente que más aporta**. Una consulta por comuna × 4
-  delitos (`when:30d "Vitacura" (homicidio OR balacera OR ...)`): 52 comunas = 104 consultas por
-  corrida, hasta 100 notas cada una. Solo medios chilenos (`.cl` y una lista de `.com`). Google
-  corta las consultas de más de ~12 términos y, si pierde el `when:`, devuelve notas de hace
-  años: por eso la ventana va primero y `search_terms` tiene pocas palabras. Búsquedas del seed:
-  `d23-prensa` (las 4 comunas de D23, cada 15 min) y `rm-prensa` (las 52, cada hora).
-- Query: `x`, `tiktok`, `instagram` y `facebook` vía treg, solo si hay `TREG_TOKEN`. Una
-  llamada por combinación comuna × delito, con las palabras clave unidas con OR. Cada llamada
-  cuesta hasta USD 0,05 y **no se reintenta**. La búsqueda `rm-redes-violentos` del seed usa X y
-  TikTok en 8 comunas × 2 delitos = 16 consultas por red: hasta USD 1,60 por corrida.
+- `google_news` (query, gratis): **la fuente que más aporta**. Una consulta por comuna × grupo de
+  delitos (`when:30d "Vitacura" (homicidio OR balacera OR ...)`), hasta 100 notas cada una. Solo
+  medios chilenos (`.cl` y una lista de `.com`). Google corta las consultas de más de ~12 términos
+  y, si pierde el `when:`, devuelve notas de hace años: por eso la ventana va primero y
+  `search_terms` tiene pocas palabras. Hoy Google responde 503 a muchas consultas desde Cloudflare.
+- Query: `x`, `tiktok`, `instagram` y `facebook` vía treg, solo si hay `TREG_TOKEN`. Cada llamada
+  cuesta hasta USD 0,05 y **no se reintenta**. La búsqueda `rm-redes-violentos` del seed usa X en 5
+  comunas × 2 delitos = 10 consultas; `x_recientes` busca por palabra de delito en todo X.
+
+## Cuánto hace una corrida
+
+Nada corre solo: `make ingest-run`. Una corrida con la config del repo hace **~416 consultas a
+Google News** (gratis, tarda más de una hora) y **~13 llamadas de pago** a X (menos de USD 1).
 
 ## Local
 
@@ -146,18 +146,6 @@ En local el job corre en el mismo proceso al llamar `POST /api/ingest/run`, y la
 
 ## Cloudflare (requiere Workers Paid)
 
-```bash
-make ingest-infra ENV=preview      # bucket, retención, catálogo y pipeline
-# copiar el id del stream en wrangler.jsonc (pipelines[].stream) y cargar secrets
-make ingest-seed BUCKET=hack-ingest-preview
-make ingest-deploy-preview
-# Correr el job (manual: aplica todas las búsquedas sin mirar su frecuencia)
-bunx wrangler workflows trigger ingest-workflow-preview '{"trigger": "manual"}'
-bunx wrangler workflows instances list ingest-workflow-preview
-```
-
-### Por validar en el primer deploy
-
-- Cuando se active el cron: `schedules` en un Workflow de Python (la doc solo muestra JS). Plan B: Cron Trigger que llame a `INGEST_WORKFLOW.create()`.
-- El binding del stream (`INCIDENTS_STREAM.send`) desde Python y los tipos `int32` del esquema.
-- El formato exacto de la respuesta de Jev (`answers.severity.score`) y de Basin SQL; ambos se leen de forma tolerante.
+Lo despliega CI al mergear a `main`; el bucket y su retención los crea `infra/bootstrap.sh`.
+La corrida se lanza a mano con `make ingest-run` y se sigue con
+`bunx wrangler workflows instances list argos-ingest-fuentes`.

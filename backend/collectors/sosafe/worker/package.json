@@ -1,11 +1,10 @@
 {
-  "name": "hack-sosafe",
+  "name": "argos-sosafe",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8792",
     "deploy": "wrangler deploy",
-    "deploy:preview": "wrangler deploy --env preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "types": "wrangler types --include-runtime false",

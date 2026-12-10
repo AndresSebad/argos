@@ -130,7 +130,6 @@ function dependencias(e: Expediente, env: DependenciasTrabajo["env"]) {
       hallazgos.push(h);
     },
     pedirEspecialista: async (p) => `${p.incidente_id}--${p.rol}`,
-    busquedaDirigida: async () => "ing_prueba",
     alHilo: () => {},
     debeParar: () => false,
     ahora: () => T0,

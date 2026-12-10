@@ -13,6 +13,9 @@ import { comunaDe } from "../../../shared/tactico/comunas";
 import type { Grafo } from "../../../shared/tactico/red";
 import { PLAN_TURNO_EMPAQUETADO } from "../../data/planes/index";
 import { COMUNAS_FLOTA, MOVILES_MUNICIPALES, RADIOPATRULLAS } from "./dotacion";
+import RONDAS_CIUDAD from "../../data/rondas-ciudad.json";
+import { largoM } from "../../../shared/tactico/geo";
+import type { Polilinea } from "../contrato";
 import { posicionesIniciales, type PlanDespliegue, type SectorDelPlan } from "./plan";
 import rondasEmpaquetadas from "../../data/rondas.json";
 import { armarRonda, idaRestante, PARAMETROS_MUNDO, posicionMovil, velocidadMovil, type FaseMovil, type Movil, type Ronda } from "./rondas";
@@ -47,6 +50,8 @@ export interface SectorMovil {
   comuna_base?: string;
   /** Sector donde patrulla (unidad vecinal del plan o sector fijo): su ronda por calles. */
   sector?: { id: string; nombre: string; comuna: string; centro: number[] };
+  /** Circuito ya grabado por calles (FLOTA_CIUDAD): no usa la red troncal y `puntos` va vacío. */
+  geometria?: Polilinea;
 }
 
 /** Las unidades con nombre fijo de la demo y las pruebas (sus ids no cambian). */
@@ -94,6 +99,20 @@ function armarFlota(): SectorMovil[] {
 }
 
 export const FLOTA: readonly SectorMovil[] = armarFlota();
+/**
+ * Carabineros en el resto de Santiago: dos móviles por comuna urbana fuera de D23 (provincia de
+ * Santiago, Puente Alto y San Bernardo), cada uno con su circuito por calles reales grabado en
+ * data/rondas-ciudad.json (`bun scripts/grabar-rondas-ciudad.ts`). No están en el plan del turno
+ * (que es de D23): se suman tal cual. Se mandan como cualquier móvil del mundo vivo.
+ */
+export const FLOTA_CIUDAD: readonly SectorMovil[] = (RONDAS_CIUDAD.rondas as { unidad_id: string; geometria: number[][] }[]).map((r) => ({
+  unidad_id: r.unidad_id,
+  fuerza: "carabineros",
+  central: "carabineros",
+  comuna: null,
+  puntos: [],
+  geometria: r.geometria as Polilinea,
+}));
 
 /** Hash entero estable de un texto (FNV-1a). */
 function hash(texto: string): number {
@@ -109,6 +128,10 @@ const cacheFlota = new WeakMap<Grafo, WeakMap<PlanDespliegue, SectorMovil[]>>();
 
 /** La flota con los sectores del plan (o los fijos, sin plan). Se calcula una vez por grafo y plan. */
 export function flotaDelPlan(grafo: Grafo, plan: PlanDespliegue | null = PLAN_TURNO): SectorMovil[] {
+  return [...flotaD23(grafo, plan), ...FLOTA_CIUDAD];
+}
+
+function flotaD23(grafo: Grafo, plan: PlanDespliegue | null): SectorMovil[] {
   if (!plan) return [...FLOTA];
   let porPlan = cacheFlota.get(grafo);
   if (!porPlan) cacheFlota.set(grafo, (porPlan = new WeakMap()));
@@ -119,7 +142,7 @@ export function flotaDelPlan(grafo: Grafo, plan: PlanDespliegue | null = PLAN_TU
 
 /** Sectores de una central, sin plan (los fijos). */
 export function sectoresDe(central: CentralId): SectorMovil[] {
-  return FLOTA.filter((s) => s.central === central);
+  return [...FLOTA, ...FLOTA_CIUDAD].filter((s) => s.central === central);
 }
 
 /**
@@ -129,8 +152,9 @@ export function sectoresDe(central: CentralId): SectorMovil[] {
 export function armarMoviles(grafo: Grafo, central: CentralId, plan: PlanDespliegue | null = PLAN_TURNO, ensayo = false): Movil[] {
   return flotaDelPlan(grafo, plan).filter((s) => s.central === central).map((s) => {
     const grabada = s.sector ? RONDAS_GRABADAS.rondas[s.sector.id] : undefined;
-    const ronda: Ronda =
-      ensayo && s.unidad_id === "cb-r2"
+    const ronda: Ronda = s.geometria
+      ? { puntos: [], geometria: s.geometria, largo_m: largoM(s.geometria) }
+      : ensayo && s.unidad_id === "cb-r2"
         ? armarRonda(grafo, RONDA_ENSAYO)
         : grabada
           ? { puntos: [], geometria: grabada.geometria, largo_m: grabada.largo_m }
@@ -154,9 +178,12 @@ const ESTADO_POR_FASE: Record<FaseMovil, Unidad["estado"]> = {
   vuelta: "disponible",
 };
 
+/** Puntos del circuito de ronda que viajan con cada unidad (el mapa lo dibuja al elegirla). */
+const PUNTOS_RONDA = 120;
+
 /** La Unidad del contrato para un móvil a la hora `t`. */
 export function unidadDeMovil(m: Movil, t: number): Unidad | null {
-  const s = FLOTA.find((x) => x.unidad_id === m.unidad_id);
+  const s = FLOTA.find((x) => x.unidad_id === m.unidad_id) ?? FLOTA_CIUDAD.find((x) => x.unidad_id === m.unidad_id);
   if (!s) return null;
   const p = posicionMovil(m, t);
   const resto = idaRestante(m, t);
@@ -172,6 +199,7 @@ export function unidadDeMovil(m: Movil, t: number): Unidad | null {
     simulada: true,
     mundo_vivo: true,
     velocidad_kmh: velocidadMovil(m, t),
+    ronda: simplificarLinea(m.ronda.geometria, PUNTOS_RONDA),
     // Solo con misión: así las unidades en ronda quedan iguales que antes.
     ...(resto && m.mision
       ? {

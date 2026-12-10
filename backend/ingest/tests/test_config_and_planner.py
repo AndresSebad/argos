@@ -95,8 +95,8 @@ def test_social_search_is_one_combo_per_call(config):
     assert not [t for t in plan.tasks if t.source == "tiktok"]  # solo X está en la búsqueda
     for source in ("x",):
         queries = [t for t in plan.tasks if t.source == source]
-        # 4 comunas x 2 delitos = 8 combinaciones, bajo el tope de 16: todas en una corrida
-        assert len(queries) == 8
+        # 5 comunas (con Ñuñoa) x 2 delitos = 10 combinaciones, bajo el tope de 16: todas en una corrida
+        assert len(queries) == 10
         assert all(len(t.combos) == 1 for t in queries)
         assert source not in plan.skipped_combos
     queries = [t for t in plan.tasks if t.source == "x"]

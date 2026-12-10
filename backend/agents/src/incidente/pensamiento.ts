@@ -163,6 +163,8 @@ export function pensamientoDelCaso(eventos: readonly EventoCualquiera[], hasta: 
   };
   let dominante: string | null = null;
   let lanzadosEn: string | null = null;
+  // Unidad que ya salió a cortar (decisión ejecutada sobre una propuesta de interceptar).
+  let corte: string | null = null;
 
   for (const e of lista) {
     switch (e.tipo) {
@@ -235,7 +237,8 @@ export function pensamientoDelCaso(eventos: readonly EventoCualquiera[], hasta: 
           .slice(0, 2)
           .map((x) => `${x.unidad} corta ${x.ruta} con ${x.margen} s de ventaja`);
         const sinUnidad = p.puntos.filter((x) => !x.unidad).length;
-        const texto = `${conUnidad.length ? conUnidad.join("; ") : "Ninguna unidad llega antes que el auto"}.${sinUnidad ? ` ${sinUnidad} ${sinUnidad === 1 ? "salida" : "salidas"} sin unidad.` : ""}`;
+        const ninguna = corte ? `Ninguna otra unidad llega antes que el auto; ${corte} mantiene su corte` : "Ninguna unidad llega antes que el auto";
+        const texto = `${conUnidad.length ? conUnidad.join("; ") : ninguna}.${sinUnidad ? ` ${sinUnidad} ${sinUnidad === 1 ? "salida" : "salidas"} sin unidad.` : ""}`;
         poner(e, { actor: "plan", central: null, texto, fuente: `Motor táctico (tiempos: ${p.fuente_tiempos})` });
         break;
       }
@@ -259,6 +262,7 @@ export function pensamientoDelCaso(eventos: readonly EventoCualquiera[], hasta: 
         const p = propuestas.get(d.propuesta_id);
         const aviso = avisosDe.get(d.propuesta_id);
         const sistema = d.decidido_por === "sistema";
+        if (p?.rol === "interceptar" && !d.rechazada && d.resultado !== "frenada") corte = d.cambio_a?.unidad ?? p.unidad ?? corte;
         const accion = p ? `${p.unidad ?? "la propuesta"} a ${ROL_TEXTO[p.rol] ?? p.rol}${p.destino ? ` en ${p.destino}` : ""}` : "la propuesta";
         const verbo = d.rechazada ? "frena" : d.resultado === "cambiada" ? "cambia" : d.resultado === "frenada" ? "frena" : "confirma";
         const texto =

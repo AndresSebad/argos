@@ -4,14 +4,14 @@
 // según los límites de la BCN (ui/geo/comunas.json); lo verifica test/durante.test.ts.
 // Sin nombres, RUT, teléfonos ni patentes (Ley 21.719).
 //
-// El dato vive en `escenarios/las-condes-vitacura.json` (#15, D22): la configuración inicial del
+// El dato vive en `backend/shared/escenarios/las-condes-vitacura.json` (#15, D22): la configuración inicial del
 // mundo (centrales, unidades, rondas) más el dato de la demo (lugares, corredores, eventos).
 // Se valida con zod al cargar; si el JSON está mal, falla aquí, no en la tool.
 
 import type { Punto } from "./geo";
 import type { Gravedad } from "./incidentes";
 import { validarEscenario, type EscenarioJson } from "./escenarios/esquema";
-import JSON_ESCENARIO from "./escenarios/las-condes-vitacura.json";
+import JSON_ESCENARIO from "../../shared/escenarios/las-condes-vitacura.json";
 
 export type { Punto } from "./geo";
 export type FuerzaId = EscenarioJson["unidades"][number]["fuerza"];

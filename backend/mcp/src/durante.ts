@@ -4,9 +4,9 @@
 // Las alertas solo se arman con confirmación explícita del operador.
 //
 // Tiempos y márgenes salen del motor táctico compartido (backend/shared/tactico, el mismo de
-// hack-agents): ruta del auto por calle (Mapbox Directions) e intercepción con la matriz de
+// argos-agents): ruta del auto por calle (Mapbox Directions) e intercepción con la matriz de
 // tiempos de cada unidad (Mapbox Matrix). Además, `plan` es el mismo planTactico que usa
-// hack-agents (rutas probables D26, zona con isócronas, D19 e intercepción). En la demo se leen
+// argos-agents (rutas probables D26, zona con isócronas, D19 e intercepción). En la demo se leen
 // fixtures grabadas: sin red.
 
 import {
@@ -60,15 +60,15 @@ export const SUPUESTOS = {
    * (2×) porque los tramos del corredor van por una misma avenida.
    */
   max_rodeo_corredor: 1.5,
-  /** Respaldo sin ruta de Mapbox. */
+  /** Respaldo sin ruta por calle. */
   respaldo_velocidad_kmh: 40,
   respaldo_factor_calles: 1.3,
 } as const;
 
 export const SUPUESTOS_NOTA =
-  `Tiempos por calle de Mapbox (${FUENTE_RUTAS}): el vehículo va al tiempo de Mapbox y una ` +
+  `Tiempos por calle (${FUENTE_RUTAS}): el vehículo va al tiempo de la ruta y una ` +
   `unidad en emergencia tarda ${String(SUPUESTOS.factor_unidad_emergencia).replace(".", ",")} × ese tiempo. ` +
-  `Sin ruta de Mapbox, respaldo en línea recta × ${String(SUPUESTOS.respaldo_factor_calles).replace(".", ",")} a ` +
+  `Sin ruta, respaldo en línea recta × ${String(SUPUESTOS.respaldo_factor_calles).replace(".", ",")} a ` +
   `${SUPUESTOS.respaldo_velocidad_kmh} km/h (se avisa). La ruta es la más probable según el corredor ` +
   "indicado, no una certeza.";
 
@@ -348,7 +348,7 @@ export const TIPOS_SENAL = ["llamada", "camara", "patrulla", "vecino", "red_soci
 export type TipoSenal = (typeof TIPOS_SENAL)[number];
 
 /**
- * Confianza por defecto de cada tipo (0 a 1), la misma escala de hack-agents: una llamada 0,9
+ * Confianza por defecto de cada tipo (0 a 1), la misma escala de argos-agents: una llamada 0,9
  * (`confianza_llamada`), una publicación en redes 0,4 (`x`). Bajo 0,6 una señal no ancla la zona.
  */
 export const CONFIANZA_SENAL: Record<TipoSenal, number> = {
@@ -443,7 +443,7 @@ export interface Propuesta {
   cruce: { comuna: string; lugar: string; minutos: number; hora_estimada?: string } | null;
   acciones: Accion[];
   centrales: Central[];
-  /** El plan táctico del motor compartido (el mismo de hack-agents), resumido para el chat. */
+  /** El plan táctico del motor compartido (el mismo de argos-agents), resumido para el chat. */
   plan: PlanCaso | null;
   /** Puntos, márgenes positivos, tramos sin cobertura y centrales a sumar del motor (#21). */
   intercepcion: Pick<ResultadoIntercepcion, "puntos" | "margenes" | "tramos_sin_cobertura" | "centrales_a_sumar"> | null;
@@ -704,12 +704,12 @@ function desdePropuesta(p: PropuestaIntercepcion, accion: Accion["accion"], moti
 
 /**
  * Propuesta de respuesta. Cliente de rutas por defecto: fixtures (sin red). El servidor pasa el
- * de RUTAS_PROVEEDOR (clienteRutasMcp).
+ * clienteRutasMcp.
  */
 export async function proponer(inc: IncidenteEntrada, opciones: { cliente?: ClienteRutas; ahora?: string } = {}): Promise<Propuesta> {
   const cliente = opciones.cliente ?? crearClienteRutas();
   const origen = resolverLugar(inc.lugar);
-  // El mismo plan táctico de hack-agents (rutas probables, zona, D19 e intercepción).
+  // El mismo plan táctico de argos-agents (rutas probables, zona, D19 e intercepción).
   const horaLlamada = horaIso(inc.hora);
   // Las señales son del mismo día que la llamada; el plan se calcula a la hora de la última.
   const fecha = hoy();

@@ -1,23 +1,22 @@
-// Puerta de voz (D29, #38): el crimen que registra el agente de voz en hack-mcp entra aquí y se
+// Puerta de voz (D29, #38): el crimen que registra argos-voz (llamada por Twilio) entra aquí y se
 // convierte en una Señal { puerta: "llamada" }. Puro: sin bindings (los IDs usan crypto.subtle).
 //
-// hack-mcp lo manda por service binding a POST /voz/crimen (ver backend/mcp/src/voz.ts). El
-// contrato vive en backend/mcp/src/voz-contrato.ts: aquí solo se importan los tipos y se valida
-// con un esquema propio, para no empaquetar nada del MCP.
+// argos-voz lo manda por service binding a POST /voz/crimen (ver backend/voz/src/crimen.ts). El
+// contrato vive en backend/shared/voz/contrato.ts: aquí solo se importan los tipos y se valida
+// con un esquema propio.
 //
 // Una llamada = un crimen. Cada corrección trae una versión mayor y actualiza el mismo incidente:
 // es una Señal nueva con la misma `fuente_raiz` (el ID del crimen), así el orquestador la une
 // sin regla ni Jev (src/orquestador/recepcion.ts, paso 1b). Una versión vieja o repetida se ignora.
 //
-// Todo es simulado (la demo no recibe denuncias reales). Sin patente, RUT, teléfono ni nombres.
+// Todo es simulado (la demo no recibe denuncias reales). Conserva patente, RUT, teléfono y nombres si la persona los dice.
 
 import { z } from "zod";
-import type { CrimenLlamada } from "../../../mcp/src/voz-contrato";
+import type { CrimenLlamada } from "../../../shared/voz/contrato";
 import { COMUNAS_SANTIAGO, CONFIG } from "../config";
 import type { CodigoComuna, DatosExtraidos, Senal } from "../contrato";
-import { plegar, sanear, extraerPorReglas } from "../copiloto/reglas";
+import { plegar, extraerPorReglas } from "../copiloto/reglas";
 import { ubicarLugar } from "../copiloto/ubicar";
-import { limpiarTexto } from "../especialistas/privacidad";
 import { idDeterminista } from "../ids";
 import { comunaDe } from "../tactico";
 
@@ -26,7 +25,7 @@ export type { CrimenLlamada };
 const texto = (max: number) => z.string().trim().max(max);
 const iso = z.string().refine((s) => Number.isFinite(Date.parse(s)), "Debe ser una fecha ISO 8601");
 
-/** Valida el CrimenLlamada que manda hack-mcp. Los mensajes de error son legibles. */
+/** Valida el CrimenLlamada que manda argos-mcp. Los mensajes de error son legibles. */
 export const crimenLlamadaSchema = z.object({
   id: texto(140).regex(/^LLA-[\w-]+$/, 'El id debe ser "LLA-" + conversation_id'),
   conversation_id: texto(120).min(1),
@@ -83,10 +82,10 @@ export function idSenalCrimen(crimenId: string, version: number): Promise<string
   return idDeterminista("sen", `voz:${crimenId}:${version}`);
 }
 
-/** Los textos del crimen, saneados, en el orden en que los dijo la persona. */
+/** Los textos del crimen, sin borrar datos, en el orden en que los dijo la persona. */
 function textosDe(c: CrimenLlamada): string[] {
   return [c.tipo, `en ${c.lugar.texto}`, c.huida ? `huyen ${c.huida}` : "", c.vehiculo ?? "", c.descripcion ?? ""]
-    .map((t) => sanear(t).trim())
+    .map((t) => t.normalize("NFC").trim())
     .filter(Boolean);
 }
 
@@ -94,8 +93,7 @@ function textosDe(c: CrimenLlamada): string[] {
 export function datosDeCrimen(c: CrimenLlamada): DatosExtraidos {
   const d = extraerPorReglas(textosDe(c));
   const arma = c.arma === "si" ? true : c.arma === "no" ? false : d.arma;
-  const vehiculo = d.vehiculo ? { ...d.vehiculo, patente: null } : null;
-  return { ...d, arma, vehiculo, ocupantes: c.personas ?? d.ocupantes, lugar: c.lugar.texto };
+  return { ...d, arma, ocupantes: c.personas ?? d.ocupantes, lugar: c.lugar.texto };
 }
 
 /**
@@ -115,8 +113,8 @@ export async function senalDeCrimen(c: CrimenLlamada): Promise<Senal> {
     lon = u ? u.coord[0] : null;
   }
   const comuna = comunaDicha ?? (lat !== null && lon !== null ? comunaDe([lon, lat]) : null);
-  // La descripción es texto libre: se limpian nombres con contexto y teléfonos antes de guardarla.
-  const extracto = limpiarTexto(sanear(textosDe(c).join(". "))).replace(/\s+/g, " ").trim();
+  // Conserva patente, nombres y teléfonos: sirven para identificar el delito.
+  const extracto = textosDe(c).join(". ").replace(/\s+/g, " ").trim();
   const max = CONFIG.copiloto.max_caracteres_extracto;
   return {
     id: await idSenalCrimen(c.id, c.version),

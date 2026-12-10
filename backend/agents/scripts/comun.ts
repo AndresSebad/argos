@@ -66,7 +66,7 @@ export function registro() {
 export const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 /**
- * El crimen de ejemplo de la demo, como lo manda hack-mcp a POST /voz/crimen (D29): un
+ * El crimen de ejemplo de la demo, como lo manda argos-mcp a POST /voz/crimen (D29): un
  * portonazo con arma en Kennedy con Manquehue, Las Condes, que huye por Kennedy al poniente.
  * Simulado, sin patente, RUT, teléfono ni nombres. Contrato: crimenLlamadaSchema
  * (src/voz/crimen.ts).
@@ -94,7 +94,7 @@ export function crimenDeEnsayo(conversacion: string, ahora = new Date().toISOStr
     personas: 2,
     arma: "si" as const,
     descripcion: "Le quitaron el auto con un arma y huyeron por Kennedy.",
-    fuente: "Llamada a la central (agente de voz ElevenLabs)" as const,
+    fuente: "Llamada a la central (Twilio)" as const,
     simulado: true as const,
   };
 }

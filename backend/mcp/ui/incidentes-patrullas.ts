@@ -2,8 +2,12 @@
 // llamada va y por dónde. Lee la tool `patrullas` cada pocos segundos y asigna con
 // `asignar_patrulla`, siempre por un clic del operador:
 // - a mano: en el popup de una llamada, las patrullas en ronda más cercanas; se toca una.
-// - automático: el botón del rayo, junto al de volver al norte. Mientras está encendido, cada
-//   llamada nueva de la ventana sin patrulla recibe la más cercana en ronda (una vez por llamada).
+// - automático: el botón del robot, junto al de volver al norte. Mientras está encendido, cada
+//   llamada nueva de la ventana sin patrulla recibe la más cercana en ronda (una vez por llamada),
+//   y también cada reporte de SoSafe de gravedad alta o crítica de la ventana (la patrulla va a
+//   verificar). Los de gravedad media o baja se mandan a mano desde su popup.
+// Al tocar una patrulla se dibuja su recorrido: la ruta por calles a su llamada si tiene misión, o
+// su circuito de ronda (punteado) si no. Tocarla otra vez lo oculta.
 // Al tocar un incidente se dibuja la ruta por calles de la patrulla que va hacia él. Cuando la
 // patrulla llega, la llamada queda resuelta (la tool `patrullas` trae `resueltas`) y la patrulla
 // sigue su ronda.
@@ -11,7 +15,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import mapboxgl from "./lib/mapbox";
 import { colorCentral, NOMBRE_CENTRAL } from "./lib/centrales";
 import { contenidoPopup, menosMovimiento } from "./lib/marco";
-import { capital, esLlamada, horaCorta, type Incidente } from "./lib/tarjeta";
+import { capital, esAtendible, esSosafe, horaCorta, type Incidente } from "./lib/tarjeta";
 
 interface Mision {
   incidente_id: string | null;
@@ -34,6 +38,8 @@ interface Patrulla {
   /** Móvil del mundo vivo: el único que se puede mandar. */
   asignable: boolean;
   mision: Mision | null;
+  /** Circuito de su ronda por calles (la tool lo trae solo de la patrulla tocada, con `ronda_de`). */
+  ronda?: [number, number][];
 }
 
 /** Llamada resuelta: llegó la patrulla asignada. */
@@ -48,6 +54,9 @@ const CADA_MS = 3_000;
 const OPCIONES = 3;
 /** Quién asigna desde el panel (id de cuenta, no un nombre). */
 const OPERADOR = "panel-incidentes";
+
+/** En automático: todas las llamadas y, de SoSafe, solo lo grave (para no vaciar las rondas). */
+const autoAtendible = (i: Incidente) => esAtendible(i) && (!esSosafe(i) || i.gravedad === "critica" || i.gravedad === "alta");
 
 const enMision = (u: Patrulla) => u.estado === "en_ruta" || u.estado === "ocupada";
 const km = (m: number) => `${(m / 1000).toFixed(1).replace(".", ",")} km`;
@@ -98,10 +107,12 @@ export class PatrullasEnMapa {
   private unidades: Patrulla[] = [];
   private marcadores = new Map<string, mapboxgl.Marker>();
   private temporizador: ReturnType<typeof setInterval> | undefined;
-  /** El mundo vivo responde (hack-agents conectado). Sin él, no hay patrullas ni botón. */
+  /** El mundo vivo responde (argos-agents conectado). Sin él, no hay patrullas ni botón. */
   private hay = false;
   /** Incidente tocado: su patrulla se resalta y se dibuja su ruta. */
   private seleccion: string | undefined;
+  /** Patrulla tocada: se dibuja su recorrido (misión o ronda). */
+  private patrullaElegida: string | undefined;
   /** Popup de llamada abierto, para mantener al día lo que dice de su patrulla. */
   private abierto: { i: Incidente; extra: HTMLElement; clave: string } | undefined;
   private auto = false;
@@ -150,6 +161,26 @@ export class PatrullasEnMapa {
         paint: { "line-emissive-strength": 1, "line-color": ["get", "color"], "line-width": 4 },
       });
     }
+    if (!mapa.getSource("ronda-patrulla")) {
+      // Circuito de ronda de la patrulla tocada: punteado, para no confundirlo con una ruta a un incidente.
+      mapa.addSource("ronda-patrulla", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      mapa.addLayer({
+        id: "ronda-patrulla-borde",
+        type: "line",
+        slot: "top",
+        source: "ronda-patrulla",
+        layout: { "line-join": "round" },
+        paint: { "line-emissive-strength": 1, "line-color": "#000", "line-width": 5, "line-opacity": 0.6 },
+      });
+      mapa.addLayer({
+        id: "ronda-patrulla",
+        type: "line",
+        slot: "top",
+        source: "ronda-patrulla",
+        layout: { "line-join": "round" },
+        paint: { "line-emissive-strength": 1, "line-color": ["get", "color"], "line-width": 2.5, "line-dasharray": [2, 1.5] },
+      });
+    }
     this.dibujar();
   }
 
@@ -162,7 +193,10 @@ export class PatrullasEnMapa {
   async actualizar() {
     if (document.hidden) return;
     try {
-      const r = await this.app.callServerTool({ name: "patrullas", arguments: {} });
+      const r = await this.app.callServerTool({
+        name: "patrullas",
+        arguments: this.patrullaElegida ? { ronda_de: this.patrullaElegida } : {},
+      });
       if (r.isError || !r.structuredContent) {
         this.ocultar();
         return;
@@ -185,7 +219,7 @@ export class PatrullasEnMapa {
     }
   }
 
-  /** Sin mundo vivo (hack-agents caído o sin binding): el mapa sigue con los incidentes solos. */
+  /** Sin mundo vivo (argos-agents caído o sin binding): el mapa sigue con los incidentes solos. */
   private ocultar() {
     this.hay = false;
     this.unidades = [];
@@ -224,6 +258,7 @@ export class PatrullasEnMapa {
         this.marcadores.delete(id);
       }
     }
+    if (this.patrullaElegida && !vigentes.has(this.patrullaElegida)) this.patrullaElegida = undefined;
     const elegidas = new Set(this.seleccion ? this.asignadasA(this.seleccion).map((u) => u.id) : []);
     for (const u of this.unidades) {
       let m = this.marcadores.get(u.id);
@@ -235,6 +270,8 @@ export class PatrullasEnMapa {
         etiqueta.style.setProperty("--fuerza", colorCentral(u.central));
         etiqueta.textContent = u.id;
         el.append(etiqueta);
+        const id = u.id;
+        el.addEventListener("click", () => this.tocarPatrulla(id));
         m = new mapboxgl.Marker({ element: el }).setLngLat([u.lon, u.lat]).setPopup(new mapboxgl.Popup({ offset: 14, closeButton: false, maxWidth: "240px" })).addTo(this.mapa);
         this.marcadores.set(u.id, m);
       }
@@ -242,9 +279,10 @@ export class PatrullasEnMapa {
       m.getPopup()?.setDOMContent(this.popupPatrulla(u));
       const etiqueta = m.getElement().firstElementChild as HTMLElement | null;
       etiqueta?.classList.toggle("mision", enMision(u));
-      etiqueta?.classList.toggle("elegida", elegidas.has(u.id));
+      const elegida = elegidas.has(u.id) || this.patrullaElegida === u.id;
+      etiqueta?.classList.toggle("elegida", elegida);
       // La elegida, encima de las demás etiquetas.
-      m.getElement().style.zIndex = elegidas.has(u.id) ? "3" : "";
+      m.getElement().style.zIndex = elegida ? "3" : "";
     }
   }
 
@@ -254,19 +292,56 @@ export class PatrullasEnMapa {
     return contenidoPopup(u.id, ...lineas);
   }
 
+  /** Tocar una patrulla muestra su recorrido; tocarla otra vez lo oculta. */
+  private tocarPatrulla(id: string) {
+    const otra = this.patrullaElegida !== id;
+    this.patrullaElegida = otra ? id : undefined;
+    this.dibujar();
+    if (!otra) return;
+    const u = this.unidades.find((x) => x.id === id);
+    // Sin misión, la ronda no viene en cada vuelta: se pide al tiro y se encuadra cuando llega.
+    if (u && (u.mision?.ruta.length ?? 0) > 1) this.encuadrarPatrulla(u);
+    else void this.actualizar().then(() => {
+      const v = this.unidades.find((x) => x.id === id);
+      if (v && this.patrullaElegida === id) this.encuadrarPatrulla(v);
+    });
+  }
+
   private dibujarRuta() {
     const fuente = this.mapa?.getSource("rutas-patrulla") as mapboxgl.GeoJSONSource | undefined;
+    const fuenteRonda = this.mapa?.getSource("ronda-patrulla") as mapboxgl.GeoJSONSource | undefined;
     if (!fuente) return;
-    const features: GeoJSON.Feature<GeoJSON.LineString>[] = this.seleccion
-      ? this.asignadasA(this.seleccion)
-          .filter((u) => (u.mision?.ruta.length ?? 0) > 1)
-          .map((u) => ({
-            type: "Feature",
-            properties: { color: colorCentral(u.central), unidad: u.id },
-            geometry: { type: "LineString", coordinates: u.mision!.ruta },
-          }))
-      : [];
-    fuente.setData({ type: "FeatureCollection", features });
+    const linea = (u: Patrulla, coordenadas: [number, number][]): GeoJSON.Feature<GeoJSON.LineString> => ({
+      type: "Feature",
+      properties: { color: colorCentral(u.central), unidad: u.id },
+      geometry: { type: "LineString", coordinates: coordenadas },
+    });
+    const conRuta = (u: Patrulla) => (u.mision?.ruta.length ?? 0) > 1;
+    const conMisionVista = new Map<string, Patrulla>();
+    if (this.seleccion) for (const u of this.asignadasA(this.seleccion).filter(conRuta)) conMisionVista.set(u.id, u);
+    const elegida = this.unidades.find((u) => u.id === this.patrullaElegida);
+    if (elegida && conRuta(elegida)) conMisionVista.set(elegida.id, elegida);
+    fuente.setData({ type: "FeatureCollection", features: [...conMisionVista.values()].map((u) => linea(u, u.mision!.ruta)) });
+    // Sin ruta a una misión (en ronda, atendiendo o volviendo): su circuito de ronda.
+    const ronda = elegida && !conRuta(elegida) && (elegida.ronda?.length ?? 0) > 1 ? [linea(elegida, elegida.ronda!)] : [];
+    fuenteRonda?.setData({ type: "FeatureCollection", features: ronda });
+  }
+
+  /** Encuadra el recorrido de la patrulla tocada (ruta o ronda), sin que lo tape el pie. */
+  private encuadrarPatrulla(u: Patrulla) {
+    if (!this.mapa) return;
+    const puntos: [number, number][] = [[u.lon, u.lat], ...((u.mision?.ruta.length ?? 0) > 1 ? u.mision!.ruta : (u.ronda ?? []))];
+    if (puntos.length < 2) return;
+    const lngs = puntos.map((p) => p[0]);
+    const lats = puntos.map((p) => p[1]);
+    const m = this.op.margenes();
+    this.mapa.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: { top: m.top, bottom: m.bottom, left: 40, right: 40 }, maxZoom: 15.5, duration: menosMovimiento() ? 0 : 700 },
+    );
   }
 
   /** Encuadra la ruta de la patrulla y el incidente, sin que los tape el pie. */
@@ -298,6 +373,8 @@ export class PatrullasEnMapa {
    */
   tocar(i: Incidente, extra: HTMLElement | null, popup: mapboxgl.Popup) {
     i = this.marcarUna(i);
+    // Al tocar un incidente manda su ruta: se suelta la patrulla tocada antes.
+    this.patrullaElegida = undefined;
     const otro = this.seleccion !== i.id;
     this.seleccion = i.id;
     this.abierto = extra ? { i, extra, clave: "" } : undefined;
@@ -310,7 +387,7 @@ export class PatrullasEnMapa {
   private llenarAbierto() {
     const a = this.abierto;
     if (!a) return;
-    if (!this.hay || !esLlamada(a.i)) {
+    if (!this.hay || !esAtendible(a.i)) {
       a.extra.hidden = true;
       return;
     }
@@ -451,8 +528,8 @@ export class PatrullasEnMapa {
     const b = this.op.boton;
     b.setAttribute("aria-pressed", String(this.auto));
     b.title = this.auto
-      ? "Asignación automática encendida: cada llamada nueva recibe la patrulla en ronda más cercana. Tocar para apagar."
-      : "Asignación automática apagada: se asigna a mano desde cada llamada. Tocar para encender.";
+      ? "Asignación automática encendida: cada llamada nueva y cada reporte grave de SoSafe recibe la patrulla en ronda más cercana. Tocar para apagar."
+      : "Asignación automática apagada: se asigna a mano desde cada llamada o reporte. Tocar para encender.";
     b.setAttribute("aria-label", b.title);
   }
 
@@ -467,7 +544,7 @@ export class PatrullasEnMapa {
       const pendientes = incidentes
         .filter(
           (i) =>
-            esLlamada(i) && i.estado !== "cerrado" && !this.resueltas.has(i.id) && Date.parse(i.reportado_en) >= desdeMs && !this.hechas.has(i.id),
+            autoAtendible(i) && i.estado !== "cerrado" && !this.resueltas.has(i.id) && Date.parse(i.reportado_en) >= desdeMs && !this.hechas.has(i.id),
         )
         // La más reciente primero.
         .sort((a, b) => Date.parse(b.reportado_en) - Date.parse(a.reportado_en));

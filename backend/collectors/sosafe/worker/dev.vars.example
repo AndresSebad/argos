@@ -1,4 +1,4 @@
-# hack-sosafe: lo que trae el Worker en local. Copiar a `.dev.vars` (ignorado por git).
+# argos-sosafe: lo que trae el Worker en local. Copiar a `.dev.vars` (ignorado por git).
 # Los secretos de verdad no van acá: `bun scripts/login.ts --dev-vars` escribe SOSAFE_TOKEN.
 
 SOSAFE_TOKEN=

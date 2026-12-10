@@ -1,10 +1,13 @@
 {
   "folders": [
     { "path": "frontend/web", "name": "web" },
-    { "path": "backend/orchestrator", "name": "orchestrator" },
-    { "path": "backend/ingest", "name": "ingest" },
-    { "path": "backend/collectors/leystop", "name": "leystop" },
     { "path": "backend/mcp", "name": "mcp" },
+    { "path": "backend/agents", "name": "agents" },
+    { "path": "backend/voz", "name": "voz" },
+    { "path": "backend/ingest", "name": "ingest" },
+    { "path": "backend/collectors/sosafe/worker", "name": "sosafe" },
+    { "path": "backend/collectors/leystop", "name": "leystop" },
+    { "path": "backend/shared", "name": "shared" }
   ],
   "settings": {
     "python.languageServer": "Pylance"

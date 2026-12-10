@@ -112,7 +112,7 @@ export async function jevMismoHecho(
 const PALABRAS_TIPO: [TipoIncidente, RegExp][] = [
   ["secuestro", /secuestr|retenid/],
   ["disparos", /disparo|balazo|balacera|baleo/],
-  ["robo_vehiculo", /portonazo|encerrona|auto robado|robo de (auto|vehiculo|camioneta)|le robaron el auto/],
+  ["robo_vehiculo", /portonazo|encerrona|auto robado|robo de (auto|vehiculo|camioneta)|le robaron el auto|\b(robar|robaron|robo|se llevaron)\b[^.]{0,40}\b(mi|el|su) (auto|camioneta|vehiculo|carro|moto)\b/],
   ["robo_telefono", /celular|telefono/],
   ["nino_perdido", /nino perdido|nina perdida|menor perdido|extraviad/],
   ["robo_sin_urgencia", /robo|hurto|asalto/],
@@ -242,5 +242,36 @@ export async function clasificarApertura(
   const { respuesta, origen } = await preguntarJev(env, solicitudClasificacion(senales), () =>
     reglasClasificacion(senales),
   );
-  return { clasificacion: interpretarClasificacion(respuesta), origen };
+  return { clasificacion: corregirRoboEnHuida(interpretarClasificacion(respuesta), senales), origen };
+}
+
+/**
+ * Un robo con el vehículo de la víctima y huida en curso es robo de vehículo, diga lo que diga
+ * Jev o las palabras («me acaban de robar el auto… van hacia…»). «Robo sin urgencia» queda para
+ * robos sin autor presente ni huida. Puro.
+ */
+const VEHICULO = /\b(auto|camioneta|vehiculo|carro|moto)\b/;
+const ROBO_DE_AUTO = PALABRAS_TIPO.find(([t]) => t === "robo_vehiculo")![1];
+const RECIENTE = /\b(acaban de|acaba de|recien|ahora mismo|hace un (momento|rato|minuto))\b/;
+const NEGACION_ROBO = /\bno (me |le |nos |les )?(robaron|robo|se llevaron)\b/;
+const HUIDA = /\b(huyeron|huyo|escaparon|arrancaron|se fueron|se van|van (hacia|direccion|para|rumbo)|iban hacia|direccion (al|a|hacia))\b/;
+
+export function corregirRoboEnHuida(
+  c: ClasificacionIncidente,
+  senales: readonly Senal[],
+): ClasificacionIncidente {
+  if (c.tipo !== "robo_sin_urgencia" && c.tipo !== "otro") return c;
+  const enHuida = senales.some(
+    (s) => (s.datos?.vehiculo || VEHICULO.test(sinTildes(s.extracto))) && (s.datos?.huida || HUIDA.test(sinTildes(s.extracto))),
+  );
+  // Una llamada que dice que le robaron el auto, o que acaba de pasar, es un robo de auto en curso
+  // aunque no diga hacia dónde huyeron: la huida se calcula desde el lugar (D29).
+  const robadoAhora = senales.some((s) => {
+    const t = sinTildes(s.extracto);
+    if (NEGACION_ROBO.test(t) || !ROBO_DE_AUTO.test(t)) return false;
+    return s.puerta === "llamada" || RECIENTE.test(t);
+  });
+  if (!enHuida && !robadoAhora) return c;
+  const gravedad = Math.max(c.gravedad, GRAVEDAD_BASE.robo_vehiculo) as Gravedad;
+  return { ...c, tipo: "robo_vehiculo", gravedad, prioridad: prioridadDe("robo_vehiculo", gravedad) };
 }

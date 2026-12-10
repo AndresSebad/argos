@@ -1,7 +1,7 @@
-# hack-sosafe
+# argos-sosafe
 
 Recolector del feed público de reportes ciudadanos de SoSafe. Camina una grilla sobre Gran
-Santiago, pide cada celda y deja los reportes en la D1 `sosafe`, que **`hack-mcp` y `hack-web` ya
+Santiago, pide cada celda y deja los reportes en la D1 `sosafe`, que **`argos-mcp` y `argos-web` ya
 leen de solo lectura** (binding `SOSAFE`). No expone datos: solo escribe.
 
 No hay API pública documentada. El contrato salió de ingeniería inversa del APK oficial
@@ -62,7 +62,7 @@ despliegues. Se pide primero lo más atrasado, así nadie se queda sin turno.
 - R2 guarda el crudo comprimido de las celdas saturadas (1 de cada 2) y 1 de cada
   `MUESTREO_CRUDOS` del resto, 7 días: sirve para reprocesar sin volver a pegarle a la API. No
   agrega exposición, porque `uuid` y `share_url` ya están en columnas de la D1.
-- El `createdAt` se normaliza a `YYYY-MM-DD HH:MM:SS` UTC, que es como lo compara `hack-mcp`; si
+- El `createdAt` se normaliza a `YYYY-MM-DD HH:MM:SS` UTC, que es como lo compara `argos-mcp`; si
   se escribe ISO crudo, la ventana de horas del MCP se rompe.
 - Un 401/403 deja el Worker en `degradado` y corta las llamadas hasta que el token cambie o
   vuelva a responder. Un token muerto con 200 vacío se vería igual que "no hay delitos": por eso
@@ -83,10 +83,8 @@ Todas con `Authorization: Bearer $SOSAFE_ADMIN_TOKEN`.
 
 ## Secretos
 
-```bash
-bunx wrangler secret put SOSAFE_ADMIN_TOKEN --env preview   # openssl rand -hex 24
-bunx wrangler secret put SOSAFE_TOKEN --env preview         # ver abajo
-```
+Se guardan en GitHub y los sube CI (`infra/secretos.sh`): `SOSAFE_ADMIN_TOKEN` (la clave de las
+rutas) y `SOSAFE_TOKEN` (la sesión de SoSafe, ver abajo).
 
 `SOSAFE_DEVICE_ID` va como var: es el id del emulador al que está atado el token.
 
@@ -96,14 +94,14 @@ mirando el tablero.
 
 ### Operación
 
+Nada corre solo: no hay cron. Desde la raíz, con `SOSAFE_URL` y `SOSAFE_ADMIN_TOKEN` en el entorno:
+
 | Qué | Cómo |
 |---|---|
-| Frenar | `POST /api/parar` o `make sosafe-parar SOSAFE_URL=…` |
-| Reanudar | `POST /api/reanudar` |
-| Ver si está sano | `GET /api/health`, que es lo que se apunta en un uptime check |
-| Cambiar el bbox | `make sosafe-reset-grilla ENV=preview` y la próxima corrida siembra de nuevo |
-| Tormenta de 429 | Bajar `CONCURRENCIA`/`CELDAS_POR_CORRIDA` en `wrangler.jsonc` y desplegar |
-| Aviso de caída | Apuntar un uptime check con el Bearer a `/api/health` (503 = degradado o sin frescura) |
+| Hacer una pasada | `make sosafe-run` |
+| Ver el estado | `make sosafe-estado` |
+| Frenar o reanudar | `POST /api/parar` y `POST /api/reanudar` |
+| Tormenta de 429 | Bajar `CONCURRENCIA`/`CELDAS_POR_CORRIDA` en `wrangler.jsonc` y mergear |
 
 ### Cuando el token muere
 
@@ -112,9 +110,7 @@ entrante** al teléfono de la cuenta, cuyos 4 dígitos hay que leer. Al recibir 
 `degradado` y deja de pedir.
 
 ```bash
-cd backend/collectors/sosafe/worker
-bun scripts/login.ts --subir preview     # llama, pedís los 4 dígitos, sube el secret
-bun scripts/login.ts --subir production
+make sosafe-token     # llama al teléfono, pide los 4 dígitos y guarda el token en Cloudflare y GitHub
 ```
 
 El script descifra la respuesta con `md5hex(clave + deviceId)` (últimos 16 caracteres) y
@@ -132,26 +128,15 @@ curl -H "authorization: Bearer dev-admin" localhost:8792/api/estado
 
 `TOPE_DIARIO` y las cadencias cortas del `dev.vars.example` son para ver el ciclo sin esperar.
 
-## Antes de producción
+## Si se vuelve a automático
 
-- **El cron es de un solo entorno y producción sale apagada.** Mientras producción no tenga cron, su `/api/health` va a dar `503`: es esperado.
-- **El cron es de un solo entorno.** Preview y producción comparten D1, grilla, lease y `consumo`:
-  con los dos activos, cada uno pisa el `token_hash` del otro y el `degradado` flapea. Por eso el
-  `wrangler.jsonc` de arriba (producción) sale con `"triggers": {"crons": []}`. Para prender
-  producción: pasar el cron a ese bloque **y** apagarlo en preview en el mismo commit.
-- **El tope y la grilla van juntos.** `TOPE_DIARIO=60000` con 10 min de intervalo sostiene unas
-  200 celdas; con el `MAX_CELDAS` de hoy se llega al tope antes de mediodía si la grilla crece.
-  Si crece, subir el tope o alargar `INTERVALO_MIN`.
-- **La migración es compartida** (`d1_migrations_sosafe`): producción ve 0001 y 0002 ya aplicadas.
+Se agrega `"crons": ["* * * * *"]` en `wrangler.jsonc`; el lease en D1 evita corridas solapadas.
+`TOPE_DIARIO` frena el consumo: si la grilla crece, subir el tope o alargar `INTERVALO_MIN`.
 
 ## Migraciones D1
 
-```bash
-bunx wrangler d1 migrations apply sosafe --remote --env preview
-bunx wrangler d1 migrations apply sosafe --remote       # producción
-```
-
-Control propio en `d1_migrations_sosafe`: la base es compartida con el MCP, la web y hack-agents.
+Las aplica CI (`make migrate`), con control propio en `d1_migrations_sosafe`. La base la leen
+también argos-mcp y la web. En local, `bun run db:local`.
 
 ## Mapa de archivos
 
@@ -169,8 +154,8 @@ Control propio en `d1_migrations_sosafe`: la base es compartida con el MCP, la w
 
 ## Costo
 
-Diseñado para el plan de USD 5: sin Durable Objects ni Workflows, un cron por minuto que pide
-pocas celdas y suelta (~24k llamadas al día con la grilla actual), dentro de las 10M requests y
+Diseñado para el plan de USD 5: sin Durable Objects ni Workflows. Hoy es manual y no consume sin
+uso; con un cron por minuto pediría pocas celdas cada vez (~24k llamadas al día con la grilla actual), dentro de las 10M requests y
 los 30M ms de CPU incluidos. R2 guarda uno de cada dos crudos de celda saturada y uno de cada
 diez del resto, comprimidos: ~250k operaciones al mes contra 1M incluidas. `TOPE_DIARIO` frena
 solo y `parar` lo corta en seco. Si se sube `CELDAS_POR_CORRIDA` hay que mirar el costo de R2.
@@ -184,7 +169,7 @@ solo y `parar` lo corta en seco. Si se sube `CELDAS_POR_CORRIDA` hay que mirar e
 - El token depende de una cuenta real y de que no cierren su sesión.
 - El egress de Cloudflare es compartido: si SoSafe aprieta, hay que bajar `CONCURRENCIA` o
   `TOPE_DIARIO`.
-- La grilla solo crece: las hijas no se vuelven a juntar. Si las llamadas suben de más,
-  `make sosafe-reset-grilla ENV=preview` la vuelve a sembrar.
+- La grilla solo crece: las hijas no se vuelven a juntar. Si las llamadas suben de más, se borra la
+  tabla `ingest_celdas` y la próxima pasada la vuelve a sembrar.
 - Los reportes que SoSafe borra o esconde se quedan en la tabla: es solo inserción.
 - Un mismo token usado desde dos lugares (Worker y emulador a la vez) puede hacer que SoSafe cierre la sesión.

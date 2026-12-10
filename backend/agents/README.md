@@ -1,8 +1,8 @@
-# hack-agents
+# argos-agents
 
 El orquestador de Argos: un Worker de Cloudflare con todos los agentes (Durable
-Objects con el SDK `agents`), los workflows de ingesta y de playbook, la Queue `senales` y los
-crons de las rondas.
+Objects con el SDK `agents`), el workflow de playbook y la Queue `senales`. No sale a buscar
+noticias: lee los hechos que argos-ingest guarda en la D1 `argos`.
 
 Diseño: [arquitectura del orquestador](../../docs/architecture/orquestador.md) y
 [el orquestador (producto)](../../docs/product/12-orquestador.md).
@@ -10,13 +10,13 @@ Diseño: [arquitectura del orquestador](../../docs/architecture/orquestador.md) 
 ## Reglas
 
 - **Jev decide, el LLM escribe.** Los especialistas y el copiloto usan el LLM (Inkling 2 Mini).
-  La ingesta, los vigías y el orquestador deciden con reglas más Jev; los agentes de IA de la
+  Los vigías y el orquestador deciden con reglas más Jev; los agentes de IA de la
   capa T27 solo agregan texto o propuestas con aprobación (ver "Capa de agentes de IA").
 - **El sistema propone, una persona decide.** Toda acción pasa por `src/supervisor.ts`.
   Despachar una unidad o cortar una ruta espera la aprobación de la central dueña.
 - **Incidente compartido.** Un incidente, un expediente, visto en vivo por todas las centrales
   sumadas. Nunca hay "traspaso".
-- **Modo replay sin red.** Con `MODO=replay`, todo cliente externo (Jev, LLM, hack-api,
+- **Modo replay sin red.** Con `MODO=replay`, todo cliente externo (Jev, LLM,
   ElevenLabs) responde desde la caché por hash (`src/clientes/cache.ts`) o con un respaldo
   determinista. No llames a `fetch` ni a `env.AI` directo: usa `src/clientes/**`.
 - **De treg, solo X** (`x.search.posts`, `x.user.posts`). Fiscalía RSS y Transporte Informa no
@@ -53,33 +53,23 @@ bun run e2e:mundo      # con dev corriendo: crimen por llamada y criminal (ver "
 bun run ensayo         # con dev corriendo: ensayo de la demo (ver "Ensayo de la demo")
 bun run ensayo:prod    # MCP de producción, solo lectura
 bun run dev:remoto     # wrangler dev con Workers AI remoto (Jev en vivo, pide login)
-bun run deploy         # producción; deploy:preview para preview
+bun run deploy         # normalmente lo hace CI al mergear a main
 ```
 
-Desde la raíz: `make agents-dev`, `make agents-test`, `make agents-e2e`, `make agents-deploy`.
-
-Probar un cron en local (en replay no hace nada; con `MODO=vivo` crea una ronda):
-
-```sh
-curl "localhost:8790/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"
-```
+Desde la raíz: `make agents-dev`, `make agents-db-local`, `make agents-e2e`.
 
 ### Migraciones D1
 
-La D1 `leystop` es la misma de hack-mcp y hack-ingest. hack-agents suma sus tablas con
-`migrations/` y su propia tabla de control (`d1_migrations_agents`, en `wrangler.jsonc`), así no
-choca con otros Workers.
+La D1 `argos` es la que comparten argos-mcp, argos-ingest, argos-voz y la web. argos-agents suma
+sus tablas con `migrations/` y su propia tabla de control (`d1_migrations_agents`, en
+`wrangler.jsonc`), así no choca con otros Workers.
 
 | Migración | Tablas |
 |---|---|
-| `ingesta_0001_senales.sql` | `senales`, `urls_vistas` |
+| `ingesta_0001_senales.sql`, `ingesta_0002_borrar_senales.sql` | Crean y borran `senales` y `urls_vistas`, ya sin uso |
 | `incidente_0001_hechos_cerrados.sql` | `hechos_cerrados` |
 
-```sh
-bun run db:local                                         # local
-bunx wrangler d1 migrations apply leystop --remote       # producción
-bunx wrangler d1 migrations apply leystop-preview --env preview --remote
-```
+En local, `bun run db:local`. En producción las aplica CI (`make migrate`).
 
 En replay no hacen falta para la demo: `cerrar()` crea `hechos_cerrados` si no existe.
 
@@ -126,17 +116,15 @@ La guía del ensayo con los prompts está en [05-flujo-demo.md](../../docs/produ
 
 | | `MODO=replay` (por defecto) | `MODO=vivo` |
 |---|---|---|
-| Entradas | `ReplayRunner` inyecta el escenario por las mismas entradas: Queue, copiloto, GPS y decisiones | Llamadas reales, rondas de ingesta por cron, GPS |
-| Jev, LLM, hack-api, ElevenLabs | Caché por hash (`data/cache` empaquetada, luego R2). Sin caché: respaldo determinista | Llaman al servicio y guardan la respuesta en R2 (`cache/`) |
-| Crons | No hacen nada | Ronda ciudad cada 5 min, local cada 60 |
-| Rutas por calle (D20) y perfiles | Fixtures de Mapbox empaquetadas (`../shared/tactico/fixtures/rutas`), sin red (`mixto` se respeta: lo grabado sale de la fixture) | Según `RUTAS_PROVEEDOR`: `mixto` (wrangler.jsonc: fixture y, si falta, Mapbox con caché), `fixtures` o `mapbox` con `MAPBOX_TOKEN` |
+| Entradas | `ReplayRunner` inyecta el escenario por las mismas entradas: Queue, copiloto, GPS y decisiones | Llamadas reales, GPS |
+| Jev, LLM, ElevenLabs | Caché por hash (`data/cache` empaquetada, luego R2). Sin caché: respaldo determinista | Llaman al servicio y guardan la respuesta en R2 (`cache/`) |
+| Rutas por calle (D20) | La grabada o, si no hay, una inventada. Sin red | Igual |
 
 **Rutas por calle (D20).** El motor táctico vive en `../shared/tactico` y lo usan igual
-hack-agents y hack-mcp. Los tiempos y trazados salen de Mapbox (Directions y Matrix) por el
-cliente de rutas, con cada respuesta grabada como fixture. En replay siempre se leen las
-fixtures. Para grabar lo que pide el escenario (con red): `bun run rutas:grabar`.
+argos-agents y argos-mcp. No llaman a Mapbox: leen las rutas grabadas y, si falta una, la inventan
+(`../shared/tactico/rutas/estimadas.ts`).
 
-Para dejar la demo como al principio, `bun run casos:borrar-demo` borra los casos cerrados de la demo de `hechos_cerrados` (local: D1 de hack-agents y de hack-mcp; `--remote` o `--preview` para las desplegadas). Los reales no se tocan.
+Para dejar la demo como al principio, `bun run casos:borrar-demo` borra los casos cerrados de la demo de `hechos_cerrados` (local: D1 de argos-agents y de argos-mcp; `--remote` o `--preview` para las desplegadas). Los reales no se tocan.
 
 **Sin reloj (D22).** El replay no tiene velocidad ni schedule: el caso avanza solo cuando
 alguien llama a `avanzar(hasta?)` (la tool `avanzar_replay` del MCP o un botón del panel). Sin
@@ -154,7 +142,7 @@ calzar). La llamada trae su transcripción por trozos, cada uno con hora opciona
 tests y para mover el auto en el panel; el motor nunca la lee.
 
 El escenario principal (`las-condes-vitacura`) es el mismo del MCP (#50): vive en
-`backend/mcp/src/escenarios/las-condes-vitacura.json` y `src/replay/mcp.ts` lo traduce a este
+`backend/shared/escenarios/las-condes-vitacura.json` y `src/replay/mcp.ts` lo traduce a este
 contrato. La llamada sale de su campo `llamada` (central `sc-las-condes` → `municipal-13114`),
 las unidades iniciales de `unidades` (ids en minúsculas) y los pasos `gps`/`senal`/`decision`
 y `verdad` de su sección `replay`. Para cambiar la demo se edita ese JSON; no hay copia aquí.
@@ -214,20 +202,16 @@ return salida(d); // { es_hecho, justificacion, origen, simulada }
 
 ## Secretos
 
-`wrangler secret put <NOMBRE>` (también con `--env preview`). En local van en `.dev.vars` (ver
+Los sube CI desde GitHub Secrets (`infra/secretos.sh`). En local van en `.dev.vars` (ver
 `dev.vars.example`). En replay no hace falta ninguno.
 
 | Secreto | Para qué |
 |---|---|
 | `LLM_API_KEY` | Endpoint OpenAI-compatible del LLM (`LLM_BASE_URL`, `LLM_MODEL` en vars) |
-| `ELEVENLABS_API_KEY` | Token de Scribe realtime y transcripción de archivos |
-| `HACK_API_TOKEN` | El `SEARCH_TOKEN` de hack-api para `POST /api/social/search` |
-
-El `TREG_TOKEN` no va aquí: lo tiene hack-api.
 
 ## Rutas HTTP
 
-hack-agents no tiene URL pública. hack-web reenvía `/agents/*` y hack-mcp llama a `/api/*` por
+argos-agents no tiene URL pública. argos-web reenvía `/agents/*` y argos-mcp llama a `/api/*` por
 service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 `municipal-<código de comuna>`.
 
@@ -248,15 +232,13 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `POST /api/centrales/:id/moviles/:uid/liberar` | `{ operador }`: vuelve a su ronda desde donde está |
 | `GET /api/centrales/:id/llamada` | Llamada en curso o la última (copiloto) |
 | `POST /api/incidentes/:id/cerrar` | `{ central, operador, motivo, corroborado, confirmado_por_operador: true, t? }` → `Incidente`. Sin la confirmación, 400; central no sumada o vista general, 409. Lo corroborado queda en `hechos_cerrados` con el lugar a ~100 m (#31) |
-| `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", operador, cambio?, alternativa?, t? }` → `Decision`. Un solo camino de decisión (D32 + #25): en la ventana de veto, **frenar** y **rechazar** son el mismo rechazo explícito (`resultado: "frenada"`, `rechazada: true`, motivo en `cambio`; hack-mcp puede frenar sin motivo); si la propuesta espera aprobación, el rechazo se guarda como "cambiada" con `rechazada: true` (exige motivo). **Cambiar** con `alternativa: { unidad, punto }` (de `GET .../alternativas`) recalcula esa opción, la guarda en `cambio_a` y ejecuta esa versión; sin `alternativa` exige el texto en `cambio` (en la ventana se ejecuta la propuesta con la nota). Cuando la acción se ejecuta (el sistema al vencer la ventana, con `decidido_por: "sistema"`, o el operador al confirmar o cambiar) se arma un `aviso.armado` para cada otra central sumada (no si la propuesta ya era un aviso): queda en la bitácora como simulado y no se envía. Frenar o rechazar no arma aviso. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
+| `POST /api/centrales/:id/propuestas/:pid/decision` | `{ resultado: "confirmada" \| "cambiada" \| "frenada" \| "rechazada", operador, cambio?, alternativa?, t? }` → `Decision`. Un solo camino de decisión (D32 + #25): en la ventana de veto, **frenar** y **rechazar** son el mismo rechazo explícito (`resultado: "frenada"`, `rechazada: true`, motivo en `cambio`; argos-mcp puede frenar sin motivo); si la propuesta espera aprobación, el rechazo se guarda como "cambiada" con `rechazada: true` (exige motivo). **Cambiar** con `alternativa: { unidad, punto }` (de `GET .../alternativas`) recalcula esa opción, la guarda en `cambio_a` y ejecuta esa versión; sin `alternativa` exige el texto en `cambio` (en la ventana se ejecuta la propuesta con la nota). Cuando la acción se ejecuta (el sistema al vencer la ventana, con `decidido_por: "sistema"`, o el operador al confirmar o cambiar) se arma un `aviso.armado` para cada otra central sumada (no si la propuesta ya era un aviso): queda en la bitácora como simulado y no se envía. Frenar o rechazar no arma aviso. 404 si no está en su bandeja, 409 si ya se decidió o no es su central |
 | `GET /api/replay` | Estado del replay: último evento inyectado y el siguiente |
 | `POST /api/replay/iniciar` | `{ escenario }`. Carga el escenario en su hora de inicio, sin inyectar nada. 400 si no existe |
 | `POST /api/replay/avanzar` | `{ hasta? }` ("HH:MM:SS"). Inyecta el siguiente evento o todos hasta esa hora. Devuelve `inyectados`, `ultimo`, `siguiente` y `notas`. 400 si la hora no es válida, 409 sin replay iniciado |
-| `POST /api/llamada/token` | `{ central }`: token de un solo uso de ElevenLabs Scribe |
-| `POST /voz/crimen` | `CrimenLlamada` de hack-mcp (D29) → `ResultadoCrimen`. 400 con `detalle` si no es válido |
+| `POST /voz/crimen` | `CrimenLlamada` de argos-mcp (D29) → `ResultadoCrimen`. 400 con `detalle` si no es válido |
 | `GET /api/mundo/estado` | Móviles e incidentes abiertos, sin la ruta del criminal |
 | `GET /api/tablero` | `Tablero`: móviles e incidentes abiertos con la ruta más probable (≤80 puntos), las propuestas pendientes y las llamadas que los abrieron. Sin la verdad del criminal |
-| `GET /api/mundo/dios` | La verdad del criminal. Pide `X-Modo-Dios: <MODO_DIOS_CLAVE>`: 401 con otra clave, 404 sin la var |
 
 ## Mapa de archivos
 
@@ -266,8 +248,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/contrato.ts` | Ontología, contrato de eventos con el front y esquemas zod |
 | `src/config.ts` | Umbrales y parámetros (`CONFIG`, `POR DEFINIR Dnn`) |
 | `src/eventos.ts`, `src/ids.ts`, `src/stubs.ts` | Eventos con `seq`, IDs y nombres, stubs de agentes |
-| `src/clientes/**` | Caché por hash, Jev, LLM, hack-api y ElevenLabs |
-| `src/workflows/ingesta.ts`, `src/cron.ts`, `src/ingesta/**` | Rondas de ingesta |
+| `src/clientes/**` | Caché por hash, Jev, LLM y ElevenLabs |
 | `src/perfiles/**`, `data/perfiles/**`, `scripts/perfiles.ts` | Perfiles de zona (OSM) y reconocimiento de comuna |
 | `src/agentes/capa.ts` | Capa de agentes de IA (T27): `decidir` + `salida`. Cableo en `src/vigia/opinion.ts`, `src/orquestador/narrativa.ts` y `src/playbooks/agentes-ia.ts` (T33) |
 | `src/agentes/orquestador.ts`, `src/orquestador/**`, `src/cola.ts` | Orquestador y consumer de la Queue |
@@ -275,7 +256,7 @@ service binding. Un id de central válido es `general`, `carabineros`, `pdi` o
 | `src/agentes/incidente.ts`, `src/incidente/**`, `src/supervisor.ts` | Expediente con bitácora y supervisor |
 | `src/workflows/playbook.ts`, `src/playbooks/**` | Playbook por tipo de incidente |
 | `src/agentes/especialista.ts`, `src/especialistas/**` | Especialistas (LLM con salida JSON y reglas de respaldo) |
-| `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con hack-mcp (rutas, zona, intercepción, D19, D20, D26) |
+| `src/tactico/index.ts` → `../shared/tactico/**` | Adaptador al motor táctico compartido con argos-mcp (rutas, zona, intercepción, D19, D20, D26) |
 | `src/agentes/central.ts`, `src/copiloto/**` | Central y copiloto de voz |
 | `src/historial/**` | Hechos recientes de D1 (`hechos`): término historial del plan táctico y puntos calientes del caso (#26) |
 | `src/mundo/**`, `data/planes/**`, `scripts/grabar-plan.ts` | Mundo vivo: flota en ronda por el sector del plan del turno y misiones (#37, #30) |
@@ -316,7 +297,7 @@ Un móvil sale de la ronda solo con la confirmación del operador: al confirmar 
 
 **Sectores del plan del turno (#30).** El sector de cada móvil sale del plan de despliegue
 (`src/mundo/plan.ts`, `posicionesIniciales`). El plan es la salida de `plan_despliegue` de
-hack-mcp, grabada con período fijo en `data/planes/las-condes-vitacura.json`
+argos-mcp, grabada con período fijo en `data/planes/las-condes-vitacura.json`
 (`bun scripts/grabar-plan.ts`): la demo no cambia con la próxima semana de Ley STOP. Aquí no se
 recalcula el plan: solo se lee. Regla: Carabineros reparte sus móviles entre comunas (nivel
 comuna); en cada comuna, los móviles municipales y los de Carabineros toman las unidades
@@ -354,7 +335,7 @@ y redes, sin verificar). No crea ni cambia la tabla. Solo toma hechos con punto 
 ## Crimen por llamada y criminal (#38, #39)
 
 Sin crimen no pasa nada (D22). Un crimen entra solo por la llamada (D29): el agente de voz de
-hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (contrato en
+argos-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (contrato en
 `../mcp/src/voz-contrato.ts`). `MundoAgent` (uno solo, `santiago`):
 
 1. Convierte el crimen en una Señal `puerta: llamada` y la manda por el camino normal (Queue y
@@ -368,7 +349,7 @@ hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (con
 4. Con una alarma cada `CONFIG.criminal.revision_s` (solo si hay un criminal activo): un móvil a
    ≤ 150 m emite una Señal `terreno` (avistamiento) y el final (atrapado o escapado) queda en la
    bitácora del incidente.
-5. Final (#42): el auto desaparece (no se simula ni se expone más, ni en el modo dios). Al
+5. Final (#42): el auto desaparece (no se simula ni se expone más). Al
    capturar, la interceptora (rol `interceptar` o la que capturó) queda en la escena con atención
    sin fin: solo sale con `liberarMovil` (el operador). Las demás unidades con misión en el
    incidente vuelven solas a su ronda, con el aviso «`<unidad>` volvió a su ronda» en la
@@ -384,22 +365,16 @@ hack-mcp lo registra y lo reenvía por service binding a `POST /voz/crimen` (con
    La tabla de qué hace solo el mundo vivo y qué espera al operador está en `src/autonomia.ts`
    (`AUTONOMIA_MUNDO`) y en el doc 12.
 
-| Variable | Para qué |
-|---|---|
-| `RUTAS_PROVEEDOR` | `mixto` (wrangler.jsonc): fixture si existe, si no Mapbox con caché. `fixtures` sin red |
-| `MAPBOX_TOKEN` | Token público (`pk.`) para `mixto` o `mapbox` |
-| `MODO_DIOS_CLAVE` | Secreto para `GET /api/mundo/dios`. `wrangler secret put MODO_DIOS_CLAVE` en cada env; sin él, la ruta da 404 |
-
 Probar en local con los dos workers:
 
 ```sh
-bun run dev -- --var MODO_DIOS_CLAVE:e2e-dios    # hack-agents en :8790
+bun run dev    # argos-agents en :8790
 bun run e2e:mundo                                # móviles, crimen, propuesta, confirmar, corrección, dios
 cd ../mcp && bunx wrangler dev --port 8788 --var VOZ_SECRETO:x --var VOZ_NUMEROS:56900000000
 ```
 
-Con los dos en `wrangler dev`, el binding `AGENTS` de hack-mcp llega a hack-agents: un
-`POST /voz/crimen` al MCP (con el `token_llamada` de `/voz/inicio`) aparece en `/api/mundo/dios`.
+Con los dos en `wrangler dev`, el binding `AGENTS` de argos-mcp llega a argos-agents: un
+`POST /voz/crimen` al MCP (con el `token_llamada` de `/voz/inicio`) aparece en `/api/mundo/estado`.
 Los radios, la velocidad del auto y la ETA sin matriz son valores de simulación
 (`CONFIG.criminal`, `src/mundo/cercana.ts`).
 
@@ -416,11 +391,8 @@ Los radios, la velocidad del auto y la ETA sin matriz son valores de simulación
 - **Workers AI en local.** `bun run dev` no tiene `env.AI` (Jev): en replay no hace falta. Para
   Jev en vivo, `bun run dev:remoto` con login de Cloudflare.
 - **Caché del replay.** Cubre la extracción del copiloto (LLM) y la clasificación de apertura
-  (Jev). El desempate "mismo hecho", los especialistas, los mensajes y hack-api usan su respaldo
+  (Jev). El desempate "mismo hecho", los especialistas, los mensajes usan su respaldo
   determinista: el replay sale igual, pero sin texto del LLM.
-- **hack-api.** No expone Fiscalía ni Transporte por HTTP todavía (`POST
-  /api/sources/{fuente}/search`): la ronda ciudad trae solo X. No tiene cursor: la página 2 de
-  X usa `until` y hoy trae los mismos posts (para en 1 llamada extra).
 - **Perfiles de zona.** Hay perfiles de las 4 comunas de la etapa. Faltan los tramos por
   numeración (la pasada de direcciones de OSM no corrió): "Kennedy 5413" no decide la comuna
   por el número. Los cruces a desnivel (Kennedy con Manquehue) no están en OSM como cruce: el

@@ -8,7 +8,7 @@
 //
 // Solo lectura: elegir una opción no decide nada. La decisión la registra el operador con
 // POST .../decision (resultado "cambiada" con `alternativa: { unidad, punto }`). Al decidir,
-// hack-agents vuelve a calcular las opciones y guarda la elegida en Decision.cambio_a: esa es
+// argos-agents vuelve a calcular las opciones y guarda la elegida en Decision.cambio_a: esa es
 // la versión que se ejecuta (D32: dentro de la ventana de veto, el «Cambiar» del operador).
 
 import type { AlternativaElegida, AlternativasPropuesta, CambioEjecutado, Propuesta, Unidad, VistaIncidente } from "../contrato";

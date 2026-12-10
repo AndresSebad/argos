@@ -44,6 +44,9 @@ export const esHecho = (i: Pick<Incidente, "origen">) => i.origen === "prensa";
 /** Reporte ciudadano de SoSafe (sin verificar): marcador cuadrado, ícono de app en las listas. */
 export const esSosafe = (i: Pick<Incidente, "origen">) => i.origen === "sosafe";
 
+/** Lo que una patrulla puede ir a atender: las llamadas y los reportes de SoSafe. */
+export const esAtendible = (i: Pick<Incidente, "reportado_por" | "origen">) => esLlamada(i) || esSosafe(i);
+
 const fechaCorta = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export const ESTADOS = { nuevo: "Nuevo", en_atencion: "En atención", cerrado: "Cerrado" } as const;
@@ -72,19 +75,45 @@ export function aplicarFuentes(ctx: McpUiHostContext | undefined) {
   ajustarAlto(ctx);
 }
 
+/** Lo que ChatGPT expone además del puente MCP Apps. Solo se lee como respaldo para el alto. */
+interface GlobalesOpenAI {
+  displayMode?: string;
+  maxHeight?: number;
+}
+const openai = (): GlobalesOpenAI | undefined => (window as unknown as { openai?: GlobalesOpenAI }).openai;
+
+/** Contexto acumulado: hostcontextchanged trae solo lo que cambió (p. ej. las medidas sin el modo). */
+let contexto: McpUiHostContext = {};
+
 /**
  * Responsiva: en pantalla completa o en un panel de alto fijo (el lateral de ChatGPT), la tarjeta
  * llena el alto del host y el mapa se estira (clase `llena`, ver tema.css). En línea no: ahí el alto
  * lo pone el contenido, y si se llenara el viewport la tarjeta no volvería a achicarse al salir de
- * pantalla completa (autoResize informaría el alto grande de antes). `ctx` puede venir parcial
- * (hostcontextchanged): solo se cambia si trae el modo o las medidas.
+ * pantalla completa (autoResize informaría el alto grande de antes).
+ *
+ * El alto se toma del host (`--alto-host`), no de `100dvh`: ChatGPT dimensiona el iframe con el alto
+ * que informa autoResize también en pantalla completa, así que `100dvh` es el alto en línea de antes
+ * y el mapa no crecía. Orden: alto fijo del contenedor, su alto máximo (solo fuera de línea) y, si el
+ * host no manda medidas, `window.openai.maxHeight` de ChatGPT.
  */
 function ajustarAlto(ctx: McpUiHostContext | undefined) {
-  if (!ctx || (ctx.displayMode === undefined && ctx.containerDimensions === undefined)) return;
-  const modo = ctx.displayMode ?? "inline";
-  const altoFijo = ctx.containerDimensions != null && "height" in ctx.containerDimensions;
-  document.documentElement.classList.toggle("llena", modo !== "inline" || altoFijo);
+  if (ctx) contexto = { ...contexto, ...ctx };
+  const dim = contexto.containerDimensions;
+  const gpt = openai();
+  const modo = contexto.displayMode ?? gpt?.displayMode ?? "inline";
+  const altoFijo = dim != null && "height" in dim ? dim.height : undefined;
+  const llena = modo !== "inline" || altoFijo != null;
+  const maximo = dim != null && "maxHeight" in dim ? dim.maxHeight : undefined;
+  const alto = altoFijo ?? (llena ? (maximo ?? gpt?.maxHeight) : undefined);
+
+  const raiz = document.documentElement;
+  raiz.classList.toggle("llena", llena);
+  if (llena && alto != null && Number.isFinite(alto) && alto > 0) raiz.style.setProperty("--alto-host", `${Math.floor(alto)}px`);
+  else raiz.style.removeProperty("--alto-host");
 }
+// ChatGPT avisa así cuando cambian sus globales (modo, alto máximo).
+window.addEventListener("openai:set_globals", () => ajustarAlto(undefined));
+window.addEventListener("resize", () => ajustarAlto(undefined));
 
 /**
  * Mapbox (3.25) solo se redimensiona con el resize de la ventana; el contenedor también cambia sin
@@ -209,9 +238,19 @@ export function iconoDe(i: Pick<Incidente, "reportado_por" | "origen">): HTMLSpa
   return esLlamada(i) ? icono("llamada") : esHecho(i) ? icono("prensa") : esSosafe(i) ? icono("app") : null;
 }
 
-/** El popup y, en las llamadas, un hueco al final para que cada tarjeta agregue lo suyo (la patrulla asignada). */
+/**
+ * El popup y, en las llamadas y los reportes de SoSafe, un hueco al final para que cada tarjeta
+ * agregue lo suyo (la patrulla asignada).
+ */
 function popupConLugar(i: Incidente): { popup: mapboxgl.Popup; extra: HTMLElement | null } {
   const p = popupBase(i);
+  if (esSosafe(i)) {
+    const extra = document.createElement("div");
+    extra.className = "popup-extra";
+    extra.hidden = true;
+    contenidoDe.get(p)?.append(extra);
+    return { popup: p, extra };
+  }
   if (!esLlamada(i)) return { popup: p, extra: null };
   const sosafe = document.createElement("div");
   sosafe.className = "popup-sosafe";
@@ -254,7 +293,7 @@ function popupBase(i: Incidente): mapboxgl.Popup {
     l1.textContent = [i.lugar, i.comuna, fechaCorta.format(new Date(i.reportado_en))].filter(Boolean).join(" · ");
     // La fuente va en el detalle: cada dato dice de dónde viene.
     const l2 = document.createElement("div");
-    l2.textContent = esHecho(i) ? `${tituloTipo(i.tipo)} · prensa y redes, sin verificar` : "SoSafe, reporte de un vecino sin verificar";
+    l2.textContent = esHecho(i) ? `${tituloTipo(i.tipo)} · prensa y redes, sin verificar` : "SoSafe";
     cont.append(tituloPopup(i, esHecho(i) ? (i.titulo ?? tituloTipo(i.tipo)) : tituloTipo(i.tipo)), l1);
     if (esSosafe(i)) {
       // Lo que escribió el vecino y sus fotos, antes de la fuente.
@@ -375,7 +414,7 @@ function llenarSosafe(seccion: HTMLElement, cerca: readonly { i: Incidente; m: n
   });
   const fuente = document.createElement("div");
   fuente.className = "popup-sosafe-fuente";
-  fuente.textContent = "SoSafe, reportes de vecinos sin verificar";
+  fuente.textContent = "SoSafe, reportes de vecinos en tiempo real";
   seccion.replaceChildren(titulo, ...filas, fuente);
 }
 

@@ -59,7 +59,7 @@ class Settings:
         self.treg_token: str = _optional("TREG_TOKEN")
 
         self.basin_sql_account_id: str = _optional("BASIN_SQL_ACCOUNT_ID")
-        self.basin_sql_bucket: str = _optional("BASIN_SQL_BUCKET", "hack-ingest")
+        self.basin_sql_bucket: str = _optional("BASIN_SQL_BUCKET", "argos-ingest")
         self.basin_sql_table: str = _optional("BASIN_SQL_TABLE", "ingest.incidents")
         self.basin_sql_token: str = _optional("BASIN_SQL_TOKEN")
 

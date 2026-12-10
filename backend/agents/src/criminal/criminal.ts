@@ -226,7 +226,7 @@ export function posicionCriminal(linea: Polilinea, inicio_ms: number, velocidad_
 
 /**
  * El auto en el mundo a la hora `t_ms`, o null si ya terminó (atrapado o escapado): tras el
- * final no se simula ni se expone más, ni siquiera en el modo dios (#42).
+ * final no se simula ni se expone más (#42).
  */
 export function autoEnMundo(
   criminal: { huida: Pick<HuidaCriminal, "linea" | "velocidad_kmh">; inicio_ms: number } | null,

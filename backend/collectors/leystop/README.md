@@ -51,8 +51,7 @@ Carabineros no responde a Cloudflare (la prueba del 06/12/2026 dio HTTP 522), as
 recolector corre en un computador y carga la D1 del MCP:
 
 ```bash
-make leystop-sync                 # preview: últimas 4 semanas de la RM
-make leystop-sync ENV=production  # la D1 `leystop` que usa hack-mcp
+make leystop-sync                 # últimas 4 semanas de la RM, en la D1 `argos`
 make leystop-sync ULTIMAS=8
 ```
 
@@ -60,26 +59,11 @@ make leystop-sync ULTIMAS=8
 `hechos` (la escribe ingest) no se toca. Si la D1 tiene semanas que no están en `data/`, se
 pierden: usa `ULTIMAS` para cubrirlas.
 
-## En Cloudflare (Worker `hack-leystop`, sin uso)
+## Por qué no corre en Cloudflare
 
-No se despliega: Carabineros no responde desde Cloudflare. Queda el código por si eso cambia.
-
-Corre a mano como un Workflow. Baja la semana más reciente de la Región Metropolitana con
-el perfil `propio`, guarda el JSON crudo en el bucket de ingest (`leystop/`) y publica las filas
-por delito en la tabla Iceberg `default.leystop`. Ante un CAPTCHA, un 404 u otro error se
-detiene sin reintentar y lo deja en `leystop/runs/{id}/summary.json`.
-
-**Aún no se ha probado en Cloudflare**: no sabemos si el WAF acepta peticiones desde ahí.
-
-```bash
-# desde la raíz del repo
-make leystop-infra            # stream, sink y pipeline (preview); copiar el id en wrangler.jsonc
-make leystop-deploy-preview
-make leystop-run              # prueba chica: 3 unidades
-make leystop-run PARAMS='{}'  # la semana completa de la RM
-```
-
-Parámetros: `semanas` (cuántas de las más recientes, default 1) y `max_unidades`.
+Carabineros no responde a las IP de Cloudflare (HTTP 522), así que este recolector corre desde un
+computador con `make leystop-sync`. El Worker `hack-leystop` y su pipeline se eliminaron en la
+limpieza de infraestructura; `src/leystop/job.py` queda por si eso cambia.
 
 ## Tamaño
 

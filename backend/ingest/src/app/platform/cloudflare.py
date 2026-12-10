@@ -71,6 +71,13 @@ class StreamIncidentSink:
         await self._stream.send(js(rows))
 
 
+class NullIncidentSink:
+    """Sin stream: los hechos solo quedan en D1 (la copia en Parquet se dejó de usar)."""
+
+    async def send(self, rows: list[dict[str, Any]]) -> None:
+        return None
+
+
 class D1HechosSink:
     """Guarda un hecho por suceso: las publicaciones nuevas se suman a un hecho ya guardado
     (más menciones) en vez de agregar otra fila."""

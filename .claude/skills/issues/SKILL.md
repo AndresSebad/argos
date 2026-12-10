@@ -1,11 +1,11 @@
 ---
 name: issues
-description: Cómo trabaja el equipo las tareas de hack-infra-future-26 en GitHub Issues (épica #13, T##, etiquetas, decisiones D##, ramas, PRs y cierre). Úsala al tomar, implementar, actualizar o cerrar un issue, al preguntar "qué falta" o "quién tiene qué", o al abrir un PR de una tarea.
+description: Cómo trabaja el equipo las tareas de argos en GitHub Issues (épica #13, T##, etiquetas, decisiones D##, ramas, PRs y cierre). Úsala al tomar, implementar, actualizar o cerrar un issue, al preguntar "qué falta" o "quién tiene qué", o al abrir un PR de una tarea.
 ---
 
 # Cómo trabajamos los issues
 
-Las tareas viven **solo en GitHub Issues** del repo `AndresSebad/hack-infra-future-26`
+Las tareas viven **solo en GitHub Issues** del repo `AndresSebad/argos`
 (se sacó el kanban de `docs/plan`; no hay GitHub Project). Todo con `gh`.
 
 ## Estructura
@@ -43,7 +43,7 @@ Las tareas viven **solo en GitHub Issues** del repo `AndresSebad/hack-infra-futu
   (AskUserQuestion) y, al cerrarla, se mueve a «tomadas» y se quitan los [POR DEFINIR] de
   `docs/product/12-orquestador.md` y `docs/architecture/orquestador.md`.
 - Decisiones clave del momento: D22 mundo vivo continuo · D27 ronda por sector del plan ·
-  D28 estado en hack-agents (Durable Objects, no el MCP) · D29 el crimen entra solo por una
+  D28 estado en argos-agents (Durable Objects, no el MCP) · D29 el crimen entra solo por una
   llamada (Twilio, lo hace Andrés) · D30 el criminal sortea su ruta con desvío mínimo 20 % y
   semilla (el sistema no la ve) · D32 coordinación automática: despachar y cortar ruta
   van solos tras una ventana de veto del operador (lo pidieron los mentores).
@@ -64,7 +64,7 @@ verificar → PR → cerrar. El cierre del issue es el paso final, no opcional.
 ### 2. Implementar
 
 3. Rama propia desde la base correcta:
-   - trabajo sobre el orquestador `backend/agents` → sale de `feat/hack-agents` (de V1TSO) y el
+   - trabajo sobre el orquestador `backend/agents` → sale de `feat/argos-agents` (de V1TSO) y el
      PR va hacia esa rama (o hacia `dev` cuando la suya entre);
    - lo demás → sale de `dev`, PR hacia `dev`.
 4. Commits en español, estilo `feat(agents): ... (#N)`. Nunca subir secretos (`VOZ_SECRETO`,
@@ -88,7 +88,7 @@ verificar → PR → cerrar. El cierre del issue es el paso final, no opcional.
    no se cierra: se dice qué falta y se deja abierto.
 8. Si el PR apunta a la rama por defecto y lleva `Cierra #N`, GitHub cierra el issue al mergear:
    verificar con `gh issue view N`.
-9. Si el PR va a otra rama (p. ej. `feat/hack-agents`) o aún no mergea, cerrar el issue a mano:
+9. Si el PR va a otra rama (p. ej. `feat/argos-agents`) o aún no mergea, cerrar el issue a mano:
 
    ```bash
    gh issue close N --comment "<qué se hizo y cómo se verificó; qué quedó pendiente, si algo>"

@@ -8,16 +8,18 @@
   box-shadow: 0 0 0 1.5px #000, 0 0 0 4px color-mix(in srgb, var(--central) 55%, transparent), 0 0 14px 2px color-mix(in srgb, var(--central) 45%, transparent);
   animation: none;
 }
-/* Asignada a este caso: más grande, borde blanco y su velocidad. Siempre con texto, aun de lejos. */
-.mapa .patrulla.en-caso {
-  z-index: 2; font-size: 10.5px; padding: 4px 6px; opacity: 1; animation: none;
-  border: 1.5px solid #fff; box-shadow: 0 0 0 1.5px #000, 0 0 12px 2px color-mix(in srgb, var(--central) 60%, transparent);
+/* Asignada a este caso (vista del caso): ficha blanca con borde de su fuerza y su velocidad.
+   Siempre con texto, aun de lejos. */
+.mapa-marco .mapa .unidad.en-caso {
+  opacity: 1; font-size: 11px; font-weight: 600; padding: 3px 6px; width: auto; height: auto; gap: 4px;
+  border: 1.5px solid #fff; box-shadow: 0 0 0 1.5px #000, 0 0 12px 2px color-mix(in srgb, var(--fuerza) 60%, transparent);
 }
-.mapa.lejos .patrulla.en-caso { font-size: 10.5px; padding: 4px 6px; }
+.mapa-marco .mapa .unidad.en-caso::after { content: none; }
+.mapa-marco .mapa.lejos .unidad.en-caso { font-size: 11px; padding: 3px 6px; width: auto; height: auto; background: #000; }
+.mapa-marco .mapa.lejos .unidad.en-caso::before { display: block; }
 /* La unidad de contacto (lo sigue): borde rojo, como el auto. */
-.mapa .patrulla.en-caso.siguiendo { border-color: var(--red); box-shadow: 0 0 0 1.5px #000, 0 0 12px 3px rgb(231 106 110 / 0.6); }
-/* En el caso, las que no tienen nada que ver quedan de fondo. */
-.mapa .patrulla.fuera-plan { opacity: 0.18; font-size: 0; padding: 3px; }
+.mapa-marco .mapa .unidad.en-caso.siguiendo { border-color: var(--red); box-shadow: 0 0 0 1.5px #000, 0 0 12px 3px rgb(231 106 110 / 0.6); }
+
 /* De lejos, solo el cuadro de color. */
 .mapa.lejos .patrulla { font-size: 0; padding: 4px; }
 
@@ -134,3 +136,29 @@
 .mapa .intento-punta { width: 2px; height: 10px; background: var(--orange); }
 .mapa .intento-punto { width: 10px; height: 10px; transform: rotate(45deg); background: var(--orange); box-shadow: 0 0 0 1.5px #000; }
 @media (prefers-reduced-motion: reduce) { .mapa .intento-tarjeta { animation: none; } }
+
+/* Auto sospechoso: punto rojo con onda y rótulo «SOSPECHOSO visto 13:32:05 (cámara) · ~77 km/h». */
+.mapa .auto { position: relative; width: 18px; height: 18px; cursor: pointer; }
+.mapa .auto-punto {
+  position: absolute; inset: 0; border-radius: 50%; background: var(--red);
+  border: 3px solid #fff; box-shadow: 0 0 0 2px #000;
+}
+.mapa .auto-punto::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--red);
+  animation: onda-auto 1.6s ease-out infinite;
+}
+@keyframes onda-auto { from { transform: scale(0.8); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+.mapa .auto-rotulo {
+  position: absolute; left: 24px; top: 50%; transform: translateY(-50%); white-space: nowrap;
+  padding: 3px 7px; background: var(--red); color: #000; font: 500 10.5px/1 var(--sans);
+  font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1.5px #000;
+}
+.mapa .auto-rotulo b { font-weight: 700; letter-spacing: 0.04em; }
+@media (prefers-reduced-motion: reduce) { .mapa .auto-punto::after { animation: none; } }
+
+/* Leyenda: ícono de cámara (cuadro con lente). */
+.capa-leyenda .icono-camara {
+  display: inline-block; width: 11px; height: 8px; margin-right: 6px; vertical-align: -1px; background: #fff;
+  box-shadow: 0 0 0 1px #000; clip-path: polygon(0 0, 70% 0, 70% 30%, 100% 10%, 100% 90%, 70% 70%, 70% 100%, 0 100%);
+}
+.capa-leyenda .icono-camara.vio { margin-left: 4px; background: var(--red); }

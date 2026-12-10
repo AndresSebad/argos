@@ -1,5 +1,5 @@
 // Pruebas del tablero de la ciudad (GET /api/tablero, src/mundo/tablero.ts). Usa respuestas
-// reales de hack-agents en local tras un portonazo en Kennedy con Manquehue (test/fixtures/vivo).
+// reales de argos-agents en local tras un portonazo en Kennedy con Manquehue (test/fixtures/vivo).
 // 99-dios.json es la verdad del criminal de esa corrida: solo sirve para probar que no sale.
 
 import { describe, expect, it } from "vitest";

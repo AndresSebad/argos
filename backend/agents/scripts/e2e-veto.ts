@@ -2,7 +2,7 @@
 // despachada y la ruta cortada sin que nadie toque nada; el operador puede cambiar o frenar
 // dentro de la ventana; la cuenta del operador no sale a otra central.
 //
-//   bun run dev -- --var MODO_DIOS_CLAVE:e2e-dios   # en otra terminal (:8790)
+//   bun run dev   # en otra terminal (:8790)
 //   bun run e2e:veto
 //
 // Variables: AGENTS_URL (por defecto http://localhost:8790). Corre contra wrangler dev local:

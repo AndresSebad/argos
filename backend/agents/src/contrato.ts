@@ -222,7 +222,7 @@ export interface Senal {
 /** Mensaje de la Queue "senales". */
 export interface MensajeSenales {
   senal: Senal;
-  /** "voz": crimen de la llamada (D29, vía hack-mcp). "mundo": avistamiento en terreno simulado. */
+  /** "voz": crimen de la llamada (D29, vía argos-mcp). "mundo": avistamiento en terreno simulado. */
   origen: "ingesta" | "copiloto" | "replay" | "voz" | "mundo";
 }
 
@@ -399,6 +399,8 @@ export interface Unidad {
   mision?: MisionUnidad | null;
   /** km/h en la calle ahora (ronda, ida con baliza o 0 atendiendo). Solo los móviles del mundo vivo. */
   velocidad_kmh?: number;
+  /** Circuito de su ronda por calles (simplificado). Solo los móviles del mundo vivo. */
+  ronda?: Polilinea;
 }
 
 /** Final del caso para el panel (#13). */
@@ -476,7 +478,7 @@ export type ResultadoOperador = ResultadoDecision | "rechazada";
 
 /**
  * La otra unidad u otro punto que eligió el operador al cambiar una propuesta (opciones de GET
- * /api/incidentes/:id/alternativas). hack-agents recalcula la opción al decidir.
+ * /api/incidentes/:id/alternativas). argos-agents recalcula la opción al decidir.
  */
 export interface AlternativaElegida {
   unidad: string;
@@ -1082,40 +1084,6 @@ export interface EstadoEspecialista {
 
 // ─── Ingesta ─────────────────────────────────────────────────────────────────
 
-/**
- * Ronda de la ingesta (docs/architecture/orquestador.md, flujo 2). De treg solo X (D31).
- * - ciudad: Fiscalía RSS, Transporte Informa y búsqueda por delito en X, cada 5 min.
- * - local: cuentas de X del municipio y de su seguridad municipal, cada 60 min.
- * - dirigida: lo que pide un especialista, en X.
- */
-export type RondaIngesta = "ciudad" | "local" | "dirigida";
-export type RondaProgramada = Exclude<RondaIngesta, "dirigida">;
-
-/** Búsqueda dirigida: "auto gris" con los hitos de una comuna unidos con OR, desde una hora. */
-export interface ConsultaDirigida {
-  incidente_id: string;
-  /** Rol del especialista que la pide. */
-  especialista: string;
-  /** Texto sin lugar ("auto gris"). No se agrega la comuna. */
-  texto: string;
-  /** Comuna cuyos hitos se unen con OR. */
-  comuna: CodigoComuna;
-  /** Desde la hora del incidente. */
-  desde: string;
-}
-
-/** Lo que devuelve una ejecución de IngestaWorkflow. */
-export interface ResultadoIngesta {
-  ronda: RondaIngesta;
-  /** Llamadas hechas a hack-api (para medir D15). */
-  llamadas: number;
-  items: number;
-  nuevos: number;
-  /** IDs de las Señales guardadas en D1 y puestas en la Queue. */
-  senales: string[];
-  origen: OrigenRespuesta;
-}
-
 // ─── Replay ──────────────────────────────────────────────────────────────────
 
 /**
@@ -1459,6 +1427,8 @@ export interface VistaCaso {
     vehiculo: { color: string | null; marca_modelo: string | null; descripcion: string | null } | null;
     huida: { direccion: DireccionHuida; punto: string | null } | null;
     comuna_actual: CodigoComuna | null;
+    /** Comuna de la primera señal con comuna: donde empezó el caso. Null si ninguna la trae. */
+    comuna_origen?: CodigoComuna | null;
     abierto_en: string;
     origen: Puerta;
     fuentes_independientes: number;

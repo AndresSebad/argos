@@ -1,5 +1,5 @@
 // Tipos del motor táctico. Son la entrada y la salida del motor, sin nada de un Worker.
-// hack-agents y hack-mcp convierten sus tipos a estos (los de hack-agents calzan tal cual).
+// argos-agents y argos-mcp convierten sus tipos a estos (los de argos-agents calzan tal cual).
 // Coordenadas [lon, lat] (orden GeoJSON). Tiempos en segundos. Distancias en metros.
 
 /** Código CUT de la comuna ("13114" = Las Condes). */
@@ -66,7 +66,7 @@ export interface SenalMotor {
   datos?: { huida?: { direccion: DireccionHuida } | null } | null;
 }
 
-/** El incidente con sus señales (el expediente de hack-agents calza tal cual). */
+/** El incidente con sus señales (el expediente de argos-agents calza tal cual). */
 export interface ExpedienteMotor {
   incidente: IncidenteMotor | null;
   senales: SenalMotor[];

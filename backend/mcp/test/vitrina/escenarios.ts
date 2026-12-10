@@ -68,7 +68,7 @@ export const ESCENARIOS: Escenario[] = [
   },
 ];
 
-// Patrullas: el mundo vivo vive en hack-agents; su grabación (fixtures/patrullas.json) es una
+// Patrullas: el mundo vivo vive en argos-agents; su grabación (fixtures/patrullas.json) es una
 // muestra simulada con la forma de la tool, para ver el panel sin el orquestador.
 ESCENARIOS.push({
   id: "patrullas",
@@ -81,7 +81,7 @@ ESCENARIOS.push({
   respuesta: "Las posiciones son **simuladas** (mundo vivo de la demo). Toca una unidad para preguntar qué está haciendo.",
 });
 
-export const URL_PRODUCCION = "https://hack-mcp.andres-seba-ai.workers.dev/mcp";
+export const URL_PRODUCCION = "https://mcp.argossecurity.app/mcp";
 export const URL_LOCAL = "http://localhost:8788/mcp";
 
 let id = 0;

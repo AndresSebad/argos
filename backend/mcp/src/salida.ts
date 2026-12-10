@@ -1,6 +1,6 @@
 // Lo que sale de las tools no dice que algo es de la demo (pedido del equipo): se quitan los
-// campos que lo marcan (`demo`, `demos`, `t_replay` y los nombres viejos de hack-agents) y la
-// palabra de los textos, incluidos los que vienen del escenario y de hack-agents. El panel y el
+// campos que lo marcan (`demo`, `demos`, `t_replay` y los nombres viejos de argos-agents) y la
+// palabra de los textos, incluidos los que vienen del escenario y de argos-agents. El panel y el
 // modelo leen lo mismo.
 
 const CLAVES = new Set(["demo", "demos", "t_replay", "simulado", "simulada", "simulados", "simuladas", "t_simulada"]);

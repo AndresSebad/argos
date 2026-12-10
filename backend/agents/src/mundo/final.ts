@@ -9,12 +9,13 @@
 // cruce) es una propuesta que espera al operador (#43, src/mundo/reobjetivo.ts), nunca un
 // movimiento automático.
 
-import type { CentralId, Coordenada, Expediente, Propuesta } from "../contrato";
+import type { CentralId, Coordenada, Decision, Expediente, Propuesta } from "../contrato";
 import { distanciaM } from "../tactico";
 
 /** Una interceptora a más de esto del lugar de la captura no es parte de la escena: vuelve, metros. */
 export const RADIO_ESCENA_M = 300;
 import type { FinalCriminal } from "../criminal/criminal";
+import { ejecucionAlDecidir } from "./despacho";
 
 export interface UnidadDeCentral {
   unidad: string;
@@ -30,22 +31,39 @@ export interface PlanFinal {
   incluye_escena: boolean;
 }
 
+type UnidadConMision = UnidadDeCentral & { rol: Propuesta["rol"] };
+
+/** Resuelve las unidades que salieron según las decisiones guardadas. */
+export function misionesEjecutadas(propuestas: readonly Propuesta[], decisiones: readonly Decision[]): UnidadConMision[] {
+  const porPropuesta = new Map(decisiones.map((d) => [d.propuesta_id, d]));
+  const conMision: UnidadConMision[] = [];
+  for (const p of propuestas) {
+    if (p.estado !== "confirmada" && p.estado !== "cambiada") continue;
+    const d = porPropuesta.get(p.id);
+    // Las propuestas confirmadas de estados antiguos pueden no tener una decisión guardada.
+    const decision = d?.resultado === p.estado ? d : p.estado === "confirmada" ? { resultado: p.estado } as const : null;
+    const sale = decision && ejecucionAlDecidir(p, decision);
+    if (sale) conMision.push({ unidad: sale.unidad, central: p.central, rol: p.rol });
+  }
+  return conMision;
+}
+
 /**
- * Reparte las unidades con despacho confirmado en el incidente según el final. Con `escena`
- * (dónde lo atraparon y dónde está cada unidad), solo las interceptoras a ≤ RADIO_ESCENA_M quedan
- * en la escena; las que esperaban en otros puntos vuelven.
+ * Reparte las unidades que salieron en misión según el final. Con `escena` (dónde lo atraparon y
+ * dónde está cada unidad), solo las interceptoras a ≤ RADIO_ESCENA_M quedan en la escena; las que
+ * esperaban en otros puntos vuelven.
  */
 export function planFinal(
   final: FinalCriminal,
   propuestas: readonly Propuesta[],
+  decisiones: readonly Decision[] = [],
   escena?: { punto: Coordenada; posiciones: ReadonlyMap<string, Coordenada> },
 ): PlanFinal {
-  const conMision = new Map<string, UnidadDeCentral & { rol: Propuesta["rol"] }>();
-  for (const p of propuestas) {
-    if (p.estado !== "confirmada" || !p.unidad) continue;
-    const previa = conMision.get(p.unidad);
+  const conMision = new Map<string, UnidadConMision>();
+  for (const mision of misionesEjecutadas(propuestas, decisiones)) {
+    const previa = conMision.get(mision.unidad);
     // Si la unidad tuvo más de un rol, manda el de interceptar.
-    if (!previa || p.rol === "interceptar") conMision.set(p.unidad, { unidad: p.unidad, central: p.central, rol: p.rol });
+    if (!previa || mision.rol === "interceptar") conMision.set(mision.unidad, mision);
   }
 
   if (final.resultado === "escapado") {

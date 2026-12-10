@@ -41,7 +41,7 @@ function contexto(
 
 const base = { incidente_id: INC, actor: agente, motivo: "prueba" };
 const acciones: Record<string, Accion> = {
-  investigacion: { ...base, tipo: "investigacion.busqueda_dirigida", datos: {} },
+  investigacion: { ...base, tipo: "investigacion.consulta_externa", datos: {} },
   actualizar: { ...base, tipo: "incidente.actualizar", cambios: {} },
   aviso: { ...base, tipo: "aviso.enviar", destino: "carabineros", texto: "hola" },
   sumar: { ...base, tipo: "central.sumar", central: "municipal-13132" },

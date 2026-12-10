@@ -1,5 +1,5 @@
 // Lo que sale de MundoAgent hacia afuera (#39). Puro. La regla: la verdad (la huida sorteada)
-// nunca sale por aquí. Solo /api/mundo/dios, con la clave, la muestra.
+// nunca sale por ninguna ruta.
 //
 // - estadoPublico: móviles de todas las centrales e incidentes abiertos resumidos.
 // - senalTerreno: un móvil ve el auto. Es una observación (dónde lo vio), no la ruta.
@@ -228,6 +228,11 @@ export async function hallazgoFinal(op: {
     creado_en: op.t,
     simulada: true,
   };
+}
+
+/** El final de la persecución (hallazgoFinal), no el aviso de vuelta a ronda (hallazgoVuelta). */
+export function esFinalDelMundo(h: Pick<Hallazgo, "especialista" | "datos">): boolean {
+  return h.especialista === "mundo" && (h.datos.resultado === "atrapado" || h.datos.resultado === "escapado") && h.datos.aviso === undefined;
 }
 
 /** Aviso del regreso automático (#42): «<unidad> volvió a su ronda», sin aprobación. */

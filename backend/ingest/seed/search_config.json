@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "schema_version": 1,
   "communes": [
     {
@@ -1357,7 +1357,8 @@
         "las-condes",
         "vitacura",
         "providencia",
-        "lo-barnechea"
+        "lo-barnechea",
+        "nunoa"
       ],
       "crime_types": [
         "disparos",

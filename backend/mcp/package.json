@@ -1,9 +1,9 @@
 {
-  "name": "hack-mcp",
+  "name": "argos-mcp",
   "private": true,
   "type": "module",
   "scripts": {
-    "build:ui": "PANEL=mapa vite build && PANEL=incidentes vite build && PANEL=caso vite build && PANEL=patrullas vite build && PANEL=dios vite build",
+    "build:ui": "PANEL=mapa vite build && PANEL=incidentes vite build && PANEL=caso vite build && PANEL=patrullas vite build",
     "dev": "bun run build:ui && wrangler dev --port 8788",
     "deploy": "bun run build:ui && wrangler deploy",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui && tsc --noEmit -p test/host && tsc --noEmit -p test/vitrina",
@@ -11,10 +11,10 @@
     "vitrina": "vite --config test/vitrina/vite.config.ts",
     "vitrina:grabar": "bun test/vitrina/grabar.ts",
     "smoke": "bun test/smoke.ts",
-    "rutas:grabar": "bun scripts/grabar-durante.ts",
     "icono": "bun scripts/icono.ts"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.0",
     "@mapbox/vector-tile": "2.0.5",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/server": "2.3.1",

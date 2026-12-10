@@ -3,7 +3,7 @@
 //
 // Las filas de `hechos` son de prueba (con la forma de la tabla de ingest, backend/ingest/src/app/
 // repositories/hechos.py): la D1 local no trae hechos con punto propio. El incidente es la
-// VistaIncidente real de hack-agents en local (portonazo en Kennedy con Manquehue, test/fixtures/vivo).
+// VistaIncidente real de argos-agents en local (portonazo en Kennedy con Manquehue, test/fixtures/vivo).
 
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Expediente, Unidad, VistaIncidente } from "../src/contrato";

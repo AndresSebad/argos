@@ -246,3 +246,16 @@ describe("la patrulla se detiene al llegar a su destino", () => {
     expect(cortarAlLlegar(c, destino)).toBe(c);
   });
 });
+
+describe("flota del resto de Santiago", () => {
+  it("dos Carabineros por comuna, con ronda por calles, todos distintos de la flota de D23", async () => {
+    const { FLOTA_CIUDAD } = await import("../src/mundo/flota");
+    const ids = new Set([...FLOTA, ...FLOTA_CIUDAD].map((s) => s.unidad_id));
+    expect(ids.size).toBe(FLOTA.length + FLOTA_CIUDAD.length);
+    expect(FLOTA_CIUDAD.length).toBeGreaterThanOrEqual(60);
+    for (const s of FLOTA_CIUDAD) {
+      expect(s.central).toBe("carabineros");
+      expect(s.geometria?.length ?? 0, s.unidad_id).toBeGreaterThan(10);
+    }
+  });
+});

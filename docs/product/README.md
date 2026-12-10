@@ -1,6 +1,6 @@
 # Definición de producto
 
-Esta carpeta reúne las definiciones de producto de **Argos** (repo hack-infra-future-26). Cada archivo cubre un tema; se leen en orden.
+Esta carpeta reúne las definiciones de producto de **Argos** (repo argos). Cada archivo cubre un tema; se leen en orden.
 
 **Foco actual (desde el 2026-12-05):** que todas las fuerzas de seguridad de una ciudad trabajen como una sola, antes y durante el delito. El después queda fuera. El origen de este foco está en [10-entrevista-lavin.md](10-entrevista-lavin.md).
 

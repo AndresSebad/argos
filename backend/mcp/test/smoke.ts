@@ -1,7 +1,10 @@
 // Prueba de humo contra un servidor corriendo: `bun test/smoke.ts [url]`.
+// En local (`bun run dev`, con MCP_SIN_LOGIN=1 en .dev.vars) corre todas las tools sin login.
+// Contra producción /mcp pide OAuth: sin ARGOS_MCP_TOKEN solo comprueba que se cierre bien.
 export {};
 // Habla JSON-RPC por Streamable HTTP, como lo haría Claude o ChatGPT.
 const URL_MCP = process.argv[2] ?? "http://localhost:8788/mcp";
+const TOKEN = process.env.ARGOS_MCP_TOKEN?.trim();
 const PROTOCOLO = "2025-11-25";
 let id = 0;
 
@@ -12,6 +15,7 @@ async function rpc(method: string, params?: unknown): Promise<any> {
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "mcp-protocol-version": PROTOCOLO,
+      ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}),
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
   });
@@ -28,6 +32,25 @@ async function rpc(method: string, params?: unknown): Promise<any> {
 function check(cond: unknown, mensaje: string) {
   if (!cond) throw new Error(`FALLA: ${mensaje}`);
   console.log(`ok  ${mensaje}`);
+}
+
+// Sin token, /mcp responde 401 y dice dónde está el servidor de autorización (MCP OAuth).
+const sinToken = await fetch(URL_MCP, {
+  method: "POST",
+  headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 0, method: "tools/list" }),
+});
+const local = /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(URL_MCP);
+if (!local || sinToken.status === 401) {
+  check(sinToken.status === 401, `/mcp sin token responde 401 (HTTP ${sinToken.status})`);
+  check(/resource_metadata=/.test(sinToken.headers.get("www-authenticate") ?? ""), "el 401 apunta a los metadatos OAuth del recurso");
+  const meta = await fetch(new URL("/.well-known/oauth-authorization-server", URL_MCP));
+  const m = (await meta.json()) as { authorization_endpoint?: string; registration_endpoint?: string };
+  check(meta.ok && m.authorization_endpoint?.endsWith("/authorize") && !!m.registration_endpoint, "publica /authorize y el registro de clientes");
+  if (!TOKEN) {
+    console.log("\nSin ARGOS_MCP_TOKEN: las tools se prueban en local (bun run dev con MCP_SIN_LOGIN=1).\nTodo bien.");
+    process.exit(0);
+  }
 }
 
 const init = await rpc("initialize", {
@@ -74,18 +97,12 @@ check(/^ui:\/\/argos\/patrullas-[0-9a-f]{8}\.html$/.test(URI_PATRULLAS ?? ""), `
 const { resources } = await rpc("resources/list");
 check([URI_MAPA, URI_INCIDENTES, URI_CASO, URI_PATRULLAS].every((u) => resources.some((r: any) => r.uri === u)), "resources/list publica las mismas URI");
 
-// Modo dios (#39): página aparte, nunca tool ni recurso del MCP.
-check(![...tools, ...resources].some((x: any) => /\bdios\b/i.test(`${x.name} ${x.uri ?? ""}`)), "el modo dios no está en las tools ni en los recursos");
-const BASE = URL_MCP.replace(/\/mcp$/, "");
-const paginaDios = await fetch(`${BASE}/dios`);
-const htmlDios = await paginaDios.text();
-check(paginaDios.ok && /content="pk\./.test(htmlDios), `GET /dios sirve la página con el token de Mapbox (${htmlDios.length} bytes)`);
-check((await fetch(`${BASE}/dios/estado`)).status === 401, "GET /dios/estado sin clave responde 401");
-
 const recurso = await rpc("resources/read", { uri: URI_MAPA });
 const html = recurso.contents[0];
 check(html.mimeType === "text/html;profile=mcp-app" && html.text.startsWith("<!doctype html>"), `recurso UI: ${html.text.length} bytes`);
-check(/content="pk\./.test(html.text), "el recurso trae el token de Mapbox");
+if (/content="pk\./.test(html.text)) check(true, "el recurso trae el token de Mapbox");
+else if (local) console.log("aviso: sin MAPBOX_TOKEN en .dev.vars, el mapa local sale sin fondo");
+else check(false, "el recurso trae el token de Mapbox");
 check(html._meta?.ui?.csp?.connectDomains?.includes("https://api.mapbox.com"), "el recurso declara la CSP de Mapbox");
 
 // Ninguna respuesta dice "simulado": ni en los campos ni en los textos (ver src/sin_simulado.ts).
@@ -288,7 +305,7 @@ check(enviada.structuredContent?.destinatarios?.length === 2, `enviar_alerta: ${
 const error = await llamar("serie_semanal", { comunas: ["San"] });
 check(error.isError && /varias comunas/.test(error.content[0].text), `nombre ambiguo: "${error.content[0].text.slice(0, 70)}…"`);
 
-// Argos (hack-agents por service binding AGENTS).
+// Argos (argos-agents por service binding AGENTS).
 const sinConfirmarDecision = await llamar("decidir_propuesta", {
   confirmado_por_operador: false,
   central: "vitacura",
@@ -308,25 +325,25 @@ check(bandejaGeneral.isError && /no confirma nada/.test(bandejaGeneral.content[0
 
 const sala = await llamar("estado_ciudad");
 if (sala.isError) {
-  // Sin hack-agents (dev local sin el Worker): el error debe decirlo claro.
-  check(/hack-agents/.test(sala.content[0].text), `estado_ciudad sin hack-agents: "${sala.content[0].text.slice(0, 80)}…"`);
+  // Sin argos-agents (dev local sin el Worker): el error debe decirlo claro.
+  check(/argos-agents/.test(sala.content[0].text), `estado_ciudad sin argos-agents: "${sala.content[0].text.slice(0, 80)}…"`);
   const verSin = await llamar("ver_incidente");
-  check(verSin.isError && /hack-agents/.test(verSin.content[0].text), "ver_incidente sin hack-agents responde un error claro");
+  check(verSin.isError && /argos-agents/.test(verSin.content[0].text), "ver_incidente sin argos-agents responde un error claro");
 } else {
   const sc = sala.structuredContent;
-  check(sc.fuente?.nombre?.includes("hack-agents") && sc.demo === undefined && sc.periodo, `estado_ciudad: ${sc.conteo.incidentes_activos} incidentes, ${sc.conteo.alertas_vigia} alertas`);
+  check(sc.fuente?.nombre?.includes("argos-agents") && sc.demo === undefined && sc.periodo, `estado_ciudad: ${sc.conteo.incidentes_activos} incidentes, ${sc.conteo.alertas_vigia} alertas`);
   const rep = await llamar("iniciar_replay");
-  check(rep.isError ? /hack-agents/.test(rep.content[0].text) : rep.structuredContent?.demo === undefined, `iniciar_replay: ${rep.isError ? rep.content[0].text.slice(0, 80) : rep.structuredContent.replay.estado}`);
+  check(rep.isError ? /argos-agents/.test(rep.content[0].text) : rep.structuredContent?.demo === undefined, `iniciar_replay: ${rep.isError ? rep.content[0].text.slice(0, 80) : rep.structuredContent.replay.estado}`);
   // D22: sin reloj. Avanza al siguiente evento y luego hasta una hora.
   const av = await llamar("avanzar_replay");
   check(
-    av.isError ? /hack-agents/.test(av.content[0].text) : av.structuredContent?.inyectados?.length > 0 && av.structuredContent?.demo === undefined,
+    av.isError ? /argos-agents/.test(av.content[0].text) : av.structuredContent?.inyectados?.length > 0 && av.structuredContent?.demo === undefined,
     `avanzar_replay: ${av.isError ? av.content[0].text.slice(0, 80) : `${av.structuredContent.inyectados.length} eventos, siguiente ${av.structuredContent.siguiente?.hora ?? "fin"}`}`,
   );
   const malaHora = await llamar("avanzar_replay", { hasta: "ayer" });
   check(malaHora.isError, "avanzar_replay rechaza una hora que no es HH:MM:SS");
   const bandeja = await llamar("bandeja_central", { central: "sc-vitacura" });
-  check(bandeja.isError ? /hack-agents/.test(bandeja.content[0].text) : bandeja.structuredContent?.central?.id === "municipal-13132", `bandeja_central Vitacura: ${bandeja.isError ? bandeja.content[0].text.slice(0, 80) : `${bandeja.structuredContent.total} pendientes`}`);
+  check(bandeja.isError ? /argos-agents/.test(bandeja.content[0].text) : bandeja.structuredContent?.central?.id === "municipal-13132", `bandeja_central Vitacura: ${bandeja.isError ? bandeja.content[0].text.slice(0, 80) : `${bandeja.structuredContent.total} pendientes`}`);
   if (sc.incidentes_activos.length) {
     const ver = await llamar("ver_incidente", { incidente: sc.incidentes_activos[0].id, central: "las condes" });
     check(!ver.isError && ver.structuredContent?.bitacora && ver.structuredContent?.demo === undefined, `ver_incidente ${sc.incidentes_activos[0].id}: ${ver.structuredContent?.bitacora?.total} eventos`);
@@ -349,7 +366,7 @@ check(sinConfirmarReiniciar.isError && /confirmación explícita/.test(sinConfir
 
 const patrullas = await llamar("patrullas");
 if (patrullas.isError) {
-  check(/hack-agents/.test(patrullas.content[0].text), `patrullas sin hack-agents: "${patrullas.content[0].text.slice(0, 80)}…"`);
+  check(/argos-agents/.test(patrullas.content[0].text), `patrullas sin argos-agents: "${patrullas.content[0].text.slice(0, 80)}…"`);
 } else {
   const pt = patrullas.structuredContent;
   check(

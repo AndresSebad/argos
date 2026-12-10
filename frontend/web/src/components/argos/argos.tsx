@@ -1,7 +1,7 @@
 "use client";
 
 // Argos en la web: la segunda pantalla de la central. Dos vistas sobre los mismos datos que usan
-// las tarjetas del chat, leídos de hack-agents por /api/argos/*:
+// las tarjetas del chat, leídos de argos-agents por /api/argos/*:
 // - Ciudad: incidentes vivos, ruta probable, patrullas, alertas de vigías y reportes de SoSafe.
 // - Caso: rutas probables, zona, puntos de intercepción, unidades y propuestas por central, con
 //   el contexto del lugar: calor de hechos recientes y el plan del turno (#26, #30).
@@ -10,16 +10,19 @@
 // ilumina. El caso se abre como la central del operador, para frenar o cambiar sin pasos extra.
 
 import "mapbox-gl/dist/mapbox-gl.css";
+import "./tema.css";
 import "./argos.css";
 
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from "react";
 
-import { alertasDeVigias, hora, incidenteVista, leyendaCalor, nombreComuna, ordenarIncidentes, textoTipo } from "@/argos/adaptadores";
+import { alertasDeVigias, hora, incidenteVista, nombreComuna, ordenarIncidentes, textoTipo } from "@/argos/adaptadores";
 import { useCaso, useCiudad, useSosafe, useTablero, useYo } from "@/argos/api";
 import { irA, leerVista, useHash } from "@/argos/estado";
 import { lugarDeLlamada, novedades, pistasDeLlamada } from "@/argos/llamada";
-import type { CapaPuntosCalientes, CentralId, IncidenteTablero, Tablero, VistaCaso } from "@/argos/tipos";
+import { etiquetaCaso } from "@/argos/texto";
+import type { CentralId, IncidenteTablero, Tablero, VistaCaso } from "@/argos/tipos";
 
+import { Cruz, Icono, Logo } from "./icono";
 import { type Foco, MapaArgos } from "./mapa";
 import { PanelCaso } from "./panel-caso";
 import { PanelCiudad } from "./panel-ciudad";
@@ -32,8 +35,6 @@ export function Argos() {
   const sosafe = useSosafe();
   const yo = useYo();
   const caso = useCaso(enCaso ? vista.id : null, enCaso ? vista.como : "general");
-  const [verSosafe, setVerSosafe] = useState(true);
-  const [verCalor, setVerCalor] = useState(true);
   const [foco, setFoco] = useState<Foco | null>(null);
   // Llamada entrante: lo visto en la última lectura del tablero, el aviso y las filas recién llegadas.
   const [lectura, setLectura] = useState<{ datos: Tablero | null; vistos: Set<string> | null }>({ datos: null, vistos: null });
@@ -54,6 +55,8 @@ export function Argos() {
           lat: i.lat,
           titulo: `${textoTipo(i.tipo)}${i.arma ? " · con arma" : ""}`,
           detalle: `${nombreComuna(i.comuna_actual)} · llamada a la central · ${hora(i.abierto_en ?? i.ultima_senal_en)}`,
+          // De barrio, no de cuadra: que se vean las patrullas que pueden llegar.
+          zoom: ZOOM_LLAMADA,
         });
       }
     }
@@ -85,24 +88,41 @@ export function Argos() {
   const abrirCaso = useCallback((id: string) => irA({ tipo: "caso", id, como: miCentral }), [miCentral]);
   // Al cambiar de incidente, el caso anterior no se muestra mientras llega el nuevo.
   const casoActual = enCaso && caso.data?.incidente_id === vista.id ? caso.data : null;
+  // El aviso de llamada sobra si ya se mira ese mismo caso.
+  const aviso = entrante && !(enCaso && entrante.id === vista.id) ? entrante : null;
 
   return (
     <div className="argos">
       <header className="barra">
         <button type="button" className="marca" onClick={() => irA({ tipo: "ciudad" })} title="Volver a la ciudad">
-          <svg viewBox="0 0 24 16" aria-hidden="true">
-            <path d="M1 8c3-5 7-7 11-7s8 2 11 7c-3 5-7 7-11 7S4 13 1 8Z" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <circle cx="12" cy="8" r="3.2" fill="currentColor" />
-          </svg>
+          <Logo />
           Argos
         </button>
         <nav className="migas" aria-label="Vista">
-          <span className={enCaso ? "" : "actual"}>Ciudad</span>
-          {enCaso ? <span className="actual">Caso {vista.id}</span> : null}
+          {enCaso ? (
+            <button type="button" className="miga" onClick={() => irA({ tipo: "ciudad" })}>
+              Ciudad
+            </button>
+          ) : (
+            <span className="miga actual">Ciudad</span>
+          )}
+          {enCaso ? <span className="miga actual">{casoActual ? etiquetaCaso(casoActual.incidente) : "Caso"}</span> : null}
         </nav>
-        <span className="operando" title="Identidad de Cloudflare Access: queda como operador en cada decisión.">
-          {yo.data ? `Operando como ${yo.data.operador}` : yo.error ? "Sin identidad de Access" : ""}
-        </span>
+        {/* La cuenta solo se ve en la pantalla de su propio operador: no va al panel ni a la bitácora. */}
+        {yo.data?.operador ? (
+          <span className="operando" title="Tu cuenta de Argos: firma cada decisión de tu central.">
+            {yo.data.operador}
+          </span>
+        ) : null}
+        {yo.data?.rol === "admin" ? (
+          <a className="salir" href="/admin">
+            Usuarios
+          </a>
+        ) : null}
+        {/* Cierra la sesión de Argos (worker.ts borra la cookie y vuelve a /login). */}
+        <a className="salir" href="/salir">
+          Salir
+        </a>
         <span className="sello">
           <span className={`en-vivo${tablero.error ? " apagado" : ""}`} aria-hidden="true" />
           <span className="hora">{hora(tablero.data?.generado_en)}</span>
@@ -110,13 +130,13 @@ export function Argos() {
       </header>
       <main className="cuerpo">
         <section className="lienzo" aria-label="Mapa">
-          {entrante ? (
+          {aviso ? (
             <AvisoLlamada
-              key={entrante.id}
-              inc={entrante}
-              caso={casoEntrante?.incidente_id === entrante.id ? casoEntrante : null}
+              key={aviso.id}
+              inc={aviso}
+              caso={casoEntrante?.incidente_id === aviso.id ? casoEntrante : null}
               alAbrir={() => {
-                abrirCaso(entrante.id);
+                abrirCaso(aviso.id);
                 setEntrante(null);
               }}
               alCerrar={() => setEntrante(null)}
@@ -128,36 +148,13 @@ export function Argos() {
             moviles={moviles}
             camaras={camaras}
             sosafe={reportes}
-            verSosafe={verSosafe}
+            verSosafe
             alertas={comunasConAlerta}
             caso={casoActual}
-            verCalor={verCalor}
+            verCalor
             foco={foco}
             alAbrirCaso={abrirCaso}
           />
-          <Leyenda
-            enCaso={enCaso}
-            patrullas={moviles.length}
-            vivos={incidentes.filter((i) => i.estado !== "cerrado").length}
-            verSosafe={verSosafe}
-            sosafe={reportes.length}
-            calor={verCalor ? (casoActual?.puntos_calientes ?? null) : null}
-          />
-          {!enCaso ? (
-            <button type="button" className="interruptor-capa" aria-pressed={verSosafe} onClick={() => setVerSosafe((v) => !v)}>
-              <span className="anillo" aria-hidden="true" /> Reportes SoSafe
-            </button>
-          ) : casoActual?.puntos_calientes ? (
-            <button
-              type="button"
-              className="interruptor-capa"
-              aria-pressed={verCalor}
-              title={casoActual.puntos_calientes.limites}
-              onClick={() => setVerCalor((v) => !v)}
-            >
-              <span className="mancha-calor" aria-hidden="true" /> Hechos recientes
-            </button>
-          ) : null}
         </section>
         <aside className="panel">
           {enCaso ? (
@@ -180,10 +177,12 @@ export function Argos() {
               alertas={alertas}
               errorCiudad={ciudad.error}
               reportes={reportes}
-              verSosafe={verSosafe}
+              errorSosafe={sosafe.error}
+              verSosafe
               recientes={recientes}
               alAbrirCaso={abrirCaso}
               alEnfocar={setFoco}
+              alLiberar={() => void tablero.mutate()}
             />
           )}
         </aside>
@@ -193,76 +192,37 @@ export function Argos() {
 }
 
 const AVISO_MS = 8_000;
+/** Zoom del vuelo a una llamada nueva en la ciudad: unos 10 km de ancho a 1280 px. */
+const ZOOM_LLAMADA = 13;
 
-/** Aviso de llamada entrante: qué, dónde, cuándo y hacia dónde huye. Sin patente ni datos de quien llama. */
+/**
+ * Aviso de llamada entrante, con la forma del pie del MCP: bloque rojo con el teléfono, qué y
+ * dónde, la hora y «Abrir caso». Flota abajo a la izquierda del mapa (no tapa la leyenda ni los
+ * controles). Sin patente ni datos de quien llama.
+ */
 function AvisoLlamada(p: { inc: IncidenteTablero; caso: VistaCaso | null; alAbrir: () => void; alCerrar: () => void }) {
   const lugar = lugarDeLlamada(p.caso);
   const pistas = pistasDeLlamada(p.caso);
   const donde = [lugar, nombreComuna(p.inc.comuna_actual), ...pistas].filter(Boolean).join(" · ");
   return (
     <div className="llamada-entrante" role="alert" style={{ "--aviso-ms": `${AVISO_MS}ms` } as CSSProperties}>
-      <span className="rotulo">
-        <span className="en-vivo" aria-hidden="true" /> Llamada entrante
-      </span>
+      <Icono nombre="llamada" className="icono-bloque" />
       <div className="que">
+        <span className="rotulo">Llamada entrante</span>
         <b>
           {textoTipo(p.inc.tipo)}
           {p.inc.arma ? <span className="arma"> · con arma</span> : null}
         </b>
         <span className="donde">{donde}</span>
       </div>
-      <span className="cuando">
-        {hora(p.inc.abierto_en ?? p.inc.ultima_senal_en)}
-        <span className="fuente-aviso">Llamada a la central</span>
-      </span>
-      <button type="button" className="boton confirmar" onClick={p.alAbrir}>
-        Abrir caso →
+      <span className="cuando">{hora(p.inc.abierto_en ?? p.inc.ultima_senal_en)}</span>
+      <button type="button" className="abrir" onClick={p.alAbrir}>
+        Abrir caso
       </button>
       <button type="button" className="cerrar" onClick={p.alCerrar} aria-label="Cerrar aviso">
-        ×
+        <Cruz />
       </button>
       <span className="cuenta-atras" aria-hidden="true" />
     </div>
-  );
-}
-
-function Leyenda(p: {
-  enCaso: boolean;
-  patrullas: number;
-  vivos: number;
-  verSosafe: boolean;
-  sosafe: number;
-  calor: CapaPuntosCalientes | null;
-}) {
-  if (p.enCaso) {
-    return (
-      <ul className="leyenda">
-        <li><span className="trazo prevista favorita" /> Ruta más probable</li>
-        <li><span className="trazo prevista tenue" /> Otras rutas</li>
-        <li><span className="trazo" /> Lo visto</li>
-        <li><span className="cuadro zona" /> Zona 2 · 5 · 10 min</li>
-        <li><span className="rombo" /> Intercepción</li>
-        <li><span className="trazo tramo" /> Sin unidad</li>
-        <li><span className="rombo hueco" /> Salida sin cubrir</li>
-        <li><span className="icono-camara" /> Cámara · <span className="icono-camara vio" /> lo vio</li>
-        {p.calor ? (
-          <li className="calor" title={`${p.calor.fuente}. ${p.calor.limites}`}>
-            <span className="mancha-calor" /> {leyendaCalor(p.calor)}
-          </li>
-        ) : null}
-      </ul>
-    );
-  }
-  return (
-    <ul className="leyenda">
-      <li><span className="punto critica" /> Crítica</li>
-      <li><span className="punto alta" /> Alta</li>
-      <li><span className="punto media" /> Media</li>
-      <li><span className="punto baja" /> Baja</li>
-      <li><span className="cuadro patrulla-ley" /> Patrullas <b>{p.patrullas}</b></li>
-      <li><span className="icono-camara" /> Cámaras</li>
-      {p.vivos > 0 ? <li><span className="trazo prevista" /> Ruta probable</li> : null}
-      {p.verSosafe ? <li><span className="anillo" /> SoSafe <b>{p.sosafe}</b></li> : null}
-    </ul>
   );
 }

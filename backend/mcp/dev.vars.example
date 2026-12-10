@@ -1,0 +1,5 @@
+# Copia a .dev.vars para `bun run dev`.
+# Token público de Mapbox (pk.): mapas y búsqueda de lugares. El valor está en los secretos del equipo.
+MAPBOX_TOKEN=
+# /mcp sin OAuth en localhost (bun run smoke y bun run host). Nunca en producción: solo vale en localhost.
+MCP_SIN_LOGIN=1

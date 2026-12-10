@@ -4,7 +4,7 @@
 // Dueño: playbook. Lógica pura en src/especialistas/** (prompts, herramientas, reglas).
 //
 // Usa LLM (src/clientes/llm.ts, bucleHerramientas con Presupuesto) y Jev. Herramientas:
-// búsqueda dirigida (crea un IngestaWorkflow con ronda "dirigida"), Jev, matriz de tiempos.
+// Jev, matriz de tiempos.
 // Todo lo que hace queda en su hilo (state) y en la bitácora del incidente:
 // - cada consulta → IncidenteAgent.registrarEvento({ tipo: "investigacion.consulta", ... })
 // - cada hallazgo → IncidenteAgent.agregarHallazgo()
@@ -14,7 +14,6 @@
 import { Agent, callable } from "agents";
 import type {
   Accion,
-  ConsultaDirigida,
   EstadoEspecialista,
   Expediente,
   Hallazgo,
@@ -222,17 +221,6 @@ export class EspecialistaAgent extends Agent<Env, EstadoEspecialista> {
       pedirEspecialista: async (p) => {
         supervisar({ tipo: "investigacion.pedir_especialista", incidente_id: p.incidente_id, actor, motivo: p.pregunta, datos: { rol: p.rol } });
         return (await stubIncidente()).pedirEspecialista(p);
-      },
-      busquedaDirigida: async (c: ConsultaDirigida) => {
-        supervisar({ tipo: "investigacion.busqueda_dirigida", incidente_id: c.incidente_id, actor, motivo: c.texto, datos: { comuna: c.comuna } });
-        const id = await idDeterminista("ing", `${c.incidente_id}:${c.especialista}:${c.comuna}:${c.texto}`);
-        try {
-          const instancia = await this.env.INGESTA.create({ id, params: { ronda: "dirigida", dirigida: c, t: ahora() } });
-          return instancia.id;
-        } catch {
-          // Ya existe una búsqueda igual: no se repite (y no se cobra dos veces).
-          return id;
-        }
       },
       alHilo: (paso) => this.agregarHilo(paso),
       debeParar: () => this.state.estado !== "trabajando",

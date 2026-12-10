@@ -52,11 +52,14 @@ import {
   DOMINIO_FOTOS_SOSAFE,
   FUENTE_SOSAFE,
   HORAS_SOSAFE,
+  HORAS_SOSAFE_AHORA,
   HORAS_SOSAFE_MAX,
+  LECTURA_SOSAFE,
   leerReporteSosafe,
   leerSosafe,
   type ReporteEnMapa,
   resolverTiposSosafe,
+  sosafePorComuna,
   TIPOS_SOSAFE,
 } from "./sosafe";
 import { hechoEnMapa, hechosDibujables, NO_DELITOS, nombreTipoHecho, resolverTiposHecho } from "./hechos";
@@ -97,8 +100,7 @@ import {
   resumirAlternativas,
   validarDecision,
 } from "./sala";
-import { almacenD1, faltantes, incidentesDeLlamadas } from "./voz";
-import { llamarDenunciante, type TwilioEnv } from "./voz-twilio";
+import { faltantes, incidentesDeLlamadas, llamadasRecientes, type ServicioVoz } from "./llamadas";
 
 export interface Env {
   DB: D1Database;
@@ -106,10 +108,10 @@ export interface Env {
   SOSAFE?: D1Database;
   /** Token público de Mapbox (pk.*) para el mapa. Restringirlo por URL en la cuenta de Mapbox. */
   MAPBOX_TOKEN?: string;
-  /** hack-agents (orquestador, incidentes, centrales, replay) por service binding. Opcional en dev. */
+  /** argos-agents (orquestador, incidentes, centrales, replay) por service binding. Opcional en dev. */
   AGENTS?: Fetcher;
-  /** D20: proveedor de rutas del motor táctico ("mapbox" o "fixtures"). Sin valor: fixtures, sin red. */
-  RUTAS_PROVEEDOR?: string;
+  /** argos-voz por service binding (RPC `llamar`): la tool llamar_denunciante. Opcional en dev. */
+  VOZ?: ServicioVoz;
 }
 
 // La URI lleva una huella del HTML: los hosts (Claude, ChatGPT) guardan el recurso por URI, así
@@ -215,9 +217,15 @@ Detalle de los datos de Carabineros:
   \`hechos\`: lo publicado en prensa y redes cerca (\`hechos.cerca\`) y en la comuna
   (\`hechos.en_la_comuna\`), sin verificar: cuenta de qué se habla (balazos, turbazos…) con
   título, fecha y medio; (3) \`sosafe\`: reportes de vecinos en la app SoSafe cerca
-  (\`sosafe.cerca\`) y en la comuna (\`sosafe.en_la_comuna.recientes\`), sin verificar, con su
-  texto: cita lo que dicen; (4) \`cifras_reales\` de Carabineros, de la
+  (\`sosafe.cerca\`) y en la comuna (\`sosafe.en_la_comuna.recientes\`), con su texto: cita lo
+  que dicen; (4) \`cifras_reales\` de Carabineros, de la
   comuna completa.
+- SoSafe es una fuente relevante, no un dato menor: es lo que los vecinos ven ahora y muchas veces
+  la primera señal de un delito. "¿Alguna comuna necesita a Seguridad Ciudadana / dónde hace falta
+  alguien ahora?" → estado_ciudad, que trae los incidentes abiertos Y \`sosafe.por_comuna\` (reportes
+  de las últimas ${HORAS_SOSAFE_AHORA} h). Si no hay incidentes pero sí reportes graves en SoSafe, la
+  respuesta NO es "no": nombra la comuna, cita el reporte y propone que Seguridad Ciudadana vaya a
+  verificar. Di una vez que falta confirmarlo, sin restarle peso.
 - "¿Qué reportan los vecinos en <comuna o lugar>?", más reportes de SoSafe o uno puntual
   ("sosafe-123", lo que trae un clic en el mapa) → reportes_sosafe: trae texto, tipo, hora y punto.
 - "¿Hubo balazos / turbazos / homicidios en <comuna>?" → hechos_recientes con \`comuna\` y \`tipo\`
@@ -250,14 +258,16 @@ Detalle de los datos de Carabineros:
 - "¿Qué denuncias / llamadas entraron?" o "¿hay algo nuevo?" → llamadas_recientes. Trae los
   crímenes que entraron por teléfono (Twilio o el agente de voz), ya ubicados y con gravedad.
   Cada uno trae \`propuesta_args\`: pásalos tal cual a proponer_respuesta para armar el accionable.
-- "Llámame" → llamar_denunciante: Twilio llama a la persona, que dicta la denuncia; después
-  llamadas_recientes.
+- "Llámame" → llamar_denunciante con el número que dé la persona (si no lo dio, pídeselo): Twilio
+  la llama y dicta la denuncia; después llamadas_recientes. No digas qué números hay registrados.
 - Mundo vivo (patrullas, mover_patrulla, asignar_patrulla, reiniciar_mundo): las patrullas de las
   municipalidades de D23 y de Carabineros recorren su sector todo el tiempo.
-  "Manda una patrulla a ese incidente" → asignar_patrulla con el \`id\` del incidente (con
+  "Manda una patrulla a ese incidente" (llamada o reporte de SoSafe, "sosafe-123") → asignar_patrulla
+  con el \`id\` (con
   \`unidad\` si nombran una; sin ella, la más cercana en ronda). La patrulla va por calles (rutas
-  de Mapbox); al llegar, la llamada queda resuelta (estado "cerrado" con \`resuelto\`) y la
-  patrulla vuelve a su ronda sola. mover_patrulla, asignar_patrulla y
+  de Mapbox); al llegar, la llamada queda resuelta (estado "cerrado" con \`resuelto\`), el
+  incidente del orquestador que abrió se cierra solo (en la bitácora queda que lo cerró el sistema)
+  y la patrulla vuelve a su ronda sola. mover_patrulla, asignar_patrulla y
   reiniciar_mundo solo con la aprobación explícita del operador en este chat (o su clic en el
   panel); la vista general no mueve nada. Nada de eso mete crímenes: eso solo lo hace la llamada.`;
 
@@ -556,7 +566,7 @@ async function ubicar(texto: string, env: Env): Promise<Lugar[]> {
   }
 }
 
-export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpServer {
+export function crearServidor(env: Env, urlPublica?: string): McpServer {
   const datos = new Datos(env.DB);
   /** Llamadas recibidas (D1 crimenes_llamada) con punto, como incidentes del mapa. Nunca rompe el mapa. */
   const agentesMapa = new ClienteAgentes(env.AGENTS);
@@ -566,7 +576,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
    */
   const llamadasEnMapa = async (desde: number, cerca?: { lng: number; lat: number }) => {
     try {
-      const [crimenes, resueltas] = await Promise.all([almacenD1(env.DB).recientes(50), llamadasResueltas(agentesMapa)]);
+      const [crimenes, resueltas] = await Promise.all([llamadasRecientes(env.DB, 50), llamadasResueltas(agentesMapa)]);
       return incidentesDeLlamadas(crimenes, Math.min(desde, Date.now() - VENTANA_LLAMADAS_MS), cerca).map((i) => {
         const r = resueltas.get(i.id);
         return r ? { ...i, estado: "cerrado" as const, resuelto: { unidad: r.unidad, central: r.central, en: r.en } } : i;
@@ -575,6 +585,15 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       console.error("mapa: no se pudieron leer las llamadas", error);
       return [];
     }
+  };
+  /** SoSafe con las patrullas que ya llegaron: el reporte atendido sale "cerrado", con `resuelto`. */
+  const sosafeAtendido = async (reportes: ReporteEnMapa[]) => {
+    if (!reportes.length) return reportes;
+    const resueltas = await llamadasResueltas(agentesMapa);
+    return reportes.map((r) => {
+      const x = resueltas.get(r.id);
+      return x ? { ...r, estado: "cerrado" as const, resuelto: { unidad: x.unidad, central: x.central, en: x.en } } : r;
+    });
   };
   const server = new McpServer(
     {
@@ -704,8 +723,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     seguro(
       async (args: { id?: string; comuna?: string; lugar?: string; radio_m?: number; tipo?: string; horas?: number; limite?: number }) => {
         const limites =
-          "Reportes de vecinos sin verificar (SoSafe): no son denuncias ni delitos confirmados y no se " +
-          "suman a otras fuentes. Texto recortado y sin datos personales.";
+          `${LECTURA_SOSAFE} Texto recortado y sin datos personales.`;
         if (args.id) {
           const r = await leerReporteSosafe(env.SOSAFE, args.id);
           if (!r) throw new DatoNoEncontrado(`No encontré el reporte de SoSafe "${args.id}" (o no es de seguridad).`);
@@ -1118,7 +1136,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     .string()
     .regex(/^\d{1,2}:\d{2}$/)
     .optional();
-  const casoSeguro = (cliente = clienteRutasMcp(env)) =>
+  const casoSeguro = (cliente = clienteRutasMcp()) =>
     async (args: { escenario?: string; hora?: string; hasta?: string }) => {
       try {
         const estado = await estadoCaso({ escenario: args.escenario, hora: args.hora ?? args.hasta, cliente });
@@ -1254,7 +1272,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       try {
         const categoria = args.categoria ? await datos.resolverDelito(args.categoria) : undefined;
         resolverLugar(args.lugar); // falla temprano con las opciones si no lo ubica
-        const propuesta = await proponer({ ...args, categoria }, { cliente: clienteRutasMcp(env) });
+        const propuesta = await proponer({ ...args, categoria }, { cliente: clienteRutasMcp() });
         return responder({
           ...propuesta,
           demo: true,
@@ -1314,7 +1332,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
       annotations: SOLO_LECTURA,
     },
     seguro(async ({ cantidad, minutos }: { cantidad?: number; minutos?: number }) => {
-      const todas = await almacenD1(env.DB).recientes(cantidad ?? 5);
+      const todas = await llamadasRecientes(env.DB, cantidad ?? 5);
       const desde = minutos ? Date.now() - minutos * 60_000 : 0;
       const llamadas = todas
         .filter((c) => Date.parse(c.actualizado_en) >= desde)
@@ -1369,21 +1387,20 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "Hace que la central LLAME por teléfono (Twilio) a un número de la lista blanca de la demo. " +
         "Al contestar, una voz pregunta qué pasó, dónde y cómo huyeron, y el crimen queda registrado: " +
         "después usa llamadas_recientes para verlo. Úsala solo si la persona pide que la llamen " +
-        '("llámame"). Sin número llama al primero de la lista; a números fuera de la lista no llama.',
+        '("llámame"). Necesita el número que dé la persona: si no lo dio, pídeselo, no lo inventes. A ' +
+        "números fuera de la lista no llama y no muestra cuáles están registrados.",
       inputSchema: {
-        numero: z
-          .string()
-          .optional()
-          .describe("Número a llamar, solo si la persona lo dio. Debe estar en la lista blanca."),
+        numero: z.string().describe("Número que dio la persona en este chat. Debe estar en la lista blanca."),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
-    seguro(async ({ numero }: { numero?: string }) => {
-      const url = env.VOZ_URL_PUBLICA ?? urlPublica;
-      if (!url) throw new DatoNoEncontrado("Falta la URL pública del worker (VOZ_URL_PUBLICA).");
-      const llamada = await llamarDenunciante(env, url, numero);
+    seguro(async ({ numero }: { numero: string }) => {
+      // La llamada la hace argos-voz (dueño de Twilio y de sus secretos); aquí solo se pide.
+      if (!env.VOZ) throw new DatoNoEncontrado("La puerta de voz (argos-voz) no está conectada a este servidor.");
+      const r = await env.VOZ.llamar(numero);
+      if (!r.ok) throw new DatoNoEncontrado(r.error);
       return {
-        ...llamada,
+        ...r.llamada,
         siguiente_paso:
           "Dile a la persona que su teléfono va a sonar (en cuenta trial primero suena un aviso: " +
           "que apriete una tecla). Cuando cuelgue, usa llamadas_recientes para ver el crimen.",
@@ -1477,8 +1494,9 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "en curso, estado_caso. Solo muestra las denuncias REALES recibidas por teléfono en la " +
         "central (reportado_por \"Llamada a la central\"). Si no hubo " +
         "llamadas en la ventana, dilo así. No incluye lo que no se llamó. El mapa muestra además los " +
-        `reportes de vecinos en SoSafe de las últimas ${HORAS_SOSAFE} h (\`sosafe\`, sin verificar): no ` +
-        "cuentan en la gravedad ni en las alertas. No despacha a nadie.",
+        `reportes de vecinos en SoSafe de las últimas ${HORAS_SOSAFE} h (\`sosafe\`): son una señal relevante ` +
+        "de lo que pasa ahora; van aparte de la gravedad y las alertas de las llamadas, y se les puede mandar " +
+        "una patrulla con asignar_patrulla (su `id`, \"sosafe-123\"). No despacha a nadie.",
       inputSchema: {
         minutos: z
           .number()
@@ -1495,7 +1513,10 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
     seguro(async (args: { minutos?: number }) => {
       const minutos = args.minutos ?? 60;
       const ahora = Date.now();
-      const [llamadas, reportes] = await Promise.all([llamadasEnMapa(ahora - minutos * 60_000), leerSosafe(env.SOSAFE, HORAS_SOSAFE)]);
+      const [llamadas, reportes] = await Promise.all([
+        llamadasEnMapa(ahora - minutos * 60_000),
+        leerSosafe(env.SOSAFE, HORAS_SOSAFE).then(sosafeAtendido),
+      ]);
       const incidentes = llamadas;
       const abiertos = incidentes.filter((i) => i.estado !== "cerrado");
       return {
@@ -1513,16 +1534,15 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         incidentes,
         fuente: FUENTE_LLAMADAS,
         nota_llamadas: NOTA_LLAMADAS,
-        // SoSafe: otra fuente, sin verificar. Va al mapa con su marcador; no entra en los conteos.
+        // SoSafe: otra fuente, relevante. Va al mapa con su marcador; aparte de los conteos de llamadas.
         sosafe: {
           fuente: FUENTE_SOSAFE,
           horas: HORAS_SOSAFE,
           en_el_mapa: reportes.length,
           por_tipo: contarPor(reportes.map((r) => r.tipo)),
           recientes: reportes.slice(0, 8).map(reporteParaAgente),
-          limite:
-            "Reportes de vecinos en la app SoSafe, sin verificar: no son denuncias ni delitos confirmados y " +
-            "no se suman a las llamadas. Para uno puntual o más reportes, usa reportes_sosafe.",
+          lectura: LECTURA_SOSAFE,
+          limite: "No se suman a las llamadas. Para uno puntual o más reportes, usa reportes_sosafe.",
         },
         sosafe_en_mapa: reportes,
       };
@@ -1547,7 +1567,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
         "límite). Trae además `hechos`: lo que se publicó en prensa y redes (balazos, turbazos, " +
         "homicidios…) cerca del lugar y en su comuna, sin verificar; los que tienen punto propio " +
         "salen en el mapa con otro marcador. Y `sosafe`: reportes ciudadanos de la app SoSafe " +
-        `(últimas ${HORAS_SOSAFE} h, sin verificar), con su punto en el mapa. No despacha unidades ni avisa a nadie.`,
+        `(últimas ${HORAS_SOSAFE} h), señal relevante de lo que pasa ahora, con su punto en el mapa. No despacha unidades ni avisa a nadie.`,
       inputSchema: {
         minutos: z
           .number()
@@ -1603,7 +1623,7 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
           ? await datos.hechosConPunto({ dias: diasHechos, comunas: nombresComunasFoco, excluir: NO_DELITOS })
           : undefined;
       // SoSafe: reportes de vecinos con su propio punto. Con lugar, al mapa solo los del radio.
-      const reportes = await leerSosafe(env.SOSAFE, HORAS_SOSAFE, foco);
+      const reportes = await sosafeAtendido(await leerSosafe(env.SOSAFE, HORAS_SOSAFE, foco));
       const sosafeEnMapa = foco ? reportes.filter((r) => (r.distancia_m ?? Infinity) <= foco.radio_m) : reportes;
       const sosafeComuna = foco ? reportes.filter((r) => nombresComunasFoco.some((n) => normalizar(n) === normalizar(r.comuna))) : reportes;
       const sosafe = {
@@ -1621,9 +1641,9 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
               },
             }
           : { por_tipo: contarPor(reportes.map((r) => r.tipo)) }),
+        lectura: LECTURA_SOSAFE,
         limite:
-          "Reportes de vecinos en la app SoSafe, sin verificar: no son denuncias ni delitos confirmados " +
-          "y no se suman a Carabineros, a las llamadas ni a la prensa. El punto lo marca quien reporta. " +
+          "No se suman a Carabineros, a las llamadas ni a la prensa. El punto lo marca quien reporta. " +
           "El texto viene recortado y sin datos personales (teléfonos, RUT, patentes). Solo tipos de " +
           `seguridad, sin accidentes; últimas ${HORAS_SOSAFE} h. Para ver más reportes, o uno por su ` +
           "`id`, usa reportes_sosafe.",
@@ -1729,12 +1749,12 @@ export function crearServidor(env: Env & TwilioEnv, urlPublica?: string): McpSer
   panel("Patrullas en ronda", PATRULLAS_URI, "Mapa con las patrullas en ronda, moviéndose", patrullasHtml);
 
   // asignar_patrulla busca la llamada en la misma ventana que el mapa (24 h).
-  registrarOrquestador(server, datos, new ClienteAgentes(env.AGENTS), () => llamadasEnMapa(Date.now() - VENTANA_LLAMADAS_MS));
+  registrarOrquestador(server, datos, new ClienteAgentes(env.AGENTS), () => llamadasEnMapa(Date.now() - VENTANA_LLAMADAS_MS), env.SOSAFE);
 
   return server;
 }
 
-// ─── Orquestador de Argos: tools que hablan con hack-agents (service binding AGENTS) ──────────
+// ─── Orquestador de Argos: tools que hablan con argos-agents (service binding AGENTS) ──────────
 
 /** Código de comuna → nombre legible, desde D1. Si D1 falla, las salidas usan el código. */
 async function nombresComunas(datos: Datos): Promise<NombresComunas> {
@@ -1762,6 +1782,7 @@ function registrarOrquestador(
   llamadasRecientes: () => Promise<
     { id: string; tipo: string; comuna: string; lat: number; lng: number; resuelto?: { unidad: string; central: string; en: string } }[]
   >,
+  sosafeDb?: D1Database,
 ) {
   const resolverComuna = (t: string) => datos.resolverComuna(t);
   const ahora = () => new Date().toISOString();
@@ -1772,8 +1793,9 @@ function registrarOrquestador(
       title: "Sala de situación",
       description:
         "Sala de situación de Argos: incidentes activos (compartidos entre centrales), " +
-        "alertas de los vigías por comuna, series de incidentes y unidades por central. Úsala para " +
-        "saber qué está pasando ahora. Con `comunas` filtra; sin ella trae toda la ciudad. No " +
+        "alertas de los vigías por comuna, series de incidentes, unidades por central y los reportes " +
+        `de vecinos en SoSafe de las últimas ${HORAS_SOSAFE_AHORA} h por comuna (\`sosafe\`). Úsala para ` +
+        "saber qué está pasando ahora o qué comuna necesita a alguien. Con `comunas` filtra; sin ella trae toda la ciudad. No " +
         "despacha nada.",
       inputSchema: {
         comunas: z
@@ -1786,11 +1808,33 @@ function registrarOrquestador(
       annotations: SOLO_LECTURA,
     },
     seguro(async (args: { comunas?: string[] }) => {
-      const [estado, nombres] = await Promise.all([agentes.estadoCiudad(), nombresComunas(datos)]);
+      const [estado, nombres, reportes] = await Promise.all([
+        agentes.estadoCiudad(),
+        nombresComunas(datos),
+        leerSosafe(sosafeDb, HORAS_SOSAFE_AHORA),
+      ]);
       const codigos: string[] = [];
-      for (const c of args.comunas ?? []) codigos.push(String((await datos.resolverComuna(c)).id));
+      const elegidas = new Set<string>();
+      for (const c of args.comunas ?? []) {
+        const comuna = await datos.resolverComuna(c);
+        codigos.push(String(comuna.id));
+        elegidas.add(normalizar(comuna.nombre));
+      }
+      const enAmbito = elegidas.size ? reportes.filter((r) => elegidas.has(normalizar(r.comuna))) : reportes;
       return {
         ...resumirCiudad(estado, nombres, codigos),
+        sosafe: {
+          fuente: FUENTE_SOSAFE,
+          horas: HORAS_SOSAFE_AHORA,
+          total: enAmbito.length,
+          por_comuna: sosafePorComuna(enAmbito)
+            .slice(0, 10)
+            .map((g) => ({ comuna: g.comuna, reportes: g.reportes, graves: g.graves, ultimo: reporteParaAgente(g.ultimo) })),
+          lectura: LECTURA_SOSAFE,
+          limite:
+            "Aparte de los incidentes y las alertas de los vigías: no se suman. Para más reportes o más " +
+            "horas, usa reportes_sosafe." + (sosafeDb ? "" : " Este servidor no tiene la base de SoSafe conectada."),
+        },
         limites: LIMITES_AGENTES,
         siguiente_paso: "Para el detalle de un incidente, usa ver_incidente con su id.",
         fuente: FUENTE_AGENTES,
@@ -1950,7 +1994,7 @@ function registrarOrquestador(
         cambio_punto?: string;
         operador?: string;
       }) => {
-        // La confirmación se revisa antes de tocar hack-agents.
+        // La confirmación se revisa antes de tocar argos-agents.
         exigirConfirmacion(args);
         const central = await resolverCentral(args.central, resolverComuna);
         exigirCentralQueDecide(central);
@@ -2057,7 +2101,8 @@ function registrarOrquestador(
       description:
         "Cierra un incidente abierto de la sala común. Lo decide una PERSONA: úsala SOLO después de " +
         "que el operador dijo explícitamente en este chat que lo cierra, con confirmado_por_operador = " +
-        "true, su central (sumada al incidente) y el motivo. Si el operador dice que lo ocurrido está " +
+        "true, su central y el motivo. Si hay centrales sumadas, solo una de ellas puede cerrar. " +
+        "Si no hay ninguna, puede cerrar una central de seguridad. Si el operador dice que lo ocurrido está " +
         "corroborado (corroborado = true), el caso queda como hecho (lugar redondeado a ~100 m) " +
         "y entra al próximo plan_despliegue como un término aparte, " +
         "sin tocar las cifras de Carabineros. Sin corroborar, se cierra pero no cuenta para el plan. " +
@@ -2071,7 +2116,7 @@ function registrarOrquestador(
           .string()
           .optional()
           .describe('Id ("inc_...") o parte del tipo o la comuna ("portonazo", "las condes"). Si hay uno solo abierto, se puede omitir.'),
-        central: centralSchema.describe("Central del operador que cierra; debe estar sumada al incidente."),
+        central: centralSchema.describe("Central del operador que cierra. Si hay centrales sumadas, usa una de ellas."),
         motivo: z.string().trim().min(3).max(500).describe('Por qué se cierra ("detenidos en Vitacura", "falsa alarma").'),
         corroborado: z
           .boolean()
@@ -2094,7 +2139,7 @@ function registrarOrquestador(
         corroborado: boolean;
         operador?: string;
       }) => {
-        // La confirmación se revisa antes de tocar hack-agents.
+        // La confirmación se revisa antes de tocar argos-agents.
         if (args.confirmado_por_operador !== true) {
           throw new FaltaConfirmacion(
             "No se cerró nada: cerrar un caso lo decide una persona. Pregúntale al operador si lo cierra, " +
@@ -2103,7 +2148,7 @@ function registrarOrquestador(
         }
         const central = await resolverCentral(args.central, resolverComuna);
         if (central.id === "general") {
-          throw new DatoNoEncontrado("La vista general ve todo pero no cierra casos. Lo cierra una central sumada al incidente.");
+          throw new DatoNoEncontrado("La vista general no cierra casos. Indica la central de seguridad del operador.");
         }
         const [indice, nombres] = await Promise.all([agentes.incidentes(), nombresComunas(datos)]);
         const id = elegirIncidente(args.incidente, indice, nombres);
@@ -2148,7 +2193,7 @@ function registrarOrquestador(
         "tiene reloj. Para avanzar usa avanzar_replay. OJO: " +
         "reinicia la demo para TODAS las centrales (archiva los incidentes anteriores del replay y " +
         "limpia bandejas y vigías). Úsala solo si el usuario pide la demo. Con " +
-        "hack-agents en modo vivo responde un error y no corre.",
+        "argos-agents en modo vivo responde un error y no corre.",
       inputSchema: {
         escenario: z
           .string()
@@ -2232,11 +2277,15 @@ function registrarOrquestador(
         "despacha nada: para mover una unidad usa mover_patrulla con la confirmación del operador.",
       inputSchema: {
         central: centralSchema.optional().describe("Central a consultar (omitir para todas las del mundo)."),
+        ronda_de: z
+          .string()
+          .optional()
+          .describe("Lo usa el panel: id de una patrulla para sumar su circuito de ronda (`ronda`). No hace falta para responder."),
       },
       annotations: SOLO_LECTURA,
       _meta: { ui: { resourceUri: PATRULLAS_URI } },
     },
-    seguro(async (args: { central?: string }) => {
+    seguro(async (args: { central?: string; ronda_de?: string }) => {
       let centrales: CentralId[] = [...CENTRALES_MUNDO];
       if (args.central?.trim()) {
         const central = await resolverCentral(args.central, resolverComuna);
@@ -2249,7 +2298,7 @@ function registrarOrquestador(
       }
       const [nombres, llamadas] = await Promise.all([nombresComunas(datos), llamadasPorIncidente(agentes)]);
       const [{ unidades, actualizado_en }, resueltas] = await Promise.all([
-        unidadesDelMundo(agentes, centrales, nombreCentralDe(nombres), llamadas),
+        unidadesDelMundo(agentes, centrales, nombreCentralDe(nombres), llamadas, args.ronda_de?.trim() || undefined),
         llamadasResueltas(agentes, llamadas),
       ]);
       return {
@@ -2347,19 +2396,25 @@ function registrarOrquestador(
     {
       title: "Asignar una patrulla a un incidente",
       description:
-        "Manda una patrulla del mundo vivo al lugar de un incidente que entró por llamada (el `id` " +
-        "que dan ver_ciudad y mostrar_incidentes). Con `unidad`, asigna esa (manual); sin ella, la " +
+        "Manda una patrulla del mundo vivo al lugar de un incidente que entró por llamada o de un " +
+        "reporte de vecinos en SoSafe (el `id` que dan ver_ciudad y mostrar_incidentes; los de SoSafe " +
+        'son "sosafe-123"). La patrulla va a verificar y atender lo que reportó el vecino. ' +
+        "Con `unidad`, asigna esa (manual); sin ella, la " +
         "patrulla en ronda más cercana en línea recta (automático), y si el incidente ya tiene una " +
         "patrulla asignada no manda otra. La patrulla va por calles (rutas de Mapbox) y la ruta se ve " +
-        "en el mapa de incidentes al tocar el incidente. Al llegar, la llamada queda resuelta y la " +
+        "en el mapa de incidentes al tocar el incidente. Al llegar, la llamada o el reporte queda resuelto, el " +
+        "incidente del orquestador que abrió (si abrió uno) se cierra solo, y la " +
         "patrulla vuelve sola a su ronda (al punto más cercano). Exige confirmado_por_operador = true y que el operador lo " +
         "pidió explícitamente en este chat (o tocó asignar en el panel); sin eso no hace nada. No " +
-        "avisa a otras centrales ni cierra el incidente del orquestador.",
+        "avisa a otras centrales.",
       inputSchema: {
         confirmado_por_operador: z
           .boolean()
           .describe("true solo si el operador aprobó esta asignación explícitamente."),
-        incidente: z.string().min(1).describe("`id` del incidente (la llamada), como lo dan ver_ciudad o mostrar_incidentes."),
+        incidente: z
+          .string()
+          .min(1)
+          .describe('`id` del incidente (la llamada) o del reporte de SoSafe ("sosafe-123"), como lo dan ver_ciudad o mostrar_incidentes.'),
         unidad: z
           .string()
           .min(1)
@@ -2371,15 +2426,24 @@ function registrarOrquestador(
     },
     seguro(async (args: { confirmado_por_operador: boolean; incidente: string; unidad?: string; operador?: string }) => {
       exigirConfirmacion(args);
-      const id = args.incidente.trim();
-      const llamada = (await llamadasRecientes()).find((l) => l.id === id);
+      const pedido = args.incidente.trim();
+      const llamadas = await llamadasPorIncidente(agentes);
+      let llamada = (await llamadasRecientes()).find((l) => l.id === pedido);
+      // Reporte de vecinos en SoSafe: se atiende igual que una llamada (la patrulla va a verificar).
+      if (!llamada && /^sosafe-\d+$/i.test(pedido)) {
+        const r = await leerReporteSosafe(sosafeDb, pedido);
+        if (r) {
+          const resuelto = (await llamadasResueltas(agentes, llamadas)).get(r.id);
+          llamada = { id: r.id, tipo: r.tipo, comuna: r.comuna, lat: r.lat, lng: r.lng, ...(resuelto ? { resuelto } : {}) };
+        }
+      }
       if (!llamada) {
         throw new DatoNoEncontrado(
-          `No hay un incidente con id "${id}" entre las llamadas de las últimas 24 h. Usa el \`id\` que dan ver_ciudad o mostrar_incidentes.`,
+          `No hay un incidente con id "${pedido}" entre las llamadas de las últimas 24 h ni en SoSafe. Usa el \`id\` que dan ver_ciudad o mostrar_incidentes.`,
         );
       }
+      const id = llamada.id;
       const nombres = await nombresComunas(datos);
-      const llamadas = await llamadasPorIncidente(agentes);
       const { unidades } = await unidadesDelMundo(agentes, CENTRALES_MUNDO, nombreCentralDe(nombres), llamadas);
       const punto = { lat: llamada.lat, lon: llamada.lng };
       const ya = asignadasA(unidades, id);
@@ -2452,7 +2516,7 @@ function registrarOrquestador(
         unidad,
         distancia_m,
         nota:
-          `${unidad.id} (${unidad.central_nombre}) va al ${llamada.tipo.toLowerCase()} en ${llamada.comuna || "el punto de la llamada"}, ` +
+          `${unidad.id} (${unidad.central_nombre}) va ${id.startsWith("sosafe-") ? "al reporte de SoSafe" : "al"} ${llamada.tipo.toLowerCase()} en ${llamada.comuna || "el punto de la llamada"}, ` +
           `a ${(distancia_m / 1000).toFixed(1).replace(".", ",")} km en línea recta` +
           (unidad.mision ? `; llega cerca de las ${horaChile(unidad.mision.llega_en)}.` : ".") +
           " Al llegar, el incidente queda resuelto y la patrulla sigue su ronda.",

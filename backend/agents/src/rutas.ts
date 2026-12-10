@@ -1,8 +1,8 @@
-// Router HTTP mínimo de hack-agents. Dueño: base e integrador.
+// Router HTTP mínimo de argos-agents. Dueño: base e integrador.
 //
-// hack-agents no tiene URL pública (workers_dev: false). Lo alcanzan:
-// - hack-web, que reenvía /agents/* (WebSocket de useAgent) por service binding;
-// - hack-mcp, que llama a /api/* por service binding para sus tools.
+// argos-agents no tiene URL pública (workers_dev: false). Lo alcanzan:
+// - argos-web, que reenvía /agents/* (WebSocket de useAgent) por service binding;
+// - argos-mcp, que llama a /api/* por service binding para sus tools.
 //
 // Rutas:
 //   GET  /health                                   estado del Worker y modo
@@ -26,16 +26,13 @@
 //   GET  /api/replay                               EstadoReplay (último evento y el siguiente)
 //   POST /api/replay/iniciar                       { escenario } → EstadoReplay
 //   POST /api/replay/avanzar                       { hasta? "HH:MM:SS" } → AvanceReplay (D22: sin reloj)
-//   POST /api/llamada/token                        { central } → TokenRealtime de ElevenLabs
-//   POST /voz/crimen                               CrimenLlamada de hack-mcp (D29) → ResultadoCrimen
+//   POST /voz/crimen                               CrimenLlamada de argos-voz (D29) → ResultadoCrimen
 //   GET  /api/mundo/estado                         móviles e incidentes abiertos (sin la verdad)
 //   GET  /api/tablero                              Tablero: móviles, incidentes abiertos con ruta principal,
 //                                                  propuestas pendientes y llamadas (sin la verdad)
-//   GET  /api/mundo/dios                           la verdad del criminal; solo con X-Modo-Dios = MODO_DIOS_CLAVE
 
 import { routeAgentRequest } from "agents";
 import { z } from "zod";
-import { tokenRealtime } from "./clientes/elevenlabs";
 import type { IntentoDetencion } from "./criminal/detencion";
 import type { EventoCualquiera, Expediente, FinalCaso, LineaPensamiento, Unidad, VistaIncidente } from "./contrato";
 import { CENTRAL_GENERAL } from "./ids";
@@ -57,7 +54,6 @@ const avanzarReplaySchema = z.object({
   hasta: z.string().trim().min(1).max(40).optional(),
 });
 
-const tokenLlamadaSchema = z.object({ central: z.string().min(1) });
 
 /** DatosCierre (src/incidente/reglas.ts). Cerrar lo decide una persona: exige la confirmación. */
 const cierreSchema = z.object({
@@ -75,7 +71,7 @@ const cierreSchema = z.object({
 /**
  * DatosDecision (src/contrato.ts). "cambiada" exige `alternativa` (otra unidad u otro punto de
  * GET .../alternativas: se ejecuta esa versión) o el texto en `cambio`. "rechazada" exige el
- * motivo en `cambio`; "frenada" lo acepta (hack-mcp frena sin motivo). Frenar y rechazar son el
+ * motivo en `cambio`; "frenada" lo acepta (argos-mcp frena sin motivo). Frenar y rechazar son el
  * mismo rechazo explícito (ver ResultadoOperador).
  */
 const decisionSchema = z
@@ -132,7 +128,7 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
   const post = request.method === "POST";
 
   try {
-    if (ruta === "/health") return json({ ok: true, servicio: "hack-agents", modo: env.MODO });
+    if (ruta === "/health") return json({ ok: true, servicio: "argos-agents", modo: env.MODO });
 
     if (ruta.startsWith("/agents/")) {
       return (await routeAgentRequest(request, env)) ?? json({ error: "Agente no encontrado" }, 404);
@@ -191,7 +187,7 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
         console.error(`alternativas: no se pudo leer las unidades de ${audiencia}`, e);
         unidadesCentral = v.unidades.filter((u) => u.central === audiencia);
       }
-      return json(await alternativasPropuesta(v, r.propuesta, unidadesCentral, clienteRutas(env), parametrosMotor(), new Date().toISOString()));
+      return json(await alternativasPropuesta(v, r.propuesta, unidadesCentral, clienteRutas(), parametrosMotor(), new Date().toISOString()));
     }
 
     const cierre = ruta.match(/^\/api\/incidentes\/([\w-]+)\/cerrar$/);
@@ -289,13 +285,6 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
       }
     }
 
-    // ─── Llamada ────────────────────────────────────────────────────────────
-    if (post && ruta === "/api/llamada/token") {
-      const datos = tokenLlamadaSchema.safeParse(await leerJson(request));
-      if (!datos.success) return json({ error: "Cuerpo no válido", detalle: datos.error.issues }, 400);
-      return json({ central: datos.data.central, ...(await tokenRealtime(env)) });
-    }
-
     // ─── Voz y mundo vivo (D29, D28) ────────────────────────────────────────
     if (post && ruta === "/voz/crimen") {
       const entrada = validarCrimen(await leerJson(request));
@@ -304,12 +293,6 @@ export async function manejarFetch(request: Request, env: Env, _ctx: ExecutionCo
     }
     if (get && ruta === "/api/mundo/estado") return json(await (await mundo(env)).estado());
     if (get && ruta === "/api/tablero") return json(await (await mundo(env)).tablero());
-    if (get && ruta === "/api/mundo/dios") {
-      const clave = env.MODO_DIOS_CLAVE;
-      if (!clave) return json({ error: "Ruta no encontrada" }, 404);
-      if (request.headers.get("x-modo-dios") !== clave) return json({ error: "No autorizado." }, 401);
-      return json(await (await mundo(env)).dios());
-    }
 
     return json({ error: "Ruta no encontrada" }, 404);
   } catch (error) {

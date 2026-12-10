@@ -1,18 +1,27 @@
 # backend/shared
 
-Código puro que usan igual hack-agents y hack-mcp. Sin bindings, sin `fs`, sin nada de un
-Worker. Ambos lo importan por ruta relativa (`../../shared/tactico`); wrangler lo empaqueta.
+Código puro que usan argos-agents, argos-mcp y argos-voz. Sin bindings, sin `fs`, sin nada de un
+Worker, y sin dependencias de npm: cada uno lo importa por ruta relativa (`../../shared/...`) y
+wrangler lo empaqueta dentro de su Worker. No se despliega solo.
+
+| Ruta | Qué es | Lo usan |
+|---|---|---|
+| `tactico/` | Motor táctico (abajo) | agents, mcp |
+| `escenarios/las-condes-vitacura.json` | El escenario de la demo (D22): centrales, unidades, lugares, eventos | mcp, agents, voz |
+| `voz/contrato.ts` | `CrimenLlamada` y `faltantes`: la llamada que registra argos-voz | voz, mcp, agents |
+| `texto.ts` | `normalizar` (sin tildes, mayúsculas) | mcp, voz |
+| `gravedad.ts` | Gravedad D11 de las 21 categorías de Carabineros | mcp, voz |
 
 ## Motor táctico (`tactico/`)
 
 El único motor táctico del producto: rutas probables, zona de búsqueda, intercepción,
-asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comuna. hack-agents
-(`src/tactico`) y hack-mcp (`src/durante.ts`) llaman al mismo `planTactico`.
+asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comuna. argos-agents
+(`src/tactico`) y argos-mcp (`src/durante.ts`) llaman al mismo `planTactico`.
 
 | Archivo | Qué es |
 |---|---|
 | `index.ts` | API pública. Importar siempre desde aquí |
-| `tipos.ts` | Entrada y salida del motor (el contrato de hack-agents calza tal cual) |
+| `tipos.ts` | Entrada y salida del motor (el contrato de argos-agents calza tal cual) |
 | `parametros.ts` | Parámetros por defecto: D19, D26 y umbrales. Se cambian por argumento |
 | `plan.ts` | `planTactico` (async): `rutasProbables` + `actualizar` por señal, `zonaBusquedaIsocronas`, `centralesPorRutas` (D19) e `intercepcion` |
 | `zona.ts` | Zona de búsqueda con isócronas desde la última señal confiable (#20) |
@@ -23,17 +32,12 @@ asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comun
 | `rutas/motor.ts` | Rutas de huida (#18, #19): `rutasProbables` y `actualizar` |
 | `limites.ts` | Comunas que toca cada ruta y `centralesPorRutas`: la única regla D19 |
 | `rutas/grabaciones.ts` | Qué se graba como fixture para cada escenario |
-| `fixtures/rutas/` | Respuestas de Mapbox grabadas. `index.ts` se genera solo |
+| `fixtures/rutas/` | Rutas grabadas de Mapbox (ya no se graban más) |
 
 ### Rutas por calle (D20)
 
-- `RUTAS_PROVEEDOR=fixtures` (por defecto): lee las fixtures. La demo corre sin red.
-- `RUTAS_PROVEEDOR=mixto`: primero la fixture; si no hay y existe `MAPBOX_TOKEN`, Mapbox, con
-  caché en memoria. Lo usa hack-agents en el mundo vivo (el crimen puede ser en cualquier
-  esquina). Sin token, igual que fixtures.
-- `RUTAS_PROVEEDOR=mapbox`: llama a Mapbox con `MAPBOX_TOKEN`.
-- Si falta una fixture o Mapbox falla, el cliente devuelve `{ ok: false, mensaje }` y no lanza.
-- Cada salida cita "© Mapbox, © OpenStreetMap" y trae `supuestos` (pesos, umbrales, fuente).
+- Argos no llama a Mapbox para las rutas: usa las grabadas y, si falta una, la inventa
+  (`tactico/rutas/estimadas.ts`). Cada salida cita su fuente y trae `supuestos` (pesos, umbrales, fuente).
 - Sin matriz para una unidad, su ETA va en línea recta × tortuosidad: último recurso, avisado
   en `supuestos.avisos`. Sin isócronas, la zona va en círculos (también avisado).
 
@@ -58,16 +62,6 @@ asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comun
 - Con fixtures, si no hay rutas grabadas desde el origen exacto, se usa el punto clave más
   cercano a ≤ 300 m y se avisa en `supuestos`.
 
-Grabar (con red), desde `backend/agents` o desde aquí:
-
-```sh
-bun run rutas:grabar                      # escenarios del replay (el principal, el del MCP)
-bun run rutas:grabar -- otro.json --todo  # otro escenario; --todo vuelve a pedir todo
-```
-
-Para grabar lo que pide otro módulo, agrega una `Grabacion` en `tactico/rutas/grabaciones.ts`
-que llame al cliente con las mismas coordenadas que usará el módulo.
-
 ## Pruebas
 
 No tiene `node_modules` propio. Typecheck y pruebas corren desde `backend/agents`:
@@ -75,3 +69,9 @@ No tiene `node_modules` propio. Typecheck y pruebas corren desde `backend/agents
 ```sh
 cd backend/agents && bun run typecheck && bun run test
 ```
+
+## Login (`auth/`)
+
+`usuarios.ts` (tabla `usuarios` de la D1 `argos`), `google.ts` (OpenID Connect con PKCE),
+`sesion.ts` (cookie firmada de la web) y `paginas.ts` (entrar, pendiente, conectar y admin, con el
+estilo del tablero). Los usan `frontend/web/src/argos/acceso.ts` y `backend/mcp/src/index.ts`.

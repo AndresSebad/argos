@@ -1,7 +1,7 @@
--- Dueño: hack-sosafe (backend/collectors/sosafe/worker).
+-- Dueño: argos-sosafe (backend/collectors/sosafe/worker).
 --
 -- `reports` y `report_types` ya existen en la base `sosafe` (las creó el recolector local) y las
--- leen `hack-mcp` y `hack-web` de solo lectura: el esquema se replica tal cual, sin tocar columnas.
+-- leen `argos-mcp` y `argos-web` de solo lectura: el esquema se replica tal cual, sin tocar columnas.
 -- `cells` también existe y se deja como está, pero el Worker usa sus propias `ingest_*`.
 --
 -- La base es compartida con otros Workers, así que el control de migraciones va en

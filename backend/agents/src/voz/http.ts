@@ -1,8 +1,8 @@
 // Entrada HTTP de la puerta de voz (D29, #38). Puro: valida el cuerpo y arma el 400 legible.
 // La ruta POST /voz/crimen (src/rutas.ts) llama a MundoAgent.recibirCrimen con lo validado.
 //
-// Autenticación: hack-agents no tiene URL pública (workers_dev: false); solo lo alcanza hack-mcp
-// por service binding. hack-mcp no manda un secreto (backend/mcp/src/voz.ts: solo
+// Autenticación: argos-agents no tiene URL pública (workers_dev: false); solo lo alcanza argos-mcp
+// por service binding. argos-mcp no manda un secreto (backend/mcp/src/voz.ts: solo
 // content-type), así que no se pide uno aquí.
 
 import { crimenLlamadaSchema, erroresLegibles, type CrimenLlamada } from "./crimen";

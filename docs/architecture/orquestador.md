@@ -2,19 +2,21 @@
 
 Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada agente es un Durable Object con estado propio, construido con [Cloudflare Agents](https://developers.cloudflare.com/agents/). Los agentes se llaman entre sí por RPC. La única interfaz es el servidor MCP (`backend/mcp`): sus tools y sus paneles MCP App leen y escriben en los agentes por un service binding (D25).
 
+> **Cambio:** el orquestador ya no sale a buscar fuentes. `IngestaWorkflow`, la búsqueda dirigida
+> y `hack-api` se eliminaron. Las noticias de prensa y redes las trae `argos-ingest` a la tabla
+> `hechos`, que los agentes solo leen.
+
 ## Piezas
 
 | Pieza | Qué es | Cuántos | Estado que guarda |
 |---|---|---|---|
-| `hack-agents` | Worker nuevo en TypeScript con todos los agentes | 1 | — |
+| `argos-agents` | Worker nuevo en TypeScript con todos los agentes | 1 | — |
 | `OrquestadorAgent` | El jefe de turno de Santiago | 1 (`santiago`) | Índice de incidentes abiertos, estado de la ciudad |
-| `IngestaWorkflow` | La tubería de datos. Trae cada fuente una vez, filtra con Jev, reconoce la comuna y guarda cada ítem como una Señal | Una ejecución por ronda o por búsqueda dirigida | Pasos hechos de la ronda |
 | `VigiaAgent` | El monitor de una comuna. Mira las señales de su comuna y aplica reglas locales. No consulta fuentes | 1 por comuna (nombre = código de la comuna) | Perfil de zona, señales recientes de su comuna, alertas emitidas |
 | `IncidenteAgent` | El expediente de un incidente | 1 por incidente | Bitácora de eventos (SQLite), objetos del caso, conexiones por central |
 | `EspecialistaAgent` | Un agente especialista (Patente, Huida, Ubicación, Contradictor…) | Los que lance cada playbook | Su hilo: consultas, resultados, propuestas |
 | `CentralAgent` | La central de una fuerza. También tiene el copiloto de las llamadas que atiende | 1 por comuna + Carabineros + vista general | Unidades con GPS, bandeja de propuestas, decisiones, llamada en curso |
 | `PlaybookWorkflow` | El playbook de un incidente, durable | 1 por incidente | Pasos hechos y aprobaciones pendientes |
-| `hack-api` | La API actual en Python | 1 | Las fuentes (`app/sources/`) como herramientas |
 | `ReplayRunner` | Inyecta un escenario guardado | 1 | Escenario, último evento y el siguiente |
 
 **Servicios externos:**
@@ -34,10 +36,10 @@ Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada a
 | Queue `senales` | Entrega cada Señal nueva al orquestador y al vigía de su comuna |
 
 ```
-   fuentes públicas (X vía treg, oficiales)   ──► IngestaWorkflow ──► hack-api (Python)
-                                                  (una vez · Jev · comuna)
-   llamada ──► Copiloto ──┐                            │ Señales (D1)
-            (ElevenLabs)  └────────► Queue "senales" ◄─┘
+   fuentes públicas (X vía treg, oficiales)   ──► argos-ingest ──► D1 (hechos), que se lee para el plan
+
+   llamada ──► Copiloto ──┐
+            (ElevenLabs)  └────────► Queue "senales"
                                        │          │
                               OrquestadorAgent   VigiaAgent × 34
                               (unir · tipo ·     (reglas locales de su comuna)
@@ -45,7 +47,7 @@ Cómo funciona por dentro el [orquestador](../product/12-orquestador.md). Cada a
                                        │ crea o actualiza
                                IncidenteAgent ──► PlaybookWorkflow
                                  │      ▲              │ lanza en paralelo
-                                 │      └── hallazgos ─ EspecialistaAgent × N ── LLM · Jev · búsqueda dirigida (IngestaWorkflow)
+                                 │      └── hallazgos ─ EspecialistaAgent × N ── LLM · Jev
                                  │ propuestas
                                CentralAgent × 36 ◄── GPS de unidades
                                  │ service binding
@@ -66,29 +68,10 @@ El copiloto vive en la `CentralAgent` que atiende la llamada, porque el incident
 3. Cuando hay lugar y tipo, el copiloto emite una señal con `puerta: llamada` y la pone en la Queue.
 4. La coordenada del lugar sale del perfil de zona o de la red troncal ("X con Y"), no del LLM.
 
-### 2. La ingesta trae las fuentes
+### 2. Las fuentes
 
-`IngestaWorkflow` es una tubería, no un agente. Cada fuente se consulta **una sola vez** para todo Santiago, y nadie más sale a buscar datos.
-
-| Ronda | Fuentes | Cada cuánto |
-|---|---|---|
-| **Ciudad** | Fiscalía (RSS), Transporte Informa y la búsqueda por delito en X: "portonazo", "encerrona", "balazos", "asalto"… unidos con OR, sin lugar | Cada 5 min (Cron Trigger) |
-| **Local** | Por cada comuna: cuentas de X del municipio y de su seguridad municipal | Cada 60 min (Cron Trigger) |
-| **Búsqueda dirigida** | Lo que pida un especialista, en X. Por ejemplo, "auto gris" con los hitos de una comuna unidos con OR | Cuando un caso lo pide |
-
-**De treg se usa solo X.** TikTok, Instagram y Facebook quedan fuera del modo en vivo.
-
-CMF y CSIRT no son territoriales. Solo las usan los especialistas.
-
-**Páginas a pedido.** Cada búsqueda pide 1 página. Pide la siguiente solo si la página viene llena de posts nuevos, hasta un máximo de 3.
-
-**Pasos de cada ronda:**
-
-1. Llama a `hack-api` con las fuentes de la ronda.
-2. Descarta lo que ya vio (URLs guardadas en D1).
-3. Jev filtra lo nuevo: "¿describe un hecho delictual reciente?".
-4. Reconoce la comuna con los **perfiles de zona**. Si no puede decidir, la Señal queda con las comunas posibles.
-5. Guarda cada Señal en D1 y la pone en la Queue con `puerta: monitoreo`.
+Las trae `argos-ingest`, aparte del orquestador, y quedan como hechos en D1. El plan táctico las
+usa como historial del lugar.
 
 **Perfil de zona.** Tiene los hitos, sectores y cuentas de cada comuna. Los hitos no se usan para buscar: se usan para **reconocer** la comuna en el texto, sin costo. Un post casi siempre nombra la calle, el mall o la estación, y casi nunca la comuna.
 
@@ -126,7 +109,7 @@ Cuando una regla se cumple, el vigía emite `vigia.alerta` al orquestador y a la
 clasificar ─► lanzar especialistas en paralelo ─► esperar hallazgos ─► plan táctico ─► propuestas ─► (aprobación) ─► volver a planificar con cada señal
 ```
 
-1. **Especialistas:** el workflow crea un `EspecialistaAgent` por cada rol del playbook. Cada uno tiene herramientas: búsqueda dirigida en `IngestaWorkflow`, Jev, LLM y matriz de tiempos. Escribe sus hallazgos en la bitácora del incidente.
+1. **Especialistas:** el workflow crea un `EspecialistaAgent` por cada rol del playbook. Cada uno tiene herramientas: Jev, LLM y matriz de tiempos. Escribe sus hallazgos en la bitácora del incidente.
 2. **Especialistas nuevos:** si aparece una pregunta que el playbook no cubre, un especialista puede pedir que se cree otro con una pregunta y un plazo.
 3. **Contradictor:** siempre se lanza un especialista que busca evidencia contra el plan.
 4. **Plan táctico:** es determinista (código, no LLM). Calcula rutas probables, zona de búsqueda, puntos de intercepción y asignación con el GPS de cada `CentralAgent`.
@@ -150,7 +133,7 @@ clasificar ─► lanzar especialistas en paralelo ─► esperar hallazgos ─�
 
 ### 7. Una central decide
 
-> **D32 (pendiente de implementar, [#71](https://github.com/AndresSebad/hack-infra-future-26/issues/71)):** despachar y cortar una ruta pasan a ejecutarse solos tras una ventana de veto corta. Este flujo queda para el veto (frenar o cambiar) y para cerrar el incidente.
+> **D32 (pendiente de implementar, [#71](https://github.com/AndresSebad/argos/issues/71)):** despachar y cortar una ruta pasan a ejecutarse solos tras una ventana de veto corta. Este flujo queda para el veto (frenar o cambiar) y para cerrar el incidente.
 
 1. El operador aprueba o cambia la propuesta desde el panel o pidiéndolo en el chat. Las dos formas llaman a la misma tool del MCP (`decidir_propuesta`), con confirmación explícita.
 2. `CentralAgent` pasa la decisión a `IncidenteAgent.decidir()`. Este la anota y manda el evento `aprobacion_<id>` al workflow (`sendWorkflowEvent`).
@@ -172,7 +155,7 @@ No hay web aparte. Cada vista es un panel MCP App (`ui://...`) que abre una tool
 | Bandeja de una central | `useAgent(CentralAgent, id)` | Propuestas y unidades |
 | Rebobinar | Bitácora del incidente hasta la hora `t` | Los eventos que había en ese momento |
 
-`backend/mcp` llega a `hack-agents` con un service binding: lee y decide por sus rutas HTTP `/api/*`. Las decisiones entran por tools del MCP, con confirmación explícita del operador.
+`backend/mcp` llega a `argos-agents` con un service binding: lee y decide por sus rutas HTTP `/api/*`. Las decisiones entran por tools del MCP, con confirmación explícita del operador.
 
 ## Replay
 
@@ -262,7 +245,6 @@ Estas ideas vienen de los subagentes de exploración. No entran al MVP, pero la 
 
 - **Un Durable Object por incidente y por comuna** escala con la ciudad. Cada incidente tiene un solo dueño de su estado y su bitácora.
 - **Workflows durables** permiten esperar una aprobación sin perder el estado, aunque se cierre el chat.
-- **Las fuentes siguen en Python.** `hack-api` no cambia: los agentes la llaman como herramienta.
 - **Una bitácora de eventos por incidente** da gratis el replay, el rebobinado y la auditoría.
 
 ## Lo que falta definir

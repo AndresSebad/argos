@@ -52,15 +52,15 @@ Implicaciones al diseñar cualquier funcionalidad:
 | Ruta | Qué es |
 |---|---|
 | [backend/mcp/](backend/mcp/README.md) | Servidor MCP + panel (Worker TS, D1). **La puerta de entrada del producto** |
-| [backend/agents/](backend/agents/README.md) | Orquestador `hack-agents`: agentes (DOs), playbooks (Workflows), Queue y replay. El MCP lo llama por service binding |
-| [backend/shared/](backend/shared/README.md) | Motor táctico único (rutas, zona, intercepción) y cliente de rutas (Mapbox con fixtures). Lo importan el MCP y hack-agents |
+| [backend/voz/](backend/voz/README.md) | `argos-voz`: la puerta de voz. Twilio llama aquí; registra el crimen de la llamada y lo pasa al mundo vivo. El MCP solo lee las llamadas |
+| [backend/agents/](backend/agents/README.md) | Orquestador `argos-agents`: agentes (DOs), playbooks (Workflows), Queue y replay. El MCP lo llama por service binding |
+| [backend/shared/](backend/shared/README.md) | Código puro común (no se despliega): motor táctico, escenario de la demo, contrato de la voz, `normalizar`, gravedad D11 y el login (`auth/`). Lo importan mcp, agents, voz y la web |
 | [backend/collectors/leystop/](backend/collectors/leystop/README.md) | Recolector de los datos de Carabineros (portal Ley STOP, Python) que exporta a D1 |
-| [backend/collectors/sosafe/worker/](backend/collectors/sosafe/worker/README.md) | Recolector `hack-sosafe` de reportes ciudadanos de SoSafe: cron, quadtree y prueba de hueco que escriben en la D1 `sosafe`, que leen el MCP y la web |
-| `backend/orchestrator/` | API FastAPI y fuentes de datos (`app/sources/`) |
-| [backend/ingest/](backend/ingest/README.md) | Job `hack-ingest` (Workflow Python): prensa y redes → hechos con comuna y gravedad, en D1 y Parquet en R2 |
-| [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común (mock con datos simulados). Tiene su propio `AGENTS.md` |
+| [backend/collectors/sosafe/worker/](backend/collectors/sosafe/worker/README.md) | Recolector `argos-sosafe` de reportes ciudadanos de SoSafe: quadtree y prueba de hueco, a mano, que escriben en la D1 `sosafe`, que leen el MCP y la web |
+| [backend/ingest/](backend/ingest/README.md) | Job `argos-ingest` (Workflow Python): prensa y redes → hechos con comuna y gravedad, en D1. Ahí viven las fuentes de datos (`src/app/sources/`) |
+| [frontend/web/](frontend/web/README.md) | Next.js 16: la sala común, con login y administración de usuarios. Tiene su propio `AGENTS.md` |
 | [docs/product/](docs/product/README.md) | Definición de producto y decisiones abiertas |
-| [Issues](https://github.com/AndresSebad/hack-infra-future-26/issues/13) | Tareas en GitHub Issues: la épica #13 agrupa las de la fase Durante |
+| [Issues](https://github.com/AndresSebad/argos/issues/13) | Tareas en GitHub Issues: la épica #13 agrupa las de la fase Durante |
 | `docs/architecture/` | Diagramas D2 (`make diagrams`) |
 
 Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
@@ -68,10 +68,10 @@ Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
 
 ## Reglas
 
-- **Fuentes de datos:** una por archivo en `backend/orchestrator/src/app/sources/`, con el
+- **Fuentes de datos:** una por archivo en `backend/ingest/src/app/sources/`, con el
   contrato `SourceInput` / `SourceOutput` de `base.py`. No cambies `base.py` sin acordarlo con
   el equipo. `occurred_at` es la fecha del hecho, no la de publicación.
-- **Tests con fixtures** de respuestas reales (como `tests/fixtures/treg/`), para que corran
+- **Tests con fixtures** de respuestas reales (como `backend/ingest/tests/fixtures/treg/`), para que corran
   sin conexión.
 - **La demo es en vivo** (D22, D29): el mundo vivo corre siempre y el crimen entra por una
   llamada real. No se arma un guion maqueteado. El replay (`iniciar_replay`) es solo el
@@ -86,8 +86,9 @@ Todo se despliega en **Cloudflare Workers**. Comandos en el [Makefile](Makefile)
   "simulado"** (D33; instrucciones, tools, respuestas ni paneles): `limpiarSalida`
   (`backend/mcp/src/salida.ts`) limpia cada respuesta del MCP y `bun run smoke` falla si
   alguna lo dice. Los avisos a otras centrales igual no se envían a nadie real.
-- **Auth:** el MCP hoy es público porque los datos son públicos y agregados. Antes de exponer
-  datos de municipios o de otra fuerza, agregar OAuth.
+- **Auth:** la web y el MCP piden login con Google; la cuenta la habilita un admin (tabla
+  `usuarios`, código común en `backend/shared/auth/`). Ningún Worker nuevo queda público sin su
+  propia llave. En local, `MCP_SIN_LOGIN=1` en `backend/mcp/.dev.vars` (solo vale en localhost).
 - **Decisiones abiertas:** lo marcado **[POR DEFINIR]** está en
   [08-decisiones-abiertas.md](docs/product/08-decisiones-abiertas.md). No lo resuelvas por tu
   cuenta en el código; pregunta o deja la opción configurable.

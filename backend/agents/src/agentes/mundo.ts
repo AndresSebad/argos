@@ -4,7 +4,7 @@
 // Se guarda en el storage del DO, nunca en el estado del Agent (useAgent lo transmitiría), y no
 // acepta conexiones WebSocket. La ruta sorteada nunca va al motor, al incidente ni al panel.
 //
-// - recibirCrimen: el CrimenLlamada de hack-mcp → Señal { puerta: "llamada" } por el camino
+// - recibirCrimen: el CrimenLlamada de argos-mcp → Señal { puerta: "llamada" } por el camino
 //   normal (Queue SENALES y orquestador) → incidente → playbook. Propone la patrulla más
 //   cercana a la central dueña (src/mundo/cercana.ts). Sortea la huida del criminal.
 // - revisarMundo: alarma cada CONFIG.criminal.revision_s mientras haya un criminal activo (sin
@@ -17,7 +17,7 @@
 //   expediente, nunca la ruta sorteada (D30). La unidad sigue al punto viejo hasta que el
 //   operador confirma.
 // - estado(): lo público. tablero(): lo público con rutas, propuestas pendientes y llamadas
-//   (src/mundo/tablero.ts). dios(): la verdad, solo con X-Modo-Dios (src/rutas.ts).
+//   (src/mundo/tablero.ts).
 //
 // Sin crimen no pasa nada: nada abre incidentes solo.
 
@@ -42,12 +42,13 @@ import { camarasAlPaso } from "../mundo/camaras";
 import type { IntentoDetencion } from "../criminal/detencion";
 import { elegirContacto, propuestaContacto, trayectoSeguimiento } from "../mundo/contacto";
 import { MARCA_CERCANA, plazoAprobacionS, proponerMasCercana } from "../mundo/cercana";
-import { planFinal } from "../mundo/final";
-import { FLOTA } from "../mundo/flota";
+import { misionesEjecutadas, planFinal } from "../mundo/final";
+import { armarMoviles, FLOTA, unidadDeMovil } from "../mundo/flota";
+import type { ResumenCentral } from "./central";
 import { proponerReobjetivo } from "../mundo/reobjetivo";
 import { armarTablero, type RegistroLlamada } from "../mundo/tablero";
 import { central, incidente, orquestador } from "../stubs";
-import { clienteRutas, parametrosDeConfig, rutasProbables } from "../tactico";
+import { cargarGrafo, clienteRutas, parametrosDeConfig, rutasProbables } from "../tactico";
 import { senalDeCrimen, turnoCrimen, type CrimenLlamada, type TurnoCrimen } from "../voz/crimen";
 
 /** Lo que se guarda de cada crimen. `criminal` es la verdad: no sale por estado(). */
@@ -116,6 +117,7 @@ const clave = (id: string) => `crimen:${id}`;
 const CLAVE_ACTIVOS = "activos";
 const CLAVE_TICK = "tick_ms";
 /** Centrales con móviles en el mundo vivo. */
+const PREFIJO_CENTRAL = "central:";
 const CENTRALES_MUNDO = [...new Set(FLOTA.map((s) => s.central))];
 /** Centrales que tienen bandeja propia (general y samu no deciden propuestas). */
 const CENTRAL_CON_BANDEJA = /^(carabineros|pdi|municipal-\d{5})$/;
@@ -211,7 +213,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
             senal_id: senal.id,
             simulada: true,
           },
-          { cliente: clienteRutas(this.env), parametros: parametrosDeConfig(), ajustes: { factor_velocidad: CONFIG.tactico.factor_velocidad_huida } },
+          { cliente: clienteRutas(), parametros: parametrosDeConfig(), ajustes: { factor_velocidad: CONFIG.tactico.factor_velocidad_huida } },
         );
         await this.iniciarCriminal(c, rutas.rutas, reg);
       } catch (e) {
@@ -270,7 +272,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       const unidades = await this.unidades();
       // En el ensayo con arma, un móvil municipal va al lugar de la llamada.
       // Carabineros queda disponible para el corte que proponga el playbook.
-      const municipales = this.env.MODO === "replay" && inc.simulada && inc.arma === true
+      const municipales = this.env.MODO === "replay" && inc.simulada && (inc.arma === true || inc.tipo === "robo_vehiculo")
         ? unidades.filter((u) => u.mundo_vivo && u.simulada && u.fuerza === "seguridad_municipal" && u.estado === "disponible")
         : [];
       const r = await proponerMasCercana({
@@ -280,7 +282,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
         propuestas: e.propuestas,
         evidencia: reg.senales,
         ahora: new Date().toISOString(),
-        cliente: clienteRutas(this.env),
+        cliente: clienteRutas(),
         plazo_s: plazoAprobacionS(),
       });
       if (r.accion === "proponer") {
@@ -441,9 +443,9 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       // Pueden atrapar las unidades despachadas a cortar o seguir. Las que solo observan (la
       // municipal ante un arma) lo ven y dan la señal, pero no lo detienen.
       const conMision = new Set(
-        (exp?.propuestas ?? [])
-          .filter((p: Propuesta) => p.estado === "confirmada" && p.unidad && p.rol !== "observar")
-          .map((p) => p.unidad as string),
+        misionesEjecutadas(exp?.propuestas ?? [], exp?.decisiones ?? [])
+          .filter((mision) => mision.rol !== "observar")
+          .map((mision) => mision.unidad),
       );
       const rev = revisarCriminal({
         huida: reg.criminal.huida,
@@ -521,6 +523,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
           const plan = planFinal(
             rev.final,
             exp?.propuestas ?? [],
+            exp?.decisiones ?? [],
             reg.final.punto
               ? { punto: [reg.final.punto.lon, reg.final.punto.lat], posiciones: new Map(unidades.map((u) => [u.id, [u.lon, u.lat] as Coordenada])) }
               : undefined,
@@ -616,7 +619,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
   /** Lo público: móviles e incidentes abiertos. Sin la verdad. */
   async estado(): Promise<EstadoMundo> {
     const [indice, { finales }] = await Promise.all([this.indice(), this.publicoDeCrimenes()]);
-    return estadoPublico(await this.unidades(), indice, new Date().toISOString(), finales);
+    return estadoPublico(await this.unidades(indice), indice, new Date().toISOString(), finales);
   }
 
   /**
@@ -625,10 +628,11 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
    */
   async tablero(): Promise<Tablero> {
     const indice = await this.indice();
-    const centrales = new Set<string>(CENTRALES_MUNDO);
+    // Sin incidentes abiertos no hay propuestas que leer: no se pregunta ninguna bandeja.
+    const centrales = new Set<string>(indice.length ? CENTRALES_MUNDO : []);
     for (const i of indice) for (const c of i.centrales) if (CENTRAL_CON_BANDEJA.test(c)) centrales.add(c);
     const [unidades, bandejas, { finales, registros }] = await Promise.all([
-      this.unidades(),
+      this.unidades(indice),
       Promise.all(
         [...centrales].map(async (id) => {
           try {
@@ -679,27 +683,6 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
     return finales[incidenteId]?.resultado ?? null;
   }
 
-  /** La verdad (modo dios): cada crimen con su huida y dónde va el auto ahora. */
-  async dios(): Promise<unknown> {
-    const ahora = Date.now();
-    const lista = await this.ctx.storage.list<RegistroCrimen>({ prefix: "crimen:" });
-    const crimenes = [...lista.values()].map((r) => ({
-      crimen_id: r.crimen.id,
-      version: r.version,
-      incidente_id: r.incidente_id,
-      cercana: r.cercana,
-      reobjetivos: r.reobjetivos ?? [],
-      final: r.final,
-      cerca: r.cerca,
-      huida: r.criminal?.huida ?? null,
-      inicio: r.criminal ? new Date(r.criminal.inicio_ms).toISOString() : null,
-      // Tras el final el auto desaparece: ni activo ni con posición (#42).
-      activo: r.criminal !== null && r.final === null,
-      posicion_ahora: autoEnMundo(r.criminal, r.final, ahora),
-    }));
-    return { generado_en: new Date(ahora).toISOString(), simulado: true, crimenes };
-  }
-
   // ─── Ayudas ──────────────────────────────────────────────────────────────
 
   /** Índice de incidentes abiertos del orquestador. Vacío si no responde. */
@@ -725,12 +708,55 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
     return { finales, registros };
   }
 
-  /** Unidades de todas las centrales con móviles (posición a la hora actual). */
-  private async unidades(): Promise<Unidad[]> {
+  /** Una central avisa cómo quedó: se usa para dibujarla sin preguntarle mientras esté tranquila. */
+  async anotarCentral(id: string, resumen: ResumenCentral): Promise<void> {
+    await this.ctx.storage.put(`${PREFIJO_CENTRAL}${id}`, resumen);
+  }
+
+  /**
+   * Resumen de cada central con móviles. La primera vez (o si falta una) se le pregunta; después
+   * llegan solos con anotarCentral.
+   */
+  private async resumenes(): Promise<Map<string, ResumenCentral | null>> {
+    const guardados = await this.ctx.storage.list<ResumenCentral>({ prefix: PREFIJO_CENTRAL });
+    const salida = new Map<string, ResumenCentral | null>();
+    await Promise.all(
+      CENTRALES_MUNDO.map(async (id) => {
+        let r = guardados.get(`${PREFIJO_CENTRAL}${id}`) ?? null;
+        if (!r) {
+          try {
+            r = (await (await central(this.env, id)).resumenMundo()) as ResumenCentral;
+            await this.anotarCentral(id, r);
+          } catch (e) {
+            console.error(`MundoAgent: no se pudo leer el resumen de ${id}`, e);
+          }
+        }
+        salida.set(id, r);
+      }),
+    );
+    return salida;
+  }
+
+  /**
+   * Unidades de todas las centrales con móviles (posición a la hora actual). Solo se pregunta a las
+   * que tienen algo en curso (una misión, unidades reportadas o un incidente abierto); las
+   * tranquilas se calculan aquí con la misma flota y sus mismos eventos: menos peticiones.
+   */
+  private async unidades(indice?: ResumenIncidente[]): Promise<Unidad[]> {
+    const abiertos = indice ?? (await this.indice());
+    const enIncidente = new Set<string>(abiertos.flatMap((i) => i.centrales));
+    const resumenes = await this.resumenes();
+    const ahora = Date.now();
+    let grafo: Awaited<ReturnType<typeof cargarGrafo>> | null = null;
     const listas = await Promise.all(
       CENTRALES_MUNDO.map(async (id) => {
         try {
-          return (await (await central(this.env, id)).unidades()) as Unidad[];
+          const r = resumenes.get(id);
+          if (!r || r.activa || enIncidente.has(id)) return (await (await central(this.env, id)).unidades()) as Unidad[];
+          grafo ??= await cargarGrafo();
+          return armarMoviles(grafo, id as CentralId, undefined, this.env.MODO === "replay")
+            .map((m) => unidadDeMovil({ ...m, ...(r.eventos[m.unidad_id] ?? {}) }, ahora))
+            .filter((u): u is Unidad => u !== null);
         } catch (e) {
           console.error(`MundoAgent: no se pudo leer las unidades de ${id}`, e);
           return [];

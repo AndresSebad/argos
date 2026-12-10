@@ -1,10 +1,9 @@
-// Pruebas de la base: caché por hash, Jev, LLM, hack-api y eventos. Dueño: base.
+// Pruebas de la base: caché por hash, Jev, LLM y eventos. Dueño: base.
 // Todo corre sin red: en MODO "replay" ningún cliente llama a un servicio.
 
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { claveCache, conCache, jsonCanonico } from "../src/clientes/cache";
-import { redesHabilitadas } from "../src/clientes/hackapi";
 import { interpretarChoice, interpretarNoul, interpretarScore, noul } from "../src/clientes/jev";
 import { extraerJson, pedirJson, Presupuesto, validarJson } from "../src/clientes/llm";
 import { CONFIG, COMUNAS_ETAPA } from "../src/config";
@@ -40,10 +39,10 @@ describe("caché por hash", () => {
   });
 
   it("en vivo llama y, si falla, cae a la caché", async () => {
-    const clave = await claveCache("hackapi", { q: "x" });
+    const clave = await claveCache("llm", { q: "x" });
     const r = await conCache(
       { MODO: "vivo" },
-      { servicio: "hackapi", entrada: { q: "x" }, llamar: async () => Promise.reject(new Error("sin red")), fallback: () => 0 },
+      { servicio: "llm", entrada: { q: "x" }, llamar: async () => Promise.reject(new Error("sin red")), fallback: () => 0 },
       { [clave]: 7 },
     );
     expect(r).toMatchObject({ valor: 7, origen: "cache" });
@@ -93,14 +92,6 @@ describe("LLM", () => {
   });
 });
 
-describe("hack-api", () => {
-  it("de treg solo usa X (D31)", () => {
-    expect(redesHabilitadas(undefined)).toEqual(["x"]);
-    expect(redesHabilitadas(["facebook", "tiktok"])).toEqual(["x"]);
-    expect(redesHabilitadas(["x", "instagram"])).toEqual(["x"]);
-  });
-});
-
 describe("eventos y contrato", () => {
   it("hay 25 tipos de evento", () => {
     expect(TIPOS_EVENTO).toHaveLength(25);
@@ -139,8 +130,7 @@ describe("eventos y contrato", () => {
     expect(senalSchema.parse(senal)).toEqual(senal);
   });
 
-  it("la etapa 1 es configuración: 4 comunas, y las rondas no incluyen Facebook", () => {
+  it("la etapa 1 es configuración: 4 comunas", () => {
     expect([...COMUNAS_ETAPA].sort()).toEqual(["13114", "13115", "13123", "13132"]);
-    expect(Object.values(CONFIG.ingesta.rondas_por_cron).sort()).toEqual(["ciudad", "local"]);
   });
 });
