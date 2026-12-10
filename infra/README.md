@@ -48,6 +48,7 @@ Nada corre solo: no hay crons. Los datos se traen a mano con `make ingest-run`, 
 | `MISTRAL_API_KEY` | argos-voz y argos-ingest (`LLM_API_KEY`) |
 | `TREG_TOKEN` | argos-ingest. Opcional: sin él no se busca en redes |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_NUMERO`, `VOZ_NUMEROS` | argos-voz |
+| `VOZ_SECRETO` | argos-voz: la clave de la tool del agente de ElevenLabs. El mismo valor va en ElevenLabs → Secrets (`openssl rand -hex 32`) |
 | `SOSAFE_ADMIN_TOKEN` | argos-sosafe |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | argos-web y argos-mcp: login con Google |
 | `SESION_CLAVE` | argos-web: firma la cookie de sesión. Un texto largo al azar (`openssl rand -base64 48`) |

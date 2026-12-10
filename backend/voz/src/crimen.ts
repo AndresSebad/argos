@@ -295,6 +295,8 @@ export function almacenD1(db: D1Database): Almacen {
 // ---- Armar el crimen ----
 
 export const FUENTE = "Llamada a la central (Twilio)" as const;
+/** El agente de voz de ElevenLabs (WhatsApp o navegador), ver agente.ts. */
+export const FUENTE_AGENTE = "Llamada a la central (agente de voz ElevenLabs)" as const;
 
 export async function armarCrimen(
   e: EntradaLlamada,
@@ -303,6 +305,7 @@ export async function armarCrimen(
   geocodificar?: Geocodificador,
   /** Categoría Ley STOP ya decidida (por ejemplo, por el LLM). Sin esto, por reglas sobre el tipo. */
   categoriaDada?: string | null,
+  fuente: CrimenLlamada["fuente"] = FUENTE,
 ): Promise<CrimenLlamada> {
   // Si el lugar no cambió, no se vuelve a geocodificar.
   const lugar =
@@ -329,7 +332,7 @@ export async function armarCrimen(
     personas: e.personas ?? null,
     arma: e.arma,
     descripcion: sinDatosPersonales(e.descripcion),
-    fuente: FUENTE,
+    fuente,
     simulado: true, // contrato con argos-agents (shared/voz/contrato.ts)
   };
 }

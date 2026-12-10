@@ -70,6 +70,7 @@ jobs:
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           TWILIO_NUMERO: ${{ secrets.TWILIO_NUMERO }}
           VOZ_NUMEROS: ${{ secrets.VOZ_NUMEROS }}
+          VOZ_SECRETO: ${{ secrets.VOZ_SECRETO }}
           TREG_TOKEN: ${{ secrets.TREG_TOKEN }}
           SOSAFE_ADMIN_TOKEN: ${{ secrets.SOSAFE_ADMIN_TOKEN }}
         run: make secretos

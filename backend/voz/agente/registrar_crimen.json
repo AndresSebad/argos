@@ -1,0 +1,64 @@
+{
+  "type": "webhook",
+  "name": "registrar_crimen",
+  "description": "Registra o actualiza el delito de esta llamada en el mapa de las centrales. Llámala apenas sepas qué pasó y dónde, y otra vez cada vez que la persona agregue o corrija un dato, siempre con todos los datos que tienes. Devuelve un mensaje para decirle a la persona y la lista de datos que faltan.",
+  "response_timeout_secs": 10,
+  "api_schema": {
+    "url": "https://voz.argossecurity.app/voz/agente/crimen",
+    "method": "POST",
+    "request_headers": {
+      "Authorization": { "secret": "VOZ_SECRETO", "format": "Bearer {secret}" }
+    },
+    "request_body_schema": {
+      "type": "object",
+      "required": ["conversation_id", "tipo", "lugar"],
+      "properties": {
+        "conversation_id": {
+          "type": "string",
+          "dynamic_variable": "system__conversation_id",
+          "description": "Id de la conversación. Valor: la variable de sistema system__conversation_id."
+        },
+        "llamante": {
+          "type": "string",
+          "dynamic_variable": "system__caller_id",
+          "description": "Número que llama, solo para revisar la lista blanca. Valor: la variable de sistema system__caller_id."
+        },
+        "tipo": { "type": "string", "description": "Qué pasó, en 2 a 4 palabras: \"portonazo\", \"robo por sorpresa\", \"encerrona\"." },
+        "categoria": {
+          "type": "string",
+          "description": "Categoría de Carabineros, solo si calza claramente. Omitir si dudas.",
+          "enum": [
+            "HOMICIDIOS Y FEMICIDIOS",
+            "VIOLACIONES Y DELITOS SEXUALES",
+            "LESIONES GRAVES",
+            "LEY DE CONTROL DE ARMAS",
+            "AMENAZAS CON ARMAS",
+            "ROBOS CON VIOLENCIA E INTIMIDACIÓN",
+            "ROBOS POR SORPRESA",
+            "DELITOS EN CONTEXTO DE VIOLENCIA INTRAFAMILIAR",
+            "HURTOS",
+            "LESIONES MENOS GRAVES",
+            "LESIONES LEVES",
+            "ROBOS DE VEHÍCULOS Y SUS ACCESORIOS",
+            "ROBOS EN LUGARES HABITADOS Y NO HABITADOS",
+            "OTROS ROBOS CON FUERZA EN LAS COSAS",
+            "RECEPTACIÓN",
+            "LEY DE DROGAS",
+            "AMENAZAS Y RIÑAS",
+            "DAÑOS",
+            "INCIVILIDADES",
+            "CONSUMO DE ALCOHOL Y DE DROGAS EN LA VÍA PÚBLICA",
+            "OTROS DESÓRDENES PÚBLICOS"
+          ]
+        },
+        "lugar": { "type": "string", "description": "Dónde, sin la comuna: una esquina (\"Kennedy con Manquehue\"), una dirección con número o un lugar conocido (\"Metro Escuela Militar\")." },
+        "comuna": { "type": "string", "description": "Comuna, solo si la persona la dijo o es obvia por el lugar." },
+        "huida": { "type": "string", "description": "Hacia dónde huyeron: \"por Kennedy hacia el poniente\". Omitir si no se sabe." },
+        "vehiculo": { "type": "string", "description": "Vehículo de los autores: tipo, color y patente si la dijo (\"sedán gris BBCL12\"). Omitir si no se sabe." },
+        "personas": { "type": "integer", "description": "Cuántos autores. Omitir si no se sabe." },
+        "arma": { "type": "string", "enum": ["si", "no", "no_se_sabe"], "description": "¿Vio un arma? Si no lo dijo, no_se_sabe." },
+        "descripcion": { "type": "string", "description": "Resumen de una o dos frases, sin nombres, RUT ni teléfonos." }
+      }
+    }
+  }
+}

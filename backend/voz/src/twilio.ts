@@ -87,7 +87,7 @@ export async function firmaTwilio(authToken: string, url: string, params: Record
   return btoa(binario);
 }
 
-function igualesSeguro(a: string, b: string): boolean {
+export function igualesSeguro(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -240,16 +240,22 @@ export function depsTwilio(env: TwilioEnv): DepsTwilio {
   };
 }
 
-async function guardar(e: EntradaLlamada, deps: DepsTwilio, categoria?: string | null): Promise<CrimenLlamada> {
+/** Arma el crimen (o lo corrige), lo guarda y lo pasa al mundo vivo. También lo usa agente.ts. */
+export async function guardar(
+  e: EntradaLlamada,
+  deps: DepsTwilio,
+  categoria?: string | null,
+  fuente?: CrimenLlamada["fuente"],
+): Promise<CrimenLlamada> {
   const id = `LLA-${e.conversation_id}`;
   const anterior = await deps.almacen.obtener(id);
-  const crimen = await armarCrimen(e, anterior, deps.ahora?.() ?? new Date(), deps.geocodificar, categoria ?? anterior?.categoria ?? undefined);
+  const crimen = await armarCrimen(e, anterior, deps.ahora?.() ?? new Date(), deps.geocodificar, categoria ?? anterior?.categoria ?? undefined, fuente);
   await deps.almacen.guardar(crimen);
   if (deps.reenviar) {
     try {
       await deps.reenviar(crimen);
     } catch (err) {
-      console.error("twilio: no se pudo reenviar a argos-agents", crimen.id, String(err));
+      console.error("voz: no se pudo reenviar a argos-agents", crimen.id, String(err));
     }
   }
   return crimen;

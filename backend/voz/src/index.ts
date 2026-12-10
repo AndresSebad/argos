@@ -3,21 +3,24 @@
 // mundo vivo (argos-agents). argos-mcp solo lee esa tabla.
 //
 //   HTTP (público, firmado por Twilio):  POST /voz/entrante y /voz/twilio/*  (ver twilio.ts)
+//   HTTP (público, con VOZ_SECRETO):     POST /voz/agente/crimen  tool del agente de ElevenLabs (ver agente.ts)
 //                                        GET  /health
 //   RPC (solo por service binding):      llamar(numero)   la tool llamar_denunciante de argos-mcp
 //
 // Los métodos RPC no se pueden llamar por HTTP: nadie de afuera puede hacer que Twilio llame.
 
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { ErrorLlamada, esRutaTwilio, llamarDenunciante, manejarTwilio, type LlamadaSaliente, type TwilioEnv } from "./twilio";
+import { RUTA_AGENTE, manejarAgente, type AgenteEnv } from "./agente";
+import { ErrorLlamada, esRutaTwilio, llamarDenunciante, manejarTwilio, type LlamadaSaliente } from "./twilio";
 
 export type ResultadoLlamar = { ok: true; llamada: LlamadaSaliente } | { ok: false; error: string };
 
-export default class ArgosVoz extends WorkerEntrypoint<TwilioEnv> {
+export default class ArgosVoz extends WorkerEntrypoint<AgenteEnv> {
   async fetch(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/health") return Response.json({ ok: true, servicio: "argos-voz" });
     if (esRutaTwilio(pathname)) return manejarTwilio(request, this.env);
+    if (pathname === RUTA_AGENTE) return manejarAgente(request, this.env);
     return new Response("No encontrado", { status: 404 });
   }
 

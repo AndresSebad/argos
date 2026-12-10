@@ -21,12 +21,48 @@ Claude / ChatGPT ──► argos-mcp: llamadas_recientes (lee crimenes_llamada) 
 |---|---|
 | [src/index.ts](src/index.ts) | Entrada del Worker: rutas HTTP de Twilio y el método RPC `llamar` |
 | [src/twilio.ts](src/twilio.ts) | La conversación (TwiML), la firma de Twilio, las reglas y la llamada saliente |
+| [src/agente.ts](src/agente.ts) | La tool `registrar_crimen` del agente de voz de ElevenLabs (WhatsApp o navegador) |
+| [agente/](agente/) | Prompt y definición de la tool para pegar en ElevenLabs |
 | [src/llm.ts](src/llm.ts) | Extracción con Mistral (opcional) |
 | [src/crimen.ts](src/crimen.ts) | Del texto al crimen: categoría, gravedad, ubicación, almacén |
 | [src/esquinas.json](src/esquinas.json) | 7.267 cruces de calles de las comunas de D23, de OpenStreetMap (ODbL). `bun run esquinas` lo regenera |
 | [../shared/voz/contrato.ts](../shared/voz/contrato.ts) | El contrato `CrimenLlamada`, que usan argos-voz, argos-mcp y argos-agents |
 
 No usa `<ConversationRelay>`, `<Stream>` ni `<Record>`, que están bloqueados en las cuentas trial.
+
+## Agente de voz de ElevenLabs (WhatsApp o navegador)
+
+La segunda puerta, sin número de Twilio: la persona habla por WhatsApp (o desde el navegador) con un
+agente de ElevenLabs que conversa en español. El agente entiende la conversación y, en plena llamada,
+llama a la webhook tool `registrar_crimen`. El crimen entra por el mismo camino que el de Twilio
+(D1 y argos-agents), con la fuente «Llamada a la central (agente de voz ElevenLabs)».
+
+```
+WhatsApp / navegador ──► Agente ElevenLabs ──► argos-voz POST /voz/agente/crimen  (Bearer VOZ_SECRETO)
+                                                   ├─► D1 crimenes_llamada
+                                                   └─► argos-agents POST /voz/crimen
+```
+
+- No llama a Mistral: el LLM del agente ya extrae. Solo ubica, calcula la gravedad y guarda (~1 s).
+- Cada llamada a la tool manda todos los datos; un dato vacío («», «null», «no sé») no pisa uno ya dicho.
+- Lista blanca: si la tool manda `llamante` (`system__caller_id`) y hay `VOZ_NUMEROS`, solo pasan
+  esos números. Desde el navegador no hay número: ahí protege que el agente sea privado.
+- Sin `VOZ_SECRETO`, la ruta responde 503.
+- Interruptor: `echo cerrada | bunx wrangler secret put VOZ_LINEA` cierra la línea al tiro (el agente
+  se despide y no entra nada); `echo abierta | ...` la abre. No hay que tocar ElevenLabs ni desplegar.
+
+Puesta en marcha, a mano, una vez:
+
+1. Secreto: `openssl rand -hex 32`. Ese valor va en GitHub (secret `VOZ_SECRETO`, lo carga el
+   pipeline) y en ElevenLabs → Secrets, con nombre `VOZ_SECRETO`. Para local, en `.dev.vars`.
+2. Agente: primer mensaje y system prompt de [agente/prompt.md](agente/prompt.md). Tools: activar
+   `end_call` y crear la webhook tool con [agente/registrar_crimen.json](agente/registrar_crimen.json)
+   (`conversation_id` y `llamante` como variables dinámicas de sistema).
+3. Canal: WhatsApp (importar la cuenta de WhatsApp Business en ElevenLabs, asignar el agente y
+   activar llamadas) o el widget del agente en el navegador.
+
+Por verificar en ElevenLabs: si `system__caller_id` llega en llamadas de WhatsApp y si aceptan el
+número de prueba de Meta.
 
 ## Configuración
 
@@ -64,7 +100,13 @@ La gravedad sale de la categoría (D11). Las coordenadas salen del orden de [Có
 
 ## Probar
 
-- `bun run test`: conversación con Twilio firmada, reglas, ubicación, LLM y llamada saliente, sin red.
+- `bun run test`: conversación con Twilio firmada, tool del agente de ElevenLabs, reglas, ubicación, LLM y llamada saliente, sin red.
+- Tool del agente en local (`bun run dev`, con `VOZ_SECRETO` en `.dev.vars`):
+  ```bash
+  curl -X POST localhost:8794/voz/agente/crimen -H "Authorization: Bearer $VOZ_SECRETO" \
+    -H 'content-type: application/json' \
+    -d '{"conversation_id":"prueba1","tipo":"portonazo","lugar":"Kennedy con Manquehue","comuna":"Las Condes"}'
+  ```
 - En vivo: llamar desde un número de `VOZ_NUMEROS` y decir «me hicieron un portonazo», luego «Kennedy
   con Manquehue en Las Condes», luego «se fueron en un sedán gris por Kennedy hacia el poniente».
   Después, en Claude: «¿qué denuncias entraron?» → `llamadas_recientes`.

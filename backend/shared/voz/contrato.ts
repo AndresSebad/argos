@@ -7,7 +7,7 @@
 
 /** Lo que se entendió de la llamada en un paso de la conversación. Lo no dicho llega null: no se inventa. */
 export interface EntradaLlamada {
-  /** CallSid de Twilio: estable durante toda la llamada. */
+  /** CallSid de Twilio o id de la conversación de ElevenLabs: estable durante toda la llamada. */
   conversation_id: string;
   /** Qué pasó, en palabras simples: "portonazo", "robo a transeúnte". */
   tipo: string;
@@ -59,7 +59,7 @@ export interface CrimenLlamada {
   personas: number | null;
   arma: "si" | "no" | "no_se_sabe";
   descripcion: string | null;
-  /** La de ElevenLabs solo aparece en llamadas viejas guardadas antes de sacar esa vía. */
+  /** Twilio (twilio.ts) o el agente de voz de ElevenLabs por WhatsApp o navegador (agente.ts). */
   fuente: "Llamada a la central (Twilio)" | "Llamada a la central (agente de voz ElevenLabs)";
   /** Siempre true: la demo no recibe denuncias reales. */
   simulado: true;
