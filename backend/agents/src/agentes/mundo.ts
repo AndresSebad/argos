@@ -44,7 +44,7 @@ import type { ResumenCentral } from "./central";
 import { proponerReobjetivo } from "../mundo/reobjetivo";
 import { armarTablero, type RegistroLlamada } from "../mundo/tablero";
 import { central, incidente, orquestador } from "../stubs";
-import { cargarGrafo, clienteRutas, parametrosDeConfig, rutasProbables } from "../tactico";
+import { cargarGrafo, clienteRutas, configurarRutas, parametrosDeConfig, rutasProbables } from "../tactico";
 import { senalDeCrimen, turnoCrimen, type CrimenLlamada, type TurnoCrimen } from "../voz/crimen";
 
 /** Lo que se guarda de cada crimen. `criminal` es la verdad: no sale por estado(). */
@@ -107,6 +107,11 @@ const CENTRAL_CON_BANDEJA = /^(carabineros|pdi|municipal-\d{5})$/;
 
 export class MundoAgent extends Agent<Env, Record<string, never>> {
   initialState: Record<string, never> = {};
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    configurarRutas(env);
+  }
 
   /** La verdad no se transmite: este agente no acepta conexiones. */
   async onConnect(connection: Connection): Promise<void> {

@@ -6,8 +6,20 @@ import { crearClienteRutas, type ClienteRutas } from "../../shared/tactico";
 export * from "../../shared/tactico";
 
 let cache: ClienteRutas | null = null;
+let valhallaUrl: string | null = null;
 
-/** Cliente de rutas del MCP: la ruta grabada o, si no hay, una inventada. Sin red. */
+/** Valhalla en local (RUTAS_VALHALLA_URL del .dev.vars). Sin URL, sin red. */
+export function configurarRutasMcp(url: string | null | undefined): void {
+  const u = url?.trim() || null;
+  if (u === valhallaUrl) return;
+  valhallaUrl = u;
+  cache = null;
+}
+
+/**
+ * Cliente de rutas del MCP: la ruta grabada; si no hay, Valhalla (en local, si está configurado)
+ * o una inventada. En producción, sin red.
+ */
 export function clienteRutasMcp(): ClienteRutas {
-  return (cache ??= crearClienteRutas({ proveedor: "estimado" }));
+  return (cache ??= crearClienteRutas({ proveedor: "estimado", valhalla_url: valhallaUrl }));
 }

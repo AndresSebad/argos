@@ -12,7 +12,7 @@ VOZ := backend/voz
 export CLOUDFLARE_ACCOUNT_ID
 
 .PHONY: help install dev test lint infra migrate secretos deploy diagrams \
-	mcp-dev mcp-db-local agents-dev agents-db-local agents-e2e \
+	mcp-dev mcp-db-local agents-dev agents-db-local agents-e2e rutas-local rutas-local-stop \
 	ingest-geo ingest-dev ingest-run leystop-sync \
 	sosafe-dev sosafe-db-local sosafe-token sosafe-run sosafe-estado
 
@@ -96,6 +96,15 @@ agents-db-local: ## Migraciones D1 de argos-agents en local
 
 agents-e2e: ## Prueba de punta a punta (con agents-dev corriendo)
 	cd $(AGENTS) && bun run e2e
+
+# --- Rutas por calle en local (infra/valhalla, solo desarrollo) ---
+
+rutas-local: ## Valhalla en local (:8002) con las calles de Santiago (OSM). Luego RUTAS_VALHALLA_URL en .dev.vars
+	cd infra/valhalla && docker compose up -d
+	@echo "Valhalla en http://localhost:8002 (la primera vez tarda unos minutos en armar el grafo: docker logs -f argos-valhalla)"
+
+rutas-local-stop: ## Detener Valhalla local
+	cd infra/valhalla && docker compose down
 
 # --- Reportes ciudadanos de SoSafe (backend/collectors/sosafe/worker, Worker argos-sosafe) ---
 # La D1 `sosafe`, el bucket y su retención los crea `make infra`. El token se renueva a mano: ver README.

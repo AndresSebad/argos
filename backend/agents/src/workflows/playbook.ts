@@ -54,7 +54,7 @@ import {
   type CentralASumar,
 } from "../playbooks/politica";
 import { central, especialista } from "../stubs";
-import { clienteRutas } from "../tactico";
+import { clienteRutas, configurarRutas } from "../tactico";
 import { llamadaDeDemo } from "../tactico/corte-demo";
 
 /**
@@ -119,6 +119,7 @@ function horaDe(e: Expediente): string {
 export class PlaybookWorkflow extends AgentWorkflow<IncidenteAgent, ParamsPlaybook> {
   async run(event: AgentWorkflowEvent<ParamsPlaybook>, step: AgentWorkflowStep): Promise<ResultadoPlaybook> {
     const { incidente_id } = event.payload;
+    configurarRutas(this.env);
     const cuenta: ResultadoPlaybook = { incidente_id, planes: 0, propuestas: 0, aprobadas: 0, cambiadas: 0, vencidas: 0, automaticas: 0, frenadas: 0 };
 
     // 1. Clasificar: el tipo lo decidió Jev al abrir. Si el incidente cambió de tipo, manda el incidente.

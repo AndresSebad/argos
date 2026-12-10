@@ -44,6 +44,7 @@ export {
   peticionesIsocronas,
   transporteEstimado,
   transporteFixtures,
+  transporteValhalla,
   claveDe,
   canonica,
   describir,
@@ -60,6 +61,7 @@ export {
   type RutaCalle,
   type Transporte,
 } from "./rutas/cliente";
+export { FUENTE_VALHALLA, aMapbox, decodificarPolilinea, pedirValhalla, peticionValhalla, type FetchLike } from "./rutas/valhalla";
 export {
   GRABACIONES,
   MINUTOS_ISOCRONAS,

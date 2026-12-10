@@ -86,7 +86,7 @@ import {
 } from "../mundo/rondas";
 import { CLAVE_RECIBIDAS, unidadesVigentes, type Recibidas } from "../mundo/vigencia";
 import { incidente, orquestador, mundo } from "../stubs";
-import { cargarGrafo, clienteRutas, clienteRutasGrabadas, parametrosMotor } from "../tactico";
+import { cargarGrafo, clienteRutas, clienteRutasGrabadas, configurarRutas, parametrosMotor } from "../tactico";
 import type { CentralId, Coordenada } from "../contrato";
 
 /** Lo que se guarda de cada móvil: la ronda se vuelve a armar desde la flota. */
@@ -127,6 +127,11 @@ interface MemoriaCopiloto extends MemoriaSenal {
 }
 
 export class CentralAgent extends Agent<Env, EstadoCentral> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    configurarRutas(env);
+  }
+
   initialState: EstadoCentral = {
     central: null,
     unidades: [],

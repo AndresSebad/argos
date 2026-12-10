@@ -45,6 +45,11 @@ export interface Env {
   LLM_MODEL: string;
   /** Servicios que se llaman en vivo aunque MODO sea "replay", separados por coma ("llm,jev"). */
   SERVICIOS_EN_VIVO?: string;
+  /**
+   * Solo en local (.dev.vars): Valhalla para rutas por calle, por ejemplo http://localhost:8002
+   * (`make rutas-local`). Sin ella, la ruta grabada o una inventada.
+   */
+  RUTAS_VALHALLA_URL?: string;
 
   // Secretos (opcionales: en replay no hacen falta)
   LLM_API_KEY?: string;

@@ -6,6 +6,7 @@ import { procesarLote } from "./cola";
 import type { MensajeSenales } from "./contrato";
 import type { Env } from "./env";
 import { manejarFetch } from "./rutas";
+import { configurarRutas } from "./tactico";
 
 export { CentralAgent } from "./agentes/central";
 export { EspecialistaAgent } from "./agentes/especialista";
@@ -17,6 +18,9 @@ export { VigiaAgent } from "./agentes/vigia";
 export { PlaybookWorkflow } from "./workflows/playbook";
 
 export default {
-  fetch: manejarFetch,
+  fetch(req, env, ctx) {
+    configurarRutas(env);
+    return manejarFetch(req, env, ctx);
+  },
   queue: procesarLote,
 } satisfies ExportedHandler<Env, MensajeSenales>;

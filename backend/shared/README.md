@@ -38,6 +38,11 @@ asignación por fuerza, cobertura mínima, tramos sin cobertura y cruce de comun
 
 - Argos no llama a Mapbox para las rutas: usa las grabadas y, si falta una, la inventa
   (`tactico/rutas/estimadas.ts`). Cada salida cita su fuente y trae `supuestos` (pesos, umbrales, fuente).
+- **En local, rutas por calle con Valhalla** (`tactico/rutas/valhalla.ts`): `make rutas-local` levanta
+  Valhalla en Docker con las calles de Santiago (OpenStreetMap, sin costo ni límites) y
+  `RUTAS_VALHALLA_URL=http://localhost:8002` en el `.dev.vars` de `backend/agents` y `backend/mcp`
+  lo activa. Orden: la ruta grabada; si no hay, Valhalla (con caché en memoria); si Valhalla no
+  responde, la inventada. Sin la variable (producción), nada cambia.
 - Sin matriz para una unidad, su ETA va en línea recta × tortuosidad: último recurso, avisado
   en `supuestos.avisos`. Sin isócronas, la zona va en círculos (también avisado).
 
