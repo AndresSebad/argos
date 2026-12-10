@@ -154,6 +154,11 @@
   content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--red);
   animation: onda-auto 1.6s ease-out infinite;
 }
+/* A la vista: una patrulla lo sigue y el punto es el de ahora; la onda late más rápido. */
+.mapa .auto.a-la-vista .auto-punto::after { animation-duration: 0.9s; }
+/* A la vista, el rótulo va arriba o abajo del punto: al costado taparía la ficha de la patrulla que lo sigue. */
+.mapa .auto-rotulo.arriba { left: 50%; top: auto; bottom: 24px; transform: translateX(-50%); }
+.mapa .auto-rotulo.abajo { left: 50%; top: 24px; transform: translateX(-50%); }
 @keyframes onda-auto { from { transform: scale(0.8); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
 .mapa .auto-rotulo {
   position: absolute; left: 24px; top: 50%; transform: translateY(-50%); white-space: nowrap;

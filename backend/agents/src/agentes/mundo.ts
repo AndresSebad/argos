@@ -26,6 +26,9 @@ import { CONFIG } from "../config";
 import type { CentralId, Coordenada, Expediente, FinalCaso, Propuesta, ResumenIncidente, Senal, Tablero, Unidad } from "../contrato";
 import {
   autoEnMundo,
+  hashTexto,
+  mulberry32,
+  posicionCriminal,
   revisarCriminal,
   semillaDe,
   trazarHuida,
@@ -34,13 +37,13 @@ import {
   type HuidaCriminal,
   type RutaSorteable,
 } from "../criminal/criminal";
-import { estadoPublico, hallazgoFinal, hallazgoIntento, hallazgoVuelta, senalCamara, senalTerreno, type EstadoMundo, type FinalPublico } from "../criminal/vistas";
+import { estadoPublico, hallazgoCortePasado, hallazgoFinal, hallazgoIntento, hallazgoPerdida, hallazgoRelevo, hallazgoVuelta, senalCamara, senalPerdida, senalTerreno, type EstadoMundo, type FinalPublico } from "../criminal/vistas";
 import type { Env } from "../env";
 import { ACTORES } from "../eventos";
 import { idDeterminista } from "../ids";
 import { camarasAlPaso } from "../mundo/camaras";
 import type { IntentoDetencion } from "../criminal/detencion";
-import { elegirContacto, propuestaContacto, trayectoSeguimiento } from "../mundo/contacto";
+import { cortesPasados, doblo, elegirContacto, horaUltimaVista, probabilidadPerdida, propuestaContacto, trayectoSeguimiento } from "../mundo/contacto";
 import { MARCA_CERCANA, plazoAprobacionS, proponerMasCercana } from "../mundo/cercana";
 import { misionesEjecutadas, planFinal } from "../mundo/final";
 import { armarMoviles, FLOTA, unidadDeMovil } from "../mundo/flota";
@@ -81,11 +84,27 @@ interface RegistroCrimen {
   camaras_vistas?: string[];
   /**
    * Unidad de contacto (src/mundo/contacto.ts): la que lo sigue. `siguiendo` desde que se ejecutó
-   * su propuesta; `ultima_senal_ms`, el último aviso de dónde va. `descartadas`: las que el
-   * operador frenó (no se vuelven a proponer).
+   * su propuesta; `ultima_senal_ms`, el último aviso de dónde va; `revisado_ms`/`revisado_m`, la
+   * revisión anterior mientras lo sigue (para saber si lo perdió). `descartadas`: las que el
+   * operador frenó o que lo perdieron de vista (no se vuelven a proponer).
    */
-  contacto?: { unidad: string; central: CentralId; propuesta_id: string; siguiendo: boolean; ultima_senal_ms: number } | null;
+  contacto?: {
+    unidad: string;
+    central: CentralId;
+    propuesta_id: string;
+    siguiendo: boolean;
+    ultima_senal_ms: number;
+    revisado_ms?: number;
+    revisado_m?: number;
+  } | null;
   contacto_descartadas?: string[];
+  /**
+   * Apoyo (src/mundo/contacto.ts): la segunda unidad que lo sigue, detrás de la de contacto. Si la
+   * de contacto lo pierde, el apoyo toma el contacto.
+   */
+  apoyo?: { unidad: string; central: CentralId; propuesta_id: string; siguiendo: boolean } | null;
+  /** Unidades que dejaron un corte porque el auto ya pasó por su punto (una vez cada una). */
+  cortes_pasados?: string[];
   /** Intentos de detención que fallaron (src/criminal/detencion.ts): cada unidad intenta una vez. */
   intentos?: IntentoDetencion[];
   /**
@@ -404,9 +423,14 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
           reg.criminal.huida.velocidad_kmh ?? CONFIG.criminal.velocidad_auto_kmh,
           ahora,
         );
-        if (await (await central(this.env, c.central)).seguirAuto(c.unidad, reg.incidente_id, c.propuesta_id, ida)) c.siguiendo = true;
+        if (await (await central(this.env, c.central)).seguirAuto(c.unidad, reg.incidente_id, c.propuesta_id, ida)) {
+          c.siguiendo = true;
+          c.revisado_ms = ahora;
+          c.revisado_m = rev.posicion.recorrido_m;
+        }
         return;
       }
+      if (await this.perderContacto(reg, c, unidades, rev, ahora, t)) return;
       if (ahora - c.ultima_senal_ms < cfg.senal_cada_s * 1000) return;
       const u = unidades.find((x) => x.id === c!.unidad);
       if (!u) return;
@@ -416,6 +440,175 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       c.ultima_senal_ms = ahora;
     } catch (e) {
       console.error(`MundoAgent: no se pudo revisar la unidad de contacto de ${reg.crimen.id}`, e);
+    }
+  }
+
+  /**
+   * ¿La unidad de contacto lo perdió de vista en esta revisión? Si sí: avisa el último punto donde
+   * lo vio (un poco antes del aviso), lo anota en la bitácora, vuelve a su ronda y queda descartada
+   * para este caso. Otra unidad que lo vea puede tomar el contacto. Devuelve true si lo perdió.
+   */
+  private async perderContacto(
+    reg: RegistroCrimen,
+    c: NonNullable<RegistroCrimen["contacto"]>,
+    unidades: Unidad[],
+    rev: ReturnType<typeof revisarCriminal>,
+    ahora: number,
+    t: string,
+  ): Promise<boolean> {
+    if (!reg.criminal || !reg.incidente_id) return false;
+    const desde_ms = c.revisado_ms ?? ahora;
+    const desde_m = c.revisado_m ?? rev.posicion.recorrido_m;
+    c.revisado_ms = ahora;
+    c.revisado_m = rev.posicion.recorrido_m;
+    const segundos = ((ahora - desde_ms) / 1000) * (CONFIG.criminal.ritmo ?? 1);
+    const giro = doblo(reg.criminal.huida.cambio_en_m, desde_m, rev.posicion.recorrido_m);
+    const azar = mulberry32(hashTexto(`${reg.crimen.id}:perdida:${c.unidad}:${ahora}`))();
+    if (azar >= probabilidadPerdida(segundos, giro)) return false;
+
+    // Con un apoyo detrás, la segunda unidad lo sigue teniendo: toma el contacto. No hay pérdida.
+    const a = reg.apoyo;
+    if (a?.siguiendo) {
+      try {
+        const h = await hallazgoRelevo({ crimen_id: reg.crimen.id, incidente_id: reg.incidente_id, perdio: c.unidad, sigue: a.unidad, t, evidencia: reg.senales.slice(-3) });
+        await (await incidente(this.env, reg.incidente_id)).agregarHallazgo(h);
+      } catch (e) {
+        console.error(`MundoAgent: no se pudo anotar el relevo de ${c.unidad}`, e);
+      }
+      try {
+        await (await central(this.env, c.central)).volverARonda(c.unidad, reg.incidente_id, true);
+      } catch (e) {
+        console.error(`MundoAgent: no se pudo devolver ${c.unidad} a su ronda`, e);
+      }
+      reg.contacto_descartadas = [...(reg.contacto_descartadas ?? []), c.unidad];
+      reg.contacto = { unidad: a.unidad, central: a.central, propuesta_id: a.propuesta_id, siguiendo: true, ultima_senal_ms: c.ultima_senal_ms, revisado_ms: ahora, revisado_m: rev.posicion.recorrido_m };
+      reg.apoyo = null;
+      return true;
+    }
+
+    const u = unidades.find((x) => x.id === c.unidad);
+    const visto_ms = horaUltimaVista(ahora, c.ultima_senal_ms);
+    const visto = new Date(visto_ms).toISOString();
+    const punto = posicionCriminal(reg.criminal.huida.linea, reg.criminal.inicio_ms, velocidadDe(reg.criminal.huida), visto_ms).punto;
+    if (u) {
+      const s = await senalPerdida({ crimen_id: reg.crimen.id, unidad: u, punto, visto, t, datos: reg.datos });
+      await this.env.SENALES.send({ senal: s, origen: "mundo" });
+      reg.senales.push(s.id);
+    }
+    try {
+      const h = await hallazgoPerdida({ crimen_id: reg.crimen.id, incidente_id: reg.incidente_id, unidad: c.unidad, central: c.central, visto, t, evidencia: reg.senales.slice(-3) });
+      await (await incidente(this.env, reg.incidente_id)).agregarHallazgo(h);
+    } catch (e) {
+      console.error(`MundoAgent: no se pudo anotar que ${c.unidad} lo perdió`, e);
+    }
+    // Busca en la zona del último punto unos minutos y después vuelve sola a su ronda.
+    try {
+      const buscar = CONFIG.criminal.contacto.perdida.buscar_min;
+      await (await central(this.env, c.central)).despacharMovil(c.unidad, { lat: punto[1], lon: punto[0] }, reg.incidente_id, null, false, false, null, buscar);
+    } catch (e) {
+      console.error(`MundoAgent: no se pudo mandar a ${c.unidad} a buscar`, e);
+    }
+    reg.contacto_descartadas = [...(reg.contacto_descartadas ?? []), c.unidad];
+    reg.contacto = null;
+    return true;
+  }
+
+  /**
+   * Apoyo (src/mundo/contacto.ts): mientras una unidad lo sigue, otra que lo tiene a la vista se
+   * suma detrás (una a la vez, D32: se ejecuta sola tras la ventana de veto). No avisa dónde va (eso
+   * lo hace la de contacto); si la de contacto lo pierde, el apoyo toma el contacto.
+   */
+  private async revisarApoyo(
+    reg: RegistroCrimen,
+    exp: Expediente,
+    unidades: Unidad[],
+    rev: ReturnType<typeof revisarCriminal>,
+    ahora: number,
+    t: string,
+  ): Promise<void> {
+    const cfg = CONFIG.criminal.contacto;
+    const inc = exp.incidente;
+    const c = reg.contacto;
+    if (!cfg.activo || !cfg.apoyo.activo || !reg.criminal || !reg.incidente_id || !inc || inc.estado !== "abierto" || !c?.siguiendo) return;
+    try {
+      let a = reg.apoyo ?? null;
+      if (a && !a.siguiendo) {
+        const p = exp.propuestas.find((x) => x.id === a!.propuesta_id);
+        if (p && p.estado !== "pendiente" && p.estado !== "confirmada") {
+          reg.contacto_descartadas = [...(reg.contacto_descartadas ?? []), a.unidad];
+          reg.apoyo = null;
+          return;
+        }
+        if (p?.estado !== "confirmada") return;
+        const ida = trayectoSeguimiento(
+          reg.criminal.huida.linea,
+          rev.posicion.recorrido_m,
+          cfg.atras_m * 2,
+          velocidadDe(reg.criminal.huida) / 3.6,
+          reg.criminal.huida.velocidad_kmh ?? CONFIG.criminal.velocidad_auto_kmh,
+          ahora,
+        );
+        if (await (await central(this.env, a.central)).seguirAuto(a.unidad, reg.incidente_id, a.propuesta_id, ida)) a.siguiendo = true;
+        return;
+      }
+      if (a) return;
+      const descartadas = new Set([...(reg.contacto_descartadas ?? []), c.unidad]);
+      const u = elegirContacto({
+        incidente_id: reg.incidente_id,
+        linea: reg.criminal.huida.linea,
+        auto_m: rev.posicion.recorrido_m,
+        cerca: rev.cerca.filter((id) => !descartadas.has(id)),
+        unidades,
+        propuestas: exp.propuestas,
+        actual: null,
+      });
+      if (!u) return;
+      const p = await propuestaContacto({
+        incidente: { id: inc.id, version: inc.version, simulada: inc.simulada },
+        unidad: u,
+        punto: rev.posicion.punto as Coordenada,
+        lugar: null,
+        evidencia: reg.senales.slice(-3),
+        ahora: t,
+        plazo_s: plazoAprobacionS(),
+        apoyo_de: c.unidad,
+      });
+      await (await incidente(this.env, reg.incidente_id)).proponer([p]);
+      reg.apoyo = { unidad: u.id, central: u.central, propuesta_id: p.id, siguiendo: false };
+    } catch (e) {
+      console.error(`MundoAgent: no se pudo revisar el apoyo de ${reg.crimen.id}`, e);
+    }
+  }
+
+  /**
+   * Cortes que el auto ya pasó: con una unidad siguiéndolo (que informa dónde va), una unidad que
+   * iba a cortarlo en un punto que el auto ya dejó atrás deja ese corte y vuelve a su ronda. El
+   * plan la puede volver a usar. Cada unidad, una vez por caso.
+   */
+  private async revisarCortesPasados(reg: RegistroCrimen, exp: Expediente, unidades: Unidad[], rev: ReturnType<typeof revisarCriminal>, t: string): Promise<void> {
+    const cfg = CONFIG.criminal.contacto.corte_pasado;
+    const inc = exp.incidente;
+    if (!cfg.activo || !reg.criminal || !reg.incidente_id || !inc || inc.estado !== "abierto" || !reg.contacto?.siguiendo) return;
+    const pasados = cortesPasados({
+      incidente_id: reg.incidente_id,
+      propuestas: exp.propuestas,
+      linea: reg.criminal.huida.linea,
+      auto_m: rev.posicion.recorrido_m,
+      unidades,
+      cerca: rev.cerca,
+      excluir: [...(reg.contacto_descartadas ?? []), ...(reg.cortes_pasados ?? []), reg.contacto.unidad, ...(reg.apoyo ? [reg.apoyo.unidad] : [])],
+      margen_m: cfg.margen_m,
+    });
+    for (const u of pasados) {
+      reg.cortes_pasados = [...(reg.cortes_pasados ?? []), u.id];
+      try {
+        const volvio = await (await central(this.env, u.central)).volverARonda(u.id, reg.incidente_id);
+        if (!volvio) continue;
+        const h = await hallazgoCortePasado({ crimen_id: reg.crimen.id, incidente_id: reg.incidente_id, unidad: u.id, informa: reg.contacto.unidad, t, evidencia: reg.senales.slice(-3) });
+        await (await incidente(this.env, reg.incidente_id)).agregarHallazgo(h);
+      } catch (e) {
+        console.error(`MundoAgent: no se pudo soltar el corte de ${u.id}`, e);
+      }
     }
   }
 
@@ -556,6 +749,8 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
         }
         if (exp) await this.revisarReobjetivo(reg, exp, unidades, t);
         if (exp) await this.revisarContacto(reg, exp, unidades, rev, ahora, t);
+        if (exp) await this.revisarApoyo(reg, exp, unidades, rev, ahora, t);
+        if (exp) await this.revisarCortesPasados(reg, exp, unidades, rev, t);
       }
       await this.escribir(reg);
     }

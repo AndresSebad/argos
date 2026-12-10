@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 import {
+  adelantar,
+  deLaPunta,
   alertasDeVigias,
   avisosDelCaso,
   cajaCaso,
@@ -450,5 +452,26 @@ describe("leyendaCaso", () => {
       leyendaCaso(caso, true).map((x) => x.pieza),
       ["visto", "captura"],
     );
+  });
+});
+
+describe("sospechoso a la vista", () => {
+  test("adelantar: sigue el sentido de marcha; sin movimiento, el mismo punto", () => {
+    const [lng, lat] = adelantar([-70.6, -33.4], [-70.599, -33.4], 60);
+    assert.ok(lng > -70.599);
+    assert.ok(Math.abs(lat - -33.4) < 1e-9);
+    assert.deepEqual(adelantar(null, [-70.6, -33.4], 60), [-70.6, -33.4]);
+    assert.deepEqual(adelantar([-70.6, -33.4], [-70.6, -33.4], 60), [-70.6, -33.4]);
+  });
+});
+
+describe("la que va adelante", () => {
+  test("deLaPunta: de dos que lo siguen, la de adelante en su sentido de marcha", () => {
+    const atras = { id: "a", lon: -70.6, lat: -33.4 };
+    const punta = { id: "b", lon: -70.599, lat: -33.4 };
+    const previa = (id: string): [number, number] => (id === "a" ? [-70.601, -33.4] : [-70.6, -33.4]);
+    assert.equal(deLaPunta([atras, punta], previa)?.id, "b");
+    assert.equal(deLaPunta([punta], () => null)?.id, "b");
+    assert.equal(deLaPunta([], () => null), null);
   });
 });

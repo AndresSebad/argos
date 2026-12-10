@@ -29,6 +29,7 @@ import {
   recorridoGeo,
   rutasCasoGeo,
   rutasCiudadGeo,
+  sospechosoALaVista,
   sospechosoDe,
   textoFuenteSenal,
   textoVelocidad,
@@ -337,7 +338,10 @@ type Unidad = {
   siguiendo?: boolean;
   velocidad_kmh?: number | null;
 };
-type FichaSospechoso = { id: string; lng: number; lat: number; hora: string; fuente: string | null; kmh: number | null };
+type FichaSospechoso = { id: string; lng: number; lat: number; hora: string; fuente: string | null; kmh: number | null; a_la_vista?: string | null;
+  /** A la vista: el rótulo va arriba o abajo del punto, del lado contrario a la patrulla (no tapa su ficha). */
+  lado?: "arriba" | "abajo";
+};
 type Punto = VistaCaso["puntos"][number] & { lng: number; central: CentralId | null };
 type SalidaSinUnidad = { id: string; lng: number; lat: number; lineas: string[] };
 type Rotulo = Pick<RutaResumen, "id" | "probabilidad" | "duracion_s"> & { lng: number; lat: number; favorita: boolean };
@@ -605,6 +609,8 @@ export function MapaArgos(props: Props) {
   const destinoPrevio = useRef(new Map<string, Mision>());
   /** Última lectura de patrullas (para que el deslizamiento dure lo que tarda la próxima). */
   const lectura = useRef<{ dato: unknown; t: number; dur: number }>({ dato: null, t: 0, dur: 2000 });
+  /** Posición de cada patrulla en la lectura actual y en la anterior: su sentido de marcha. */
+  const marcha = useRef(new Map<string, { actual: [number, number]; previa: [number, number] | null }>());
   const alAbrir = useRef(props.alAbrirCaso);
   const reportes = useRef(props.sosafe);
   /** Último giro de la favorita ya mostrado ("incidente:hora") y los timers de su efecto. */
@@ -751,8 +757,10 @@ export function MapaArgos(props: Props) {
         ),
         // Auto sospechoso: punto rojo con onda y rótulo «SOSPECHOSO visto 13:32:05 (cámara) · ~77 km/h».
         auto: new Marcadores(marcador({}), (hijo, a) => pintarSospechoso(hijo, a), ficha((a: FichaSospechoso) => contenidoPopup(
-          ["Auto sospechoso", horaCorta(a.hora)].filter(Boolean).join(" · "),
-          `Último avistamiento${a.fuente ? ` por ${textoFuenteSenal(a.fuente)}` : ""}: lo visto, no su posición de ahora.`,
+          ["Auto sospechoso", a.a_la_vista ? "a la vista" : horaCorta(a.hora)].filter(Boolean).join(" · "),
+          a.a_la_vista
+            ? `${nombreUnidad(a.a_la_vista)} lo tiene a la vista y lo sigue: es su posición de ahora. Si lo pierde, avisa y queda el último punto donde lo vio.`
+            : `Último avistamiento${a.fuente ? ` por ${textoFuenteSenal(a.fuente)}` : ""}: lo visto, no su posición de ahora.`,
           ...(a.kmh != null ? [`Velocidad estimada por el motor: ${a.kmh} km/h.`] : []),
         ))),
         // Tarjeta de captura sobre su punto: anclada abajo, el centro del punto cae en el lugar.
@@ -992,8 +1000,25 @@ export function MapaArgos(props: Props) {
       }]) ?? [],
       m,
     );
-    const sospechoso = c && !cierre ? sospechosoDe(c) : null;
-    capasCaso?.auto.sincronizar(sospechoso ? [{ id: "auto", ...sospechoso }] : [], m);
+    // A la vista (una patrulla lo sigue): va donde ella y se desliza con ella. Si no, el último visto.
+    for (const u of c?.unidades ?? []) {
+      const pos: [number, number] = [u.lon, u.lat];
+      const r = marcha.current.get(u.id);
+      if (!r) marcha.current.set(u.id, { actual: pos, previa: null });
+      else if (r.actual[0] !== pos[0] || r.actual[1] !== pos[1]) marcha.current.set(u.id, { actual: pos, previa: r.actual });
+    }
+    const aLaVista = c && !cierre ? sospechosoALaVista(c, (id) => marcha.current.get(id)?.previa ?? null) : null;
+    const sigue = aLaVista ? c?.unidades.find((u) => u.id === aLaVista.a_la_vista) : null;
+    // Con el auto hacia el sur de la patrulla, el rótulo va abajo; si no, arriba.
+    const lado: FichaSospechoso["lado"] = sigue && aLaVista
+      ? (sigue.lat - aLaVista.lat) * 111_320 > Math.abs(aLaVista.lng - sigue.lon) * 111_320 * Math.cos((sigue.lat * Math.PI) / 180) ? "abajo" : "arriba"
+      : undefined;
+    const sospechoso = aLaVista ? { ...aLaVista, lado } : (c && !cierre ? sospechosoDe(c) : null);
+    capasCaso?.auto.sincronizar(
+      sospechoso ? [{ id: "auto", ...sospechoso }] : [],
+      m,
+      aLaVista && !menosMovimiento() ? lectura.current.dur * 1.05 : 0,
+    );
     capasCaso?.intentos.sincronizar(
       intentosDelCaso(c).map((i) => ({ ...i, id: `intento-${i.unidad}`, lng: i.punto[0], lat: i.punto[1] })),
       m,
@@ -1240,12 +1265,14 @@ function alFrente(hijo: HTMLElement, z: number) {
 
 /** Auto sospechoso: punto rojo con onda y rótulo «SOSPECHOSO visto 13:32:05 (cámara) · ~77 km/h». */
 function pintarSospechoso(hijo: HTMLElement, a: FichaSospechoso) {
-  const visto = `visto ${hora(a.hora)}${a.fuente ? ` (${textoFuenteSenal(a.fuente)})` : ""}`;
+  const visto = a.a_la_vista
+    ? `a la vista de ${siglaUnidad(a.a_la_vista)}`
+    : `visto ${hora(a.hora)}${a.fuente ? ` (${textoFuenteSenal(a.fuente)})` : ""}`;
   const kmh = a.kmh != null ? ` · ~${a.kmh} km/h` : "";
-  hijo.className = "auto";
+  hijo.className = a.a_la_vista ? "auto a-la-vista" : "auto";
   hijo.ariaLabel = `Auto sospechoso, ${visto}${kmh}`;
   alFrente(hijo, 5);
-  const rotulo = el("span", "auto-rotulo");
+  const rotulo = el("span", `auto-rotulo${a.lado ? ` ${a.lado}` : ""}`);
   rotulo.append(el("b", "", "SOSPECHOSO"), ` ${visto}${kmh}`);
   hijo.replaceChildren(el("span", "auto-punto"), rotulo);
 }

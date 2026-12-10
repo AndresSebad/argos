@@ -100,6 +100,8 @@ export async function propuestaContacto(op: {
   evidencia: string[];
   ahora: string;
   plazo_s?: number;
+  /** De apoyo: se suma detrás de esta unidad, que ya lo sigue. */
+  apoyo_de?: string;
 }): Promise<Propuesta> {
   const plazo_s = op.plazo_s ?? CONFIG.autonomia.veto_s;
   const donde = op.lugar ? ` en ${op.lugar}` : "";
@@ -114,9 +116,11 @@ export async function propuestaContacto(op: {
     ruta: [],
     eta: 0,
     margen: null,
-    motivo:
-      `${MARCA_CONTACTO}: ${op.unidad.id} tiene el auto a la vista${donde} y pasa a seguirlo por su misma calle, ` +
-      `sin perderlo, mientras las demás cortan más adelante.${cuando}`,
+    motivo: op.apoyo_de
+      ? `${MARCA_CONTACTO}: ${op.unidad.id} tiene el auto a la vista${donde} y se suma de apoyo detrás de ${op.apoyo_de}, ` +
+        `que ya lo sigue: si ${op.apoyo_de} lo pierde, lo sigue teniendo.${cuando}`
+      : `${MARCA_CONTACTO}: ${op.unidad.id} tiene el auto a la vista${donde} y pasa a seguirlo por su misma calle, ` +
+        `sin perderlo, mientras las demás cortan más adelante.${cuando}`,
     evidencia: op.evidencia,
     accion: "unidad.despachar",
     autonomia: "veto",
@@ -126,4 +130,64 @@ export async function propuestaContacto(op: {
     vence_en: new Date(Date.parse(op.ahora) + plazo_s * 1000).toISOString(),
     simulada: op.incidente.simulada,
   };
+}
+
+// ─── Perderlo de vista ──────────────────────────────────────────────────────
+
+export type ParametrosPerdida = { activo: boolean; prob_por_min: number; prob_en_giro: number; atras_s: number; buscar_min?: number };
+
+/**
+ * Probabilidad de que la unidad de contacto pierda el auto entre dos revisiones: `segundos` de
+ * persecución (con el ritmo) a `prob_por_min`, y además `prob_en_giro` si el auto dobló en un cruce.
+ */
+export function probabilidadPerdida(segundos: number, giro: boolean, p: ParametrosPerdida = CONFIG.criminal.contacto.perdida): number {
+  if (!p.activo || segundos <= 0) return 0;
+  const sigue = Math.pow(1 - p.prob_por_min, segundos / 60) * (giro ? 1 - p.prob_en_giro : 1);
+  return 1 - sigue;
+}
+
+/** ¿El auto pasó por el cruce donde cambió de ruta entre `desde_m` y `hasta_m`? */
+export function doblo(cambio_en_m: number | null, desde_m: number, hasta_m: number): boolean {
+  return cambio_en_m != null && cambio_en_m > desde_m && cambio_en_m <= hasta_m;
+}
+
+/**
+ * Cuándo lo vio por última vez: `atras_s` antes del aviso, pero nunca antes de la señal anterior de
+ * la misma unidad (así el último punto queda después del último que mandó mientras lo seguía).
+ */
+export function horaUltimaVista(aviso_ms: number, ultima_senal_ms: number, p: ParametrosPerdida = CONFIG.criminal.contacto.perdida): number {
+  return Math.max(aviso_ms - p.atras_s * 1000, Math.min(aviso_ms, ultima_senal_ms + 1000));
+}
+
+// ─── Cortes que el auto ya pasó ─────────────────────────────────────────────
+
+/**
+ * Unidades que iban a cortarlo (propuesta confirmada de interceptar o cubrir en el caso) a un punto
+ * que el auto ya pasó (más de `margen_m` más allá, sobre su línea): ese corte ya no sirve. No
+ * cuentan las que lo tienen a la vista (pueden sumarse de apoyo) ni las de `excluir`. La que va a
+ * la escena a atender a la víctima no corta: nunca entra.
+ */
+export function cortesPasados(op: {
+  incidente_id: string;
+  propuestas: readonly Propuesta[];
+  linea: Polilinea;
+  auto_m: number;
+  unidades: readonly Unidad[];
+  cerca: readonly string[];
+  excluir: readonly string[];
+  margen_m: number;
+}): Unidad[] {
+  const fuera = new Set([...op.cerca, ...op.excluir]);
+  const cortan = new Set(
+    op.propuestas
+      .filter((p) => p.unidad && p.incidente_id === op.incidente_id && (p.estado === "confirmada" || p.estado === "cambiada") && CORTAN.has(p.rol))
+      .map((p) => p.unidad as string),
+  );
+  return op.unidades.filter((u) => {
+    const mi = u.mision;
+    if (!mi || mi.incidente_id !== op.incidente_id || mi.seguimiento || fuera.has(u.id) || !cortan.has(u.id)) return false;
+    if (mi.fase !== "ida" && mi.fase !== "atencion") return false;
+    const r = proyectar(op.linea, [mi.destino.lon, mi.destino.lat]);
+    return r.distancia <= CONFIG.criminal.radio_atrapado_m && r.metros < op.auto_m - op.margen_m;
+  });
 }

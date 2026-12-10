@@ -893,6 +893,54 @@ export interface Sospechoso {
   fuente: string | null;
   /** Lo que estima el motor (D30: no es la velocidad real, que nadie ve). */
   kmh: number | null;
+  /** La patrulla que lo tiene a la vista y lo sigue. Con ella, el punto es el de ahora, no el último visto. */
+  a_la_vista?: string | null;
+}
+
+/** Metros que va el auto delante de la patrulla que lo sigue (config del mundo: contacto.atras_m). */
+export const ADELANTE_DE_PATRULLA_M = 60;
+
+/**
+ * El punto `metros` más allá de `hasta`, en el sentido `desde` → `hasta`. Si casi no se movió
+ * (< 3 m), `hasta`: sin sentido de marcha no se adivina hacia dónde va.
+ */
+export function adelantar(desde: [number, number] | null, hasta: [number, number], metros: number): [number, number] {
+  if (!desde) return hasta;
+  const coslat = Math.cos((hasta[1] * Math.PI) / 180);
+  const dx = (hasta[0] - desde[0]) * 111_320 * coslat;
+  const dy = (hasta[1] - desde[1]) * 111_320;
+  const d = Math.hypot(dx, dy);
+  if (d < 3) return hasta;
+  return [hasta[0] + ((dx / d) * metros) / (111_320 * coslat), hasta[1] + ((dy / d) * metros) / 111_320];
+}
+
+/**
+ * De las que lo siguen (la de contacto y su apoyo), la que va adelante: las demás quedan detrás de
+ * ella en su sentido de marcha. Sin sentido de marcha, la primera.
+ */
+export function deLaPunta<U extends { id: string; lon: number; lat: number }>(siguen: readonly U[], previa: (id: string) => [number, number] | null): U | null {
+  if (siguen.length < 2) return siguen[0] ?? null;
+  for (const u of siguen) {
+    const p = previa(u.id);
+    if (!p) continue;
+    const dir = [u.lon - p[0], u.lat - p[1]];
+    if (Math.hypot(dir[0], dir[1]) < 1e-7) continue;
+    if (siguen.every((o) => o === u || (o.lon - u.lon) * dir[0] + (o.lat - u.lat) * dir[1] < 0)) return u;
+  }
+  return siguen[0];
+}
+
+/**
+ * Con una patrulla siguiéndolo, el auto está a la vista: se dibuja donde va ella, unos metros
+ * adelante en su sentido de marcha (`previa`: su posición en la lectura anterior). Si la patrulla lo
+ * pierde, deja de seguirlo y vuelve el último avistamiento (sospechosoDe).
+ */
+export function sospechosoALaVista(c: VistaCaso, previa: (id: string) => [number, number] | null): Sospechoso | null {
+  if (c.resultado != null || (c as ConFinal).final != null) return null;
+  const u = deLaPunta(c.unidades.filter((x) => x.siguiendo === true), previa);
+  if (!u) return null;
+  const [lng, lat] = adelantar(previa(u.id), [u.lon, u.lat], ADELANTE_DE_PATRULLA_M);
+  return { lng, lat, hora: u.actualizada_en, fuente: "terreno", kmh: u.velocidad_kmh ?? c.zona?.velocidad_kmh ?? null, a_la_vista: u.id };
 }
 
 /** El auto que huye, tal como lo vio el sistema la última vez. Null sin avistamiento o con el caso resuelto. */

@@ -475,8 +475,35 @@ export const CONFIG = {
      * más adelante pasa a seguirlo por su misma calle, `atras_m` detrás. Una a la vez. Mientras lo
      * sigue avisa dónde va cada `senal_cada_s` segundos (reloj real). No lo detiene: eso lo decide
      * la captura.
+     *
+     * `perdida`: la patrulla puede perderlo de vista (tráfico, un semáforo, una maniobra). Por
+     * minuto de seguimiento, `prob_por_min`; si el auto dobla en un cruce (cambia de ruta), además
+     * `prob_en_giro`. Al perderlo avisa por radio: el último punto es donde lo vio `atras_s`
+     * segundos antes del aviso. Vuelve a su ronda y no lo retoma (otra unidad sí puede).
+     * Calibrado con California 2023 (docs/product/13-persecucion-y-captura.md): 16 % de las
+     * persecuciones termina porque el auto evadió a la policía, y casi todas duran menos de 5 min.
+     * Con 0,1/min y 0,25 por giro, en 3 min se pierde ~27 % sin giro y ~45 % con uno.
+     * [POR DEFINIR] no hay cifra chilena; la cartilla (OG 3376) manda suspender si se pierde.
      */
-    contacto: { activo: true as boolean, atras_m: 60, senal_cada_s: 6 },
+    contacto: {
+      activo: true as boolean,
+      atras_m: 60,
+      senal_cada_s: 6,
+      /** `buscar_min`: tras perderlo, la unidad busca en la zona del último punto antes de volver. */
+      perdida: { activo: true as boolean, prob_por_min: 0.1, prob_en_giro: 0.25, atras_s: 4, buscar_min: 3 },
+      /**
+       * Apoyo: una segunda unidad que se topa con el auto mientras otra lo sigue se suma detrás de
+       * ella (a 2 × atras_m). Es lo habitual: una o dos unidades persiguen y las demás cortan. Si la
+       * primera lo pierde, el apoyo lo sigue teniendo y toma el contacto.
+       */
+      apoyo: { activo: true as boolean },
+      /**
+       * Corte pasado: si el auto ya pasó por el punto de una unidad que iba a cortarlo (y la que lo
+       * sigue lo informa), esa unidad deja el corte y vuelve a su ronda; el plan la puede volver a
+       * usar. `margen_m`: cuánto más allá del punto tiene que ir el auto.
+       */
+      corte_pasado: { activo: true as boolean, margen_m: 150 },
+    },
     /**
      * Intento de detención (src/criminal/detencion.ts): toparse con el auto no es atraparlo.
      * Calibrado con tasas públicas de detención en persecuciones (justificación y fuentes en

@@ -3,6 +3,7 @@
 //
 // - estadoPublico: móviles de todas las centrales e incidentes abiertos resumidos.
 // - senalTerreno: un móvil ve el auto. Es una observación (dónde lo vio), no la ruta.
+// - senalPerdida: la unidad que lo seguía lo pierde de vista; el último punto donde lo vio.
 // - senalCamara: el auto pasa frente a una cámara fija. Igual: un punto y una hora.
 // - hallazgoFinal: atrapado o escapado, a la bitácora del incidente. Sin la ruta.
 // - hallazgoVuelta: «<unidad> volvió a su ronda», el aviso del regreso automático (#42).
@@ -162,6 +163,90 @@ export async function senalTerreno(op: {
     fuente_raiz: op.crimen_id,
     clasificacion: null,
     datos: datosTerreno(op.datos),
+    simulada: true,
+  };
+}
+
+/**
+ * La unidad de contacto lo perdió de vista y avisa por radio. Es la última observación firme: el
+ * punto donde lo vio por última vez (`punto`, a la hora `visto`), un poco antes del aviso (`t`).
+ */
+export async function senalPerdida(op: {
+  crimen_id: string;
+  unidad: Unidad;
+  punto: number[];
+  visto: string;
+  t: string;
+  datos: DatosExtraidos | null;
+}): Promise<Senal> {
+  const id = await idDeterminista("sen", `perdida:${op.crimen_id}:${op.unidad.id}:${op.t}`);
+  const lon = Math.round(op.punto[0] * 1e4) / 1e4;
+  const lat = Math.round(op.punto[1] * 1e4) / 1e4;
+  const vehiculo = op.datos?.vehiculo?.descripcion ?? op.datos?.vehiculo?.marca_modelo ?? "el auto";
+  return {
+    id,
+    puerta: "monitoreo",
+    fuente: "terreno",
+    url: null,
+    extracto: `El móvil ${op.unidad.id} perdió de vista a ${vehiculo}. Lo vio por última vez en este punto, segundos antes del aviso.`,
+    comuna: comunaDe([lon, lat]),
+    comunas_posibles: [],
+    lat,
+    lon,
+    ocurrio_en: op.visto,
+    recibida_en: op.t,
+    confianza: 0.8,
+    fuente_raiz: op.crimen_id,
+    clasificacion: null,
+    datos: datosTerreno(op.datos),
+    simulada: true,
+  };
+}
+
+/** «<unidad> lo perdió de vista», a la bitácora del caso. */
+export async function hallazgoPerdida(op: { crimen_id: string; incidente_id: string; unidad: string; central: string; visto: string; t: string; evidencia: string[] }): Promise<Hallazgo> {
+  return {
+    id: await idDeterminista("hal", `mundo:${op.crimen_id}:perdida:${op.unidad}`),
+    incidente_id: op.incidente_id,
+    especialista: "mundo",
+    tipo: "dato",
+    texto: `${op.unidad} perdió de vista el auto y dejó de seguirlo. El último punto es donde lo vio, segundos antes del aviso. Busca en esa zona unos minutos y después vuelve a su ronda.`,
+    datos: { aviso: "perdida_contacto", unidad: op.unidad, central: op.central, visto_en: op.visto, fuente: FUENTE_MUNDO },
+    evidencia: op.evidencia,
+    confianza: 1,
+    creado_en: op.t,
+    simulada: true,
+  };
+}
+
+/** «<perdió> lo perdió de vista, pero <sigue>, que venía de apoyo, lo sigue teniendo». */
+export async function hallazgoRelevo(op: { crimen_id: string; incidente_id: string; perdio: string; sigue: string; t: string; evidencia: string[] }): Promise<Hallazgo> {
+  return {
+    id: await idDeterminista("hal", `mundo:${op.crimen_id}:relevo:${op.perdio}:${op.sigue}`),
+    incidente_id: op.incidente_id,
+    especialista: "mundo",
+    tipo: "dato",
+    texto: `${op.perdio} perdió de vista el auto, pero ${op.sigue}, que venía de apoyo detrás, lo sigue teniendo y toma el contacto. ${op.perdio} vuelve a su ronda.`,
+    datos: { aviso: "relevo_contacto", perdio: op.perdio, sigue: op.sigue, fuente: FUENTE_MUNDO },
+    evidencia: op.evidencia,
+    confianza: 1,
+    creado_en: op.t,
+    simulada: true,
+  };
+}
+
+/** «El auto ya pasó por el punto de <unidad>»: deja el corte y vuelve a su ronda. */
+export async function hallazgoCortePasado(op: { crimen_id: string; incidente_id: string; unidad: string; informa: string; t: string; evidencia: string[] }): Promise<Hallazgo> {
+  return {
+    id: await idDeterminista("hal", `mundo:${op.crimen_id}:corte_pasado:${op.unidad}`),
+    incidente_id: op.incidente_id,
+    especialista: "mundo",
+    tipo: "dato",
+    texto: `El auto ya pasó por el punto donde iba a cortarlo ${op.unidad} (lo informa ${op.informa}, que lo sigue). ${op.unidad} deja ese corte y vuelve a su ronda.`,
+    datos: { aviso: "corte_pasado", unidad: op.unidad, informa: op.informa, fuente: FUENTE_MUNDO },
+    evidencia: op.evidencia,
+    confianza: 1,
+    creado_en: op.t,
     simulada: true,
   };
 }

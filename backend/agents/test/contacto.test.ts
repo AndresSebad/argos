@@ -1,7 +1,7 @@
 // Unidad de contacto: la que se topa con el auto pasa a seguirlo (src/mundo/contacto.ts).
 import { describe, expect, it } from "vitest";
 import type { Polilinea, Propuesta, Unidad } from "../src/contrato";
-import { elegirContacto, MARCA_CONTACTO, propuestaContacto, trayectoSeguimiento } from "../src/mundo/contacto";
+import { cortesPasados, doblo, elegirContacto, horaUltimaVista, MARCA_CONTACTO, probabilidadPerdida, propuestaContacto, trayectoSeguimiento } from "../src/mundo/contacto";
 import { esPropuestaDelMundo } from "../src/mundo/reobjetivo";
 import { largoM, puntoALo } from "../src/tactico";
 
@@ -83,5 +83,81 @@ describe("propuestaContacto", () => {
     expect(p.motivo.startsWith(MARCA_CONTACTO)).toBe(true);
     expect(esPropuestaDelMundo(p)).toBe(true);
     expect(p.motivo).not.toMatch(/se ejecuta en/i);
+  });
+});
+
+describe("unidad de contacto: perderlo de vista", () => {
+  const p = { activo: true, prob_por_min: 0.3, prob_en_giro: 0.5, atras_s: 4 };
+
+  it("la probabilidad crece con el tiempo y sube si el auto dobla", () => {
+    expect(probabilidadPerdida(0, false, p)).toBe(0);
+    expect(probabilidadPerdida(60, false, p)).toBeCloseTo(0.3, 5);
+    const corto = probabilidadPerdida(6, false, p);
+    expect(corto).toBeGreaterThan(0);
+    expect(corto).toBeLessThan(0.05);
+    expect(probabilidadPerdida(6, true, p)).toBeGreaterThan(0.5);
+    expect(probabilidadPerdida(60, true, { ...p, activo: false })).toBe(0);
+  });
+
+  it("dobló solo si pasó por el cruce entre las dos revisiones", () => {
+    expect(doblo(500, 400, 600)).toBe(true);
+    expect(doblo(500, 500, 600)).toBe(false);
+    expect(doblo(500, 600, 700)).toBe(false);
+    expect(doblo(null, 0, 1000)).toBe(false);
+  });
+
+  it("el último punto es un poco antes del aviso, pero después de su señal anterior", () => {
+    const aviso = 100_000;
+    expect(horaUltimaVista(aviso, 80_000, p)).toBe(aviso - 4000);
+    expect(horaUltimaVista(aviso, 98_000, p)).toBe(99_000);
+    expect(horaUltimaVista(aviso, 99_800, p)).toBe(aviso);
+  });
+});
+
+describe("cortes que el auto ya pasó", () => {
+  const mision = (m: number) => {
+    const [lon, lat] = enLinea(m);
+    return { incidente_id: "inc_1", fase: "atencion" as const, destino: { lat, lon }, ruta: [], llega_en: "" };
+  };
+  const corte = (u: string, m: number, rol = "interceptar") => {
+    const [lon, lat] = enLinea(m);
+    return { id: `p-${u}`, unidad: u, incidente_id: "inc_1", estado: "confirmada", rol, destino: { lat, lon, nombre: null } } as unknown as Propuesta;
+  };
+  const op = { incidente_id: "inc_1", linea: LINEA, auto_m: AUTO_M, cerca: [] as string[], excluir: [] as string[], margen_m: 150 };
+
+  it("suelta el corte que quedó atrás del auto; el de adelante sigue", () => {
+    const atras = unidad("cb-r1", enLinea(400), { estado: "ocupada", mision: mision(400) });
+    const adelante = unidad("cb-r2", enLinea(1600), { estado: "ocupada", mision: mision(1600) });
+    const r = cortesPasados({ ...op, unidades: [atras, adelante], propuestas: [corte("cb-r1", 400), corte("cb-r2", 1600)] });
+    expect(r.map((u) => u.id)).toEqual(["cb-r1"]);
+  });
+
+  it("no suelta a la que va a la escena (no corta), ni a la que lo tiene a la vista", () => {
+    const escena = unidad("lc-r1", enLinea(0), { estado: "ocupada", mision: mision(0) });
+    const cerca = unidad("cb-r1", enLinea(400), { estado: "ocupada", mision: mision(400) });
+    expect(cortesPasados({ ...op, cerca: ["cb-r1"], unidades: [escena, cerca], propuestas: [corte("cb-r1", 400)] })).toEqual([]);
+  });
+
+  it("el auto recién pasó (dentro del margen): todavía no", () => {
+    const justo = unidad("cb-r1", enLinea(AUTO_M - 100), { estado: "ocupada", mision: mision(AUTO_M - 100) });
+    expect(cortesPasados({ ...op, unidades: [justo], propuestas: [corte("cb-r1", AUTO_M - 100)] })).toEqual([]);
+  });
+});
+
+describe("apoyo", () => {
+  it("la propuesta de apoyo dice detrás de quién va", async () => {
+    const p = await propuestaContacto({
+      incidente: { id: "inc_1", version: 1, simulada: true },
+      unidad: unidad("cb-r2", enLinea(AUTO_M - 100)),
+      punto: enLinea(AUTO_M) as [number, number],
+      lugar: null,
+      evidencia: [],
+      ahora: "2026-12-07T13:00:00Z",
+      plazo_s: 0,
+      apoyo_de: "lc-r5",
+    });
+    expect(p.rol).toBe("seguir");
+    expect(p.motivo).toMatch(/de apoyo detrás de lc-r5/);
+    expect(p.motivo.startsWith(MARCA_CONTACTO)).toBe(true);
   });
 });

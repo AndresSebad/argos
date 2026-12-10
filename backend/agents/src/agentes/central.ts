@@ -467,7 +467,8 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
 
   /**
    * Saca un móvil de su ronda hacia `destino` por calles: atiende y vuelve a su ronda. Con
-   * `quedarse` (la interceptora), atiende sin fin hasta que el operador la libera.
+   * `quedarse` (la interceptora), atiende sin fin hasta que el operador la libera. `atencionMin`:
+   * cuánto se queda (la búsqueda tras perder el auto); sin él, la atención normal.
    * Solo tras la confirmación del operador (decidirPropuesta o una orden suya explícita).
    * Devuelve la unidad actualizada, o null si no es un móvil de esta central.
    */
@@ -480,6 +481,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
     quedarse = false,
     resuelve = false,
     llamadaId: string | null = null,
+    atencionMin: number | null = null,
   ): Promise<Unidad | null> {
     const moviles = await this.cargarMoviles();
     if (!moviles.some((x) => x.unidad_id === unidadId)) return null;
@@ -505,6 +507,7 @@ export class CentralAgent extends Agent<Env, EstadoCentral> {
       resuelve,
       llamada_id: llamadaId,
       calles: { ida, vuelta },
+      ...(atencionMin != null ? { atencion_min: atencionMin } : {}),
     });
     await this.guardarMoviles(actuales.map((x) => (x === m ? nuevo : x)));
     const u = unidadDeMovil(nuevo, ahora);
