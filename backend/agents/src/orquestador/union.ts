@@ -295,7 +295,9 @@ export function candidatosUnion(
 ): EvaluacionUnion[] {
   const orden: Record<VeredictoUnion, number> = { unir: 0, dudoso: 1, no_unir: 2 };
   return indice
-    .filter((inc) => inc.estado === "abierto")
+    // Abierto y con la persecución en curso. Terminada (atrapado o escapado), el mundo vivo ya no
+    // tiene ese auto: otra llamada es otro hecho.
+    .filter((inc) => inc.estado === "abierto" && !inc.persecucion)
     .map((inc) => evaluarUnion(senal, inc, parametros))
     .filter((e) => e.veredicto !== "no_unir")
     .sort(

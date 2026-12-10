@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Incidente, ResumenIncidente, Senal, Serie } from "../src/contrato";
+import { persecucionDe } from "../src/incidente/vistas";
 import { comunasDeVigia } from "../src/orquestador/reparto";
 import { agregarAlerta, estadoInicial, resumenDesdeIncidente, upsertResumen } from "../src/orquestador/ciudad";
 import { clasificarApertura, interpretarClasificacion, prioridadDe, reglasClasificacion, tipoPorPalabras } from "../src/orquestador/clasificar";
@@ -312,6 +313,28 @@ describe("decidirSenal", () => {
   it("une por regla sin preguntar a Jev", async () => {
     const plan = await decidirSenal(senal({ id: "s", ocurrio_en: min(5) }), { indice, registros: [] }, sinJev);
     expect(plan).toMatchObject({ accion: "unida", incidente_id: "inc_1", razon: { decidio: "regla" } });
+  });
+
+  it("con la persecución terminada (atrapado o escapado), una llamada nueva no se une: es otro hecho", async () => {
+    const llamada = senal({ id: "s", puerta: "llamada", fuente: "llamada", ocurrio_en: min(5) });
+    expect(await decidirSenal(llamada, { indice, registros: [] }, sinJev)).toMatchObject({ accion: "unida", incidente_id: "inc_1" });
+    for (const persecucion of ["atrapado", "escapado"] as const) {
+      const terminado = indice.map((i) => ({ ...i, persecucion }));
+      expect(await decidirSenal(llamada, { indice: terminado, registros: [] }, sinJev)).toMatchObject({ accion: "abierto", motivo: "llamada" });
+    }
+  });
+
+  it("el final sale del hallazgo del mundo, no del aviso de vuelta a ronda", () => {
+    const h = (datos: object) => ({ especialista: "mundo", datos }) as never;
+    expect(persecucionDe({ hallazgos: [] })).toBeNull();
+    expect(persecucionDe({ hallazgos: [h({ aviso: "volvio_a_ronda", resultado: "atrapado" })] })).toBeNull();
+    expect(persecucionDe({ hallazgos: [h({ resultado: "atrapado", unidad: "cb-r2" })] })).toBe("atrapado");
+  });
+
+  it("el índice conserva el final de la persecución al actualizar desde el incidente", () => {
+    const previo = resumen({ id: "inc_1", persecucion: "atrapado" });
+    const inc = { ...previo, centrales: [], senales: [], actualizado_en: T0, abierto_en: T0, huida: null } as unknown as Incidente;
+    expect(resumenDesdeIncidente(inc, previo, null).persecucion).toBe("atrapado");
   });
 
   it("si la regla no decide, Jev desempata y la razón queda registrada", async () => {

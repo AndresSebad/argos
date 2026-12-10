@@ -145,6 +145,22 @@ export class OrquestadorAgent extends Agent<Env, EstadoCiudad> {
         return { accion: plan.accion, incidente_id: null, razon: null, texto: plan.texto };
       case "unida": {
         const stub = await incidente(this.env, plan.incidente_id);
+        // Una llamada no se suma a un caso cuya persecución ya terminó (atrapado o escapado). El índice
+        // puede no saberlo todavía (el aviso del final no llegó o es de antes de este campo):
+        // se pregunta al incidente y, si ya terminó así, se vuelve a decidir la señal.
+        // Termina: cada vuelta marca un caso más como terminado en el índice y la unión lo deja fuera.
+        if (senal.puerta === "llamada") {
+          const actual = await stub.resumen().catch(() => null);
+          if (actual?.persecucion) {
+            this.actualizarIndice(actual);
+            const otro = await decidirSenal(
+              senal,
+              { indice: this.state.incidentes_activos, registros: this.registrosRecientes(msSenal(senal)) },
+              this.depsRecepcion(),
+            );
+            return this.ejecutarPlan(senal, otro, reintento);
+          }
+        }
         let inc;
         try {
           inc = await stub.agregarSenal(senal, plan.razon);

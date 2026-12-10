@@ -76,6 +76,8 @@ export function resumenDesdeIncidente(
     origen: inc.origen,
     fuentes_independientes: inc.fuentes_independientes,
     simulada: inc.simulada,
+    // El Incidente no trae los hallazgos: se conserva el final que ya conocía el índice.
+    ...(previo?.persecucion ? { persecucion: previo.persecucion } : {}),
   };
 }
 

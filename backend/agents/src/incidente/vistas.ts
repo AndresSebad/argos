@@ -137,5 +137,16 @@ export function resumenDe(exp: Expediente): ResumenIncidente | null {
     origen: inc.origen,
     fuentes_independientes: inc.fuentes_independientes,
     simulada: inc.simulada,
+    ...(persecucionDe(exp) ? { persecucion: persecucionDe(exp)! } : {}),
   };
+}
+
+/** El final de la persecución anotado por el mundo vivo (atrapado o escapado), o null si sigue. */
+export function persecucionDe(exp: Pick<Expediente, "hallazgos">): "atrapado" | "escapado" | null {
+  for (const h of exp.hallazgos) {
+    const datos = (h.datos ?? {}) as { resultado?: unknown; aviso?: unknown };
+    if (h.especialista !== "mundo" || datos.aviso !== undefined) continue;
+    if (datos.resultado === "atrapado" || datos.resultado === "escapado") return datos.resultado;
+  }
+  return null;
 }
