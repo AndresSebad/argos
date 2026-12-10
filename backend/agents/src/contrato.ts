@@ -318,6 +318,13 @@ export interface ResumenIncidente {
   origen: Puerta;
   fuentes_independientes: number;
   simulada: boolean;
+  /**
+   * Cómo terminó la persecución del mundo vivo, si ya terminó. El caso sigue «abierto» hasta que el
+   * operador lo cierra (D32), pero ya no recibe llamadas nuevas: el auto ya no está en el mundo
+   * (atrapado o escapado), así que otra llamada es otro hecho (la regla de unión lo deja fuera).
+   * Ausente: sigue o no es del mundo.
+   */
+  persecucion?: "atrapado" | "escapado";
 }
 
 /** Una ruta probable en el índice del orquestador (lo que necesita la regla de unión). */
@@ -411,6 +418,11 @@ export interface FinalCaso {
   texto?: string;
   /** Probabilidad de detenerlo que tenía el intento que lo logró (0 a 1). */
   probabilidad?: number;
+  /**
+   * Cómo terminó: "corte" (lo encerraron en un punto apostado), "choque", "a_pie" (se bajaron y
+   * corrieron), "panne"; en el escape también "fin_ruta", "lejos" o "sin_rastro".
+   */
+  como?: "corte" | "choque" | "a_pie" | "panne" | "fin_ruta" | "lejos" | "sin_rastro";
   unidad: string | null;
   central: CentralId | null;
   lat: number;

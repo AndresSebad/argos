@@ -14,7 +14,8 @@
 import { CONFIG } from "../config";
 import type { Coordenada, Polilinea, Unidad } from "../contrato";
 import { distanciaM, largoM, proyectar, puntoALo } from "../../../shared/tactico/geo";
-import { entornoDe, probabilidadDetencion, resultadoIntento, textoIntento, type IntentoDetencion } from "./detencion";
+import { entornoDe, nombreEntorno, probabilidadDetencion, resultadoIntento, textoIntento, type IntentoDetencion } from "./detencion";
+import { revisarEvento, type EventoHuida } from "./eventos";
 
 export type ParametrosCriminal = typeof CONFIG.criminal;
 
@@ -239,9 +240,16 @@ export function autoEnMundo(
 
 // ─── Revisión ───────────────────────────────────────────────────────────────
 
+/**
+ * Cómo terminó: "corte" (lo encerraron en un punto apostado), un evento de la huida (choque, a pie,
+ * panne; src/criminal/eventos.ts) o, en el escape, "fin_ruta", "lejos" o "sin_rastro". `lugar`:
+ * donde pasó, [lon, lat].
+ */
+export type ComoTermino = "corte" | EventoHuida | "fin_ruta" | "lejos" | "sin_rastro";
+
 export type FinalCriminal =
-  | { resultado: "atrapado"; unidad: string; central: string; texto: string; probabilidad?: number }
-  | { resultado: "escapado"; texto: string };
+  | { resultado: "atrapado"; unidad: string; central: string; texto: string; probabilidad?: number; como?: ComoTermino; lugar?: Coordenada }
+  | { resultado: "escapado"; texto: string; como?: ComoTermino; lugar?: Coordenada };
 
 export interface RevisionCriminal {
   posicion: PosicionCriminal;
@@ -269,6 +277,8 @@ export interface EntradaRevision {
   intentados?: ReadonlySet<string>;
   /** La unidad de contacto que va detrás, si hay. */
   contacto?: string | null;
+  /** Hora de la revisión anterior (para los eventos de la huida). Sin ella, revision_s antes. */
+  t_anterior_ms?: number;
 }
 
 /**
@@ -300,6 +310,7 @@ export function revisarCriminal(e: EntradaRevision, p: ParametrosCriminal = CONF
   }
   const intentos: IntentoDetencion[] = [];
   let final: FinalCriminal | null = captura(e, posicion, p, intentos);
+  if (!final && !posicion.terminada && p.eventos?.activo) final = eventoDeHuida(e, posicion, p);
   if (!final) {
     const lejos = distanciaM(e.huida.linea[0], posicion.punto) > p.radio_escape_m;
     // El tope de tiempo no corta una captura que ya viene: una patrulla va o espera en un punto
@@ -308,6 +319,7 @@ export function revisarCriminal(e: EntradaRevision, p: ParametrosCriminal = CONF
     if (posicion.terminada || lejos || sinRastro) {
       final = {
         resultado: "escapado",
+        como: posicion.terminada ? "fin_ruta" : lejos ? "lejos" : "sin_rastro",
         texto: posicion.terminada
           ? "El auto llegó al final de su ruta sin que un móvil lo alcanzara. Escapó."
           : lejos
@@ -393,10 +405,39 @@ function intentoDeDetencion(e: EntradaRevision, posicion: PosicionCriminal, p: P
     const azar = mulberry32(hashTexto(`${e.crimen_id ?? ""}:detencion:${c.u.id}`))();
     const resultado = resultadoIntento(prob, azar, entorno, d);
     const texto = textoIntento({ unidad: c.u.id, resultado, entorno, encajonado, en_el_punto: grupo.length, velocidad_alta: kmh >= d.velocidad_alta_kmh });
-    if (resultado === "atrapado") return { resultado: "atrapado", unidad: c.u.id, central: c.u.central, texto, probabilidad: prob };
+    if (resultado === "atrapado") return { resultado: "atrapado", unidad: c.u.id, central: c.u.central, texto, probabilidad: prob, como: "corte", lugar: punto };
     intentos.push({ unidad: c.u.id, central: c.u.central, resultado, probabilidad: prob, punto, entorno, encajonado, en_el_punto: grupo.length, hora, texto });
   }
   return null;
+}
+
+/**
+ * Evento de la huida (src/criminal/eventos.ts) entre la revisión anterior y esta: choque, a pie o
+ * panne. Las unidades del caso son las con misión (y la de contacto): las que presionan y las que
+ * llegan tras el evento.
+ */
+function eventoDeHuida(e: EntradaRevision, posicion: PosicionCriminal, p: ParametrosCriminal): FinalCriminal | null {
+  const ritmo = CONFIG.criminal.ritmo ?? 1;
+  const desde = e.t_anterior_ms ?? e.t_ms - p.revision_s * 1000;
+  const segundos = (Math.max(0, e.t_ms - Math.max(desde, e.inicio_ms)) / 1000) * ritmo;
+  const hora = new Date(e.t_ms).toISOString();
+  const entorno = entornoDe(posicion.punto, hora, p.detencion);
+  const del_caso = e.unidades.filter((u) => e.con_mision.has(u.id) || u.id === e.contacto);
+  const azar = mulberry32(hashTexto(`${e.crimen_id ?? ""}:evento:${e.t_ms}`));
+  const r = revisarEvento({
+    punto: posicion.punto,
+    segundos,
+    entorno,
+    donde: nombreEntorno(entorno),
+    velocidad_kmh: e.huida.velocidad_kmh ?? p.velocidad_auto_kmh,
+    del_caso,
+    azar,
+  }, p.eventos);
+  if (!r) return null;
+  if (r.detenido && r.unidad) {
+    return { resultado: "atrapado", unidad: r.unidad.id, central: r.unidad.central, texto: r.texto, probabilidad: r.probabilidad, como: r.evento, lugar: r.punto };
+  }
+  return { resultado: "escapado", texto: r.texto, como: r.evento, lugar: r.punto };
 }
 
 /**

@@ -102,13 +102,15 @@ it("cerrar un segundo antes del vencimiento cancela la propuesta sin mover la un
 
 it.each(["confirmada", "cambiada"] as const)("la misión %s cuenta para captura y regreso", async (resultado) => {
   // Aquí importa qué misiones cuentan, no el azar del intento ni la unidad de contacto
-  // (detencion.test.ts y contacto.test.ts): la captura en el punto es segura.
-  const antes = { detencion: CONFIG.criminal.detencion.activo, contacto: CONFIG.criminal.contacto.activo };
+  // (detencion.test.ts, eventos.test.ts y contacto.test.ts): la captura en el punto es segura.
+  const antes = { detencion: CONFIG.criminal.detencion.activo, contacto: CONFIG.criminal.contacto.activo, eventos: CONFIG.criminal.eventos.activo };
   Object.assign(CONFIG.criminal.detencion, { activo: false });
   Object.assign(CONFIG.criminal.contacto, { activo: false });
+  Object.assign(CONFIG.criminal.eventos, { activo: false });
   onTestFinished(() => {
     Object.assign(CONFIG.criminal.detencion, { activo: antes.detencion });
     Object.assign(CONFIG.criminal.contacto, { activo: antes.contacto });
+    Object.assign(CONFIG.criminal.eventos, { activo: antes.eventos });
   });
   vi.useFakeTimers();
   vi.setSystemTime(T + 60_000);

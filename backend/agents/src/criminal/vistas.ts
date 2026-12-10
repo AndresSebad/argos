@@ -221,8 +221,8 @@ export async function hallazgoFinal(op: {
     texto: op.final.texto,
     datos:
       op.final.resultado === "atrapado"
-        ? { resultado: "atrapado", unidad: op.final.unidad, central: op.final.central, en_escena: op.en_escena ?? [op.final.unidad], fuente: FUENTE_MUNDO }
-        : { resultado: "escapado", fuente: FUENTE_MUNDO },
+        ? { resultado: "atrapado", unidad: op.final.unidad, central: op.final.central, en_escena: op.en_escena ?? [op.final.unidad], ...(op.final.como ? { como: op.final.como } : {}), fuente: FUENTE_MUNDO }
+        : { resultado: "escapado", ...(op.final.como ? { como: op.final.como } : {}), fuente: FUENTE_MUNDO },
     evidencia: op.evidencia,
     confianza: 1,
     creado_en: op.t,

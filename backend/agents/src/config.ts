@@ -489,12 +489,14 @@ export const CONFIG = {
        * Patrulla apostada en el punto, sin nadie detrás. No bloquea con el móvil (prohibido, OG 3376
        * de Carabineros): lo detiene solo si el auto se frena ahí (taco, semáforo, maniobra).
        */
-      base_corte: 0.3,
+      base_corte: 0.1,
       /**
-       * Con la unidad de contacto detrás, a ≤ encajonado_m: el auto va presionado y sin perderse
-       * de vista (el efecto del apoyo aéreo en los datos de California).
+       * Con la unidad de contacto detrás, a ≤ encajonado_m: el auto queda encerrado entre las dos.
+       * Bajo a propósito: en la prensa chilena casi ninguna persecución termina así (una de 35) y
+       * en California la detención forzada es el 3 % (ver `eventos`, que es donde termina la
+       * mayoría).
        */
-      base_encajonado: 0.6,
+      base_encajonado: 0.25,
       encajonado_m: 250,
       /** Cada patrulla más en el mismo punto (a ≤ mismo_punto_m). */
       bono_por_unidad: 0.1,
@@ -510,6 +512,34 @@ export const CONFIG = {
       /** Horas «de día» en Santiago (más gente en la calle). */
       dia_desde_h: 7,
       dia_hasta_h: 21,
+    },
+    /**
+     * Cómo termina de verdad (src/criminal/eventos.ts): en cada revisión el auto puede chocar,
+     * quedar en panne o los ocupantes bajarse y huir a pie. Tasas por minuto de persecución con el
+     * auto presionado (una unidad del caso a ≤ radio_presion_m). Calibración en
+     * docs/product/13-persecucion-y-captura.md: prensa chilena (choque 66 %, a pie 23 %) y
+     * California 2023 (detención tras choque 88 %, a pie 70 %, panne 95 %).
+     */
+    eventos: {
+      activo: true as boolean,
+      tasa_min: { choque: 0.15, a_pie: 0.07, panne: 0.012 },
+      /** Sin nadie del caso cerca, el conductor baja el ritmo y se mezcla: menos choques y bajadas. */
+      factor_sin_presion: 0.25,
+      radio_presion_m: 400,
+      factor_entorno_choque: { avenida_dia: 1.3, avenida_noche: 0.9, autopista: 1, calle: 0.8 },
+      velocidad_alta_kmh: 90,
+      factor_velocidad_alta_choque: 1.5,
+      /** Unidades del caso a esta distancia o menos llegan en el primer minuto tras el evento. */
+      radio_respuesta_m: 500,
+      /**
+       * Probabilidad de detenerlos tras el evento según cuántas unidades del caso estén a mano
+       * (0, 1, 2, 3 o más). Sin nadie cerca, escapan.
+       */
+      prob_detencion: {
+        choque: [0, 0.8, 0.88, 0.93],
+        a_pie: [0, 0.45, 0.7, 0.85],
+        panne: [0, 0.85, 0.92, 0.95],
+      },
     },
     camaras: {
       activo: true,

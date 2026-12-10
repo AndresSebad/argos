@@ -75,6 +75,8 @@ interface RegistroCrimen {
   reobjetivos?: string[];
   /** Metros de la huida recorridos en la revisión anterior (para ver qué cámaras pasó entre medio). */
   recorrido_m?: number;
+  /** Hora (ms) de la revisión anterior: los eventos de la huida (src/criminal/eventos.ts) cubren el tramo entre medio. */
+  revisado_ms?: number;
   /** Cámaras fijas que ya lo vieron (src/mundo/camaras.ts): cada una avisa una vez. */
   camaras_vistas?: string[];
   /**
@@ -462,7 +464,9 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
         crimen_id: id,
         intentados: new Set((reg.intentos ?? []).map((x) => x.unidad)),
         contacto: reg.contacto?.siguiendo ? reg.contacto.unidad : null,
+        t_anterior_ms: reg.revisado_ms,
       });
+      reg.revisado_ms = ahora;
       // Intentos fallidos: el auto siguió. Quedan en la bitácora del caso y en el mapa.
       for (const intento of rev.intentos) {
         reg.intentos = [...(reg.intentos ?? []), intento];
@@ -520,10 +524,12 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
       const cerrado = exp?.incidente?.estado === "cerrado";
       if (rev.final || cerrado) {
         reg.final = rev.final ? { ...rev.final, t } : { resultado: "escapado", texto: "El incidente se cerró antes del final.", t };
-        // Dónde cerró: el punto de la unidad que lo atrapó (lo que se ve en el mapa); en el
-        // escape, el lugar de la llamada (nunca la ruta sorteada).
+        // Dónde cerró: donde chocó o se bajaron (un hecho visible); si no, el punto de la unidad
+        // que lo atrapó (lo que se ve en el mapa); en el escape, el lugar de la llamada (nunca la
+        // ruta sorteada).
         const captora = rev.final?.resultado === "atrapado" ? unidades.find((u) => u.id === (rev.final as { unidad: string }).unidad) : undefined;
-        reg.final.punto = captora ? { lat: captora.lat, lon: captora.lon } : lugarDe(reg);
+        const evento = rev.final?.como && rev.final.como !== "corte" && rev.final.lugar ? rev.final.lugar : null;
+        reg.final.punto = evento ? { lat: evento[1], lon: evento[0] } : captora ? { lat: captora.lat, lon: captora.lon } : lugarDe(reg);
         if (rev.final && reg.incidente_id && !cerrado) {
           const plan = planFinal(
             rev.final,
@@ -666,6 +672,7 @@ export class MundoAgent extends Agent<Env, Record<string, never>> {
         hora: f.t,
         texto: f.texto,
         ...(f.resultado === "atrapado" && f.probabilidad != null ? { probabilidad: f.probabilidad } : {}),
+        ...(f.como ? { como: f.como } : {}),
         unidad: f.resultado === "atrapado" ? f.unidad : null,
         central: f.resultado === "atrapado" ? (f.central as CentralId) : null,
         lat: punto.lat,

@@ -60,6 +60,11 @@ const NOMBRE_ENTORNO: Record<Entorno, string> = {
   calle: "calle residencial",
 };
 
+/** «avenida con gente en la vereda», «calle residencial»… */
+export function nombreEntorno(e: Entorno): string {
+  return NOMBRE_ENTORNO[e];
+}
+
 /** Hora del día en Santiago (0 a 23). */
 function horaSantiago(iso: string): number {
   const h = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "numeric", hourCycle: "h23" }).format(new Date(iso));
