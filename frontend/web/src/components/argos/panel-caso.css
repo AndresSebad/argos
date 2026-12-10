@@ -6,13 +6,13 @@
 .argos .cabeza-caso .pregunta { display: flex; align-items: center; gap: 8px; }
 .argos .estado-caso {
   display: inline-flex; align-items: center; gap: 6px;
-  font: 500 10.5px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx2);
+  font: 500 9.5px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tx2);
 }
 .argos .estado-caso.atrapado { color: var(--green); }
 .argos .estado-caso.escapado { color: var(--orange); }
 .argos .reloj-caso {
-  align-self: center; flex: none; margin-right: 12px; padding: 4px 8px; border: var(--linea-fina);
-  font: 500 13px/1 var(--sans); font-variant-numeric: tabular-nums; color: #fff;
+  align-self: center; flex: none; margin-right: 12px; padding: 5px 8px; border: var(--linea-fina); background: var(--fondo-app);
+  font: 500 13px/1 var(--mono); font-variant-numeric: tabular-nums; color: #fff;
 }
 .argos .reloj-caso.fijo.atrapado { border-color: var(--green); color: var(--green); }
 .argos .reloj-caso.fijo.escapado { border-color: var(--orange); color: var(--orange); }
@@ -24,15 +24,15 @@
 .banda-cierre {
   margin: 0; padding: 10px 12px; display: grid; gap: 4px;
   border-left: 3px solid var(--banda); border-bottom: var(--linea-suave);
-  background: color-mix(in srgb, var(--banda) 12%, #000);
+  background: color-mix(in srgb, var(--banda) 10%, var(--fondo-panel));
   animation: banda-entra 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 .banda-cierre.atrapado { --banda: var(--green); }
 .banda-cierre.escapado { --banda: var(--orange); }
 .banda-cierre p { margin: 0; }
 .banda-titulo { display: flex; align-items: baseline; gap: 10px; }
-.banda-titulo > span:first-child { font: 500 15px/1.1 var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--banda); }
-.banda-hora { margin-left: auto; font-size: 12px; color: var(--tx3); }
+.banda-titulo > span:first-child { font: 600 14px/1.1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--banda); }
+.banda-hora { margin-left: auto; font: 400 11.5px/1 var(--mono); color: var(--tx3); }
 .banda-detalle { color: #fff; font-size: 12.5px; line-height: 1.4; }
 @keyframes banda-entra { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
@@ -40,13 +40,14 @@
 .chips-centrales { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: var(--linea-suave); }
 .chip-central {
   all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-  height: 24px; padding: 0 8px 0 0; font-size: 11.5px; font-weight: 500; color: var(--tx2); background: #000; border: var(--linea-fina);
+  height: 26px; padding: 0 9px 0 0; font: 500 10.5px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx2); background: var(--fondo-elevado); border: var(--linea-media);
 }
 .chip-central::before { content: ""; width: 3px; align-self: stretch; background: var(--fuerza, var(--tx3)); }
 .chip-central.general { padding-left: 8px; }
 .chip-central.general::before { display: none; }
 .chip-central:hover, .chip-central:focus-visible { color: #fff; }
-.chip-central[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; }
+.chip-central[aria-pressed="true"] { background: var(--acento-tenue); color: #fff; border-color: var(--acento-claro); box-shadow: inset 0 -2px 0 var(--acento-claro); }
+.chip-central:focus-visible { outline: 2px solid var(--acento-claro); outline-offset: 1px; }
 .chip-central .pendientes {
   min-width: 16px; height: 16px; padding: 0 4px; display: inline-grid; place-items: center;
   font: 500 10.5px/1 var(--sans); color: #000; background: var(--gold);

@@ -1,7 +1,8 @@
-/* Tokens y piezas comunes del tablero. Copiado de backend/mcp/ui/lib/tema.css (:root y el bloque
-   «Marco»): el tablero es la tarjeta del MCP en grande y en vivo. Solo oscuro, cajas negras
-   cuadradas con borde blanco fino, Helvetica Neue sin negritas (500 para destacar) y el color
-   solo para nuestros datos. */
+/* Tokens y piezas comunes del tablero. Parte de backend/mcp/ui/lib/tema.css (:root y el bloque
+   «Marco»): el tablero es la tarjeta del MCP en grande y en vivo. Solo oscuro, cajas cuadradas,
+   Helvetica Neue sin negritas (500 para destacar) y el color solo para nuestros datos.
+   En la web, con aire de sala de operaciones: grises por capas (los de Blueprint), líneas finas
+   y tenues, monoespaciada para horas, cifras, siglas y rótulos, y un azul de acción. */
 :root {
   color-scheme: dark;
   --b0: #0f1216; --b1: #161a1f; --b2: #1c2127; --b3: #252a31; --b4: #2f343c;
@@ -14,21 +15,25 @@
   --critica: #e9362a; --alta: #e6e34f; --media: #469bd9; --baja: #c8ccd4;
   /* Tipografía del marco */
   --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --mono: var(--sans);
+  --mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  /* Capas de la sala: lienzo, panel, barra, superficie elevada */
+  --fondo-app: #0c0f12; --fondo-panel: #111418; --fondo-barra: #14181d; --fondo-elevado: #1a1f25;
+  /* Acción (azul de Blueprint): botón principal, selección, foco */
+  --acento: #2d72d2; --acento-claro: #4c90f0; --acento-tenue: rgb(45 114 210 / 0.16);
   /* Líneas: caja, separador fuerte, separador suave */
-  --linea-fina: 0.5px solid rgb(255 255 255 / 0.6);
-  --linea-media: 0.5px solid rgb(255 255 255 / 0.25);
-  --linea-suave: 0.5px solid rgb(255 255 255 / 0.12);
+  --linea-fina: 1px solid rgb(255 255 255 / 0.2);
+  --linea-media: 1px solid rgb(255 255 255 / 0.12);
+  --linea-suave: 1px solid rgb(255 255 255 / 0.07);
   /* Escala (px): 10.5 rótulo · 11.5 nota · 12 fila · 13 base · 14 título de bloque · 15 pregunta */
   --t-rotulo: 10.5px; --t-nota: 11.5px; --t-fila: 12px; --t-base: 13px; --t-titulo: 14px; --t-pregunta: 15px;
   /* Espaciado: múltiplos de 4 */
   --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px;
-  --barra-alto: 40px;
+  --barra-alto: 46px;
 }
 
 /* Cabeza de panel: bloque blanco con ícono + título + lo de la derecha. Igual al .pie-cabeza del MCP. */
-.argos .cabeza-panel { display: flex; align-items: stretch; min-height: 46px; border-bottom: var(--linea-fina); }
-.argos .cabeza-panel .bloque-icono { flex: none; width: 46px; display: grid; place-items: center; background: #fff; color: #000; }
+.argos .cabeza-panel { display: flex; align-items: stretch; min-height: 52px; border-bottom: var(--linea-fina); background: var(--fondo-barra); }
+.argos .cabeza-panel .bloque-icono { flex: none; width: 52px; display: grid; place-items: center; background: var(--acento); color: #fff; }
 .argos .cabeza-panel .bloque-icono svg { width: 20px; height: 20px; }
 .argos .cabeza-panel .titulos { flex: 1; min-width: 0; padding: 7px 12px; display: grid; gap: 2px; align-content: center; }
 .argos .pregunta { margin: 0; font-size: var(--t-pregunta); font-weight: 500; line-height: 1.25; color: #fff; }
@@ -37,10 +42,13 @@
 /* Bloque: subtítulo como .pie-grupo del MCP. */
 .argos .bloque { padding: 10px 12px 12px; border-bottom: var(--linea-suave); display: grid; gap: 6px; min-width: 0; }
 .argos .bloque > h2 {
-  margin: 0; display: flex; align-items: baseline; gap: 8px;
-  font-size: var(--t-rotulo); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx3);
+  margin: 0; display: flex; align-items: center; gap: 8px;
+  font: 500 10px/1.2 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx3);
 }
-.argos .bloque > h2 .cuenta { color: #fff; letter-spacing: 0; }
+.argos .bloque > h2 .cuenta {
+  padding: 1px 5px; font: 500 10px/1.2 var(--mono); letter-spacing: 0; color: var(--tx);
+  background: var(--fondo-elevado); border: var(--linea-media);
+}
 .argos .bloque > h2 > .icono { display: inline-flex; align-self: center; color: var(--tx2); }
 .argos .bloque > h2 > .icono svg { width: 12px; height: 12px; }
 .argos .bloque > h2 .derecha { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--tx3); }
@@ -59,7 +67,7 @@
 .argos .fila .tipo { color: #fff; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: none; max-width: 60%; display: flex; align-items: center; gap: 6px; }
 .argos .fila .tipo svg { width: 11px; height: 11px; flex: none; }
 .argos .fila .detalle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.argos .fila .cuando { margin-left: auto; flex: none; color: var(--tx3); font-size: var(--t-nota); }
+.argos .fila .cuando { margin-left: auto; flex: none; color: var(--tx3); font: 400 11px/1.2 var(--mono); }
 .argos .fila.cerrado { opacity: 0.5; }
 .argos .fila.doble { flex-wrap: wrap; row-gap: 2px; }
 .argos .fila.doble .explicacion { flex-basis: 100%; white-space: normal; color: var(--tx3); font-size: var(--t-nota); line-height: 1.4; }
@@ -67,8 +75,8 @@
 
 /* Sigla de unidad = .etiqueta del MCP (también en el panel). */
 .argos .sigla {
-  display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px 2px 5px; background: #000;
-  border: var(--linea-fina); font: 500 10.5px/1.2 var(--sans); font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; flex: none;
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px 2px 5px; background: var(--fondo-elevado);
+  border: var(--linea-media); font: 500 10.5px/1.2 var(--mono); font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; flex: none;
 }
 .argos .sigla::before { content: ""; width: 3px; align-self: stretch; background: var(--fuerza, transparent); }
 
@@ -78,9 +86,10 @@
   padding: 5px 10px; font-size: 12px; font-weight: 500; color: #fff; border: var(--linea-fina);
 }
 .argos .accion svg { width: 12px; height: 12px; }
-.argos .accion:hover, .argos .accion:focus-visible { background: rgb(255 255 255 / 0.12); }
-.argos .accion.confirmar { background: #fff; color: #000; border-color: #fff; }
-.argos .accion.confirmar:hover, .argos .accion.confirmar:focus-visible { background: #dfe2e6; }
+.argos .accion:hover, .argos .accion:focus-visible { background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.35); }
+.argos .accion:focus-visible { outline: 2px solid var(--acento-claro); outline-offset: 1px; }
+.argos .accion.confirmar { background: var(--acento); color: #fff; border-color: var(--acento); }
+.argos .accion.confirmar:hover, .argos .accion.confirmar:focus-visible { background: #215db0; border-color: #215db0; }
 .argos .accion.frenar { border-color: #e76a6e; color: #ff9d9f; }
 .argos .accion.frenar:hover, .argos .accion.frenar:focus-visible { background: rgb(231 106 110 / 0.15); }
 .argos .accion:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -100,7 +109,7 @@
 /* Plegados: el subtítulo del bloque con un chevrón fino a la derecha. */
 .argos details.plegado > summary {
   cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px;
-  font-size: var(--t-rotulo); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx3);
+  font: 500 10px/1.2 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx3);
 }
 .argos details.plegado > summary::-webkit-details-marker { display: none; }
 .argos details.plegado > summary .cuenta { color: #fff; letter-spacing: 0; }

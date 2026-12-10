@@ -88,6 +88,7 @@ export function Argos() {
   const abrirCaso = useCallback((id: string) => irA({ tipo: "caso", id, como: miCentral }), [miCentral]);
   // Al cambiar de incidente, el caso anterior no se muestra mientras llega el nuevo.
   const casoActual = enCaso && caso.data?.incidente_id === vista.id ? caso.data : null;
+  const enCursoBarra = incidentes.filter((i) => i.estado !== "cerrado").length;
   // El aviso de llamada sobra si ya se mira ese mismo caso.
   const aviso = entrante && !(enCaso && entrante.id === vista.id) ? entrante : null;
 
@@ -96,7 +97,10 @@ export function Argos() {
       <header className="barra">
         <button type="button" className="marca" onClick={() => irA({ tipo: "ciudad" })} title="Volver a la ciudad">
           <Logo />
-          Argos
+          <span className="marca-texto">
+            <b>Argos</b>
+            <small>Sala común</small>
+          </span>
         </button>
         <nav className="migas" aria-label="Vista">
           {enCaso ? (
@@ -108,10 +112,29 @@ export function Argos() {
           )}
           {enCaso ? <span className="miga actual">{casoActual ? etiquetaCaso(casoActual.incidente) : "Caso"}</span> : null}
         </nav>
+        <div className="lecturas" aria-label="Estado de la sala">
+          <span className={`lectura enlace${tablero.error ? " caido" : ""}`} title={tablero.error ? "Sin conexión con el tablero: muestro la última lectura." : "Conectado: el tablero se actualiza solo."}>
+            <span className={`en-vivo${tablero.error ? " apagado" : ""}`} aria-hidden="true" />
+            {tablero.error ? "Sin enlace" : "En vivo"}
+          </span>
+          <span className={`lectura${enCursoBarra > 0 ? " activa" : ""}`}>
+            <small>Casos</small>
+            <b>{enCursoBarra}</b>
+          </span>
+          <span className="lectura">
+            <small>Unidades</small>
+            <b>{moviles.length}</b>
+          </span>
+          <span className="lectura reloj" title="Hora de Santiago de la última lectura del tablero">
+            <small>Santiago</small>
+            <b>{hora(tablero.data?.generado_en)}</b>
+          </span>
+        </div>
         {/* La cuenta solo se ve en la pantalla de su propio operador: no va al panel ni a la bitácora. */}
         {yo.data?.operador ? (
           <span className="operando" title="Tu cuenta de Argos: firma cada decisión de tu central.">
-            {yo.data.operador}
+            <span className="iniciales" aria-hidden="true">{iniciales(yo.data.operador)}</span>
+            <span className="nombre">{yo.data.operador}</span>
           </span>
         ) : null}
         {yo.data?.rol === "admin" ? (
@@ -123,10 +146,6 @@ export function Argos() {
         <a className="salir" href="/salir">
           Salir
         </a>
-        <span className="sello">
-          <span className={`en-vivo${tablero.error ? " apagado" : ""}`} aria-hidden="true" />
-          <span className="hora">{hora(tablero.data?.generado_en)}</span>
-        </span>
       </header>
       <main className="cuerpo">
         <section className="lienzo" aria-label="Mapa">
@@ -192,6 +211,12 @@ export function Argos() {
 }
 
 const AVISO_MS = 8_000;
+
+/** «operador-local» → «OL»; «ana.perez@…» → «AP». Para el cuadro de la cuenta en la barra. */
+function iniciales(texto: string): string {
+  const partes = texto.split("@")[0].split(/[\s._-]+/).filter(Boolean);
+  return (partes.length > 1 ? partes[0][0] + partes[1][0] : (partes[0] ?? "?").slice(0, 2)).toUpperCase();
+}
 /** Zoom del vuelo a una llamada nueva en la ciudad: unos 10 km de ancho a 1280 px. */
 const ZOOM_LLAMADA = 13;
 

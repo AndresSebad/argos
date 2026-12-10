@@ -38,7 +38,7 @@ describe("en el caso", () => {
 
   test("velocidad en texto", () => {
     assert.equal(textoVelocidad(91.6), "92 km/h");
-    assert.equal(textoVelocidad(0), "detenida");
+    assert.equal(textoVelocidad(0), "quieta");
     assert.equal(textoVelocidad(undefined), null);
   });
 });
@@ -56,10 +56,42 @@ describe("tarjeta de captura", async () => {
       final: { resultado: "atrapado", hora: "2026-12-07T13:33:03Z", unidad: "cb-r2", central: "carabineros", lat: -33.4, lon: -70.57 },
     } as unknown as VistaCaso;
     const t = tarjetaCaptura(caso)!;
-    assert.equal(t.hora, "13:33:03");
+    assert.equal(t.hora, "10:33:03"); // hora de Santiago, no UTC
     assert.match(t.quien!, /^CAR 2 · /);
     assert.deepEqual(t.cifras.slice(0, 3), ["01:03 desde la llamada", "2 cámaras lo vieron", "1 unidad"]);
+    // Escapó sin un evento visible: no se sabe dónde, no hay tarjeta.
     assert.equal(tarjetaCaptura({ ...caso, resultado: "escapado", final: { ...(caso as never as { final: object }).final, resultado: "escapado" } } as never), null);
+  });
+
+  test("escapó tras un choque: tarjeta naranja donde pasó, sin ids internos", () => {
+    const caso = {
+      ...base,
+      resultado: "escapado",
+      final: {
+        resultado: "escapado", como: "choque", hora: "2026-12-07T13:33:03Z", unidad: null, central: null, lat: -33.4, lon: -70.57,
+        texto: "El auto chocó (calle residencial). vi-r12 llegó, pero los ocupantes escaparon a pie entre las calles. Escapó.",
+      },
+    } as unknown as VistaCaso;
+    const t = tarjetaCaptura(caso)!;
+    assert.equal(t.titulo, "Escapó");
+    assert.equal(t.evento, "Choque");
+    assert.equal(t.como, "El auto chocó (calle residencial). VIT 12 llegó, pero los ocupantes escaparon a pie entre las calles.");
+  });
+
+  test("atrapado tras un choque: la primera frase y la probabilidad", () => {
+    const caso = {
+      ...base,
+      resultado: "atrapado",
+      unidades: [unidad("vi-r12", { estado: "ocupada", asignada: true })],
+      final: {
+        resultado: "atrapado", como: "choque", probabilidad: 0.93, hora: "2026-12-07T13:33:03Z", unidad: "vi-r12", central: "municipal-13132", lat: -33.4, lon: -70.57,
+        texto: "El auto chocó (autopista con tráfico rápido). vi-r12, con 2 unidades más, llegó de inmediato y detuvo a los ocupantes.",
+      },
+    } as unknown as VistaCaso;
+    const t = tarjetaCaptura(caso)!;
+    assert.equal(t.evento, "Choque");
+    assert.equal(t.como, "El auto chocó (autopista con tráfico rápido). Probabilidad de detenerlos tras el choque: 93 %.");
+    assert.match(t.quien!, /lo detuvo tras el choque/);
   });
 });
 

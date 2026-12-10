@@ -1,8 +1,8 @@
 /* Marcadores y tarjetas del marco MCP, limitados al mapa del tablero. */
 .mapa-marco .mapa .etiqueta {
   display: flex; align-items: center; gap: 5px; padding: 3px 6px 3px 5px; cursor: pointer;
-  background: #000; color: #fff; border: var(--linea-fina);
-  font: 500 10.5px/1.2 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap;
+  background: #000; color: #fff; border: 1px solid rgb(255 255 255 / 0.28);
+  font: 500 10px/1.2 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .mapa-marco .mapa .etiqueta::before {
   content: ""; width: 3px; align-self: stretch; background: var(--fuerza, transparent);
@@ -11,16 +11,25 @@
 .mapa-marco .mapa .unidad.ocupada { opacity: 0.55; }
 .mapa-marco .mapa .unidad.fuera-plan { opacity: 0.45; }
 .mapa-marco .mapa .unidad.con-destino { border: 1px solid #fff; }
-.mapa-marco .mapa .unidad.con-destino::after { content: "misión"; color: var(--red); font-weight: 400; }
-.mapa-marco .mapa.lejos .unidad { font-size: 0; gap: 0; padding: 0; width: 9px; height: 9px; background: var(--fuerza); }
+/* De lejos, y con un caso abierto las que no son del caso: solo un cuadro de su color, sin sigla.
+   Con un caso abierto, el foco son sus unidades; las demás quedan de fondo. */
+.mapa-marco .mapa.lejos .unidad,
+.mapa-marco .mapa.con-caso .unidad:not(.en-caso) { font-size: 0; gap: 0; padding: 0; width: 8px; height: 8px; background: var(--fuerza); border: 0; }
+.mapa-marco .mapa.con-caso .unidad:not(.en-caso) { opacity: 0.5; }
 .mapa-marco .mapa.lejos .unidad::before,
-.mapa-marco .mapa.lejos .unidad::after { display: none; }
+.mapa-marco .mapa.lejos .unidad::after,
+.mapa-marco .mapa.con-caso .unidad:not(.en-caso)::before { display: none; }
+/* En la ciudad, las que van en misión conservan la sigla aun de lejos. */
+.mapa-marco .mapa.lejos:not(.con-caso) .unidad.con-destino { font-size: 10.5px; gap: 5px; padding: 3px 6px 3px 5px; width: auto; height: auto; background: #000; border: 1px solid #fff; }
+.mapa-marco .mapa.lejos:not(.con-caso) .unidad.con-destino::before { display: block; }
 .mapa-marco .mapa .ruta { --fuerza: var(--red); }
 .mapa-marco .mapa .ruta b { color: var(--red); font-weight: 500; }
 .mapa-marco .mapa .ruta:not(.favorita) { opacity: 0.75; }
 .mapa-marco .mapa.caso-cerrado .ruta { opacity: 0.25; }
 .mapa-marco .mapa .avistamiento { --fuerza: #fff; color: var(--tx2); }
 .mapa-marco .mapa .avistamiento.ultimo { color: #fff; }
+.mapa-marco .mapa .avistamiento.previo { padding: 0; width: 6px; height: 6px; border: 0; background: #fff; opacity: 0.55; }
+.mapa-marco .mapa .avistamiento.previo::before { display: none; }
 .mapa-marco .mapa .intercepcion-etiqueta { display: flex; align-items: center; gap: 5px; cursor: pointer; }
 .mapa-marco .mapa .intercepcion { width: 9px; height: 9px; background: #fff; outline: 1.5px solid #000; flex: none; }
 .mapa-marco .mapa .intercepcion.candidata { width: 8px; height: 8px; background: #000; outline-color: var(--gold); cursor: pointer; }
@@ -90,8 +99,9 @@
 .mapa-marco .popup-sosafe .popup-texto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 
 .mapa-marco :is(.capa-leyenda, .capa-boton-leyenda, .capa-interruptor, .popup-abrir) {
-  padding: 6px 9px; color: var(--tx2); background: #000; border: var(--linea-fina);
-  font: 11.5px/1.2 var(--sans);
+  padding: 7px 10px; color: var(--tx2); background: rgb(17 20 24 / 0.88); border: var(--linea-fina);
+  font: 500 10px/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 .mapa-marco :is(.capa-boton-leyenda, .capa-interruptor, .popup-abrir) { cursor: pointer; }
 .mapa-marco .popup-abrir { color: #fff; margin-top: 8px; }
@@ -122,7 +132,7 @@
 
 .mapa-marco .mapboxgl-ctrl-top-right { z-index: 11; }
 .mapa-marco.con-interruptor .mapboxgl-ctrl-top-right { top: 34px; }
-.mapa-marco .mapboxgl-ctrl-group { background: #000; border: var(--linea-fina); border-radius: 0; box-shadow: none; }
+.mapa-marco .mapboxgl-ctrl-group { background: rgb(17 20 24 / 0.88); border: var(--linea-fina); border-radius: 0; box-shadow: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .mapa-marco .mapboxgl-ctrl-group button + button { border-top: var(--linea-media, 0.5px solid rgb(255 255 255 / 0.25)); }
 .mapa-marco .mapboxgl-ctrl-group button:hover { background: rgb(255 255 255 / 0.15); }
 .mapa-marco .mapboxgl-ctrl-icon { filter: invert(1); }

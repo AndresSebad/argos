@@ -64,6 +64,8 @@ export interface FinalCaso {
   /** Cómo terminó (el intento de detención que lo logró). Puede faltar con un hack-agents anterior. */
   texto?: string;
   probabilidad?: number;
+  /** Cómo terminó: corte, choque, a pie, panne (o en el escape fin_ruta, lejos, sin_rastro). */
+  como?: "corte" | "choque" | "a_pie" | "panne" | "fin_ruta" | "lejos" | "sin_rastro";
   unidad: string | null;
   central: CentralId | null;
   lat: number;
@@ -149,7 +151,33 @@ export interface Cierre {
   punto: string | null;
   /** Rol de la acción que lo resolvió ("interceptar" = cortó la ruta). */
   rol: PropuestaCaso["rol"] | null;
+  /** Cómo terminó (del final del mundo), si se sabe. */
+  como: FinalCaso["como"] | null;
   centrales: number;
+}
+
+const ACCION_EVENTO: Partial<Record<NonNullable<FinalCaso["como"]>, string>> = {
+  choque: "lo detuvo tras el choque",
+  a_pie: "los alcanzó a pie",
+  panne: "lo detuvo con el auto en panne",
+  corte: "lo encerró",
+};
+
+/** Qué hizo la unidad que lo resolvió: «lo detuvo tras el choque», «cortó la ruta»… */
+export function accionCierre(c: Pick<Cierre, "rol" | "como">): string {
+  const evento = c.como ? ACCION_EVENTO[c.como] : undefined;
+  if (evento) return evento;
+  return c.rol === "interceptar" ? "cortó la ruta" : c.rol === "seguir" ? "lo alcanzó" : "lo detuvo";
+}
+
+/** Cómo escapó, en pocas palabras, o null si no se sabe. */
+export function escapeCierre(c: Pick<Cierre, "como">): string | null {
+  if (c.como === "choque") return "chocó y huyeron a pie";
+  if (c.como === "a_pie") return "se bajaron y huyeron a pie";
+  if (c.como === "panne") return "quedó en panne y huyeron a pie";
+  if (c.como === "sin_rastro" || c.como === "lejos") return "se perdió el rastro";
+  if (c.como === "fin_ruta") return "llegó a su destino sin ser alcanzado";
+  return null;
 }
 
 type Decision = VistaCaso["decisiones"][number];
@@ -197,8 +225,10 @@ export function resumenCierre(
     duracion_s: Number.isFinite(fin) && Number.isFinite(abierto) ? Math.max(0, Math.round((fin - abierto) / 1000)) : null,
     central: final ? (final.central ?? d?.central ?? null) : (d?.central ?? enEscena?.central ?? null),
     unidad: final ? final.unidad : d ? unidadDe(d) : (enEscena?.id ?? null),
-    punto: d ? (d.cambio_a?.destino.nombre ?? p?.destino.nombre ?? null) : null,
+    // Tras un choque, a pie o en panne, el punto de la misión no es donde terminó: no se nombra.
+    punto: d && (!final?.como || final.como === "corte") ? (d.cambio_a?.destino.nombre ?? p?.destino.nombre ?? null) : null,
     rol: p?.rol ?? null,
+    como: final?.como ?? null,
     centrales: caso.incidente.centrales.length,
   };
 }

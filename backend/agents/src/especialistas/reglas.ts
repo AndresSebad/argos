@@ -6,6 +6,11 @@ import { CONFIG } from "../config";
 import type { DireccionHuida, Expediente, Hallazgo, Senal } from "../contrato";
 import { ROLES, type RolEspecialista } from "./roles";
 
+/** «1 señal», «3 señales». */
+function senales(n: number): string {
+  return n === 1 ? "1 señal" : `${n} señales`;
+}
+
 /** Un hallazgo antes de tener ID, especialista y hora. */
 export type BorradorHallazgo = Pick<Hallazgo, "tipo" | "texto" | "datos" | "evidencia" | "confianza">;
 
@@ -59,7 +64,7 @@ function patente(e: Expediente): BorradorHallazgo[] {
   return [
     {
       tipo: "dato",
-      texto: `Patente ${distintas[0]} en ${lecturas.length} señal(es).`,
+      texto: `Patente ${distintas[0]} en ${senales(lecturas.length)}.`,
       datos: { vehiculo: { ...vehiculo, patente: distintas[0] } },
       evidencia: lecturas.map((l) => l.s.id),
       confianza: Math.min(0.95, 0.5 + 0.15 * lecturas.length),
@@ -153,7 +158,7 @@ function riesgo(e: Expediente): BorradorHallazgo[] {
     return [
       {
         tipo: "dato",
-        texto: `Hay un arma según ${conArma.length} señal(es). La seguridad municipal no interviene: solo observa a distancia.`,
+        texto: `Hay un arma según ${senales(conArma.length)}. La seguridad municipal no interviene: solo observa a distancia.`,
         datos: { arma: true },
         evidencia: conArma.map((s) => s.id),
         confianza: Math.min(0.95, Math.max(...conArma.map((s) => s.clasificacion?.arma_p ?? 0.7))),
@@ -217,7 +222,7 @@ function contradictor(e: Expediente): BorradorHallazgo[] {
   if (!salida.length) {
     salida.push({
       tipo: "dato",
-      texto: `No encontré contradicciones en ${e.senales.length} señal(es).`,
+      texto: e.senales.length === 1 ? "No encontré contradicciones en la señal." : `No encontré contradicciones en ${senales(e.senales.length)}.`,
       datos: { senales: e.senales.length },
       evidencia: e.senales.map((s) => s.id),
       confianza: 0.4,

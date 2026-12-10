@@ -878,10 +878,10 @@ export function asignadasDelCaso(c: VistaCaso): UnidadCaso[] {
     .sort((a, b) => orden(a) - orden(b) || a.id.localeCompare(b.id));
 }
 
-/** «92 km/h», «detenida» o null si no se sabe. */
+/** «92 km/h», «quieta» o null si no se sabe. No dice «detenida»: se confunde con una detención. */
 export function textoVelocidad(kmh: number | null | undefined): string | null {
   if (kmh == null || !Number.isFinite(kmh)) return null;
-  return kmh < 1 ? "detenida" : `${Math.round(kmh)} km/h`;
+  return kmh < 1 ? "quieta" : `${Math.round(kmh)} km/h`;
 }
 
 export interface Sospechoso {

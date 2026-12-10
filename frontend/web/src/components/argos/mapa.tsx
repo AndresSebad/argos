@@ -20,6 +20,7 @@ import {
   duracion,
   favoritaDe,
   giroReciente,
+  hora,
   type IncidenteVista,
   NIVEL_TEXTO,
   porNivel,
@@ -72,7 +73,7 @@ import "./mapa-marco.css";
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 
 /** Bajo este zoom la ficha de patrulla queda solo como cuadro de color (sin sigla). */
-const ZOOM_SIN_SIGLA = 11.5;
+const ZOOM_SIN_SIGLA = 13;
 /** Zoom máximo del encuadre del caso: se ve el barrio y las rutas a la vez. */
 const ZOOM_CASO = 14;
 /** Margen del encuadre: arriba deja la leyenda; a la derecha, los controles del mapa. */
@@ -521,6 +522,12 @@ function misionesDe(c: VistaCaso): Mision[] {
 function cierreDe(c: VistaCaso): Cierre | null {
   const final = (c as VistaCaso & { final?: FinalCaso | null }).final ?? null;
   const resultado = final?.resultado ?? c.resultado;
+  if (resultado === "escapado") {
+    // Escapó tras un choque o a pie: la tarjeta va donde pasó. Sin evento no se sabe dónde: nada.
+    const tarjeta = tarjetaCaptura(c as VistaCaso & { final?: FinalCaso | null });
+    if (!tarjeta || !final || !Number.isFinite(final.lat) || !Number.isFinite(final.lon)) return null;
+    return { id: "cierre", lng: final.lon, lat: final.lat, titulo: ["Escapó", horaCorta(final.hora)].join(" · "), unidad: null, tarjeta };
+  }
   if (resultado !== "atrapado") return null;
   const unidadId = final?.unidad ?? null;
   const quien = unidadId ? `${nombreUnidad(unidadId)} · ` : "";
@@ -734,8 +741,9 @@ export function MapaArgos(props: Props) {
         senales: new Marcadores(
           marcador({ anchor: "top", offset: [0, 8] }),
           (hijo, s) => {
-            hijo.className = `etiqueta avistamiento${s.ultimo ? " ultimo" : ""}`;
-            hijo.textContent = s.hora || s.origen;
+            // Solo el último lleva la hora; los anteriores quedan como un punto (no se apilan).
+            hijo.className = `etiqueta avistamiento${s.ultimo ? " ultimo" : " previo"}`;
+            hijo.textContent = s.ultimo ? s.hora || s.origen : "";
             hijo.ariaLabel = [s.origen, s.hora].filter(Boolean).join(" · ");
           },
           ficha((s: Avistamiento) => contenidoPopup([s.hora, s.origen].filter(Boolean).join(" · "))),
@@ -752,7 +760,7 @@ export function MapaArgos(props: Props) {
           ficha((c: Cierre) => contenidoPopup(c.titulo, ...(c.tarjeta?.como ? [c.tarjeta.como] : []))), [0, 7]),
         // Cámara anclada abajo (el ícono en el cruce); si vio el auto, su tarjeta sale por encima.
         camaras: new Marcadores<CamaraMapa & { lng: number }>(marcador({ anchor: "bottom", offset: [0, 9] }), (hijo, c) => pintarCamara(hijo, c),
-          ficha((c: CamaraMapa & { lng: number }) => contenidoPopup(`Cámara ${c.nombre}`, ...(c.vio ? [`Vio el auto a las ${c.vio.slice(11, 19)}`] : []), ...(c.detalle ? [c.detalle] : []))), [0, 9]),
+          ficha((c: CamaraMapa & { lng: number }) => contenidoPopup(`Cámara ${c.nombre}`, ...(c.vio ? [`Vio el auto a las ${hora(c.vio)}`] : []), ...(c.detalle ? [c.detalle] : []))), [0, 9]),
         // Intento fallido: tarjeta naranja sobre el punto donde la patrulla lo tuvo de frente.
         intentos: new Marcadores<IntentoCaso & { id: string; lng: number; lat: number }>(marcador({ anchor: "bottom", offset: [0, 5] }), (hijo, i) => pintarIntento(hijo, i),
           ficha((i: IntentoCaso & { id: string; lng: number; lat: number }) => contenidoPopup(tituloIntento(i), i.texto, `Probabilidad de detenerlo: ${Math.round(i.probabilidad * 100)} %`)), [0, 5]),
@@ -996,9 +1004,10 @@ export function MapaArgos(props: Props) {
     m.setPaintProperty("rutas-casco", "line-opacity", cierre ? 0.08 : 0.6);
     m.setPaintProperty("rutas-caso", "line-opacity", cierre ? 0.12 : OPACIDAD_RUTA);
     m.setPaintProperty("ruta-favorita", "line-opacity", cierre ? 0.15 : 1);
-    m.setPaintProperty("recorrido", "line-color", cierre ? COLOR.verde : "#fff");
+    m.setPaintProperty("recorrido", "line-color", cierre ? (cierre.tarjeta?.resultado === "escapado" ? COLOR.naranjo : COLOR.verde) : "#fff");
     m.setPaintProperty("recorrido", "line-width", cierre ? 2.5 : 1.5);
     contenedor.current?.classList.toggle("caso-cerrado", cierre != null);
+    contenedor.current?.classList.toggle("con-caso", c != null);
     despejarTextos(capas.current);
 
     // Encuadre: sigue al caso mientras su caja crece (rutas, patrullas con misión, avistamientos),
@@ -1231,7 +1240,7 @@ function alFrente(hijo: HTMLElement, z: number) {
 
 /** Auto sospechoso: punto rojo con onda y rótulo «SOSPECHOSO visto 13:32:05 (cámara) · ~77 km/h». */
 function pintarSospechoso(hijo: HTMLElement, a: FichaSospechoso) {
-  const visto = `visto ${a.hora.slice(11, 19)}${a.fuente ? ` (${textoFuenteSenal(a.fuente)})` : ""}`;
+  const visto = `visto ${hora(a.hora)}${a.fuente ? ` (${textoFuenteSenal(a.fuente)})` : ""}`;
   const kmh = a.kmh != null ? ` · ~${a.kmh} km/h` : "";
   hijo.className = "auto";
   hijo.ariaLabel = `Auto sospechoso, ${visto}${kmh}`;
@@ -1249,10 +1258,11 @@ function pintarCaptura(hijo: HTMLElement, c: Cierre) {
   alFrente(hijo, 6);
   if (hijo.dataset.clave === clave) return;
   hijo.dataset.clave = clave;
-  hijo.className = "captura";
+  hijo.className = `captura ${t?.resultado ?? "atrapado"}`;
   const tarjeta = el("div", "captura-tarjeta");
   const cabeza = el("p", "captura-titulo");
   cabeza.append(el("b", "", t?.titulo ?? "Atrapado"));
+  if (t?.evento) cabeza.append(el("i", "captura-evento", t.evento));
   if (t?.hora) cabeza.append(el("span", "", t.hora));
   tarjeta.append(cabeza);
   if (t?.quien) tarjeta.append(el("p", "captura-quien", t.quien));
@@ -1270,7 +1280,7 @@ const SVG_CAMARA =
  */
 function pintarCamara(hijo: HTMLElement, c: CamaraMapa) {
   const clave = `${c.vio ?? ""}|${c.ultima}|${c.detalle ?? ""}`;
-  hijo.ariaLabel = c.vio ? `Cámara ${c.nombre}: vio el auto a las ${c.vio.slice(11, 19)}` : `Cámara ${c.nombre}`;
+  hijo.ariaLabel = c.vio ? `Cámara ${c.nombre}: vio el auto a las ${hora(c.vio)}` : `Cámara ${c.nombre}`;
   alFrente(hijo, c.ultima ? 5 : c.vio ? 4 : 0);
   if (hijo.dataset.clave === clave) return;
   hijo.dataset.clave = clave;
@@ -1283,7 +1293,7 @@ function pintarCamara(hijo: HTMLElement, c: CamaraMapa) {
   }
   const tarjeta = el("div", "camara-tarjeta");
   const cabeza = el("p", "camara-titulo");
-  cabeza.append(el("b", "", "Cámara"), el("span", "", c.vio.slice(11, 19)));
+  cabeza.append(el("b", "", "Cámara"), el("span", "", hora(c.vio)));
   tarjeta.append(cabeza);
   if (c.ultima) {
     tarjeta.append(el("p", "camara-lugar", c.nombre));
@@ -1320,7 +1330,7 @@ function pintarIntento(hijo: HTMLElement, i: IntentoCaso) {
   hijo.className = `intento ${i.resultado}`;
   const tarjeta = el("div", "intento-tarjeta");
   const cabeza = el("p", "intento-titulo");
-  cabeza.append(el("b", "", tituloIntento(i)), el("span", "", i.hora.slice(11, 19)));
+  cabeza.append(el("b", "", tituloIntento(i)), el("span", "", hora(i.hora)));
   tarjeta.append(cabeza, el("p", "intento-texto", i.texto), el("p", "intento-prob", `Probabilidad de detenerlo: ${Math.round(i.probabilidad * 100)} %`));
   hijo.replaceChildren(tarjeta, el("div", "intento-punta"), el("div", "intento-punto"));
 }

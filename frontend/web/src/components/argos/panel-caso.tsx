@@ -41,9 +41,11 @@ import { irA, useAhora } from "@/argos/estado";
 import { lugarDeLlamada } from "@/argos/llamada";
 import { colorLinea, FILAS_VISIBLES, motivoCaso, rotuloActor, textoCaso } from "@/argos/pensamiento";
 import {
+  accionCierre,
   type Cierre,
   comunasCaso,
   cuantos,
+  escapeCierre,
   type FinalCaso,
   fraccionVeto,
   mejoresAlternativas,
@@ -127,7 +129,16 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
       .values(),
   ];
   const pendientes = propuestas.filter((p) => p.estado === "pendiente");
-  const enMarcha = propuestas.filter((p) => p.estado !== "pendiente");
+  // Las unidades que salieron ya están en «En el caso» (con lo que hacen): aquí quedan los avisos,
+  // las frenadas y las rechazadas, para no repetir filas.
+  const enElCaso = new Set(asignadasDelCaso(caso).map((u) => u.id));
+  const salioUnidad = (p: PropuestaCaso) => {
+    if (esAvisoPlaybook(p) || (p.estado !== "confirmada" && p.estado !== "cambiada")) return false;
+    const d = caso.decisiones.find((x) => x.propuesta_id === p.id);
+    const u = d?.cambio_a?.unidad ?? p.unidad;
+    return u != null && enElCaso.has(u);
+  };
+  const enMarcha = propuestas.filter((p) => p.estado !== "pendiente" && !salioUnidad(p));
   const gruposPendientes = [
     { titulo: "Sale sola si nadie la frena", lista: pendientes.filter((p) => p.autonomia === "veto") },
     { titulo: "Espera tu decisión", lista: pendientes.filter((p) => p.autonomia !== "veto") },
@@ -377,7 +388,10 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
 function EnElCaso({ caso }: { caso: VistaCaso }) {
   const unidades = asignadasDelCaso(caso);
   const sospechoso = sospechosoDe(caso);
-  const captura = (caso as VistaCaso & { final?: { unidad: string | null } | null }).final?.unidad ?? null;
+  const final = (caso as VistaCaso & { final?: { unidad: string | null } | null }).final ?? null;
+  const captura = final?.unidad ?? null;
+  const terminado = final != null || caso.resultado != null;
+  const misiones = misionesPorUnidad(caso);
   if (!unidades.length && !sospechoso) return null;
   return (
     <section className="bloque en-caso">
@@ -401,10 +415,9 @@ function EnElCaso({ caso }: { caso: VistaCaso }) {
         ) : null}
         {unidades.map((u) => (
           <li key={u.id}>
-            <div className="fila">
+            <div className="fila" title={nombreUnidad(u.id)}>
               <Sigla unidad={u.id} central={u.central} />
-              <span className="tipo">{nombreUnidad(u.id)}</span>
-              <span className="detalle">{u.id === captura ? "Lo atrapó" : u.siguiendo ? "Siguiéndolo" : (ESTADO_UNIDAD_TEXTO[u.estado] ?? u.estado)}</span>
+              <span className="detalle">{queHace(u, misiones.get(u.id), captura, terminado)}</span>
               <span className="cuando">{textoVelocidad(u.velocidad_kmh) ?? ""}</span>
             </div>
           </li>
@@ -413,6 +426,42 @@ function EnElCaso({ caso }: { caso: VistaCaso }) {
       {!unidades.length ? <p className="nota">Todavía no sale ninguna unidad.</p> : null}
     </section>
   );
+}
+
+type MisionUnidad = { rol: PropuestaCaso["rol"]; destino: string | null };
+
+/** La última misión ejecutada de cada unidad (rol y destino), contando los cambios de unidad. */
+function misionesPorUnidad(caso: VistaCaso): Map<string, MisionUnidad> {
+  const m = new Map<string, MisionUnidad>();
+  const decisiones = new Map(caso.decisiones.map((d) => [d.propuesta_id, d]));
+  // En el orden en que se decidieron: la última misión de cada unidad manda.
+  const hora = (id: string) => Date.parse(decisiones.get(id)?.hora ?? "") || 0;
+  const orden = [...caso.propuestas].sort((a, b) => hora(a.id) - hora(b.id));
+  for (const p of orden) {
+    if (p.estado !== "confirmada" && p.estado !== "cambiada") continue;
+    const cambio = decisiones.get(p.id)?.cambio_a ?? null;
+    const unidad = cambio?.unidad ?? p.unidad;
+    if (unidad) m.set(unidad, { rol: p.rol, destino: (cambio?.destino ?? p.destino).nombre ?? null });
+  }
+  return m;
+}
+
+const ROL_ACCION: Readonly<Record<PropuestaCaso["rol"], string>> = {
+  interceptar: "Va a interceptar",
+  seguir: "Va a seguirlo",
+  cubrir: "Va a cubrir",
+  observar: "Va a observar",
+};
+
+/** Qué hace la unidad ahora, en una frase: «Va a interceptar en Kennedy con Vespucio», «Espera en su punto»… */
+function queHace(u: VistaCaso["unidades"][number], mision: MisionUnidad | undefined, captura: string | null, terminado: boolean): string {
+  if (u.id === captura) return "Lo atrapó";
+  if (u.siguiendo) return "Lo sigue de cerca";
+  const donde = mision?.destino ? ` en ${mision.destino}` : "";
+  // Terminado el caso, la que sigue en movimiento va de vuelta (regreso automático, #42).
+  if (u.estado === "en_ruta" || u.estado === "asignada") return terminado ? "Vuelve a su ronda" : mision ? `${ROL_ACCION[mision.rol]}${donde}` : "En camino";
+  if (u.estado === "ocupada") return terminado ? "En la escena" : mision?.destino ? `Espera${donde}` : "Espera en su punto";
+  return ESTADO_UNIDAD_TEXTO[u.estado] ?? u.estado;
 }
 
 function Cuenta({ n }: { n: number }) {
@@ -605,8 +654,10 @@ function BandaCierre({ cierre }: { cierre: Cierre }) {
       ? nombreCentral(cierre.central)
       : null;
   const donde = cierre.punto ? ` en ${cierre.punto}` : "";
-  const accion = cierre.rol === "interceptar" ? "cortó la ruta" : cierre.rol === "seguir" ? "lo alcanzó" : "lo detuvo";
+  const accion = accionCierre(cierre);
+  const escape = atrapado ? null : escapeCierre(cierre);
   const detalle = [
+    escape ? `${escape.charAt(0).toUpperCase()}${escape.slice(1)}` : null,
     quien ? (atrapado ? `${quien} ${accion}${donde}` : `Último corte: ${quien}${donde}`) : null,
     cierre.duracion_s != null ? `${textoReloj(cierre.duracion_s).slice(2)} desde la llamada` : null,
     `${cierre.centrales} ${cierre.centrales === 1 ? "central" : "centrales"}`,

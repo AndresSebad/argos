@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  accionCierre,
+  escapeCierre,
   fraccionVeto,
   limpiarTexto,
   limpiarTextos,
@@ -140,6 +142,20 @@ describe("B3: cierre con momento propio", () => {
 
   it("abierto: sin cierre", () => {
     assert.equal(resumenCierre({ ...base, resultado: null }), null);
+  });
+});
+
+describe("cierre según cómo terminó (choque, a pie, panne)", () => {
+  it("el evento manda sobre el rol de la misión", () => {
+    assert.equal(accionCierre({ rol: "interceptar", como: "choque" }), "lo detuvo tras el choque");
+    assert.equal(accionCierre({ rol: "seguir", como: "a_pie" }), "los alcanzó a pie");
+    assert.equal(accionCierre({ rol: "interceptar", como: null }), "cortó la ruta");
+  });
+
+  it("el escape dice cómo se fueron", () => {
+    assert.equal(escapeCierre({ como: "choque" }), "chocó y huyeron a pie");
+    assert.equal(escapeCierre({ como: "sin_rastro" }), "se perdió el rastro");
+    assert.equal(escapeCierre({ como: null }), null);
   });
 });
 

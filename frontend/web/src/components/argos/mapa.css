@@ -37,28 +37,35 @@
   border: 1.5px solid var(--gold); background: rgb(0 0 0 / 0.6);
 }
 
-/* Cierre del caso (atrapado): tarjeta de resumen sobre el punto, con punta, y punto verde con onda. */
-.mapa .captura { display: flex; flex-direction: column; align-items: center; }
+/* Cierre del caso: tarjeta de resumen sobre el punto, con punta, y punto con onda. Verde si lo
+   atraparon; naranja si escapó tras un choque o a pie (en el punto donde pasó). */
+.mapa .captura { --cierre: var(--green); display: flex; flex-direction: column; align-items: center; }
+.mapa .captura.escapado { --cierre: var(--orange); }
+.mapa .captura-evento {
+  font: 600 10px/1 var(--sans); font-style: normal; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 3px 5px; color: #000; background: var(--cierre);
+}
 .mapa .captura-tarjeta {
   display: grid; gap: 3px; width: max-content; max-width: 300px; padding: 8px 11px 9px;
-  background: #000; border: 1px solid var(--green); border-left-width: 4px;
+  background: rgb(17 20 24 / 0.94); border: 1px solid var(--cierre); border-left-width: 4px;
   font: 12px/1.3 var(--sans); color: var(--tx2); box-shadow: 0 6px 20px rgb(0 0 0 / 0.6);
   animation: tarjeta-entra 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 .mapa .captura-tarjeta p { margin: 0; }
 .mapa .captura-titulo { display: flex; align-items: baseline; gap: 12px; }
-.mapa .captura-titulo b { font: 600 15px/1.1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--green); }
-.mapa .captura-titulo span { margin-left: auto; color: var(--tx3); font-variant-numeric: tabular-nums; }
+.mapa .captura-titulo b { font: 600 14px/1.1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cierre); }
+.mapa .captura-titulo span { margin-left: auto; color: var(--tx3); font: 400 11.5px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.mapa .captura-cifras { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.02em; }
 .mapa .captura-quien { color: var(--tx); font-size: 12.5px; }
 .mapa .captura-como { color: var(--tx2); font-size: 12px; max-width: 300px; }
 .mapa .captura-cifras { font-variant-numeric: tabular-nums; font-size: 11.5px; }
-.mapa .captura-punta { width: 2px; height: 14px; background: var(--green); }
+.mapa .captura-punta { width: 2px; height: 14px; background: var(--cierre); }
 .mapa .captura-punto {
   position: relative; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--green); box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff;
+  background: var(--cierre); box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff;
 }
 .mapa .captura-punto::after {
-  content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--green);
+  content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--cierre);
   animation: onda-cierre 2.2s ease-out infinite;
 }
 @keyframes onda-cierre { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3.2); opacity: 0; } }

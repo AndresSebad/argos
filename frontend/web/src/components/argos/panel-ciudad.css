@@ -1,11 +1,13 @@
 /* Panel de la ciudad: contadores arriba y filas del marco. Lo común en tema.css. */
 
-.contadores { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: var(--linea-fina); }
-.contador { padding: 10px 12px; display: flex; flex-direction: column-reverse; gap: 4px; min-width: 0; }
+.contadores { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: var(--linea-fina); background: var(--fondo-barra); }
+.contador { position: relative; padding: 12px 12px 11px; display: flex; flex-direction: column-reverse; gap: 6px; min-width: 0; }
 .contador + .contador { border-left: var(--linea-suave); }
-.contador dd { margin: 0; font: 500 20px/1 var(--sans); font-variant-numeric: tabular-nums; color: #fff; }
-.contador dd small { font-size: 12px; color: var(--tx3); }
-.contador dt { font-size: 10.5px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.contador dd { margin: 0; font: 400 24px/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: #fff; }
+.contador dd small { font-size: 12px; color: var(--tx3); letter-spacing: 0; }
+.contador dt { font: 500 9.5px/1.2 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Una regla de color arriba solo cuando la cifra pide atención. */
+.contador.alerta::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--gold); }
 .contador.alerta dd { color: var(--gold); }
 
 .argos .fila.alerta .tipo { color: var(--red); }
@@ -19,7 +21,7 @@
 .argos .fila .explicacion { overflow-wrap: anywhere; }
 
 .grilla-patrullas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.grupo-patrullas { border: var(--linea-media); min-width: 0; }
+.grupo-patrullas { border: var(--linea-media); min-width: 0; background: rgb(255 255 255 / 0.015); }
 .grupo-patrullas h3 {
   display: flex; align-items: center; gap: 5px; min-height: 29px; margin: 0; padding: 5px 6px;
   border-bottom: var(--linea-media); color: var(--tx2); font-size: var(--t-nota); font-weight: 500; line-height: 1.2;
