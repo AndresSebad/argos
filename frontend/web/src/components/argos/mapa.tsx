@@ -77,6 +77,9 @@ const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 const ZOOM_SIN_SIGLA = 13;
 /** Zoom máximo del encuadre del caso: se ve el barrio y las rutas a la vez. */
 const ZOOM_CASO = 14;
+/** Zoom de la cámara de persecución (auto a la vista) y del punto de captura: se ve la calle. */
+const ZOOM_PERSECUCION = 14.8;
+const ZOOM_CIERRE = 15.2;
 /** Margen del encuadre: arriba deja la leyenda; a la derecha, los controles del mapa. */
 const MARGEN_ENCUADRE = { top: 54, bottom: 60, left: 50, right: 70 };
 const INCLINACION_CASO = { pitch: 45, bearing: -15 };
@@ -1044,7 +1047,25 @@ export function MapaArgos(props: Props) {
       }
       const clave = `${c.incidente_id}:${c.rutas.length}:${vigentes.length}:${c.ultimo_avistamiento?.hora ?? ""}`;
       const e = encuadre.current;
-      if (clave !== e.clave && !usuarioMovio.current) {
+      // Persecución: con el auto a la vista, la cámara va con él; al cerrarse, al punto de captura.
+      // Cuando deja de estar a la vista, vuelve el encuadre de todo el caso.
+      if (!usuarioMovio.current && (cierre || aLaVista)) {
+        if (cierre && e.clave !== "cierre") {
+          e.clave = "cierre";
+          e.caja = null;
+          m.easeTo({ center: [cierre.lng, cierre.lat], zoom: ZOOM_CIERRE, ...INCLINACION_CASO, duration: menosMovimiento() ? 0 : 1400, easing: suave });
+        } else if (!cierre && aLaVista) {
+          e.clave = "persecucion";
+          e.caja = null;
+          m.easeTo({
+            center: [aLaVista.lng, aLaVista.lat],
+            zoom: ZOOM_PERSECUCION,
+            ...INCLINACION_CASO,
+            duration: menosMovimiento() ? 0 : lectura.current.dur * 1.05,
+            easing: (t) => t,
+          });
+        }
+      } else if (clave !== e.clave && !usuarioMovio.current) {
         e.clave = clave;
         const b = cajaEncuadre(c, vigentes);
         const duracion = menosMovimiento() ? 0 : 1200;
