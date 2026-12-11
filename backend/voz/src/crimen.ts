@@ -198,6 +198,40 @@ const ESQUINAS = (esquinasOSM as unknown as { esquinas: FilaEsquina[] }).esquina
 
 const PREFIJOS = /\b(AV|AVDA|AVENIDA|CALLE|PASAJE|PJE)\.?\s+/g;
 
+/** Comunas de la etapa (D23): las que cubre la lista de esquinas. */
+const COMUNAS_ESQUINAS = new Set(ESQUINAS.map((e) => normalizar(e.comuna)));
+
+const ARTICULOS = new Set(["DE", "DEL", "LA", "LAS", "LO", "LOS", "EL"]);
+
+/**
+ * Palabras de un nombre de calle como suenan, para tolerar lo que cambia la transcripción de voz:
+ * «Jerónimo Alderete» = «Gerónimo de Alderete», «Gualtatas» = «Las Hualtatas». Sin artículos ni
+ * prefijos; h muda, g/j ante e/i, gua/hua/ua, b/v, s/z/c ante e/i, ll/y, qu/k/c ante a/o/u.
+ */
+export function palabrasFoneticas(nombre: string): string[] {
+  return normalizar(nombre)
+    .replace(PREFIJOS, "")
+    .split(/[^A-Z0-9]+/)
+    .filter((p) => p && !ARTICULOS.has(p))
+    .map((p) =>
+      p
+        .replace(/H/g, "")
+        .replace(/^GU(?=A)/, "U")
+        .replace(/G(?=[EI])/g, "J")
+        .replace(/V/g, "B")
+        .replace(/Z/g, "S")
+        .replace(/C(?=[EI])/g, "S")
+        .replace(/LL/g, "Y")
+        .replace(/QU(?=[EI])/g, "K")
+        .replace(/C(?=[AOU])/g, "K"),
+    );
+}
+
+const ESQUINAS_FON = ESQUINAS.map((e) => ({ e, fa: new Set(palabrasFoneticas(e.a)), fb: new Set(palabrasFoneticas(e.b)) }));
+
+/** Cada palabra dicha está en el nombre de la calle (como suenan). */
+const contiene = (calle: Set<string>, dicho: string[]) => dicho.length > 0 && dicho.every((p) => calle.has(p));
+
 export type ResultadoEsquina =
   | { tipo: "esquina"; nombre: string; lat: number; lon: number; comuna: string }
   | { tipo: "ambigua"; opciones: string[] };
@@ -214,6 +248,13 @@ export function buscarEsquina(texto: string, comuna?: string | null): ResultadoE
   if (partes.length !== 2) return null;
   const [x, y] = partes.map((p) => ` ${p} `);
   let cand = ESQUINAS.filter((e) => (e.na.includes(x) && e.nb.includes(y)) || (e.na.includes(y) && e.nb.includes(x)));
+  if (!cand.length) {
+    // Segunda pasada, como suena: la transcripción cambia letras y se come los artículos.
+    const [fx, fy] = partes.map(palabrasFoneticas);
+    cand = ESQUINAS_FON.filter(({ fa, fb }) => (contiene(fa, fx) && contiene(fb, fy)) || (contiene(fa, fy) && contiene(fb, fx))).map(
+      ({ e }) => e,
+    );
+  }
   if (!cand.length) return null;
   if (comuna) {
     const enComuna = cand.filter((e) => normalizar(e.comuna) === normalizar(comuna));
@@ -255,7 +296,10 @@ export async function ubicar(
   const consulta = comunaDicha ? `${texto}, ${comunaDicha}` : texto;
   const g = geocodificar ? await geocodificar(consulta) : null;
   const comuna = g ? comunaDe(g.lon, g.lat) : null;
-  if (g && comuna) {
+  // Sin comuna dicha, un resultado fuera de la etapa (D23) es más probablemente un nombre mal
+  // entendido que el lugar real: mejor preguntar la comuna que poner el caso en otra punta.
+  const fueraDeEtapa = !comunaDicha && comuna !== null && !COMUNAS_ESQUINAS.has(normalizar(comuna));
+  if (g && comuna && !fueraDeEtapa) {
     return { texto, nombre: g.nombre, comuna, lat: redondear3(g.lat), lon: redondear3(g.lon), precision: "geocodificado" };
   }
   // Solo la comuna: el centro de la comuna, marcado como aproximado. Así aparece en el mapa.

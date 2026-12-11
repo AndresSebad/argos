@@ -141,6 +141,27 @@ describe("tipo y ubicación", () => {
     assert.equal(l.lon, -70.601);
   });
 
+  test("esquina mal transcrita: tolera g/j, h muda, gua/hua y artículos que faltan", () => {
+    for (const dicho of ["Jerónimo Alderete con Gualtatas", "Gualtatas con Jerónimo Alderete", "Geronimo de Alderete y Las Hualtatas"]) {
+      const r = buscarEsquina(dicho);
+      assert.equal(r?.tipo, "esquina", dicho);
+      if (r?.tipo === "esquina") {
+        assert.equal(r.comuna, "Vitacura", dicho);
+        assert.ok(Math.abs(r.lat - -33.3916) < 0.001 && Math.abs(r.lon - -70.563) < 0.001, dicho);
+      }
+    }
+    assert.equal(buscarEsquina("Calle Inventada con Otra Inventada"), null);
+  });
+
+  test("sin comuna dicha, un resultado del geocodificador fuera de la etapa no se acepta", async () => {
+    const l = await ubicar("Calle Rara con Otra Rara", null, async () => ({ lon: -70.561, lat: -33.527, nombre: "Jardín Alto, La Florida" }));
+    assert.equal(l.precision, "sin_ubicar");
+    assert.equal(l.lat, null);
+    // Si la persona dijo esa comuna, sí se acepta.
+    const l2 = await ubicar("Calle Rara con Otra Rara", "La Florida", async () => ({ lon: -70.561, lat: -33.527, nombre: "Jardín Alto, La Florida" }));
+    assert.equal(l2.precision, "geocodificado");
+  });
+
   test("si el geocodificador cae fuera de la RM, queda sin ubicar", async () => {
     const l = await ubicar("Calle inventada 123", null, async () => ({ lon: -71.5, lat: -33.0, nombre: "x" }));
     assert.equal(l.precision, "sin_ubicar");
