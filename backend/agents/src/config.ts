@@ -454,7 +454,7 @@ export const CONFIG = {
      * tiempo real; como ambos se aceleran igual, quien llega antes en el plan llega antes en el
      * mapa. max_persecucion_s se mide en tiempo de la persecución. 1 = tiempo real.
      */
-    ritmo: 3,
+    ritmo: 2,
     /** Segundos entre revisiones mientras haya un criminal activo (sin crimen, el DO duerme). */
     revision_s: 4,
     /**
