@@ -37,3 +37,11 @@ it("las patrullas de otras comunas no repiten sigla", () => {
   assert.equal(siglaUnidad("cb-r2"), "CAR 2");
   assert.equal(siglaUnidad("lc-b03"), "LCO 3");
 });
+
+it("las patrullas por cuadrante del resto de la ciudad muestran su cuadrante y comuna", () => {
+  assert.equal(siglaUnidad("cb-recoleta-c25-b"), "CAR 25B");
+  assert.equal(nombreUnidad("cb-recoleta-c25-b"), "Carabineros Recoleta, cuadrante 25B");
+  assert.equal(siglaUnidad("cb-santiago-c1"), "CAR 1");
+  assert.equal(nombreUnidad("cb-estacion-central-c191"), "Carabineros Estacion Central, cuadrante 191");
+  assert.equal(nombreUnidad("cb-isla-de-maipo-csra"), "Carabineros Isla de Maipo, cuadrante SRA");
+});
