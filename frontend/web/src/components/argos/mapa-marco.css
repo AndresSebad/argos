@@ -40,7 +40,7 @@
 .mapa-marco .mapa .estimada::after,
 .mapa-marco .mapa .marcador.nuevo::after {
   content: ""; position: absolute; inset: -2px; border: 2px solid currentColor; border-radius: 50%;
-  animation: pulso-mapa 1.8s ease-out infinite; pointer-events: none;
+  animation: pulso-mapa 1.8s ease-out 4; pointer-events: none;
 }
 .mapa-marco .mapa .estimada::after { inset: -3px; color: var(--red); }
 @keyframes pulso-mapa { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3); opacity: 0; } }
@@ -122,10 +122,10 @@
 .mapa-marco .muestra-mapa.ruta { width: 16px; height: 3px; background: var(--red); }
 .mapa-marco .muestra-mapa.visto { width: 16px; height: 1.5px; background: #fff; }
 .mapa-marco .muestra-mapa.visto-verde { width: 16px; height: 2.5px; background: var(--green); }
-.mapa-marco .muestra-mapa.zona { width: 12px; height: 9px; border: 1px dashed var(--blue); background: rgb(76 144 240 / 0.15); }
+.mapa-marco .muestra-mapa.zona { width: 12px; height: 9px; border: 1px dashed var(--baja); background: rgb(200 204 212 / 0.08); }
 .mapa-marco .muestra-mapa.sin-cobertura { width: 16px; height: 0; border-top: 2.5px dotted var(--gold); }
 .mapa-marco .muestra-mapa.intercepcion { width: 8px; height: 8px; background: #fff; }
-.mapa-marco .muestra-mapa.auto { width: 9px; height: 9px; border: 2px solid var(--red); border-radius: 50%; }
+.mapa-marco .muestra-mapa.auto { width: 8px; height: 8px; margin: 0 1px; transform: rotate(45deg); background: var(--red); }
 .mapa-marco .muestra-mapa.captura { width: 7px; height: 7px; transform: rotate(45deg); background: var(--green); }
 .mapa-marco .muestra-mapa.fuerza { width: 9px; height: 9px; background: var(--fuerza, var(--tx3)); }
 .mapa-marco .muestra-mapa.gravedad { width: 7px; height: 7px; background: var(--gravedad); border-radius: 50%; }
@@ -153,3 +153,63 @@
   .mapa-marco .mapa .estimada::after,
   .mapa-marco .chip-giro { animation: none; }
 }
+
+/* Línea de tiempo del caso: franja baja sobre el mapa, con el eje de la llamada a la última lectura
+   y un tic por hito. Rojo lo que toca al auto; ámbar los intentos; verde el cierre. */
+.mapa-marco .linea-tiempo {
+  position: absolute; left: 10px; right: 10px; bottom: 26px; z-index: 6;
+  display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 16px 0 12px;
+  background: rgb(12 15 18 / 0.9); border: var(--linea-fina);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  font: 500 10px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tx3);
+  pointer-events: none;
+}
+.mapa-marco .lt-rotulo { flex: none; color: #fff; font-size: 12px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.mapa-marco .lt-eje { position: relative; flex: 1; height: 100%; }
+.mapa-marco .lt-eje::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgb(255 255 255 / 0.18); }
+.mapa-marco .lt-avance { position: absolute; left: 0; top: calc(50% - 1px); height: 2px; background: rgb(255 255 255 / 0.7); transition: width 0.8s linear; }
+.mapa-marco .lt-hito { --c: #fff; position: absolute; top: 0; bottom: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.mapa-marco .lt-hito i { position: absolute; top: calc(50% - 5px); width: 9px; height: 9px; background: var(--c); box-shadow: 0 0 0 2px #0c0f12; }
+.mapa-marco .lt-hito span { position: absolute; bottom: calc(50% + 9px); white-space: nowrap; color: var(--tx2); }
+.mapa-marco .lt-hito.abajo span { bottom: auto; top: calc(50% + 9px); }
+.mapa-marco .lt-hito.vista, .mapa-marco .lt-hito.camara { --c: var(--red); }
+.mapa-marco .lt-hito.camara i { transform: rotate(45deg); }
+.mapa-marco .lt-hito.cruce i { width: 2px; height: 18px; top: calc(50% - 9px); }
+.mapa-marco .lt-hito.intento { --c: var(--gold); }
+.mapa-marco .lt-hito.atrapado { --c: var(--green); }
+.mapa-marco .lt-hito.escapo { --c: var(--orange); }
+.mapa-marco .lt-hito:is(.atrapado, .escapo) span { color: var(--c); }
+/* El cierre queda al final del eje: su rótulo se alinea a la derecha para no salirse. */
+.mapa-marco .lt-hito:is(.atrapado, .escapo) span { right: -4px; }
+.mapa-marco .lt-hito:last-child i { animation: hito-nuevo 1.2s ease-out 1; }
+@keyframes hito-nuevo { from { box-shadow: 0 0 0 2px #0c0f12, 0 0 0 0 var(--c); } to { box-shadow: 0 0 0 2px #0c0f12, 0 0 0 10px transparent; } }
+/* Con la línea de tiempo, el chip del giro sube. */
+.mapa-marco.con-tiempo .chip-giro { bottom: 84px; }
+@media (prefers-reduced-motion: reduce) { .mapa-marco .lt-hito:last-child i { animation: none; } .mapa-marco .lt-avance { transition: none; } }
+
+/* Lectura de posición y escala, abajo a la derecha, como en una consola de operaciones. */
+.mapa-marco .coordenadas {
+  position: absolute; right: 40px; bottom: 80px; z-index: 6; margin: 0; padding: 4px 8px;
+  font: 500 10px/1.2 var(--mono); letter-spacing: 0.06em; color: var(--tx2); font-variant-numeric: tabular-nums;
+  background: rgb(12 15 18 / 0.82); border: var(--linea-media); pointer-events: none;
+}
+.mapa-marco:not(.con-tiempo) .coordenadas { bottom: 34px; }
+.mapa-marco .coordenadas:empty { display: none; }
+.mapa-marco .mapboxgl-ctrl-scale {
+  background: rgb(12 15 18 / 0.82); color: var(--tx2); border-color: rgb(255 255 255 / 0.5);
+  font: 500 9.5px/1.4 var(--mono); letter-spacing: 0.04em;
+}
+.mapa-marco.con-tiempo .mapboxgl-ctrl-bottom-right { bottom: 74px; }
+
+/* Vista del caso, sin ruido: lo que no es del caso queda de fondo, apenas visible, y la leyenda se
+   pliega en un botón. El color y el contraste quedan para el auto, la ruta y las unidades del caso. */
+.mapa-marco.con-tiempo .mapa .unidad:not(.en-caso) {
+  opacity: 0.2; font-size: 0 !important; padding: 0 !important; width: 6px !important; height: 6px !important;
+  box-shadow: none !important; pointer-events: none;
+}
+.mapa-marco.con-tiempo .mapa .unidad:not(.en-caso)::before,
+.mapa-marco.con-tiempo .mapa .unidad:not(.en-caso)::after { display: none; }
+.mapa-marco.con-tiempo .mapa .camara:not(.vio) .camara-icono { opacity: 0.25; scale: 0.75; }
+.mapa-marco.con-tiempo .capa-boton-leyenda { display: block; }
+.mapa-marco.con-tiempo .capa-leyenda { display: none; top: 42px; }
+.mapa-marco.con-tiempo.leyenda-abierta .capa-leyenda { display: flex; }

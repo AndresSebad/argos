@@ -1,0 +1,318 @@
+/* Vista del caso como carta táctica (mapa.tsx, panel-tactico.tsx, linea-tiempo.tsx). El mapa base
+   queda en gris; el color es solo para nuestros datos: rojo el auto y sus rutas, el color de cada
+   fuerza para sus unidades, ámbar lo que falta y verde lo que llega a tiempo. */
+
+.mapa-marco {
+  --halo: 0 0 2px #05070a, 0 0 2px #05070a, 0 0 3px #05070a, 0 0 4px #05070a;
+}
+
+/* ─── Unidades del caso: flecha en marcha, círculo hueco detenida ─────────── */
+.mapa .unidad-tactica { position: relative; width: 0; height: 0; cursor: pointer; }
+.mapa .ut-simbolo { position: absolute; color: var(--fuerza, #fff); }
+.mapa .unidad-tactica.mueve .ut-simbolo {
+  left: -11.25px; top: -11px; width: 30px; height: 22px;
+  transform-origin: 11.25px 11px; transform: rotate(var(--rumbo, 0deg));
+}
+.mapa .unidad-tactica.mueve .ut-simbolo svg { display: block; }
+.mapa .unidad-tactica.quieta .ut-simbolo {
+  left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%;
+  border: 3px solid var(--fuerza, #fff); background: #05070a; box-sizing: border-box;
+  box-shadow: 0 0 0 1.5px #05070a;
+}
+.mapa .unidad-tactica.en-corte .ut-simbolo { display: none; }
+.mapa .ut-rotulo {
+  position: absolute; left: 18px; top: -12px; display: grid; gap: 1px; white-space: nowrap; pointer-events: none;
+  text-shadow: var(--halo);
+}
+.mapa .ut-rotulo b { font: 700 13px/1.05 var(--mono); letter-spacing: 0.04em; color: #fff; }
+.mapa .ut-rotulo i { font: 600 10.5px/1.1 var(--mono); font-style: normal; letter-spacing: 0.08em; color: var(--tx2); }
+.mapa .unidad-tactica.siguiendo .ut-rotulo i { color: #fff; }
+
+/* ─── Corte: barrera blanca sobre la ruta y la unidad en su color ─────────── */
+.mapa .corte { position: relative; width: 0; height: 0; cursor: pointer; }
+.mapa .corte-barrera {
+  position: absolute; left: -24px; top: -3.5px; width: 48px; height: 7px; border-radius: 4px;
+  background: #fff; box-shadow: 0 0 0 2.5px #05070a; transform: rotate(var(--barrera, 0deg));
+}
+.mapa .corte-unidad {
+  position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 50%; box-sizing: border-box;
+  background: var(--fuerza, #fff); border: 3px solid #05070a;
+}
+.mapa .corte:not(.en-posicion) .corte-unidad { background: #05070a; border: 3px solid var(--fuerza, #fff); box-shadow: 0 0 0 1.5px #05070a; }
+.mapa .corte-rotulo {
+  position: absolute; left: 30px; top: -17px; display: grid; gap: 2px; white-space: nowrap; pointer-events: none;
+  text-shadow: var(--halo);
+}
+.mapa .corte-rotulo b { font: 700 15px/1 var(--mono); letter-spacing: 0.04em; color: var(--fuerza, #fff); }
+.mapa .corte-rotulo i { font: 700 12px/1 var(--mono); font-style: normal; letter-spacing: 0.06em; color: var(--green); }
+
+/* ─── Ruta: marcas de 30 s y rótulo neutro ────────────────────────────────── */
+.mapa .marca-tiempo {
+  position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: auto; cursor: help;
+  font: 700 11.5px/1 var(--mono); letter-spacing: 0.04em; color: #fff; text-shadow: var(--halo);
+}
+.mapa .marca-tiempo.der { transform: translate(16px, -50%); }
+.mapa .marca-tiempo.izq { transform: translate(calc(-100% - 16px), -50%); }
+.mapa-marco .mapa .rotulo-tactico {
+  display: grid; gap: 2px; padding: 4px 7px 5px; cursor: pointer; white-space: nowrap;
+  background: rgb(5 7 10 / 0.86); border: 1px solid rgb(255 255 255 / 0.22);
+}
+.mapa-marco .mapa .rotulo-tactico b { font: 700 10.5px/1.1 var(--mono); letter-spacing: 0.04em; color: #e8eaed; }
+.mapa-marco .mapa .rotulo-tactico i { font: 500 10px/1.1 var(--mono); font-style: normal; color: #9aa1ab; }
+.mapa-marco .mapa .rotulo-tactico:not(.favorita) { opacity: 0.85; }
+.mapa-marco .mapa.caso-cerrado .rotulo-tactico { opacity: 0.25; }
+.mapa .rotulo-alcance {
+  white-space: nowrap; font: 700 11px/1 var(--mono); letter-spacing: 0.08em; color: var(--red); text-shadow: var(--halo); cursor: help;
+}
+
+/* ─── Hueco: la ruta más probable sin corte ───────────────────────────────── */
+.mapa .hueco { position: relative; width: 0; height: 0; cursor: pointer; }
+.mapa .hueco-triangulo {
+  position: absolute; left: -13px; top: -14px; width: 26px; height: 23px; background: var(--gold);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%); filter: drop-shadow(0 0 1.5px #000);
+}
+.mapa .hueco-rotulo {
+  position: absolute; left: 26px; top: -60px; display: grid; gap: 3px; padding: 6px 9px; white-space: nowrap;
+  background: rgb(5 7 10 / 0.9); border: 1px solid var(--gold);
+}
+.mapa .hueco-rotulo::before {
+  content: ""; position: absolute; left: -26px; bottom: -1px; width: 32px; height: 1px; background: var(--gold);
+  transform-origin: 100% 50%; transform: rotate(-60deg) translateX(-2px);
+}
+.mapa .hueco-rotulo b { font: 700 11px/1 var(--mono); letter-spacing: 0.08em; color: var(--gold); }
+.mapa .hueco-rotulo i { font: 600 10.5px/1 var(--mono); font-style: normal; letter-spacing: 0.06em; color: var(--tx); }
+
+/* ─── Auto: rombo rojo y rótulo corto (velocidad · sentido | VISTO AHORA) ─── */
+.mapa-marco .mapa .auto-rotulo {
+  position: absolute; left: 26px; top: 50%; transform: translateY(-50%); display: flex; align-items: stretch;
+  padding: 0; background: none; box-shadow: 0 0 0 1.5px #05070a; white-space: nowrap;
+}
+.mapa-marco .mapa .auto-rotulo b {
+  padding: 6px 9px; background: var(--red); color: #fff; font: 700 13.5px/1 var(--mono); letter-spacing: 0.04em;
+}
+.mapa-marco .mapa .auto-visto {
+  display: flex; align-items: center; padding: 0 9px; background: #05070a; color: #fff;
+  border: 1px solid var(--red); font: 700 10.5px/1 var(--mono); letter-spacing: 0.12em;
+}
+
+/* ─── Cámaras en el caso: un punto gris; la que lo vio, anillo rojo ──────── */
+.mapa .camara-punto, .mapa .camara-rotulo { display: none; }
+.mapa-marco.con-tiempo .mapa .camara { position: relative; width: 0; height: 0; }
+.mapa-marco.con-tiempo .mapa .camara .camara-icono { display: none; }
+.mapa-marco.con-tiempo .mapa .camara-punto {
+  display: block; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%;
+  background: #8a919b; box-shadow: 0 0 0 1.5px #05070a; opacity: 0.8;
+}
+.mapa-marco.con-tiempo .mapa .camara.vio .camara-punto {
+  left: -8px; top: -8px; width: 16px; height: 16px; box-sizing: border-box; opacity: 1;
+  background: radial-gradient(circle, var(--red) 0 3px, #05070a 3.5px); border: 2.5px solid var(--red);
+}
+.mapa-marco.con-tiempo .mapa .camara-rotulo {
+  display: block; position: absolute; left: 14px; top: -7px; white-space: nowrap;
+  font: 700 11px/1 var(--mono); letter-spacing: 0.06em; color: #fff; text-shadow: var(--halo);
+}
+
+/* ─── Columna táctica (arriba a la izquierda) ──────────────────────────────── */
+:is(.mapa-marco, .sobre-mapa) .panel-tactico {
+  position: absolute; left: 12px; top: 12px; z-index: 7; width: min(340px, calc(100% - 24px));
+  display: grid; gap: 8px; max-height: calc(100% - 110px); overflow: auto; scrollbar-width: none;
+}
+:is(.mapa-marco, .sobre-mapa) :is(.pt-tarjeta, .leyenda-tactica, .secuencia) {
+  background: rgb(12 15 18 / 0.92); border: var(--linea-fina);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+:is(.mapa-marco, .sobre-mapa) .pt-tarjeta { padding: 12px 14px; }
+:is(.mapa-marco, .sobre-mapa) .pt-tarjeta p { margin: 0; }
+:is(.mapa-marco, .sobre-mapa) .pt-eyebrow { margin: 0 0 8px; font: 500 10px/1.2 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--tx3); }
+:is(.mapa-marco, .sobre-mapa) .pt-objetivo { border-left: 3px solid var(--red); }
+:is(.mapa-marco, .sobre-mapa) .pt-objetivo.detenido { border-left-color: var(--green); }
+:is(.mapa-marco, .sobre-mapa) .pt-objetivo.escapo { border-left-color: var(--orange); }
+:is(.mapa-marco, .sobre-mapa) .pt-obj-id { display: flex; align-items: center; gap: 10px; font: 700 21px/1.1 var(--mono); letter-spacing: 0.04em; color: #fff; }
+:is(.mapa-marco, .sobre-mapa) .pt-rombo { width: 13px; height: 13px; transform: rotate(45deg); background: var(--red); box-shadow: 0 0 0 1.5px #000, 0 0 0 3px #fff; flex: none; margin-left: 3px; }
+:is(.mapa-marco, .sobre-mapa) .pt-objetivo.detenido .pt-rombo { background: var(--green); }
+:is(.mapa-marco, .sobre-mapa) .pt-obj-vehiculo { margin-top: 4px !important; font: 13px/1.3 var(--sans); color: var(--tx2); }
+:is(.mapa-marco, .sobre-mapa) .pt-obj-estado {
+  display: inline-block; margin-top: 10px !important; padding: 4px 8px;
+  font: 700 10.5px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--red); border: 1px solid var(--red);
+}
+:is(.mapa-marco, .sobre-mapa) .pt-objetivo.a-la-vista .pt-obj-estado { color: #fff; background: var(--red); }
+:is(.mapa-marco, .sobre-mapa) .pt-objetivo.detenido .pt-obj-estado { color: #000; background: var(--green); border-color: var(--green); }
+:is(.mapa-marco, .sobre-mapa) .pt-objetivo.escapo .pt-obj-estado { color: var(--orange); border-color: var(--orange); }
+:is(.mapa-marco, .sobre-mapa) .pt-obj-datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 0; padding-top: 12px; border-top: var(--linea-media, 0.5px solid rgb(255 255 255 / 0.2)); }
+:is(.mapa-marco, .sobre-mapa) .pt-obj-datos dt { font: 500 9.5px/1.2 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tx3); }
+:is(.mapa-marco, .sobre-mapa) .pt-obj-datos dd { margin: 4px 0 0; font: 500 17px/1.1 var(--mono); color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(.mapa-marco, .sobre-mapa) .pt-obj-datos dd.conf-alta { color: var(--green); }
+:is(.mapa-marco, .sobre-mapa) .pt-obj-datos dd.conf-media { color: var(--gold); }
+:is(.mapa-marco, .sobre-mapa) .pt-obj-datos dd.conf-baja { color: var(--red); }
+
+:is(.mapa-marco, .sobre-mapa) .pt-carrera table { width: 100%; border-collapse: collapse; font: 500 11.5px/1.2 var(--mono); font-variant-numeric: tabular-nums; color: #fff; }
+:is(.mapa-marco, .sobre-mapa) .pt-carrera thead th { padding: 0 0 6px; text-align: left; font: 500 9.5px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx3); border-bottom: var(--linea-media, 0.5px solid rgb(255 255 255 / 0.2)); }
+:is(.mapa-marco, .sobre-mapa) .pt-carrera tbody :is(th, td) { padding: 8px 0 7px; text-align: left; font-weight: 500; border-bottom: var(--linea-media, 0.5px solid rgb(255 255 255 / 0.12)); vertical-align: top; }
+:is(.mapa-marco, .sobre-mapa) .pt-carrera tbody tr:last-child :is(th, td) { border-bottom: 0; }
+:is(.mapa-marco, .sobre-mapa) .pt-ruta { display: block; color: var(--red); font-weight: 700; }
+:is(.mapa-marco, .sobre-mapa) .pt-prob { color: var(--red); font-weight: 500; }
+:is(.mapa-marco, .sobre-mapa) .pt-barra { display: block; width: calc(var(--p, 0) * 100%); max-width: 46px; height: 2px; margin-top: 4px; background: var(--red); }
+:is(.mapa-marco, .sobre-mapa) .pt-sigla { padding-left: 6px; border-left: 3px solid var(--fuerza, #fff); }
+:is(.mapa-marco, .sobre-mapa) .pt-margen { color: var(--green); }
+:is(.mapa-marco, .sobre-mapa) .pt-sin-corte { color: var(--gold); }
+:is(.mapa-marco, .sobre-mapa) .pt-alerta { border: 1px solid var(--gold); background: rgb(36 29 8 / 0.9); }
+:is(.mapa-marco, .sobre-mapa) .pt-alerta-titulo { margin-bottom: 5px !important; font: 700 11px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+:is(.mapa-marco, .sobre-mapa) .pt-alerta p:last-child { font: 13px/1.4 var(--sans); color: var(--tx); }
+
+/* ─── Secuencia (abajo) ─────────────────────────────────────────────────────── */
+:is(.mapa-marco, .sobre-mapa) .secuencia {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 7; margin: 0; padding: 0; list-style: none;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+}
+:is(.mapa-marco, .sobre-mapa) .paso { display: grid; gap: 5px; min-width: 0; padding: 10px 16px 11px; border-right: var(--linea-media, 0.5px solid rgb(255 255 255 / 0.15)); border-top: 3px solid transparent; }
+:is(.mapa-marco, .sobre-mapa) .paso:last-child { border-right: 0; }
+:is(.mapa-marco, .sobre-mapa) .paso-cuando { font: 500 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.mapa-marco, .sobre-mapa) .paso-detalle { font: 500 13px/1.2 var(--sans); color: var(--tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.mapa-marco, .sobre-mapa) .paso.ahora { border-top-color: var(--red); background: rgb(231 76 79 / 0.1); }
+:is(.mapa-marco, .sobre-mapa) .paso.ahora .paso-cuando { color: var(--red); font-weight: 700; }
+:is(.mapa-marco, .sobre-mapa) .paso.ahora .paso-detalle { color: #fff; font-weight: 600; }
+:is(.mapa-marco, .sobre-mapa) .paso.sigue .paso-cuando { color: var(--green); font-weight: 700; }
+:is(.mapa-marco, .sobre-mapa) .paso.cierre { border-top-color: var(--green); }
+:is(.mapa-marco, .sobre-mapa) .paso.cierre .paso-cuando { color: var(--green); font-weight: 700; }
+
+/* ─── Cómo leer el mapa (abajo a la derecha) ──────────────────────────────── */
+:is(.mapa-marco, .sobre-mapa) .leyenda-tactica { position: absolute; right: 12px; bottom: 104px; z-index: 7; width: 320px; padding: 12px 14px; pointer-events: none; }
+:is(.mapa-marco, .sobre-mapa) .leyenda-tactica ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+:is(.mapa-marco, .sobre-mapa) .leyenda-tactica li { display: flex; align-items: center; gap: 8px; font: 12px/1.25 var(--sans); color: var(--tx2); }
+:is(.mapa-marco, .sobre-mapa) .lt-muestra { position: relative; display: inline-block; flex: none; }
+:is(.mapa-marco, .sobre-mapa) .lt-muestra.ruta { width: 28px; height: 5px; background: var(--red); box-shadow: 0 0 0 1.5px #000; }
+:is(.mapa-marco, .sobre-mapa) .lt-muestra.pasado { width: 28px; height: 5px; background: radial-gradient(circle, #fff 0 2px, transparent 2.5px) 0 50% / 9px 5px repeat-x; }
+:is(.mapa-marco, .sobre-mapa) .lt-muestra.alcance { width: 28px; height: 11px; background: rgb(231 76 79 / 0.32); }
+:is(.mapa-marco, .sobre-mapa) .lt-muestra.flecha { width: 15px; height: 13px; background: var(--fuerza-muestra, #3ccbd2); clip-path: polygon(100% 50%, 0 0, 22% 50%, 0 100%); margin: 0 6px; }
+:is(.mapa-marco, .sobre-mapa) .lt-muestra.quieta { width: 12px; height: 12px; border-radius: 50%; border: 2.5px solid var(--fuerza-muestra, #3ccbd2); box-sizing: border-box; margin: 0 3px; }
+:is(.mapa-marco, .sobre-mapa) .lt-muestra.corte { width: 28px; height: 15px; background: linear-gradient(var(--red), var(--red)) 0 50% / 100% 3px no-repeat; }
+:is(.mapa-marco, .sobre-mapa) .lt-muestra.corte::after { content: ""; position: absolute; left: 12px; top: 0; width: 5px; height: 15px; border-radius: 3px; background: #fff; }
+
+/* ─── Lo de siempre, acomodado a la vista del caso ────────────────────────── */
+.mapa-marco.con-tiempo :is(.capa-boton-leyenda, .capa-leyenda) { display: none !important; }
+.mapa-marco.con-tiempo .coordenadas { right: 12px; bottom: 74px; }
+.mapa-marco.con-tiempo .mapboxgl-ctrl-bottom-right { bottom: 66px; right: 200px; }
+.mapa-marco.con-tiempo .chip-giro { left: 364px; bottom: 84px; }
+
+@media (max-width: 900px) {
+  :is(.mapa-marco, .sobre-mapa) .leyenda-tactica { display: none; }
+  :is(.mapa-marco, .sobre-mapa) .panel-tactico { width: min(300px, calc(100% - 24px)); }
+}
+
+/* ── Caso a todo el ancho: sin barra lateral, los carriles flotan arriba a la derecha ── */
+.cuerpo.solo-mapa { grid-template-columns: minmax(0, 1fr); }
+.cuerpo.solo-mapa > .panel { display: none; }
+.carriles-flotantes {
+  position: absolute; top: 12px; right: 12px; z-index: 8; width: 400px;
+  max-height: calc(100% - 330px); overflow: auto; scrollbar-width: none;
+  background: rgb(12 15 18 / 0.92); border: var(--linea-fina);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.carriles-flotantes .en-caso { padding: 0 10px 10px; }
+.carriles-flotantes .en-caso > h2 { margin: 10px 2px 0; }
+.solo-mapa .mapboxgl-ctrl-top-right { right: 420px; }
+.ver-detalle {
+  position: absolute; top: 12px; z-index: 8; right: 420px; margin-right: 46px;
+  padding: 8px 12px; font: 500 10.5px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--tx2); background: rgb(12 15 18 / 0.92); border: var(--linea-fina); cursor: pointer;
+}
+.ver-detalle:hover, .ver-detalle:focus-visible { color: #fff; }
+.cuerpo:not(.solo-mapa) .ver-detalle { right: 12px; margin-right: 46px; }
+@media (max-width: 900px) {
+  .carriles-flotantes { position: static; width: auto; max-height: none; }
+  .ver-detalle { display: none; }
+}
+
+/* ── Ciudad sin caso: lo mismo sobre el mapa a todo el ancho ──────────────── */
+.sobre-mapa { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.sobre-mapa > :not(.leyenda-tactica) { pointer-events: auto; }
+.sobre-mapa .panel-tactico {
+  position: absolute; left: 12px; top: 12px; width: min(340px, calc(100% - 24px));
+  display: grid; gap: 8px; max-height: calc(100% - 110px); overflow: auto; scrollbar-width: none;
+}
+.sobre-mapa .pt-ciudad { border-left: 3px solid var(--green); }
+.sobre-mapa .pt-ciudad.con-casos { border-left-color: var(--red); }
+.sobre-mapa .pt-ciudad-titulo { font: 700 19px/1.15 var(--mono); color: #fff; }
+.sobre-mapa .pt-ciudad-sub { margin-top: 4px !important; font: 13px/1.35 var(--sans); color: var(--tx2); }
+.sobre-mapa .pt-ciudad .pt-obj-estado { color: #000; background: var(--green); border-color: var(--green); }
+.sobre-mapa .pt-ciudad.con-casos .pt-obj-estado { color: var(--tx); background: transparent; border-color: rgb(255 255 255 / 0.3); }
+.sobre-mapa .pt-casos { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.sobre-mapa .pt-casos button {
+  width: 100%; display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 7px 8px;
+  font: 13px/1.2 var(--sans); color: #fff; text-align: left; background: rgb(231 76 79 / 0.12); border: 1px solid rgb(231 76 79 / 0.5); cursor: pointer;
+}
+.sobre-mapa .pt-casos button b { font: 700 10px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--red); white-space: nowrap; }
+.sobre-mapa .pt-casos button:hover b { color: #fff; }
+.sobre-mapa .pt-fuerza table { width: 100%; border-collapse: collapse; font: 500 12px/1.2 var(--mono); font-variant-numeric: tabular-nums; color: #fff; }
+.sobre-mapa .pt-fuerza thead th { padding: 0 0 6px; text-align: right; font: 500 9.5px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx3); border-bottom: var(--linea-media, 0.5px solid rgb(255 255 255 / 0.2)); }
+.sobre-mapa .pt-fuerza thead th:first-child { text-align: left; }
+.sobre-mapa .pt-fuerza tbody :is(th, td) { padding: 7px 0 6px; text-align: right; font-weight: 500; border-bottom: var(--linea-media, 0.5px solid rgb(255 255 255 / 0.12)); vertical-align: top; }
+.sobre-mapa .pt-fuerza tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.sobre-mapa .pt-fuerza tbody th { text-align: left; font: 500 12.5px/1.2 var(--sans); }
+.sobre-mapa .pt-fuerza tbody th small { display: block; margin: 2px 0 0 9px; font: 500 9.5px/1.2 var(--mono); letter-spacing: 0.06em; color: var(--tx3); }
+.sobre-mapa .pt-cero { color: var(--tx3); }
+
+.carriles-ciudad {
+  position: absolute; top: 12px; right: 12px; width: 400px; max-height: calc(100% - 330px); overflow: auto; scrollbar-width: none;
+  display: grid; gap: 8px; align-content: start;
+}
+.carriles-ciudad > .pt-eyebrow { margin: 0 2px; text-shadow: 0 1px 3px #000; }
+.carril-ciudad {
+  background: rgb(12 15 18 / 0.92); border: var(--linea-fina); border-top: 2px solid var(--fuerza);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 8px 12px 6px;
+}
+.carril-ciudad header { display: flex; align-items: baseline; gap: 10px; padding-bottom: 4px; }
+.carril-ciudad header span { font: 600 13.5px/1.2 var(--sans); color: var(--tx); }
+.carril-ciudad header small { margin-left: auto; font: 500 10px/1.2 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tx3); }
+.carril-ciudad ol { list-style: none; margin: 0; padding: 0; }
+.carril-ciudad li + li { border-top: var(--linea-media, 0.5px solid rgb(255 255 255 / 0.12)); }
+.carril-ciudad .cc-fila {
+  width: 100%; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: start; padding: 7px 0;
+  background: none; border: 0; color: inherit; text-align: left; font: inherit;
+}
+.carril-ciudad button.cc-fila { cursor: pointer; }
+.carril-ciudad button.cc-fila:hover .cc-titulo { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.carril-ciudad .cc-marca {
+  padding: 3px 0; text-align: center; font: 700 9.5px/1.1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--tx2); border: 1px solid rgb(255 255 255 / 0.2);
+}
+.carril-ciudad .cc-marca.critica { color: var(--red); border-color: rgb(231 76 79 / 0.6); }
+.carril-ciudad .cc-marca.alta { color: var(--gold); border-color: rgb(240 183 38 / 0.5); }
+.carril-ciudad .cc-que { display: grid; gap: 2px; min-width: 0; }
+.carril-ciudad .cc-titulo { font: 13px/1.25 var(--sans); color: var(--tx); }
+.carril-ciudad .cc-dato { font: 400 11px/1.2 var(--mono); color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.carril-ciudad .cc-vacio { margin: 0; padding: 4px 0 6px; font: 13px/1.3 var(--sans); color: var(--tx2); }
+
+.sobre-mapa .secuencia .paso.caso { border-top-color: var(--red); }
+.sobre-mapa .secuencia .paso.caso .paso-cuando { color: var(--red); }
+.sobre-mapa .secuencia .paso.ahora { border-top-color: var(--green); background: rgb(50 164 103 / 0.1); }
+.sobre-mapa .secuencia .paso.ahora .paso-cuando { color: var(--green); }
+.sobre-mapa .secuencia .paso.sigue .paso-cuando { color: var(--tx2); }
+.sobre-mapa .lt-muestra.puntos { display: inline-flex; gap: 3px; width: 46px; }
+.sobre-mapa .lt-muestra.puntos i { width: 7px; height: 7px; border-radius: 50%; }
+.sobre-mapa .lt-muestra.anillo { width: 11px; height: 11px; margin-right: 35px; border-radius: 50%; border: 2px solid var(--green); box-sizing: border-box; }
+.sobre-mapa .lt-muestra.camara { width: 11px; height: 11px; margin-right: 35px; box-sizing: border-box; border: 1.5px solid #fff; background: radial-gradient(circle, #fff 0 1.6px, #000 2px); }
+.sobre-mapa .lt-muestra.reporte { width: 11px; height: 11px; margin-right: 35px; box-sizing: border-box; border: 3px solid var(--gold); border-radius: 2px; }
+.sobre-mapa .lt-muestra.limite { width: 46px; height: 1.5px; background: rgb(255 255 255 / 0.5); }
+
+/* El mapa de la ciudad: patrullas en punto (anillo si están ocupadas), controles corridos de los paneles. */
+.mapa-marco:not(.con-tiempo) .mapa.lejos .unidad { width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1px #000; opacity: 1; }
+.mapa-marco:not(.con-tiempo) .mapa.lejos .unidad.ocupada { width: 11px; height: 11px; background: transparent; border: 2px solid var(--fuerza); box-shadow: none; opacity: 1; }
+.solo-mapa .mapa-marco:not(.con-tiempo) .capa-leyenda { left: 364px; }
+.solo-mapa .mapa-marco:not(.con-tiempo) .capa-interruptor { right: 670px; top: 12px; }
+.solo-mapa .mapa-marco:not(.con-tiempo) .coordenadas { right: 12px; bottom: 74px; }
+.solo-mapa .mapa-marco:not(.con-tiempo) .mapboxgl-ctrl-bottom-right { bottom: 66px; right: 200px; }
+@media (max-width: 900px) {
+  .sobre-mapa, .carriles-ciudad { position: static; width: auto; max-height: none; }
+  .sobre-mapa .panel-tactico { position: static; width: auto; }
+}
+.mapa-marco .mapa .rotulo-comuna { display: grid; justify-items: center; gap: 3px; pointer-events: none; text-align: center; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 6px #000; }
+.mapa-marco .mapa .rotulo-comuna b { font: 600 13px/1 var(--mono); letter-spacing: 0.32em; color: #fff; }
+.mapa-marco .mapa .rotulo-comuna span { font: 500 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx2); }
+.mapa-marco .mapa .marcador.sosafe .sosafe-rotulo,
+.mapa-marco .mapa .marcador.sosafe .sosafe-hace {
+  position: absolute; left: 16px; padding: 0 8px; white-space: nowrap; background: rgb(8 10 13 / 0.9);
+  border: 1px solid rgb(255 255 255 / 0.14); font: 700 10.5px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+}
+.mapa-marco .mapa .marcador.sosafe .sosafe-rotulo { top: -14px; padding-top: 5px; padding-bottom: 3px; border-bottom: 0; color: currentColor; }
+.mapa-marco .mapa .marcador.sosafe .sosafe-hace { top: 2px; padding-top: 2px; padding-bottom: 5px; border-top: 0; font-weight: 500; font-size: 9.5px; color: var(--tx2); }

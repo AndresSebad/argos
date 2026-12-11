@@ -25,9 +25,7 @@ import {
   puedeDecidir,
   ROL_TEXTO,
   segundosVeto,
-  sospechosoDe,
   textoEstadoPropuesta,
-  textoFuenteSenal,
   textoMargen,
   textoSectorPlan,
   textoTipo,
@@ -39,7 +37,7 @@ import {
 import { cerrarCaso, decidir, type ErrorArgos, useAlternativas, useYo } from "@/argos/api";
 import { irA, useAhora } from "@/argos/estado";
 import { lugarDeLlamada } from "@/argos/llamada";
-import { colorLinea, FILAS_VISIBLES, motivoCaso, rotuloActor, textoCaso } from "@/argos/pensamiento";
+import { colorLinea, motivoCaso, rotuloActor, textoCaso } from "@/argos/pensamiento";
 import {
   accionCierre,
   type Cierre,
@@ -57,6 +55,7 @@ import {
 } from "@/argos/texto";
 import type { CapaPuntosCalientes, CentralId, ContextoPlanCaso, CuerpoDecision, LineaPensamiento, PropuestaCaso, VistaCaso } from "@/argos/tipos";
 import { nombreUnidad, siglaUnidad } from "@/argos/unidades";
+import { type CorteMapa, cortesDelCaso, loSiguen, type MisionCaso, misionesDelCaso } from "@/argos/tactico";
 
 import { Icono } from "./icono";
 import { seccionesPensamiento } from "./panel-bitacora";
@@ -209,7 +208,7 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
           <Icono nombre={inc.origen === "llamada" ? "llamada" : "escudo"} /> Qué pasó
           <time className="derecha" dateTime={inc.abierto_en}>{hora(inc.abierto_en)}</time>
         </h2>
-        {primeraSenal?.texto ? <p className="relato">{primeraSenal.texto}</p> : null}
+        {primeraSenal?.texto ? <p className="relato" title={primeraSenal.texto}>{primeraSenal.texto}</p> : null}
         <p className="nota">
           {primeraSenal?.fuente === "llamada" || (inc.origen === "llamada" && !primeraSenal)
             ? "Llamada a la central"
@@ -242,10 +241,22 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
           </h2>
           {enMarcha.length ? (
             <ol className="filas">
-              {enMarcha.map((p) => (
+              {enMarcha.slice(0, EN_MARCHA_VISIBLES).map((p) => (
                 <FilaEnMarcha key={p.id} p={p} decision={decisionDe(p)} unidades={caso.unidades} ahora={ahora} />
               ))}
             </ol>
+          ) : null}
+          {enMarcha.length > EN_MARCHA_VISIBLES ? (
+            <details className="plegado">
+              <summary>
+                Ver más <span className="cuenta">{enMarcha.length - EN_MARCHA_VISIBLES}</span>
+              </summary>
+              <ol className="filas">
+                {enMarcha.slice(EN_MARCHA_VISIBLES).map((p) => (
+                  <FilaEnMarcha key={p.id} p={p} decision={decisionDe(p)} unidades={caso.unidades} ahora={ahora} />
+                ))}
+              </ol>
+            </details>
           ) : null}
           {vencidas.length ? (
             <details className="plegado">
@@ -385,47 +396,132 @@ export function PanelCaso({ id, como, caso, error, cargando, alDecidir }: Props)
  * Quién está en el caso: el auto sospechoso (lo último visto) y las unidades despachadas, con su
  * estado y velocidad. Arriba de las propuestas para que se lea primero.
  */
-function EnElCaso({ caso }: { caso: VistaCaso }) {
+export function EnElCaso({ caso }: { caso: VistaCaso }) {
   const unidades = asignadasDelCaso(caso);
-  const sospechoso = sospechosoDe(caso);
   const final = (caso as VistaCaso & { final?: { unidad: string | null } | null }).final ?? null;
   const captura = final?.unidad ?? null;
   const terminado = final != null || caso.resultado != null;
   const misiones = misionesPorUnidad(caso);
-  if (!unidades.length && !sospechoso) return null;
+  const tacticas = misionesDelCaso(caso);
+  const cortes = new Map(cortesDelCaso(caso).map((x) => [x.unidad, x] as const));
+  const contacto = loSiguen(caso)[0]?.id ?? null;
+  // Un carril por central, abierto: cada unidad con lo que hace ahora y, abajo, el dato que importa.
+  const grupos = agruparPorCentral(unidades);
+  if (!unidades.length) return null;
   return (
     <section className="bloque en-caso">
       <h2>
         <Icono nombre="auto" /> En el caso <Cuenta n={unidades.length} />
       </h2>
-      <ol className="filas">
-        {sospechoso ? (
-          <li>
-            <div className="fila sospechoso">
-              <span className="sigla sospechoso">AUTO</span>
-              <span className="tipo">Sospechoso</span>
-              <span className="detalle">
-                {[sospechoso.fuente ? `visto por ${textoFuenteSenal(sospechoso.fuente)}` : "visto", sospechoso.kmh != null ? `~${sospechoso.kmh} km/h estimada` : null]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-              <span className="cuando">{hora(sospechoso.hora)}</span>
-            </div>
-          </li>
-        ) : null}
-        {unidades.map((u) => (
-          <li key={u.id}>
-            <div className="fila" title={nombreUnidad(u.id)}>
-              <Sigla unidad={u.id} central={u.central} />
-              <span className="detalle">{queHace(u, misiones.get(u.id), captura, terminado)}</span>
-              <span className="cuando">{textoVelocidad(u.velocidad_kmh) ?? ""}</span>
-            </div>
-          </li>
-        ))}
-      </ol>
-      {!unidades.length ? <p className="nota">Todavía no sale ninguna unidad.</p> : null}
+      {grupos.map((g) => (
+        <section key={g.central} className="carril" style={{ "--fuerza": colorCentral(g.central) } as CSSProperties}>
+          <header className="carril-cabeza">
+            <span className="nombre-central">{nombreCentral(g.central)}</span>
+            <span className="resumen-grupo">
+              {g.unidades.length} · {resumenGrupo(g.unidades.map((u) => tareaEnCaso(u, misiones.get(u.id), captura, terminado)))}
+            </span>
+          </header>
+          <ol className="filas">
+            {g.unidades.map((u) => {
+              const [que, dato] = queHaceTactico(u, tacticas.get(u.id), cortes.get(u.id), captura, terminado, contacto);
+              return (
+                <li key={u.id}>
+                  <div className="fila carril-fila" title={nombreUnidad(u.id)}>
+                    <Sigla unidad={u.id} central={u.central} />
+                    <span className="carril-que">
+                      <span className="carril-principal">{que}</span>
+                      {dato ? <span className="carril-dato">{dato}</span> : null}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ))}
     </section>
   );
+}
+
+/**
+ * Qué hace la unidad, en dos líneas: «Corta R3 · en posición» / «llega 77 s antes que el auto»;
+ * «Lo sigue · 41 km/h» / «lo tiene a la vista»; «Detrás · 41 km/h» / «apoyo de LCO 2». Nada de
+ * «llega tarde» ni «no intervino»: eso queda en la bitácora.
+ */
+function queHaceTactico(
+  u: UnidadCaso,
+  mision: MisionCaso | undefined,
+  corte: CorteMapa | undefined,
+  captura: string | null,
+  terminado: boolean,
+  contacto: string | null,
+): [string, string | null] {
+  const kmh = textoVelocidad(u.velocidad_kmh);
+  const conKmh = (t: string) => (kmh && kmh !== "quieta" ? `${t} · ${kmh}` : t);
+  if (u.id === captura) return ["Lo atrapó", null];
+  if (terminado) return [u.estado === "en_ruta" || u.estado === "asignada" ? "Vuelve a su ronda" : "En la escena", null];
+  if (u.siguiendo) return mision?.apoyo ? [conKmh("Detrás"), contacto && contacto !== u.id ? `apoyo de ${siglaUnidad(contacto)}` : "de apoyo"] : [conKmh("Lo sigue"), "lo tiene a la vista"];
+  if (corte) {
+    const margen = corte.margen_s != null && corte.margen_s > 0 ? `llega ${Math.round(corte.margen_s)} s antes que el auto` : null;
+    return [corte.en_posicion ? `Corta ${corte.ruta ?? "la ruta"} · en posición` : conKmh(`Va a cortar ${corte.ruta ?? "la ruta"}`), margen];
+  }
+  if (mision?.rol === "seguir" && (u.estado === "en_ruta" || u.estado === "asignada")) return [conKmh("Va a seguirlo"), lugarCorto(mision.nombre)];
+  if (mision?.rol === "observar") return [u.estado === "ocupada" ? "Observa" : conKmh("Va a observar"), lugarCorto(mision.nombre)];
+  if (u.estado === "ocupada") return ["Espera", lugarCorto(mision?.nombre) ?? "en su punto"];
+  if (u.estado === "en_ruta" || u.estado === "asignada") return [conKmh("En camino"), lugarCorto(mision?.nombre)];
+  return [ESTADO_UNIDAD_TEXTO[u.estado] ?? u.estado, null];
+}
+
+/** El destino sin la cola «a la altura de…», que no cabe en una línea del carril. */
+function lugarCorto(nombre: string | null | undefined): string | null {
+  if (!nombre) return null;
+  return nombre.split(/,| a la altura de /)[0].trim() || nombre;
+}
+
+type UnidadCaso = VistaCaso["unidades"][number];
+
+/** Las unidades por central: Carabineros primero, luego las municipales por nombre. */
+export function agruparPorCentral<T extends { central: CentralId }>(unidades: readonly T[]): { central: CentralId; unidades: T[] }[] {
+  const grupos = new Map<CentralId, T[]>();
+  for (const u of unidades) grupos.set(u.central, [...(grupos.get(u.central) ?? []), u]);
+  return [...grupos.entries()]
+    .map(([central, us]) => ({ central, unidades: us }))
+    .sort((a, b) => (a.central === "carabineros" ? -1 : b.central === "carabineros" ? 1 : nombreCentral(a.central).localeCompare(nombreCentral(b.central), "es")));
+}
+
+export type TareaEnCaso = "atrapo" | "sigue" | "corta" | "detras" | "espera" | "vuelve" | "escena" | "otra";
+
+/** Lo que hace la unidad en el caso, en una categoría (para el resumen del grupo). */
+export function tareaEnCaso(u: Pick<UnidadCaso, "id" | "estado" | "siguiendo">, mision: MisionUnidad | undefined, captura: string | null, terminado: boolean): TareaEnCaso {
+  if (u.id === captura) return "atrapo";
+  if (u.siguiendo) return "sigue";
+  if (u.estado === "en_ruta" || u.estado === "asignada") {
+    if (terminado) return "vuelve";
+    return mision?.rol === "seguir" || mision?.rol === "observar" ? "detras" : "corta";
+  }
+  if (u.estado === "ocupada") return terminado ? "escena" : "espera";
+  return "otra";
+}
+
+const TAREA_TEXTO: Readonly<Record<TareaEnCaso, [string, string]>> = {
+  atrapo: ["lo atrapó", "lo atraparon"],
+  sigue: ["lo sigue", "lo siguen"],
+  corta: ["corta", "cortan"],
+  detras: ["va detrás", "van detrás"],
+  espera: ["espera", "esperan"],
+  vuelve: ["vuelve", "vuelven"],
+  escena: ["en la escena", "en la escena"],
+  otra: ["otra", "otras"],
+};
+
+/** «2 cortan · 3 van detrás · 1 espera», en ese orden. */
+export function resumenGrupo(tareas: readonly TareaEnCaso[]): string {
+  const orden: TareaEnCaso[] = ["atrapo", "sigue", "corta", "detras", "espera", "escena", "vuelve", "otra"];
+  return orden
+    .map((t) => [t, tareas.filter((x) => x === t).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([t, n]) => `${n} ${TAREA_TEXTO[t][n === 1 ? 0 : 1]}`)
+    .join(" · ");
 }
 
 type MisionUnidad = { rol: PropuestaCaso["rol"]; destino: string | null };
@@ -446,23 +542,6 @@ function misionesPorUnidad(caso: VistaCaso): Map<string, MisionUnidad> {
   return m;
 }
 
-const ROL_ACCION: Readonly<Record<PropuestaCaso["rol"], string>> = {
-  interceptar: "Va a interceptar",
-  seguir: "Va a seguirlo",
-  cubrir: "Va a cubrir",
-  observar: "Va a observar",
-};
-
-/** Qué hace la unidad ahora, en una frase: «Va a interceptar en Kennedy con Vespucio», «Espera en su punto»… */
-function queHace(u: VistaCaso["unidades"][number], mision: MisionUnidad | undefined, captura: string | null, terminado: boolean): string {
-  if (u.id === captura) return "Lo atrapó";
-  if (u.siguiendo) return "Lo sigue de cerca";
-  const donde = mision?.destino ? ` en ${mision.destino}` : "";
-  // Terminado el caso, la que sigue en movimiento va de vuelta (regreso automático, #42).
-  if (u.estado === "en_ruta" || u.estado === "asignada") return terminado ? "Vuelve a su ronda" : mision ? `${ROL_ACCION[mision.rol]}${donde}` : "En camino";
-  if (u.estado === "ocupada") return terminado ? "En la escena" : mision?.destino ? `Espera${donde}` : "Espera en su punto";
-  return ESTADO_UNIDAD_TEXTO[u.estado] ?? u.estado;
-}
 
 function Cuenta({ n }: { n: number }) {
   return n > 0 ? <span className="cuenta">{n}</span> : null;
@@ -534,8 +613,13 @@ function filaPensamiento(l: LineaPensamiento) {
   );
 }
 
+/** Líneas de la bitácora a la vista en el caso: las últimas; el resto se pliega. */
+const BITACORA_VISIBLES = 3;
+/** Filas de «En marcha» a la vista; el resto se pliega. */
+const EN_MARCHA_VISIBLES = 3;
+
 function Bitacora({ lineas, enCurso }: { lineas: LineaPensamiento[]; enCurso: boolean }) {
-  const resto = lineas.slice(FILAS_VISIBLES);
+  const resto = lineas.slice(BITACORA_VISIBLES);
   return (
     <section className="bloque bitacora" aria-live="polite">
       <h2>
@@ -544,7 +628,7 @@ function Bitacora({ lineas, enCurso }: { lineas: LineaPensamiento[]; enCurso: bo
           <span className="en-vivo" aria-hidden="true" /> en vivo
         </span> : null}
       </h2>
-      <ol className="pensamiento">{lineas.slice(0, FILAS_VISIBLES).map(filaPensamiento)}</ol>
+      <ol className="pensamiento">{lineas.slice(0, BITACORA_VISIBLES).map(filaPensamiento)}</ol>
       {resto.length ? (
         <details className="plegado">
           <summary>

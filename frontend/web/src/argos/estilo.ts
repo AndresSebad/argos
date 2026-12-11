@@ -71,7 +71,7 @@ export const VISTA_INICIAL = { center: [-70.575, -33.405] as [number, number], z
  * Standard ignora `colorBuildings` y sus edificios quedan casi negros. Usar con
  * `show3dBuildings: false` en configBase y llamar en cada `style.load` (es idempotente).
  */
-export const COLOR_EDIFICIOS = "#5b616b";
+export const COLOR_EDIFICIOS = "#474d56";
 export function capaEdificios(mapa: import("mapbox-gl").Map) {
   if (mapa.getLayer("edificios")) return;
   if (!mapa.getSource("edificios")) mapa.addSource("edificios", { type: "vector", url: "mapbox://mapbox.mapbox-streets-v8" });
@@ -87,7 +87,7 @@ export function capaEdificios(mapa: import("mapbox-gl").Map) {
       "fill-extrusion-color": COLOR_EDIFICIOS,
       "fill-extrusion-height": ["get", "height"],
       "fill-extrusion-base": ["get", "min_height"],
-      "fill-extrusion-emissive-strength": 0.35,
+      "fill-extrusion-emissive-strength": 0.25,
     },
   });
 }

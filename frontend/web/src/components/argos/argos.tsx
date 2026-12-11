@@ -24,7 +24,8 @@ import type { CentralId, IncidenteTablero, Tablero, VistaCaso } from "@/argos/ti
 
 import { Cruz, Icono, Logo } from "./icono";
 import { type Foco, MapaArgos } from "./mapa";
-import { PanelCaso } from "./panel-caso";
+import { CiudadTactica } from "./ciudad-tactica";
+import { EnElCaso, PanelCaso } from "./panel-caso";
 import { PanelCiudad } from "./panel-ciudad";
 
 export function Argos() {
@@ -36,6 +37,8 @@ export function Argos() {
   const yo = useYo();
   const caso = useCaso(enCaso ? vista.id : null, enCaso ? vista.como : "general");
   const [foco, setFoco] = useState<Foco | null>(null);
+  // En el caso, el mapa va a todo el ancho con los carriles encima; el detalle (bitácora, decisiones) se abre aparte.
+  const [detalle, setDetalle] = useState(false);
   // Llamada entrante: lo visto en la última lectura del tablero, el aviso y las filas recién llegadas.
   const [lectura, setLectura] = useState<{ datos: Tablero | null; vistos: Set<string> | null }>({ datos: null, vistos: null });
   const [entrante, setEntrante] = useState<IncidenteTablero | null>(null);
@@ -121,6 +124,10 @@ export function Argos() {
             <small>Casos</small>
             <b>{enCursoBarra}</b>
           </span>
+          <span className="lectura" title="Centrales con unidades en el mapa: Carabineros y la seguridad de cada comuna">
+            <small>Centrales</small>
+            <b>{new Set(moviles.map((u) => u.central)).size}</b>
+          </span>
           <span className="lectura">
             <small>Unidades</small>
             <b>{moviles.length}</b>
@@ -147,7 +154,7 @@ export function Argos() {
           Salir
         </a>
       </header>
-      <main className="cuerpo">
+      <main className={`cuerpo${!detalle ? " solo-mapa" : ""}`}>
         <section className="lienzo" aria-label="Mapa">
           {aviso ? (
             <AvisoLlamada
@@ -174,6 +181,25 @@ export function Argos() {
             foco={foco}
             alAbrirCaso={abrirCaso}
           />
+          {enCaso && casoActual && !detalle ? (
+            <div className="carriles-flotantes">
+              <EnElCaso caso={casoActual} />
+            </div>
+          ) : null}
+          {!enCaso && !detalle ? (
+            <CiudadTactica
+              tablero={tablero.data ?? null}
+              incidentes={incidentes}
+              reportes={reportes}
+              verSosafe
+              alertas={alertas}
+              alAbrirCaso={abrirCaso}
+              alEnfocar={setFoco}
+            />
+          ) : null}
+          <button type="button" className="ver-detalle" aria-pressed={detalle} onClick={() => setDetalle((v) => !v)}>
+            {detalle ? "Ocultar detalle" : enCaso ? "Bitácora y decisiones" : "Listas y patrullas"}
+          </button>
         </section>
         <aside className="panel">
           {enCaso ? (

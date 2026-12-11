@@ -36,7 +36,7 @@ import {
   tramosGeo,
   VACIA,
 } from "@/argos/adaptadores";
-import { type CamaraMapa, camarasDelCaso, intentosDelCaso, type TarjetaCaptura, tarjetaCaptura, tituloIntento } from "@/argos/captura";
+import { type CamaraMapa, camarasDelCaso, type TarjetaCaptura, tarjetaCaptura, tituloIntento } from "@/argos/captura";
 import {
   ANCHO_CASCO_CIUDAD,
   ANCHO_CASCO_RUTA,
@@ -68,8 +68,14 @@ import type { CamaraTablero, CentralId, GiroRuta, IntentoCaso, MovilPublico, Niv
 import { nombreUnidad, siglaUnidad } from "@/argos/unidades";
 
 import { Icono } from "./icono";
+import { Secuencia } from "./linea-tiempo";
+import { PanelTactico } from "./panel-tactico";
+import { cardinal, rumbo, rumboDelRecorrido } from "@/argos/hitos";
+import { type CorteMapa, cortesDelCaso, cortesPorPunto, huecoPrincipal, type Hueco, kmhRuta, marcasTiempo, misionesDelCaso, tareaMapa, textoMarca } from "@/argos/tactico";
+import { centroide, COMUNAS_SALA, conteoComunas, haceCorto } from "@/argos/ciudad";
 import "./mapa.css";
 import "./mapa-marco.css";
+import "./mapa-tactico.css";
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 
@@ -82,7 +88,8 @@ const ZOOM_PERSECUCION = 14.8;
 const ZOOM_CIERRE = 15.2;
 /** Margen del encuadre: arriba deja la leyenda; a la derecha, los controles del mapa. */
 const MARGEN_ENCUADRE = { top: 54, bottom: 60, left: 50, right: 70 };
-const INCLINACION_CASO = { pitch: 45, bearing: -15 };
+/** El caso se ve de arriba y con el norte arriba, como una carta táctica. */
+const INCLINACION_CASO = { pitch: 0, bearing: 0 };
 /** Dos fichas de patrulla a menos de esto (px) se separan en vertical. */
 const SEPARACION_PX = 20;
 
@@ -158,6 +165,13 @@ class Marcadores<T extends { id: string; lng: number; lat: number }> {
     private tarjeta: { crear: () => Popup; contenido: (dato: T) => HTMLElement },
     /** El offset con que se crea el marcador: despejar lo corre desde aquí. */
     private base: [number, number] = [0, 0],
+    /**
+     * Con un selector, despejar mueve solo ese rótulo (no el símbolo, que queda en su punto). Sin
+     * él, mueve el marcador entero.
+     */
+    private rotulo: string | null = null,
+    /** Con rótulo: si no lo tiene (una cámara que no vio el auto), no se mueve. */
+    private soloRotulo = false,
   ) {}
 
   sincronizar(datos: readonly T[], mapa: MapaMapbox, animarMs = 0) {
@@ -271,6 +285,26 @@ class Marcadores<T extends { id: string; lng: number; lat: number }> {
 
   /** Las fichas en pantalla, para despejar textos que se tocan (ver `despejar`). */
   fichas(): Ficha[] {
+    const sel = this.rotulo;
+    if (sel) {
+      return [...this.actuales.keys()].sort().flatMap((id) => {
+        const m = this.actuales.get(id)!;
+        const r = m.hijo.querySelector<HTMLElement>(sel);
+        if (!r) return this.soloRotulo ? [] : this.fichaEntera(m);
+        return [{
+          caja: () => {
+            const dy = Number(r.dataset.dy ?? 0);
+            const b = r.getBoundingClientRect();
+            return { izq: b.left, der: b.right, arr: b.top - dy, aba: b.bottom - dy };
+          },
+          mover: (dy: number) => {
+            if (Number(r.dataset.dy ?? 0) === dy) return;
+            r.dataset.dy = String(dy);
+            r.style.translate = dy ? `0 ${dy}px` : "";
+          },
+        }];
+      });
+    }
     return [...this.actuales.keys()].sort().map((id) => {
       const m = this.actuales.get(id)!;
       return {
@@ -287,11 +321,39 @@ class Marcadores<T extends { id: string; lng: number; lat: number }> {
     });
   }
 
+  private fichaEntera(m: { marcador: Marker; hijo: HTMLElement; desplazamiento: number }): Ficha[] {
+    if (!m.hijo.getBoundingClientRect().width) return [];
+    return [{
+      caja: () => {
+        const r = m.hijo.getBoundingClientRect();
+        return { izq: r.left, der: r.right, arr: r.top - m.desplazamiento, aba: r.bottom - m.desplazamiento };
+      },
+      mover: (dy: number) => {
+        if (dy === m.desplazamiento) return;
+        m.desplazamiento = dy;
+        m.marcador.setOffset([this.base[0], this.base[1] + dy]);
+      },
+    }];
+  }
+
   detener() {
     if (this.cuadro) cancelAnimationFrame(this.cuadro);
     this.cuadro = 0;
   }
 }
+
+type RotuloComuna = { id: string; nombre: string; lng: number; lat: number; ronda: number; camaras: number };
+
+/** Dónde va el nombre de cada comuna de la sala: el centroide de su polígono (Lo Barnechea, corrido a la ciudad). */
+const ROTULOS_COMUNA: Omit<RotuloComuna, "ronda" | "camaras">[] = COMUNAS_SALA.flatMap((id) => {
+  const f = (comunas as { features: { properties: { id: number; nombre: string }; geometry: { type: string; coordinates: unknown } }[] }).features
+    .find((x) => String(x.properties.id) === id);
+  if (!f) return [];
+  const g = f.geometry;
+  const anillo = (g.type === "Polygon" ? (g.coordinates as number[][][])[0] : (g.coordinates as number[][][][]).map((p) => p[0]).sort((a, b) => b.length - a.length)[0]);
+  const [lng, lat] = id === "13115" ? [-70.535, -33.355] : centroide(anillo);
+  return [{ id, nombre: f.properties.nombre.toUpperCase(), lng, lat }];
+});
 
 interface Ficha {
   caja: () => { izq: number; der: number; arr: number; aba: number };
@@ -320,9 +382,13 @@ function despejar(grupos: readonly { fichas(): Ficha[] }[]) {
   }
 }
 
-/** Corre los textos que se tocan: primero patrullas, después intercepciones y rótulos de ruta. */
-function despejarTextos(c: Record<"unidades" | "puntos" | "rotulos" | "senales", { fichas(): Ficha[] }> | null) {
-  if (c) despejar([c.unidades, c.puntos, c.rotulos, c.senales]);
+type Grupo = { fichas(): Ficha[] };
+/**
+ * Corre los textos que se tocan. Quedan fijos, en este orden: el auto, los cortes y el hueco; después
+ * se acomodan las patrullas, los rótulos de ruta, las marcas de tiempo y el alcance.
+ */
+function despejarTextos(c: Record<"auto" | "cortes" | "hueco" | "unidades" | "puntos" | "rotulos" | "senales" | "marcas" | "alcances" | "camaras", Grupo> | null) {
+  if (c) despejar([c.auto, c.cortes, c.hueco, c.unidades, c.camaras, c.puntos, c.rotulos, c.marcas, c.alcances, c.senales]);
 }
 
 type Unidad = {
@@ -340,8 +406,15 @@ type Unidad = {
   /** La unidad de contacto: va detrás del auto. */
   siguiendo?: boolean;
   velocidad_kmh?: number | null;
+  /** Rumbo (grados, 0 = norte) entre las dos últimas lecturas: dibuja su vector de movimiento. */
+  rumbo?: number | null;
+  /** Qué hace, para su rótulo en el mapa («SIGUE · 41 km/h»). Null: solo la sigla (o nada, si corta). */
+  tarea?: string | null;
+  /** En su punto de corte: el rótulo lo lleva el corte; aquí queda el círculo de su color. */
+  en_corte?: boolean;
 };
 type FichaSospechoso = { id: string; lng: number; lat: number; hora: string; fuente: string | null; kmh: number | null; a_la_vista?: string | null;
+  rumbo?: number | null;
   /** A la vista: el rótulo va arriba o abajo del punto, del lado contrario a la patrulla (no tapa su ficha). */
   lado?: "arriba" | "abajo";
 };
@@ -349,6 +422,8 @@ type Punto = VistaCaso["puntos"][number] & { lng: number; central: CentralId | n
 type SalidaSinUnidad = { id: string; lng: number; lat: number; lineas: string[] };
 type Rotulo = Pick<RutaResumen, "id" | "probabilidad" | "duracion_s"> & { lng: number; lat: number; favorita: boolean };
 type Avistamiento = { id: string; lng: number; lat: number; hora: string; origen: string; ultimo: boolean };
+type MarcaTexto = { id: string; lng: number; lat: number; texto: string; lado: 1 | -1 };
+type Alcance = { id: string; lng: number; lat: number; texto: string };
 type Cierre = { id: string; lng: number; lat: number; titulo: string; unidad: string | null; tarjeta: TarjetaCaptura | null };
 /** Lo que publica D2 en la vista del caso. Puede faltar con un argos-agents anterior. */
 type FinalCaso = { resultado: "atrapado" | "escapado"; hora: string; unidad: string | null; central: CentralId | null; lat: number; lon: number };
@@ -391,11 +466,11 @@ function agregarCapas(m: MapaMapbox) {
 
   capaEdificios(m);
   fuente("comunas", comunas);
-  for (const id of ["prensa", "zona", "tramos", "rutas-caso", "ruta-fantasma", "recorrido", "rutas-vivas", "misiones", "destinos"]) fuente(id);
+  for (const id of ["prensa", "zona", "tramos", "rutas-caso", "ruta-fantasma", "recorrido", "rutas-vivas", "misiones", "destinos", "rastros", "incertidumbre", "marcas"]) fuente(id);
 
   capa({
     id: "comunas-area", type: "fill", source: "comunas", filter: comunasVacias,
-    paint: { "fill-color": colorComunaExpr(), "fill-opacity": 0.05, "fill-emissive-strength": 1 },
+    paint: { "fill-color": colorComunaExpr(), "fill-opacity": 0.03, "fill-emissive-strength": 1 },
   });
   capa({
     id: "comunas-borde", type: "line", source: "comunas", filter: comunasVacias,
@@ -411,15 +486,15 @@ function agregarCapas(m: MapaMapbox) {
   });
   capa({
     id: "zona-area", type: "fill", source: "zona",
-    paint: { "fill-color": COLOR.azul, "fill-opacity": ["case", zonaMenor, 0.14, 0.05], "fill-emissive-strength": 1 },
+    // Hasta dónde puede llegar el auto en 1 y 2 min: un tinte rojo, sin borde (un borde se confunde con una calle).
+    paint: { "fill-color": COLOR.rojo, "fill-opacity": ["case", zonaMenor, 0.09, 0.045], "fill-emissive-strength": 1 },
   });
   capa({
     id: "zona-borde", type: "line", source: "zona",
     paint: {
-      "line-color": COLOR.azul,
-      "line-width": ["case", zonaMenor, 1.5, 1],
-      "line-opacity": ["case", zonaMenor, 0.9, 0.45],
-      "line-dasharray": [2, 2],
+      "line-color": COLOR.baja,
+      "line-width": ["case", zonaMenor, 1.2, 1],
+      "line-opacity": 0,
       "line-emissive-strength": 1,
     },
   });
@@ -433,7 +508,7 @@ function agregarCapas(m: MapaMapbox) {
   });
   capa({
     id: "rutas-casco", type: "line", source: "rutas-caso", layout: porProbabilidad,
-    paint: { "line-color": "#000", "line-width": ANCHO_CASCO_RUTA, "line-opacity": 0.6, "line-emissive-strength": 1 },
+    paint: { "line-color": "#000", "line-width": ANCHO_CASCO_RUTA, "line-opacity": 0.75, "line-emissive-strength": 1 },
   });
   capa({
     id: "rutas-caso", type: "line", source: "rutas-caso", filter: NO_FAVORITA, layout: porProbabilidad,
@@ -449,11 +524,32 @@ function agregarCapas(m: MapaMapbox) {
   });
   capa({
     id: "tramos", type: "line", source: "tramos", layout: redondeada,
-    paint: { "line-color": COLOR.oro, "line-width": 3, "line-dasharray": [0.4, 1.8], "line-emissive-strength": 1 },
+    // El tramo sin corte se marca con su rótulo (hueco), no con una línea más.
+    paint: { "line-color": COLOR.oro, "line-width": 3, "line-opacity": 0, "line-emissive-strength": 1 },
+  });
+  // Incertidumbre del auto: sin nadie que lo vea, el círculo de dónde puede estar crece con el tiempo.
+  capa({
+    id: "incertidumbre-area", type: "fill", source: "incertidumbre",
+    paint: { "fill-color": COLOR.rojo, "fill-opacity": 0.04, "fill-emissive-strength": 1 },
+  });
+  capa({
+    id: "incertidumbre", type: "line", source: "incertidumbre",
+    paint: { "line-color": COLOR.rojo, "line-width": 1, "line-opacity": 0, "line-emissive-strength": 1 },
+  });
+  // Rastro de las patrullas del caso: sus últimas posiciones, tenue.
+  capa({
+    id: "rastros", type: "line", source: "rastros", layout: redondeada,
+    paint: { "line-color": "#fff", "line-width": 1.5, "line-opacity": 0.22, "line-emissive-strength": 1 },
   });
   capa({
     id: "recorrido", type: "line", source: "recorrido", layout: redondeada,
-    paint: { "line-color": "#fff", "line-width": 1.5, "line-opacity": 0.8, "line-emissive-strength": 1 },
+    // Por donde ya pasó: puntos (trazo de largo 0 con punta redonda), no una línea más.
+    paint: { "line-color": "#fff", "line-width": 4, "line-opacity": 0.7, "line-dasharray": [0, 2.4], "line-emissive-strength": 1 },
+  });
+  // Marcas cada 30 s sobre la ruta más probable.
+  capa({
+    id: "marcas", type: "line", source: "marcas", layout: { "line-cap": "butt" },
+    paint: { "line-color": "#fff", "line-width": 2, "line-opacity": 0.95, "line-emissive-strength": 1 },
   });
   capa({
     id: "misiones-casco", type: "line", source: "misiones", layout: redondeada,
@@ -462,7 +558,7 @@ function agregarCapas(m: MapaMapbox) {
   capa({
     id: "misiones", type: "line", source: "misiones", layout: { "line-join": "round" },
     paint: {
-      "line-color": ["get", "color"], "line-width": 2.5, "line-opacity": 0.9,
+      "line-color": "#fff", "line-width": 1.5, "line-opacity": 0.55,
       "line-dasharray": PASOS_TRAZO[0], "line-emissive-strength": 1,
     },
   });
@@ -470,7 +566,7 @@ function agregarCapas(m: MapaMapbox) {
     id: "destinos", type: "circle", source: "destinos",
     paint: {
       "circle-radius": 6, "circle-color": "transparent", "circle-stroke-width": 1.5,
-      "circle-stroke-color": ["get", "color"], "circle-stroke-opacity": 0.85, "circle-emissive-strength": 1,
+      "circle-stroke-color": "#fff", "circle-stroke-opacity": 0.6, "circle-emissive-strength": 1,
     },
   });
   capa({
@@ -480,6 +576,46 @@ function agregarCapas(m: MapaMapbox) {
       "circle-stroke-color": COLOR.baja, "circle-stroke-opacity": 0.8, "circle-emissive-strength": 1,
     },
   });
+}
+
+/** Anota la posición de una unidad y devuelve su rumbo: el de la última vez que se movió más de 8 m. */
+function anotarHuella(h: Map<string, { rumbo: number | null; puntos: [number, number][] }>, id: string, pos: [number, number]): number | null {
+  const r = h.get(id) ?? { rumbo: null, puntos: [] };
+  const ultimo = r.puntos[r.puntos.length - 1];
+  if (!ultimo || metros(ultimo, pos) > 8) {
+    if (ultimo) r.rumbo = rumbo(ultimo, pos);
+    r.puntos = [...r.puntos, pos].slice(-8);
+  }
+  h.set(id, r);
+  return r.rumbo;
+}
+
+/** Estela de cada unidad: sus últimas posiciones hasta donde está ahora. */
+function rastrosGeo(lista: readonly Pick<Unidad, "id" | "lng" | "lat">[], h: Map<string, { puntos: [number, number][] }>): Coleccion {
+  return {
+    type: "FeatureCollection",
+    features: lista.flatMap((u) => {
+      const puntos = h.get(u.id)?.puntos ?? [];
+      return puntos.length > 1 ? [{ type: "Feature" as const, properties: { id: u.id }, geometry: { type: "LineString" as const, coordinates: puntos } }] : [];
+    }),
+  };
+}
+
+/**
+ * Dónde puede estar el auto si nadie lo ve: un círculo desde lo último visto, de radio velocidad ×
+ * tiempo transcurrido (entre 80 m y 1,5 km). Es una cota, no una predicción: las rutas dicen por dónde.
+ */
+function circuloIncertidumbre(a: { lng: number; lat: number; hora: string; kmh: number | null }, ahora: string): Coleccion {
+  const edad = (Date.parse(ahora) - Date.parse(a.hora)) / 1000;
+  if (!Number.isFinite(edad) || edad < 3) return VACIA;
+  const radio = Math.min(1500, Math.max(80, ((a.kmh ?? 40) / 3.6) * edad));
+  const dLat = radio / 111_320;
+  const dLng = radio / (111_320 * Math.cos((a.lat * Math.PI) / 180));
+  const anillo: [number, number][] = Array.from({ length: 65 }, (_, i) => {
+    const t = (i / 64) * 2 * Math.PI;
+    return [a.lng + dLng * Math.cos(t), a.lat + dLat * Math.sin(t)];
+  });
+  return { type: "FeatureCollection", features: [{ type: "Feature", properties: { radio }, geometry: { type: "Polygon", coordinates: [anillo] } }] };
 }
 
 function fijar(m: MapaMapbox, id: string, datos: Coleccion) {
@@ -586,6 +722,7 @@ function origenDe(c: VistaCaso): LngLat | null {
 export function MapaArgos(props: Props) {
   const contenedor = useRef<HTMLDivElement>(null);
   const leyenda = useRef<HTMLUListElement>(null);
+  const coordenadas = useRef<HTMLParagraphElement>(null);
   const mapa = useRef<MapaMapbox | null>(null);
   const mapbox = useRef<typeof import("mapbox-gl").default | null>(null);
   const capas = useRef<{
@@ -600,6 +737,11 @@ export function MapaArgos(props: Props) {
     cierre: Marcadores<Cierre>;
     camaras: Marcadores<CamaraMapa & { lng: number }>;
     intentos: Marcadores<IntentoCaso & { id: string; lng: number; lat: number }>;
+    cortes: Marcadores<CorteMapa>;
+    marcas: Marcadores<MarcaTexto>;
+    hueco: Marcadores<Hueco & { id: string }>;
+    alcances: Marcadores<Alcance>;
+    comunasSala: Marcadores<RotuloComuna>;
   } | null>(null);
   const popup = useRef<Popup | null>(null);
   const ultimoFoco = useRef<string | null>(null);
@@ -614,6 +756,8 @@ export function MapaArgos(props: Props) {
   const lectura = useRef<{ dato: unknown; t: number; dur: number }>({ dato: null, t: 0, dur: 2000 });
   /** Posición de cada patrulla en la lectura actual y en la anterior: su sentido de marcha. */
   const marcha = useRef(new Map<string, { actual: [number, number]; previa: [number, number] | null }>());
+  /** Por unidad: su rumbo y su rastro (últimas posiciones), para el vector de movimiento y la estela. */
+  const huella = useRef(new Map<string, { rumbo: number | null; puntos: [number, number][] }>());
   const alAbrir = useRef(props.alAbrirCaso);
   const reportes = useRef(props.sosafe);
   /** Último giro de la favorita ya mostrado ("incidente:hora") y los timers de su efecto. */
@@ -670,6 +814,13 @@ export function MapaArgos(props: Props) {
       });
       m.addControl(new mapboxgl.NavigationControl({ showCompass: true, visualizePitch: true }), "top-right");
       m.addControl(new mapboxgl.AttributionControl({ compact: true }), "bottom-right");
+      m.addControl(new mapboxgl.ScaleControl({ unit: "metric", maxWidth: 90 }), "bottom-right");
+      // Lectura de posición: el cursor sobre el mapa; sin cursor, el centro. Va directo al DOM (sin render).
+      const posicion = (lng: number, lat: number) => {
+        if (coordenadas.current) coordenadas.current.textContent = `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? "S" : "N"} · ${Math.abs(lng).toFixed(4)}° ${lng < 0 ? "O" : "E"} · Z ${m.getZoom().toFixed(1)}`;
+      };
+      m.on("mousemove", (e) => posicion(e.lngLat.lng, e.lngLat.lat));
+      m.on("move", () => { const c = m.getCenter(); posicion(c.lng, c.lat); });
       const marcador = (opciones: ConstructorParameters<typeof mapboxgl.Marker>[0]) => (lngLat: LngLat, el: HTMLElement) =>
         new mapboxgl.Marker({ element: el, ...opciones }).setLngLat(lngLat);
       const crearPopup = (offset = 14, className?: string) => {
@@ -685,19 +836,21 @@ export function MapaArgos(props: Props) {
       };
       const ficha = <T,>(contenido: (dato: T) => HTMLElement) => ({ crear: crearPopup, contenido });
       const unidades = new Marcadores<Unidad>(marcador({}), (hijo, u) => {
-        hijo.className = `${claseUnidad(u)}${u.en_caso ? " en-caso" : ""}${u.siguiendo ? " siguiendo" : ""}`;
+        if (u.en_caso) {
+          pintarUnidadCaso(hijo, u, mapa.current?.getBearing() ?? 0);
+          return;
+        }
+        hijo.className = claseUnidad(u);
         hijo.style.setProperty("--fuerza", colorCentral(u.central));
-        // Las del caso llevan su velocidad: «CAR 2 · 84 km/h».
-        const kmh = textoVelocidad(u.velocidad_kmh);
-        hijo.textContent = u.en_caso && kmh ? `${siglaUnidad(u.id)} · ${kmh}` : siglaUnidad(u.id);
-        hijo.ariaLabel = `${nombreUnidad(u.id)}${kmh ? ` · ${kmh}` : ""}${u.siguiendo ? " · lo sigue" : u.en_caso ? " · asignada a este caso" : ""}`;
-        if (hijo.parentElement) hijo.parentElement.style.zIndex = u.en_caso ? "4" : u.mision ? "3" : "1";
+        hijo.textContent = siglaUnidad(u.id);
+        hijo.ariaLabel = nombreUnidad(u.id);
+        if (hijo.parentElement) hijo.parentElement.style.zIndex = u.mision ? "3" : "1";
       }, ficha((u: Unidad) => {
         const f = popupUnidad(u);
         const kmh = textoVelocidad(u.velocidad_kmh);
         const extra = [u.siguiendo ? "Lo sigue, detrás del auto" : null, kmh ? `Va a ${kmh}` : null].filter((x): x is string => x != null);
         return contenidoFicha({ titulo: f.titulo, lineas: [...f.lineas, ...extra] });
-      }));
+      }), [0, 0], ".ut-rotulo");
       capas.current = {
         incidentes: new Marcadores(
           marcador({}),
@@ -715,8 +868,15 @@ export function MapaArgos(props: Props) {
         sosafe: new Marcadores(marcador({}), (hijo, r: ReporteSosafe) => {
           hijo.className = `marcador ${r.gravedad} sosafe`;
           hijo.ariaLabel = `SoSafe: ${r.tipo}`;
+          // Rótulo táctico: qué y hace cuánto. Solo los graves, para no llenar la ciudad.
+          const grave = r.gravedad === "critica" || r.gravedad === "alta";
+          hijo.replaceChildren(...(grave ? [el("span", "sosafe-rotulo", r.tipo), el("span", "sosafe-hace", `SoSafe · ${haceCorto(r.reportado_en, Date.now())}`)] : []));
         }, ficha(tarjetaSosafe)),
         unidades,
+        comunasSala: new Marcadores<RotuloComuna>(marcador({}), (hijo, c) => {
+          hijo.className = "rotulo-comuna";
+          hijo.replaceChildren(el("b", "", c.nombre), el("span", "", `${c.ronda} en ronda · ${c.camaras} cám`));
+        }, ficha((c: RotuloComuna) => contenidoPopup(c.nombre, `${c.ronda} patrullas en ronda · ${c.camaras} cámaras municipales`))),
         puntos: new Marcadores(
           marcador({ anchor: "left", offset: [-5, 0] }),
           (hijo, p) => {
@@ -739,10 +899,10 @@ export function MapaArgos(props: Props) {
         rotulos: new Marcadores(
           marcador({ anchor: "left", offset: [6, 0] }),
           (hijo, r) => {
-            hijo.className = `etiqueta ruta${r.favorita ? " favorita" : ""}`;
-            const probabilidad = document.createElement("b");
-            probabilidad.textContent = porcentaje(r.probabilidad);
-            hijo.replaceChildren(`${r.id} `, probabilidad);
+            // Caja chica y neutra: «R1 · 45 % · MÁS PROBABLE» y, abajo, cuánto dura el viaje.
+            hijo.className = `rotulo-tactico${r.favorita ? " favorita" : ""}`;
+            const linea = el("b", "", `${r.id} · ${porcentaje(r.probabilidad)}${r.favorita ? " · MÁS PROBABLE" : ""}`);
+            hijo.replaceChildren(linea, ...(r.duracion_s != null ? [el("i", "", `${duracion(r.duracion_s)} de viaje`)] : []));
           },
           ficha((r: Rotulo) => contenidoFicha(popupRuta(r, r.favorita))),
           [6, 0],
@@ -765,22 +925,53 @@ export function MapaArgos(props: Props) {
             ? `${nombreUnidad(a.a_la_vista)} lo tiene a la vista y lo sigue: es su posición de ahora. Si lo pierde, avisa y queda el último punto donde lo vio.`
             : `Último avistamiento${a.fuente ? ` por ${textoFuenteSenal(a.fuente)}` : ""}: lo visto, no su posición de ahora.`,
           ...(a.kmh != null ? [`Velocidad estimada por el motor: ${a.kmh} km/h.`] : []),
-        ))),
+        )), [0, 0], ".auto-rotulo"),
         // Tarjeta de captura sobre su punto: anclada abajo, el centro del punto cae en el lugar.
         cierre: new Marcadores(marcador({ anchor: "bottom", offset: [0, 7] }), (hijo, c) => pintarCaptura(hijo, c),
           ficha((c: Cierre) => contenidoPopup(c.titulo, ...(c.tarjeta?.como ? [c.tarjeta.como] : []))), [0, 7]),
         // Cámara anclada abajo (el ícono en el cruce); si vio el auto, su tarjeta sale por encima.
-        camaras: new Marcadores<CamaraMapa & { lng: number }>(marcador({ anchor: "bottom", offset: [0, 9] }), (hijo, c) => pintarCamara(hijo, c),
-          ficha((c: CamaraMapa & { lng: number }) => contenidoPopup(`Cámara ${c.nombre}`, ...(c.vio ? [`Vio el auto a las ${hora(c.vio)}`] : []), ...(c.detalle ? [c.detalle] : []))), [0, 9]),
+        camaras: new Marcadores<CamaraMapa & { lng: number }>(marcador({}), (hijo, c) => pintarCamara(hijo, c),
+          ficha((c: CamaraMapa & { lng: number }) => contenidoPopup(`Cámara ${c.nombre}`, ...(c.vio ? [`Vio el auto a las ${hora(c.vio)}`] : []), ...(c.detalle ? [c.detalle] : []))), [0, 0], ".camara-rotulo", true),
         // Intento fallido: tarjeta naranja sobre el punto donde la patrulla lo tuvo de frente.
         intentos: new Marcadores<IntentoCaso & { id: string; lng: number; lat: number }>(marcador({ anchor: "bottom", offset: [0, 5] }), (hijo, i) => pintarIntento(hijo, i),
           ficha((i: IntentoCaso & { id: string; lng: number; lat: number }) => contenidoPopup(tituloIntento(i), i.texto, `Probabilidad de detenerlo: ${Math.round(i.probabilidad * 100)} %`)), [0, 5]),
+        // Corte: barrera blanca sobre la ruta, la unidad en su color y «CAR 6 · CORTA R3 / LLEGA 77 s ANTES».
+        cortes: new Marcadores<CorteMapa>(marcador({}), (hijo, x) => pintarCorte(hijo, x, mapa.current?.getBearing() ?? 0),
+          ficha((x: CorteMapa) => contenidoPopup(`${x.unidades.map(nombreUnidad).join(" y ")} · corta ${x.ruta ?? "la ruta"}`,
+            ...(x.margen_s != null ? [`Llega ${Math.round(x.margen_s)} s antes que el auto.`] : []),
+            x.en_posicion ? "En posición." : "Va en camino.")), [0, 0], ".corte-rotulo"),
+        // «+1:30» junto a cada marca de 30 s de la ruta más probable.
+        marcas: new Marcadores<MarcaTexto>(marcador({}), (hijo, x) => {
+          hijo.className = `marca-tiempo ${x.lado > 0 ? "der" : "izq"}`;
+          hijo.textContent = x.texto;
+        }, ficha((x: MarcaTexto) => contenidoPopup(`El auto pasaría aquí en ${x.texto.slice(1)} min`, "Si sigue por la ruta más probable a la velocidad que estima el motor."))),
+        // La ruta más probable sin corte: triángulo ámbar y quién lo sigue.
+        hueco: new Marcadores<Hueco & { id: string }>(marcador({}), (hijo, h) => pintarHueco(hijo, h),
+          ficha((h: Hueco & { id: string }) => contenidoPopup(h.titulo, "Ninguna unidad alcanza a llegar antes que el auto por esa ruta.", ...(h.detalle ? [h.detalle] : []))), [0, 0], ".hueco-rotulo"),
+        // «ALCANCE 2 MIN» en el borde de cada área.
+        alcances: new Marcadores<Alcance>(marcador({ anchor: "left", offset: [6, 0] }), (hijo, a) => {
+          hijo.className = "rotulo-alcance";
+          hijo.textContent = a.texto;
+        }, ficha((a: Alcance) => contenidoPopup(a.texto, "Hasta donde puede llegar el auto desde lo último visto, por calles.")), [6, 0]),
       };
 
       // El trazo de misión sale de donde se dibuja la patrulla (interpolada), no de la última lectura.
       let ultimoTrazo = 0;
+      let ultimoDespeje = 0;
+      // Mientras se deslizan, los textos se vuelven a despejar (si no, quedan donde chocaban al partir).
+      let despejeFinal = 0;
+      const despejarEnMarcha = (ahora: number) => {
+        // Uno más al quedar quietos, para que el último cuadro también quede despejado.
+        clearTimeout(despejeFinal);
+        despejeFinal = window.setTimeout(() => despejarTextos(capas.current), 300);
+        if (ahora - ultimoDespeje < 250) return;
+        ultimoDespeje = ahora;
+        despejarTextos(capas.current);
+      };
+      if (capas.current) capas.current.auto.alMover = () => despejarEnMarcha(performance.now());
       unidades.alMover = () => {
         const ahora = performance.now();
+        despejarEnMarcha(ahora);
         if (ahora - ultimoTrazo < 90) return;
         ultimoTrazo = ahora;
         fijar(m, "misiones", trazosMision(misiones.current, unidades));
@@ -813,7 +1004,7 @@ export function MapaArgos(props: Props) {
       ajustarFichas();
       // El trazo de misión fluye hacia el destino (un paso cada 80 ms).
       reloj80 = setInterval(() => {
-        if (!m.getLayer("misiones") || misiones.current.length === 0 || menosMovimiento()) return;
+        if (!m.getLayer("misiones") || misiones.current.length === 0 || menosMovimiento() || contenedor.current?.classList.contains("con-caso")) return;
         pasoTrazo = (pasoTrazo + 1) % PASOS_TRAZO.length;
         m.setPaintProperty("misiones", "line-dasharray", PASOS_TRAZO[pasoTrazo]);
       }, 80);
@@ -832,6 +1023,11 @@ export function MapaArgos(props: Props) {
       m.on("mouseenter", "prensa", () => (m.getCanvas().style.cursor = "pointer"));
       m.on("mouseleave", "prensa", () => (m.getCanvas().style.cursor = ""));
       mapa.current = m;
+      // El caso usa todo el ancho (sin barra lateral): el lienzo cambia de tamaño y el mapa debe seguirlo.
+      const marco = m.getContainer();
+      const obs = new ResizeObserver(() => m.resize());
+      obs.observe(marco);
+      m.once("remove", () => obs.disconnect());
     });
     return () => {
       cancelado = true;
@@ -852,6 +1048,8 @@ export function MapaArgos(props: Props) {
     const ciudad = vista === "ciudad";
     fijar(m, "rutas-vivas", ciudad ? rutasCiudadGeo(incidentes) : VACIA);
     capas.current?.sosafe.sincronizar(ciudad && mostrarSosafe ? sosafe : [], m);
+    const conteo = conteoComunas(moviles, camaras);
+    capas.current?.comunasSala.sincronizar(ciudad ? ROTULOS_COMUNA.map((c) => ({ ...c, ...(conteo.get(c.id) ?? { ronda: 0, camaras: 0 }) })) : [], m);
     const ids = ciudad ? alertas.map(Number) : [];
     m.setFilter("alertas-area", ["in", ["get", "id"], ["literal", ids]]);
     m.setFilter("alertas-borde", ["in", ["get", "id"], ["literal", ids]]);
@@ -859,7 +1057,7 @@ export function MapaArgos(props: Props) {
       ciudad ? incidentes.filter((i): i is IncidenteVista & { lng: number; lat: number } => i.lng != null && i.lat != null) : [],
       m,
     );
-  }, [listo, vista, incidentes, sosafe, mostrarSosafe, alertas]);
+  }, [listo, vista, incidentes, sosafe, mostrarSosafe, alertas, moviles, camaras]);
 
   // Patrullas: las del tablero en la ciudad; en el caso, las de la vista (con en_plan). Se deslizan
   // entre lecturas: la interpolación dura lo que tarda la próxima lectura.
@@ -873,6 +1071,9 @@ export function MapaArgos(props: Props) {
     const delCaso = new Set(enCaso ? asignadasDelCaso(caso).map((u) => u.id) : []);
     // La que lo atrapó la nombra la tarjeta de captura, en su mismo punto: no se dibuja encima.
     const capturo = enCaso ? cierreDe(caso)?.unidad ?? null : null;
+    const casoTerminado = enCaso ? capturo != null || caso.resultado != null || caso.incidente.estado === "cerrado" : false;
+    const misionesCaso = enCaso ? misionesDelCaso(caso) : new Map();
+    const cortesCaso = enCaso ? cortesDelCaso(caso) : [];
     const lista: Unidad[] = enCaso
       ? caso.unidades.filter((u) => u.id !== capturo).map((u) => ({
           id: u.id,
@@ -887,6 +1088,9 @@ export function MapaArgos(props: Props) {
           en_caso: delCaso.has(u.id),
           siguiendo: u.siguiendo === true,
           velocidad_kmh: u.velocidad_kmh ?? null,
+          rumbo: anotarHuella(huella.current, u.id, [u.lon, u.lat]),
+          tarea: casoTerminado ? (u.estado === "en_ruta" || u.estado === "asignada" ? "VUELVE" : null) : tareaMapa(u, misionesCaso.get(u.id), cortesCaso.find((x) => x.unidad === u.id)),
+          en_corte: cortesCaso.some((x) => x.unidad === u.id && x.en_posicion),
         }))
       : moviles.map((u) => ({ id: u.id, central: u.central, lng: u.lon, lat: u.lat, estado: u.estado, en_plan: true, en_escena: u.en_escena, mision: u.estado === "asignada" || u.estado === "en_ruta" }));
     // Duración del deslizamiento: lo que tardó la última lectura nueva (tablero o caso).
@@ -898,6 +1102,8 @@ export function MapaArgos(props: Props) {
       lectura.current = { dato, t: ahora, dur };
     }
     capasMapa.unidades.sincronizar(lista, m, menosMovimiento() ? 0 : lectura.current.dur * 1.05);
+    // Estela: solo de las del caso que se mueven.
+    fijar(m, "rastros", enCaso ? rastrosGeo(lista.filter((u) => u.en_caso && u.velocidad_kmh), huella.current) : VACIA);
     despejarTextos(capas.current);
   }, [listo, vista, moviles, caso]);
 
@@ -908,6 +1114,18 @@ export function MapaArgos(props: Props) {
     const c = vista === "caso" ? caso : null;
     capas.current?.camaras.sincronizar(camarasDelCaso(camaras, c).map((x) => ({ ...x, lng: x.lon })), m);
   }, [listo, vista, caso, camaras]);
+
+  // En el caso, el mapa queda casi vacío: sin nombres de barrios ni lugares, solo calles. Cambiar la
+  // config del mapa base lo vuelve a armar: solo al entrar o salir del caso, no en cada lectura.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!listo || !m) return;
+    try {
+      m.setConfigProperty("basemap", "showPlaceLabels", false);
+    } catch {
+      // Un estilo sin import "basemap": se queda como está.
+    }
+  }, [listo, vista]);
 
   // Capas del caso.
   useEffect(() => {
@@ -920,11 +1138,13 @@ export function MapaArgos(props: Props) {
     const vivo = c && !cierre ? c : null;
     fijar(m, "zona", vivo ? zonaGeoMCP(vivo) : VACIA);
     const ids = c ? comunasCaso(c) : COMUNAS_D23;
-    m.setFilter("comunas-area", ["in", ["get", "id"], ["literal", c ? ids : []]]);
+    m.setFilter("comunas-area", ["in", ["get", "id"], ["literal", []]]);
     m.setFilter("comunas-borde", ["in", ["get", "id"], ["literal", ids]]);
-    m.setPaintProperty("comunas-borde", "line-color", c ? colorComunaExpr() : COLOR.borde);
-    m.setPaintProperty("comunas-borde", "line-width", c ? 1.5 : 1);
-    m.setPaintProperty("comunas-borde", "line-opacity", c ? 0.7 : 0.8);
+    // En el caso, el límite comunal queda fino y gris: no compite con las rutas.
+    // En la ciudad marca la sala (las cuatro comunas), claro y fino.
+    m.setPaintProperty("comunas-borde", "line-color", c ? "#8a919b" : "#c8ccd4");
+    m.setPaintProperty("comunas-borde", "line-width", c ? 1 : 1.2);
+    m.setPaintProperty("comunas-borde", "line-opacity", c ? 0.35 : 0.5);
     fijar(m, "rutas-caso", c ? rutasCasoGeo(c) : VACIA);
     fijar(m, "tramos", vivo ? tramosGeo(vivo) : VACIA);
     fijar(m, "recorrido", c ? recorridoGeo(c) : VACIA);
@@ -934,7 +1154,13 @@ export function MapaArgos(props: Props) {
     const vigentes = c ? misionesDe(c) : [];
     misiones.current = vigentes;
     if (capasCaso) fijar(m, "misiones", trazosMision(vigentes, capasCaso.unidades));
+    // En el caso, el camino de cada patrulla a su punto es un trazo fino de su color, sin guiones.
+    m.setPaintProperty("misiones", "line-dasharray", c ? [1, 0] : PASOS_TRAZO[0]);
+    m.setPaintProperty("misiones", "line-color", c ? ["get", "color"] : "#fff");
+    m.setPaintProperty("misiones", "line-opacity", c ? 0.5 : 0.55);
+    m.setPaintProperty("misiones-casco", "line-opacity", c ? 0.35 : 0.6);
     fijar(m, "destinos", destinosGeo(vigentes));
+    m.setPaintProperty("destinos", "circle-stroke-opacity", c ? 0 : 0.6);
     // Llegada: la unidad que iba en misión pasa a ocupada → pulso en su destino.
     if (c && gl && !menosMovimiento()) {
       const estado = new Map(c.unidades.map((u) => [u.id, u.estado] as const));
@@ -944,29 +1170,15 @@ export function MapaArgos(props: Props) {
     }
     destinoPrevio.current = new Map(vigentes.map((v) => [v.unidad, v]));
 
-    // Puntos de intercepción con unidad: rótulo "CAR 2 llega 3:10 antes" con el color de su central.
-    const centralDe = new Map<string, CentralId>();
-    if (c) {
-      for (const u of c.unidades) centralDe.set(u.id, u.central);
-      for (const p of c.propuestas) if (p.unidad && !centralDe.has(p.unidad)) centralDe.set(p.unidad, p.central);
-    }
-    capasCaso?.puntos.sincronizar(
-      vivo ? vivo.puntos.filter((p) => p.unidad).map((p) => ({ ...p, lng: p.lon, central: centralDe.get(p.unidad!) ?? null })) : [],
-      m,
-    );
-    // Salidas sin unidad: una por coordenada, con un detalle por ruta.
-    const salidas = new Map<string, SalidaSinUnidad>();
-    for (const p of vivo?.puntos ?? []) {
-      if (p.unidad) continue;
-      const id = `${p.lon.toFixed(4)},${p.lat.toFixed(4)}`;
-      const linea = `${p.ruta}: el auto llegaría en ${duracion(p.eta_auto_s)}`;
-      const s = salidas.get(id);
-      if (s) s.lineas.push(linea);
-      else salidas.set(id, { id, lng: p.lon, lat: p.lat, lineas: [linea] });
-    }
-    capasCaso?.salidas.sincronizar([...salidas.values()], m);
+    // Cortes: la barrera en el punto de cada unidad que corta. Los puntos sin unidad y los rótulos
+    // viejos de intercepción no se dibujan: la carrera por ruta y el hueco ya lo dicen.
+    capasCaso?.puntos.sincronizar([], m);
+    capasCaso?.salidas.sincronizar([], m);
+    capasCaso?.cortes.sincronizar(vivo ? cortesPorPunto(cortesDelCaso(vivo)) : [], m);
+    const hueco = vivo ? huecoPrincipal(vivo) : null;
+    capasCaso?.hueco.sincronizar(hueco ? [{ ...hueco, id: `hueco-${hueco.ruta}` }] : [], m);
 
-    // Rótulos "R1 · 36 %" en un tramo propio de cada ruta (no donde se superponen); la favorita, destacada.
+    // Rótulos de ruta «R1 · 45 % · MÁS PROBABLE» en un tramo propio de cada ruta (no donde se superponen).
     const fav = c ? favoritaDe(c) : null;
     const dibujables = c ? c.rutas.filter((r) => r.polilinea.length > 1) : [];
     capasCaso?.rotulos.sincronizar(
@@ -979,6 +1191,22 @@ export function MapaArgos(props: Props) {
       }),
       m,
     );
+
+    // Marcas cada 30 s en la ruta más probable, desde donde va el auto.
+    const rutaFav = vivo && fav ? vivo.rutas.find((r) => r.id === fav) ?? null : null;
+    const desde: LngLat | null = vivo?.ultimo_avistamiento ? [vivo.ultimo_avistamiento.lon, vivo.ultimo_avistamiento.lat] : null;
+    const marcas = rutaFav ? marcasTiempo(rutaFav.polilinea, kmhRuta(rutaFav, vivo?.zona?.velocidad_kmh), desde) : [];
+    fijar(m, "marcas", marcasGeo(marcas));
+    capasCaso?.marcas.sincronizar(
+      marcas.map((x, i) => {
+        // El texto va al lado de la marca que mira al poniente (o al sur), fijo para toda la ruta.
+        const lado: 1 | -1 = Math.cos(((x.rumbo - m.getBearing()) * Math.PI) / 180) >= 0 ? -1 : 1;
+        return { id: `marca-${i}`, lng: x.lng, lat: x.lat, texto: textoMarca(x.s), lado };
+      }),
+      m,
+    );
+    // El área de alcance se explica en la leyenda: sin rótulos encima de las unidades.
+    capasCaso?.alcances.sincronizar([], m);
 
     // Giro de la favorita (A3): fantasma, ensanche y pulso una vez por giro (el chip va en el render).
     const giro = c?.giro_ruta ?? null;
@@ -1016,16 +1244,20 @@ export function MapaArgos(props: Props) {
     const lado: FichaSospechoso["lado"] = sigue && aLaVista
       ? (sigue.lat - aLaVista.lat) * 111_320 > Math.abs(aLaVista.lng - sigue.lon) * 111_320 * Math.cos((sigue.lat * Math.PI) / 180) ? "abajo" : "arriba"
       : undefined;
-    const sospechoso = aLaVista ? { ...aLaVista, lado } : (c && !cierre ? sospechosoDe(c) : null);
+    const rumboAuto = aLaVista && sigue
+      ? (() => { const r = marcha.current.get(sigue.id); return r?.previa ? rumbo(r.previa, r.actual) : null; })() ?? (c ? rumboDelRecorrido(c.recorrido) : null)
+      : c ? rumboDelRecorrido(c.recorrido) : null;
+    const base = aLaVista ? { ...aLaVista, lado } : (c && !cierre ? sospechosoDe(c) : null);
+    const sospechoso = base ? { ...base, rumbo: rumboAuto != null ? rumboAuto - m.getBearing() : null } : null;
+    // Sin nadie que lo vea, dónde puede estar: un círculo que crece con el tiempo desde lo último visto.
+    fijar(m, "incertidumbre", c && !cierre && !aLaVista && base ? circuloIncertidumbre(base, c.generado_en) : VACIA);
     capasCaso?.auto.sincronizar(
       sospechoso ? [{ id: "auto", ...sospechoso }] : [],
       m,
       aLaVista && !menosMovimiento() ? lectura.current.dur * 1.05 : 0,
     );
-    capasCaso?.intentos.sincronizar(
-      intentosDelCaso(c).map((i) => ({ ...i, id: `intento-${i.unidad}`, lng: i.punto[0], lat: i.punto[1] })),
-      m,
-    );
+    // Los intentos fallidos no se dibujan: lo que no sirvió va a la bitácora; el mapa muestra lo de ahora.
+    capasCaso?.intentos.sincronizar([], m);
 
     // Cierre (atrapado): rombo en el punto de captura, recorrido visto en verde y rutas predichas apagadas.
     capasCaso?.cierre.sincronizar(cierre ? [cierre] : [], m);
@@ -1033,7 +1265,8 @@ export function MapaArgos(props: Props) {
     m.setPaintProperty("rutas-caso", "line-opacity", cierre ? 0.12 : OPACIDAD_RUTA);
     m.setPaintProperty("ruta-favorita", "line-opacity", cierre ? 0.15 : 1);
     m.setPaintProperty("recorrido", "line-color", cierre ? (cierre.tarjeta?.resultado === "escapado" ? COLOR.naranjo : COLOR.verde) : "#fff");
-    m.setPaintProperty("recorrido", "line-width", cierre ? 2.5 : 1.5);
+    m.setPaintProperty("recorrido", "line-width", cierre ? 3 : 4);
+    m.setPaintProperty("recorrido", "line-dasharray", cierre ? [1, 0] : [0, 2.4]);
     contenedor.current?.classList.toggle("caso-cerrado", cierre != null);
     contenedor.current?.classList.toggle("con-caso", c != null);
     despejarTextos(capas.current);
@@ -1142,7 +1375,7 @@ export function MapaArgos(props: Props) {
     );
   }
   return (
-    <div className={`mapa-marco${interruptor ? " con-interruptor" : ""}`}>
+    <div className={`mapa-marco${interruptor ? " con-interruptor" : ""}${enCaso && caso ? " con-tiempo" : ""}${leyendaAbierta ? " leyenda-abierta" : ""}`}>
       <div ref={contenedor} className="mapa" />
       {hayLeyenda ? (
         <>
@@ -1176,6 +1409,10 @@ export function MapaArgos(props: Props) {
           <Icono nombre="app" />SoSafe <b>{sosafe.length}</b>
         </button>
       ) : null}
+      {enCaso && caso ? <PanelTactico caso={caso} /> : null}
+      {enCaso && caso ? <Secuencia caso={caso} /> : null}
+      {enCaso && caso ? <LeyendaTactica /> : null}
+      <p ref={coordenadas} className="coordenadas" aria-hidden="true" />
       {fallo ? <p className="aviso-mapa">{fallo}</p> : null}
       {chip ? (
         <p className="chip-giro" role="status" key={chip.clave}>
@@ -1284,18 +1521,29 @@ function alFrente(hijo: HTMLElement, z: number) {
   if (hijo.parentElement) hijo.parentElement.style.zIndex = String(z);
 }
 
-/** Auto sospechoso: punto rojo con onda y rótulo «SOSPECHOSO visto 13:32:05 (cámara) · ~77 km/h». */
+/**
+ * Auto sospechoso: rombo rojo de amenaza, su vector y un rótulo corto con lo que sirve mirar en el
+ * mapa: velocidad y sentido, y hace cuánto se vio. La patente y el vehículo van en la ficha del objetivo.
+ */
 function pintarSospechoso(hijo: HTMLElement, a: FichaSospechoso) {
-  const visto = a.a_la_vista
-    ? `a la vista de ${siglaUnidad(a.a_la_vista)}`
-    : `visto ${hora(a.hora)}${a.fuente ? ` (${textoFuenteSenal(a.fuente)})` : ""}`;
-  const kmh = a.kmh != null ? ` · ~${a.kmh} km/h` : "";
+  const sentido = a.rumbo != null ? cardinal(a.rumbo) : null;
+  const kmh = a.kmh != null ? `${Math.round(a.kmh)} km/h` : null;
+  const visto = a.a_la_vista ? "VISTO AHORA" : `VISTO ${hora(a.hora)}`;
   hijo.className = a.a_la_vista ? "auto a-la-vista" : "auto";
-  hijo.ariaLabel = `Auto sospechoso, ${visto}${kmh}`;
-  alFrente(hijo, 5);
-  const rotulo = el("span", `auto-rotulo${a.lado ? ` ${a.lado}` : ""}`);
-  rotulo.append(el("b", "", "SOSPECHOSO"), ` ${visto}${kmh}`);
-  hijo.replaceChildren(el("span", "auto-punto"), rotulo);
+  hijo.ariaLabel = `Auto sospechoso${kmh ? `, ${kmh}` : ""}${a.a_la_vista ? `, a la vista de ${siglaUnidad(a.a_la_vista)}` : `, visto ${hora(a.hora)}`}`;
+  alFrente(hijo, 6);
+  const rotulo = el("span", "auto-rotulo");
+  const dato = [kmh, sentido].filter(Boolean).join(" · ");
+  if (dato) rotulo.append(el("b", "", dato));
+  rotulo.append(el("span", "auto-visto", visto));
+  const piezas: HTMLElement[] = [];
+  if (a.rumbo != null) {
+    const vector = el("span", "auto-vector");
+    vector.style.setProperty("--rumbo", `${a.rumbo - 90}deg`);
+    vector.style.setProperty("--vector", `${Math.round(22 + Math.min(110, a.kmh ?? 40) * 0.35)}px`);
+    piezas.push(vector);
+  }
+  hijo.replaceChildren(...piezas, el("span", "auto-punto"), rotulo);
 }
 
 /** Tarjeta de captura sobre su punto: título y hora, quién y dónde, cifras; abajo, la punta y el punto. */
@@ -1323,11 +1571,11 @@ const SVG_CAMARA =
   '<svg viewBox="0 0 16 12" width="14" height="11" aria-hidden="true"><rect x="0.5" y="2" width="10.5" height="8" rx="1.5" fill="currentColor"/><path d="M11.5 5 15.5 2.5v7L11.5 7z" fill="currentColor"/></svg>';
 
 /**
- * Cámara: ícono en un cuadro. Si vio el auto del caso, roja y con una tarjeta encima: la última que
- * lo vio, con el cruce, la hora y lo que reportó; las anteriores, solo con la hora.
+ * Cámara: ícono en un cuadro (en la vista del caso, un punto gris). Si vio el auto, un anillo rojo; la
+ * última que lo vio, con «CÁM · LO VIO 14:54:58».
  */
 function pintarCamara(hijo: HTMLElement, c: CamaraMapa) {
-  const clave = `${c.vio ?? ""}|${c.ultima}|${c.detalle ?? ""}`;
+  const clave = `${c.vio ?? ""}|${c.ultima}`;
   hijo.ariaLabel = c.vio ? `Cámara ${c.nombre}: vio el auto a las ${hora(c.vio)}` : `Cámara ${c.nombre}`;
   alFrente(hijo, c.ultima ? 5 : c.vio ? 4 : 0);
   if (hijo.dataset.clave === clave) return;
@@ -1335,19 +1583,9 @@ function pintarCamara(hijo: HTMLElement, c: CamaraMapa) {
   hijo.className = `camara${c.vio ? " vio" : ""}${c.ultima ? " ultima" : ""}`;
   const icono = el("div", "camara-icono");
   icono.innerHTML = SVG_CAMARA;
-  if (!c.vio) {
-    hijo.replaceChildren(icono);
-    return;
-  }
-  const tarjeta = el("div", "camara-tarjeta");
-  const cabeza = el("p", "camara-titulo");
-  cabeza.append(el("b", "", "Cámara"), el("span", "", hora(c.vio)));
-  tarjeta.append(cabeza);
-  if (c.ultima) {
-    tarjeta.append(el("p", "camara-lugar", c.nombre));
-    if (c.detalle) tarjeta.append(el("p", "camara-detalle", c.detalle));
-  }
-  hijo.replaceChildren(tarjeta, el("div", "camara-punta"), icono);
+  const piezas: HTMLElement[] = [icono, el("span", "camara-punto")];
+  if (c.vio && c.ultima) piezas.push(el("span", "camara-rotulo", `CÁM · LO VIO ${hora(c.vio)}`));
+  hijo.replaceChildren(...piezas);
 }
 
 /**
@@ -1381,4 +1619,98 @@ function pintarIntento(hijo: HTMLElement, i: IntentoCaso) {
   cabeza.append(el("b", "", tituloIntento(i)), el("span", "", hora(i.hora)));
   tarjeta.append(cabeza, el("p", "intento-texto", i.texto), el("p", "intento-prob", `Probabilidad de detenerlo: ${Math.round(i.probabilidad * 100)} %`));
   hijo.replaceChildren(tarjeta, el("div", "intento-punta"), el("div", "intento-punto"));
+}
+
+/** Marcas de 30 s: un trazo corto perpendicular a la ruta (unos 36 m de lado a lado). */
+function marcasGeo(lista: readonly { lng: number; lat: number; rumbo: number }[]): Coleccion {
+  return {
+    type: "FeatureCollection",
+    features: lista.map((x) => {
+      const a = ((x.rumbo + 90) * Math.PI) / 180;
+      const dx = (Math.sin(a) * 18) / (111_320 * Math.cos((x.lat * Math.PI) / 180));
+      const dy = (Math.cos(a) * 18) / 110_540;
+      return {
+        type: "Feature" as const,
+        properties: {},
+        geometry: { type: "LineString" as const, coordinates: [[x.lng - dx, x.lat - dy], [x.lng + dx, x.lat + dy]] },
+      };
+    }),
+  };
+}
+
+const SVG_FLECHA = '<svg viewBox="-12 -12 32 24" width="30" height="22" aria-hidden="true"><path d="M18 0 -11 -11 -5 0 -11 11Z" fill="currentColor" stroke="#05070a" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+
+/**
+ * Unidad del caso, como en una carta táctica: flecha de su color hacia donde va (en marcha) o
+ * círculo hueco (detenida); en su punto de corte, círculo lleno (el corte lleva el rótulo). Al lado,
+ * la sigla y qué hace.
+ */
+function pintarUnidadCaso(hijo: HTMLElement, u: Unidad, bearing: number) {
+  const mueve = (u.velocidad_kmh ?? 0) >= 1 && u.rumbo != null;
+  const forma = u.en_corte ? "en-corte" : mueve ? "mueve" : "quieta";
+  const clave = `${forma}|${u.tarea ?? ""}|${u.en_corte ? "" : siglaUnidad(u.id)}`;
+  hijo.style.setProperty("--fuerza", colorCentral(u.central));
+  if (mueve) hijo.style.setProperty("--rumbo", `${(u.rumbo ?? 0) - bearing - 90}deg`);
+  hijo.ariaLabel = `${nombreUnidad(u.id)}${u.tarea ? ` · ${u.tarea.toLowerCase()}` : ""}`;
+  if (hijo.parentElement) hijo.parentElement.style.zIndex = u.siguiendo ? "5" : "4";
+  if (hijo.dataset.clave === clave) return;
+  hijo.dataset.clave = clave;
+  hijo.className = `unidad-tactica ${forma}${u.siguiendo ? " siguiendo" : ""}`;
+  const simbolo = el("span", "ut-simbolo");
+  if (mueve) simbolo.innerHTML = SVG_FLECHA;
+  const piezas: HTMLElement[] = [simbolo];
+  if (!u.en_corte) {
+    const rotulo = el("span", "ut-rotulo");
+    rotulo.append(el("b", "", siglaUnidad(u.id)));
+    if (u.tarea) rotulo.append(el("i", "", u.tarea));
+    piezas.push(rotulo);
+  }
+  hijo.replaceChildren(...piezas);
+}
+
+/** Corte: barrera blanca perpendicular a la ruta, con el rótulo de la unidad y su margen. */
+function pintarCorte(hijo: HTMLElement, x: CorteMapa, bearing: number) {
+  hijo.style.setProperty("--fuerza", colorCentral(x.central));
+  hijo.style.setProperty("--barrera", `${(x.rumbo ?? 0) - bearing}deg`);
+  const quienes = x.unidades.map(siglaUnidad).join(" + ");
+  hijo.ariaLabel = `${x.unidades.map(nombreUnidad).join(" y ")} cortan ${x.ruta ?? "la ruta"}`;
+  alFrente(hijo, 4);
+  const margen = x.margen_s != null && x.margen_s > 0 ? `LLEGA ${Math.round(x.margen_s)} s ANTES` : x.en_posicion ? "EN POSICIÓN" : "VA EN CAMINO";
+  const clave = `${quienes}|${x.ruta}|${margen}|${x.en_posicion}`;
+  if (hijo.dataset.clave === clave) return;
+  hijo.dataset.clave = clave;
+  hijo.className = `corte${x.en_posicion ? " en-posicion" : ""}`;
+  const rotulo = el("span", "corte-rotulo");
+  rotulo.append(el("b", "", `${quienes} · CORTA ${x.ruta ?? ""}`.trim()), el("i", "", margen));
+  hijo.replaceChildren(el("span", "corte-barrera"), el("span", "corte-unidad"), rotulo);
+}
+
+/** Hueco: triángulo ámbar sobre la ruta más probable y «R1 · SIN CORTE / LO SIGUEN LCO 2 Y VIT 7». */
+function pintarHueco(hijo: HTMLElement, h: Hueco) {
+  const clave = `${h.titulo}|${h.detalle ?? ""}`;
+  hijo.ariaLabel = [h.titulo, h.detalle].filter(Boolean).join(" · ");
+  alFrente(hijo, 4);
+  if (hijo.dataset.clave === clave) return;
+  hijo.dataset.clave = clave;
+  hijo.className = "hueco";
+  const tag = el("span", "hueco-rotulo");
+  tag.append(el("b", "", h.titulo));
+  if (h.detalle) tag.append(el("i", "", h.detalle));
+  hijo.replaceChildren(el("span", "hueco-triangulo"), tag);
+}
+
+/** «Cómo leer el mapa» del caso: lo justo para leer la carta sin ayuda. */
+function LeyendaTactica() {
+  return (
+    <section className="leyenda-tactica" aria-label="Cómo leer el mapa">
+      <p className="pt-eyebrow">Cómo leer el mapa</p>
+      <ul>
+        <li><span className="lt-muestra ruta" aria-hidden="true" />Ruta probable de escape. Más gruesa, más probable</li>
+        <li><span className="lt-muestra pasado" aria-hidden="true" />Por donde ya pasó</li>
+        <li><span className="lt-muestra alcance" aria-hidden="true" />Hasta donde puede llegar en 1 y 2 min</li>
+        <li><span className="lt-muestra flecha" aria-hidden="true" />Patrulla en marcha · <span className="lt-muestra quieta" aria-hidden="true" />detenida</li>
+        <li><span className="lt-muestra corte" aria-hidden="true" />Patrulla que le corta el paso en ese punto</li>
+      </ul>
+    </section>
+  );
 }
