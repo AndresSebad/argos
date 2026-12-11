@@ -236,14 +236,40 @@ export async function hallazgoRelevo(op: { crimen_id: string; incidente_id: stri
 }
 
 /** «El auto ya pasó por el punto de <unidad>»: deja el corte y vuelve a su ronda. */
-export async function hallazgoCortePasado(op: { crimen_id: string; incidente_id: string; unidad: string; informa: string; t: string; evidencia: string[] }): Promise<Hallazgo> {
+/** Qué hace una unidad cuyo corte ya no sirve (src/mundo/recorte.ts), en palabras de la bitácora. */
+export type PasoTrasCorte = { tipo: "recorte"; ruta: string; margen_s: number } | { tipo: "apoyo"; de: string } | { tipo: "libre" };
+
+function textoPaso(unidad: string, paso: PasoTrasCorte): string {
+  if (paso.tipo === "recorte") return `${unidad} pasa a cortarlo más adelante en ${paso.ruta}: llega ${paso.margen_s} s antes.`;
+  if (paso.tipo === "apoyo") return `${unidad} se suma de apoyo detrás de ${paso.de}.`;
+  return `${unidad} vuelve a su ronda.`;
+}
+
+export async function hallazgoCortePasado(op: { crimen_id: string; incidente_id: string; unidad: string; informa: string; paso?: PasoTrasCorte; t: string; evidencia: string[] }): Promise<Hallazgo> {
+  const paso = op.paso ?? { tipo: "libre" };
   return {
-    id: await idDeterminista("hal", `mundo:${op.crimen_id}:corte_pasado:${op.unidad}`),
+    id: await idDeterminista("hal", `mundo:${op.crimen_id}:corte_pasado:${op.unidad}:${op.t}`),
     incidente_id: op.incidente_id,
     especialista: "mundo",
     tipo: "dato",
-    texto: `El auto ya pasó por el punto donde iba a cortarlo ${op.unidad} (lo informa ${op.informa}, que lo sigue). ${op.unidad} deja ese corte y vuelve a su ronda.`,
-    datos: { aviso: "corte_pasado", unidad: op.unidad, informa: op.informa, fuente: FUENTE_MUNDO },
+    texto: `El auto ya pasó por el punto donde iba a cortarlo ${op.unidad} (lo informa ${op.informa}, que lo sigue). ${textoPaso(op.unidad, paso)}`,
+    datos: { aviso: "corte_pasado", unidad: op.unidad, informa: op.informa, paso: paso.tipo, fuente: FUENTE_MUNDO },
+    evidencia: op.evidencia,
+    confianza: 1,
+    creado_en: op.t,
+    simulada: true,
+  };
+}
+
+/** Tras un intento fallido con otra unidad siguiéndolo: qué hace la que falló. */
+export async function hallazgoTrasIntento(op: { crimen_id: string; incidente_id: string; unidad: string; paso: PasoTrasCorte; t: string; evidencia: string[] }): Promise<Hallazgo> {
+  return {
+    id: await idDeterminista("hal", `mundo:${op.crimen_id}:tras_intento:${op.unidad}:${op.t}`),
+    incidente_id: op.incidente_id,
+    especialista: "mundo",
+    tipo: "dato",
+    texto: textoPaso(op.unidad, op.paso),
+    datos: { aviso: "tras_intento", unidad: op.unidad, paso: op.paso.tipo, fuente: FUENTE_MUNDO },
     evidencia: op.evidencia,
     confianza: 1,
     creado_en: op.t,
@@ -348,7 +374,7 @@ export async function hallazgoVuelta(op: {
 export async function hallazgoIntento(op: { crimen_id: string; incidente_id: string; intento: IntentoDetencion; evidencia: string[] }): Promise<Hallazgo> {
   const i = op.intento;
   return {
-    id: await idDeterminista("hal", `mundo:${op.crimen_id}:intento:${i.unidad}`),
+    id: await idDeterminista("hal", `mundo:${op.crimen_id}:intento:${i.unidad}:${i.hora}`),
     incidente_id: op.incidente_id,
     especialista: "mundo",
     tipo: "dato",

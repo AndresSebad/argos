@@ -503,6 +503,14 @@ export const CONFIG = {
        * usar. `margen_m`: cuánto más allá del punto tiene que ir el auto.
        */
       corte_pasado: { activo: true as boolean, margen_m: 150 },
+      /**
+       * Tras un corte que ya no sirve (el auto pasó por su punto, o pasó frente a ella sin que lo
+       * detuviera y otra ya lo sigue), en orden (src/mundo/recorte.ts): otro corte más adelante del
+       * plan si llega con `margen_min_s` de ventaja; si no, apoyo si lo sigue una sola unidad y esta
+       * queda a menos de `apoyo_m` del auto; si no, vuelve a su ronda. `punto_igual_m`: un punto a
+       * menos de esto de otro corte (o del que deja) cuenta como el mismo.
+       */
+      tras_corte: { activo: true as boolean, margen_min_s: 15, apoyo_m: 500, punto_igual_m: 150 },
     },
     /**
      * Intento de detención (src/criminal/detencion.ts): toparse con el auto no es atraparlo.

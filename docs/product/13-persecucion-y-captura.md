@@ -11,7 +11,13 @@ El código está en `backend/agents/src/criminal/eventos.ts` (los eventos) y `ba
 - **Unidad de contacto.** La primera unidad que tiene el auto a la vista (a 150 m o menos) y no está apostada más adelante pasa a seguirlo por su misma calle, unos 60 m atrás. Es una sola a la vez. Lo mantiene a la vista y avisa dónde va, pero sola no lo detiene.
 - **Apoyo.** Si otra unidad se topa con el auto mientras la de contacto lo sigue, se suma detrás de ella (a unos 120 m). Es lo habitual: una o dos unidades persiguen y las demás cortan. Si la de contacto lo pierde, el apoyo lo sigue teniendo y toma el contacto.
 - **Perderlo de vista.** La unidad que lo sigue puede perderlo: 10 % por minuto de persecución, y 25 % más si el auto dobla en un cruce. Calibrado con California, donde el 16 % de las persecuciones termina porque el auto evadió a la policía; no hay cifra chilena. Al perderlo avisa por radio; el último punto es donde lo vio, unos segundos antes del aviso. Busca en esa zona 3 minutos y después vuelve a su ronda. La cartilla (OG 3376) manda no seguir si se pierde el contacto visual.
-- **Corte pasado.** Si el auto ya pasó por el punto de una unidad que iba a cortarlo (y la de contacto lo informa), esa unidad deja el corte y vuelve a su ronda. El plan la puede volver a usar.
+- **Corte pasado.** Si el auto ya pasó por el punto de una unidad que iba a cortarlo (y la de contacto lo informa), esa unidad deja el corte y pasa a lo siguiente que sirva (ver «Cuando un corte ya no sirve»).
+- **Cuando un corte ya no sirve.** Una unidad cuyo corte quedó atrás, o que tuvo el auto de frente sin detenerlo mientras otra ya lo sigue, no se queda esperando. En este orden (`backend/agents/src/mundo/recorte.ts`):
+  1. **Otro corte más adelante**, si todavía llega antes. Toma un punto del plan del incidente (lo que ve el sistema, nunca la ruta real del auto) al que el auto aún no llega y que no corta otra unidad. Tiene que llegar con al menos 15 s de ventaja. Se elige primero la ruta más probable y, dentro de ella, el punto que el auto alcanza antes. Es una propuesta que se ejecuta sola tras la ventana de veto.
+  2. **Apoyo**, si no alcanza ningún corte, al auto lo sigue una sola unidad y esta queda a menos de 500 m de él.
+  3. **Libre**: si no, vuelve a su ronda.
+
+  El intento fallido y el corte que quedó atrás van solo a la bitácora; el mapa y los paneles muestran lo que cada unidad hace ahora. Los valores están en `CONFIG.criminal.contacto.tras_corte`.
 - **Unidades apostadas («cortes»).** El motor manda otras unidades a puntos de la ruta probable, adonde llegan antes que el auto. Ahí esperan. **No hacen barricada**: la cartilla de Carabineros prohíbe bloquear con el móvil un vehículo en movimiento (ver más abajo).
 - **Intento de detención en un punto.** Cuando el auto pasa por un punto donde hay unidades apostadas, estas intentan encerrarlo una vez. Lo logran rara vez: solo si el auto se ve obligado a frenar ahí (taco, semáforo, una maniobra) y el entorno permite actuar sin poner en riesgo a otras personas.
 - **Eventos de la huida.** Mientras huye, el auto puede chocar, quedar en panne o los ocupantes pueden bajarse y correr. Es lo más común. Si hay unidades del caso cerca, los detienen; si no, escapan a pie.
@@ -123,7 +129,7 @@ Probabilidad de detenerlo en un punto = base × entorno × velocidad. Nunca pasa
 
 El tipo de vía sale de la red troncal (`shared/tactico/troncal.ts`): autopista, avenida o, si el punto está a más de 120 m de la red, calle residencial. La hora es la de Santiago.
 
-Si el intento falla, el auto sigue. En un entorno riesgoso el resultado es «no intervino», con el motivo. En una calle tranquila, «pasó sin detenerse». La unidad que falló pasa a seguir al auto si nadie lo hace, o vuelve a su ronda.
+Si el intento falla, el auto sigue. En un entorno riesgoso el resultado es «no intervino», con el motivo. En una calle tranquila, «pasó sin detenerse». La unidad que falló pasa a seguir al auto si nadie lo hace. Si otra ya lo sigue, sigue el orden de «Cuando un corte ya no sirve»: otro corte más adelante, apoyo o su ronda. Puede intentar de nuevo en el corte nuevo.
 
 Un caso también termina en fuga si el auto llega al final de su ruta, sale del radio de búsqueda o pasan 7 minutos de persecución sin detenerlo.
 

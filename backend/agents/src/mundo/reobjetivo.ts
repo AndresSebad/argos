@@ -21,6 +21,7 @@ import { idDeterminista } from "../ids";
 import { distanciaM } from "../tactico";
 import { MARCA_CERCANA } from "./cercana";
 import { MARCA_CONTACTO } from "./contacto";
+import { MARCA_RECORTE } from "./recorte";
 import { ACCIONES_DESPACHO } from "./despacho";
 
 /** Marca de las propuestas de este módulo (va al inicio del motivo). */
@@ -38,7 +39,7 @@ export type ReglasReobjetivo = { [K in keyof typeof REGLAS_REOBJETIVO]: number }
 
 /** Propuestas que vienen del mundo vivo, no del plan: un plan nuevo no las vence. */
 export function esPropuestaDelMundo(p: Pick<Propuesta, "motivo">): boolean {
-  return p.motivo.startsWith(MARCA_CERCANA) || p.motivo.startsWith(MARCA_REOBJETIVO) || p.motivo.startsWith(MARCA_CONTACTO);
+  return p.motivo.startsWith(MARCA_CERCANA) || p.motivo.startsWith(MARCA_REOBJETIVO) || p.motivo.startsWith(MARCA_CONTACTO) || p.motivo.startsWith(MARCA_RECORTE);
 }
 
 /** La ruta más probable del plan, o null. */
